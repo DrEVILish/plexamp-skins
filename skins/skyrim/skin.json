@@ -120,7 +120,7 @@
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
           "children": [
-            { "type": "text", "text": "{title}", "font": "display", "weight": 500, "case": "upper", "size": 24, "lineHeight": 30, "tracking": 0.4, "color": "=textInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "text": "{title}", "font": "display", "weight": 500, "case": "upper", "size": 21, "lineHeight": 27, "landscape": { "size": 24, "lineHeight": 30 }, "tracking": 0.4, "color": "=textInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
             { "type": "rating", "color": "=goldCol", "track": "#406f6f6c", "size": 10, "gap": 2, "style": { "flexShrink": 0 } }
           ]
         },
@@ -198,23 +198,23 @@
       "children": [
         {
           "type": "box",
-          "style": { "flexDirection": "row", "alignItems": "center", "gap": 6, "flexWrap": "wrap" },
+          "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 4, "flexWrap": "wrap" },
           "children": [
-            { "use": "skyKey", "action": "dj", "with": { "glyph": "button-dj", "label": "Guest DJ", "w": 32, "h": 28, "size": 15, "iconCol": "=dj > 0.5 ? goldCol : mutedInk" } },
-            { "use": "skyKey", "action": "eq", "with": { "glyph": "settings-adjust", "label": "Equalizer", "w": 32, "h": 28, "size": 15, "iconCol": "=eq ? goldCol : mutedInk" } },
-            { "use": "skyKey", "action": "lyrics", "with": { "glyph": "lyrics", "label": "Lyrics", "w": 32, "h": 28, "size": 15, "iconCol": "=lyricsOn ? goldCol : mutedInk" } },
-            { "use": "skyKey", "action": "signalPath", "when": "=quality > 0", "with": { "glyph": "signal-strength", "label": "Signal path", "w": 32, "h": 28, "size": 15, "iconCol": "=attrCol" } },
-            { "type": "text", "text": "{format}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=mutedInk", "lines": 1, "when": "=quality > 0 || bitrate > 0" }
+            { "use": "skyKey", "action": "dj", "with": { "glyph": "button-dj", "label": "Guest DJ", "w": 30, "h": 28, "size": 15, "iconCol": "=dj > 0.5 ? goldCol : mutedInk" } },
+            { "use": "skyKey", "action": "eq", "with": { "glyph": "settings-adjust", "label": "Equalizer", "w": 30, "h": 28, "size": 15, "iconCol": "=eq ? goldCol : mutedInk" } },
+            { "use": "skyKey", "action": "lyrics", "with": { "glyph": "lyrics", "label": "Lyrics", "w": 30, "h": 28, "size": 15, "iconCol": "=lyricsOn ? goldCol : mutedInk" } },
+            { "use": "skyKey", "action": "signalPath", "when": "=quality > 0", "with": { "glyph": "signal-strength", "label": "Signal path", "w": 30, "h": 28, "size": 15, "iconCol": "=attrCol" } },
+            { "type": "text", "text": "{format}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=mutedInk", "lines": 1, "when": ["landscape", "=quality > 0 || bitrate > 0"] }
           ]
         },
         {
           "type": "box",
-          "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
+          "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "flexShrink": 0 },
           "children": [
-            { "use": "skyDualKey", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 32, "h": 28, "size": 15, "iconCol": "=casting ? attrCol : mutedInk" } },
-            { "use": "skyKey", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 32, "h": 28, "size": 15, "iconCol": "=rooms > 1 ? attrCol : mutedInk" } },
-            { "use": "skyKey", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue", "w": 32, "h": 28, "size": 15, "iconCol": "=mutedInk" } },
-            { "use": "skyKey", "action": "menu", "with": { "glyph": "more", "label": "Menu", "w": 32, "h": 28, "size": 15, "iconCol": "=textInk" } }
+            { "use": "skyDualKey", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 30, "h": 28, "size": 15, "iconCol": "=casting ? attrCol : mutedInk" } },
+            { "use": "skyKey", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 30, "h": 28, "size": 15, "iconCol": "=rooms > 1 ? attrCol : mutedInk" } },
+            { "use": "skyKey", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue", "w": 30, "h": 28, "size": 15, "iconCol": "=mutedInk" } },
+            { "use": "skyKey", "action": "menu", "with": { "glyph": "more", "label": "Menu", "w": 30, "h": 28, "size": 15, "iconCol": "=textInk" } }
           ]
         }
       ]
@@ -261,11 +261,17 @@
                 "children": [
                   {
                     "type": "box",
-                    "stroke": "=silverLine",
-                    "strokeWidth": 1,
-                    "style": { "flex": 1, "minHeight": 0, "alignSelf": "center", "aspectRatio": 1, "padding": 2 },
+                    "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
                     "children": [
-                      { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } }
+                      {
+                        "type": "box",
+                        "stroke": "=silverLine",
+                        "strokeWidth": 1,
+                        "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "padding": 2 },
+                        "children": [
+                          { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 } }
+                        ]
+                      }
                     ]
                   },
                   { "use": "metaBlock" }

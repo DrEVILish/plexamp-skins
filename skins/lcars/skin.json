@@ -108,7 +108,7 @@
       "radius": 999,
       "transition": 0.14,
       "hovered": { "fill": "=tan" },
-      "style": { "minWidth": 48, "height": 30, "paddingHorizontal": 12, "alignItems": "center", "justifyContent": "center" },
+      "style": { "minWidth": 34, "height": 30, "paddingHorizontal": 6, "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
           "type": "text",
@@ -224,7 +224,7 @@
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 12 },
           "children": [
-            { "type": "text", "text": "{title}", "font": "display", "case": "upper", "size": 26, "lineHeight": 32, "color": "=titleCol", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "text": "{title}", "font": "display", "case": "upper", "size": 22, "lineHeight": 28, "landscape": { "size": 25, "lineHeight": 31 }, "color": "=titleCol", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
             { "type": "rating", "color": "=accent", "track": "=trackOff", "size": 10, "gap": 2, "style": { "flexShrink": 0 } }
           ]
         },
@@ -234,25 +234,25 @@
     },
     "utilityRow": {
       "type": "box",
-      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 4 },
+      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 3 },
       "children": [
         {
           "type": "box",
-          "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "flexWrap": "wrap" },
+          "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 3, "flexWrap": "wrap" },
           "children": [
             { "use": "tagKey", "action": "dj", "with": { "text": "DJ", "label": "Guest DJ", "bg": "=dj > 0.5 ? accent : lavender", "fg": "=dj > 0.5 ? onAccent : onLav" } },
             { "use": "tagKey", "action": "eq", "with": { "text": "EQ", "label": "Equalizer", "bg": "=eq ? accent : lavender", "fg": "=eq ? onAccent : onLav" } },
             { "use": "tagKey", "action": "lyrics", "with": { "text": "LYR", "label": "Lyrics", "bg": "=lyricsOn ? accent : lavender", "fg": "=lyricsOn ? onAccent : onLav" } },
             { "use": "tagKey", "action": "signalPath", "when": "=quality > 0", "with": { "text": "SIG", "label": "Signal path", "bg": "=periwinkle", "fg": "=onPeri" } },
-            { "use": "pillDualKey", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "size": 15, "w": 36, "h": 30, "bg": "=casting ? accent : peach", "fg": "=casting ? onAccent : onPeach" } },
-            { "use": "pillKey", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "size": 15, "w": 36, "h": 30, "bg": "=rooms > 1 ? accent : peach", "fg": "=rooms > 1 ? onAccent : onPeach" } }
+            { "use": "pillDualKey", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "size": 14, "w": 30, "h": 30, "bg": "=casting ? accent : peach", "fg": "=casting ? onAccent : onPeach" } },
+            { "use": "pillKey", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "size": 14, "w": 30, "h": 30, "bg": "=rooms > 1 ? accent : peach", "fg": "=rooms > 1 ? onAccent : onPeach" } }
           ]
         },
         {
           "type": "box",
-          "style": { "flexDirection": "row", "alignItems": "center", "gap": 4 },
+          "style": { "flexDirection": "row", "alignItems": "center", "gap": 3, "flexShrink": 0 },
           "children": [
-            { "use": "pillKey", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue", "size": 15, "w": 36, "h": 30, "bg": "=periwinkle", "fg": "=onPeri" } },
+            { "use": "pillKey", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue", "size": 14, "w": 30, "h": 30, "bg": "=periwinkle", "fg": "=onPeri" } },
             { "use": "tagKey", "action": "menu", "with": { "text": "MENU", "label": "Menu", "bg": "=tan", "fg": "=onTan" } }
           ]
         }
@@ -270,10 +270,10 @@
     "splitHeader": {
       "with": { "barH": 18 },
       "type": "box",
-      "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "height": 30 },
+      "style": { "flexDirection": "row", "alignItems": "center", "gap": 6, "height": 30 },
       "children": [
         { "type": "box", "fill": "=frameCol", "style": { "flex": 1, "height": "$barH" } },
-        { "type": "text", "text": "{format}", "font": "display", "size": 11, "lineHeight": 14, "color": "=periwinkle", "lines": 1, "when": "=quality > 0 || bitrate > 0" },
+        { "type": "text", "text": "{format}", "font": "display", "size": 11, "lineHeight": 14, "color": "=periwinkle", "lines": 1, "when": ["landscape", "=quality > 0 || bitrate > 0"] },
         { "type": "text", "text": "{=bannerTitle}", "font": "display", "case": "upper", "size": 18, "lineHeight": 22, "tracking": 1.0, "color": "=titleCol", "lines": 1 },
         { "use": "pillKey", "action": "close", "when": "!tv", "with": { "glyph": "chevron-down", "label": "Close player", "size": 15, "w": 36, "h": 30, "bg": "=peach", "fg": "=onPeach" } },
         { "use": "capBar", "when": "tv", "with": { "col": "=peach", "ends": 2, "w": 22, "h": "$barH" } }
@@ -338,7 +338,7 @@
                     "type": "box",
                     "style": { "flex": 1, "minHeight": 0, "justifyContent": "center", "gap": 12 },
                     "children": [
-                      { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "minHeight": 0, "width": "100%", "aspectRatio": 1, "alignSelf": "center" } },
+                      { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "minHeight": 0, "width": "100%", "maxWidth": "100%", "aspectRatio": 1, "alignSelf": "center" } },
                       { "use": "metaBlock" }
                     ]
                   },

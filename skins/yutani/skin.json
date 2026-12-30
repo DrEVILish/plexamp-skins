@@ -123,7 +123,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "style": { "minWidth": 46, "height": 28, "paddingHorizontal": 8, "alignItems": "center", "justifyContent": "center" },
+      "style": { "minWidth": 38, "height": 28, "paddingHorizontal": 6, "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
           "type": "shader",
@@ -139,7 +139,7 @@
           },
           "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
         },
-        { "type": "text", "text": "$text", "font": "mono", "case": "upper", "size": 11, "lineHeight": 14, "tracking": 1.0, "color": "=textInk", "lines": 1 }
+        { "type": "text", "text": "$text", "font": "mono", "case": "upper", "size": 11, "lineHeight": 14, "tracking": 0.7, "color": "=textInk", "lines": 1 }
       ]
     },
     "doubleRule": {
@@ -164,14 +164,22 @@
               "style": { "flexDirection": "row", "alignItems": "center", "gap": 8, "flex": 1, "minWidth": 0 },
               "children": [
                 { "type": "box", "fill": "=plateFg", "style": { "width": 8, "height": 8 } },
-                { "type": "text", "text": "WEYLAND-YUTANI // AUDIO", "font": "display", "case": "upper", "size": 14, "lineHeight": 18, "tracking": 1.5, "color": "=plateFg", "lines": 1, "style": { "flexShrink": 1, "minWidth": 0 } }
+                { "type": "text", "text": "WEYLAND-YUTANI", "when": "portrait", "font": "display", "case": "upper", "size": 13, "lineHeight": 18, "tracking": 1.1, "color": "=plateFg", "lines": 1, "style": { "flexShrink": 1, "minWidth": 0 } },
+                { "type": "text", "text": "WEYLAND-YUTANI // AUDIO", "when": "landscape", "font": "display", "case": "upper", "size": 14, "lineHeight": 18, "tracking": 1.4, "color": "=plateFg", "lines": 1, "style": { "flexShrink": 1, "minWidth": 0 } }
               ]
             },
             {
               "type": "shader",
               "shader": "hazard",
+              "when": "=terminal > 1.5 && terminal < 2.5",
               "uniforms": { "lit": "=clipLamp" },
               "style": { "width": 28, "height": 14 }
+            },
+            {
+              "type": "box",
+              "when": "=!(terminal > 1.5 && terminal < 2.5)",
+              "fill": "=clipLamp > 0.05 || muted ? dangerCol : plateFg",
+              "style": { "width": 10, "height": 10 }
             },
             {
               "use": "wyBtn",
@@ -292,7 +300,7 @@
           "children": [
             {
               "type": "box",
-              "style": { "flexDirection": "row", "alignItems": "center", "gap": 6, "flexWrap": "wrap" },
+              "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 4, "flexWrap": "wrap" },
               "children": [
                 { "use": "wySoftKey", "action": "dj", "with": { "text": "DJ", "label": "Guest DJ", "active": "=dj > 0.5 ? 1.0 : 0.0" } },
                 { "use": "wySoftKey", "action": "eq", "with": { "text": "EQ", "label": "Equalizer", "active": "=eq ? 1.0 : 0.0" } },
@@ -302,11 +310,11 @@
             },
             {
               "type": "box",
-              "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
+              "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "flexShrink": 0 },
               "children": [
-                { "use": "wyDualBtn", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 32, "h": 28, "size": 14, "active": "=casting ? 1.0 : 0.0" } },
-                { "use": "wyBtn", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 32, "h": 28, "size": 14, "active": "=rooms > 1 ? 1.0 : 0.0" } },
-                { "use": "wyBtn", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue", "w": 32, "h": 28, "size": 14 } },
+                { "use": "wyDualBtn", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 30, "h": 28, "size": 14, "active": "=casting ? 1.0 : 0.0" } },
+                { "use": "wyBtn", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 30, "h": 28, "size": 14, "active": "=rooms > 1 ? 1.0 : 0.0" } },
+                { "use": "wyBtn", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue", "w": 30, "h": 28, "size": 14 } },
                 { "use": "wySoftKey", "action": "menu", "with": { "text": "MENU", "label": "Menu", "active": 0 } }
               ]
             }
@@ -356,10 +364,16 @@
                 "children": [
                   {
                     "type": "box",
-                    "stroke": "=lineHiCol",
-                    "strokeWidth": 1,
-                    "style": { "flex": 1, "minHeight": 0, "alignSelf": "center", "aspectRatio": 1, "padding": 2 },
-                    "children": [ { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } } ]
+                    "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
+                    "children": [
+                      {
+                        "type": "box",
+                        "stroke": "=lineHiCol",
+                        "strokeWidth": 1,
+                        "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "padding": 2 },
+                        "children": [ { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 } } ]
+                      }
+                    ]
                   },
                   { "use": "metaBlock" }
                 ]
@@ -540,7 +554,7 @@
                       "children": [
                         { "type": "text", "text": "{item.title}", "font": "mono", "case": "upper", "size": 12, "lineHeight": 16, "color": "=textInk", "lines": 1 },
                         { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "mono", "case": "upper", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 },
-                        { "type": "text", "text": "{item.artist} · YOUR PICK", "when": "=item.addedByMe", "font": "mono", "size": 11, "lineHeight": 15, "color": "=accent", "lines": 1 }
+                        { "type": "text", "text": "{item.artist} · YOUR PICK", "when": "=item.addedByMe", "font": "mono", "case": "upper", "size": 11, "lineHeight": 15, "color": "=accent", "lines": 1 }
                       ]
                     },
                     { "type": "text", "text": "{item.duration}", "font": "mono", "size": 11, "lineHeight": 16, "color": "=accent", "align": "right", "lines": 1, "style": { "minWidth": 42 } }
@@ -588,7 +602,7 @@
                           "children": [
                             { "type": "text", "text": "{item.title}", "font": "mono", "case": "upper", "size": 12, "lineHeight": 16, "color": "=textInk", "lines": 1 },
                             { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "mono", "case": "upper", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 },
-                            { "type": "text", "text": "{item.artist} · YOUR PICK", "when": "=item.addedByMe", "font": "mono", "size": 11, "lineHeight": 15, "color": "=accent", "lines": 1 }
+                            { "type": "text", "text": "{item.artist} · YOUR PICK", "when": "=item.addedByMe", "font": "mono", "case": "upper", "size": 11, "lineHeight": 15, "color": "=accent", "lines": 1 }
                           ]
                         },
                         { "type": "text", "text": "{item.duration}", "font": "mono", "size": 11, "lineHeight": 16, "color": "=accent", "align": "right", "lines": 1, "style": { "minWidth": 42 } }

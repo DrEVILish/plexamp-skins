@@ -161,7 +161,7 @@
       "children": [
         {
           "type": "box",
-          "style": { "flexDirection": "row", "alignItems": "center", "gap": 6, "flexWrap": "wrap" },
+          "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 6, "flexWrap": "wrap" },
           "children": [
             { "use": "aeroBtn", "action": "dj", "with": { "glyph": "button-dj", "label": "Guest DJ", "w": 32, "h": 28, "size": 15, "active": "=dj > 0.5 ? 1.0 : 0.0" } },
             { "use": "aeroBtn", "action": "eq", "with": { "glyph": "settings-adjust", "label": "Equalizer", "w": 32, "h": 28, "size": 15, "active": "=eq ? 1.0 : 0.0" } },
@@ -171,7 +171,7 @@
         },
         {
           "type": "box",
-          "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
+          "style": { "flexDirection": "row", "alignItems": "center", "gap": 6, "flexShrink": 0 },
           "children": [
             { "use": "aeroDualBtn", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 32, "h": 28, "size": 15, "active": "=casting ? 1.0 : 0.0" } },
             { "use": "aeroBtn", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 32, "h": 28, "size": 15, "active": "=rooms > 1 ? 1.0 : 0.0" } },
@@ -508,7 +508,7 @@
                     "item": {
                       "type": "button",
                       "action": "play",
-                      "fill": "#ffffff00",
+                      "fill": "#00000000",
                       "stroke": "#00000000",
                       "strokeWidth": 1,
                       "radius": 2,
@@ -540,7 +540,7 @@
                     "item": {
                       "type": "button",
                       "action": "play",
-                      "fill": "#ffffff00",
+                      "fill": "#00000000",
                       "stroke": "#00000000",
                       "strokeWidth": 1,
                       "radius": 2,
@@ -592,7 +592,7 @@
                           "type": "button",
                           "action": "play",
                           "opacity": 0.85,
-                          "fill": "#ffffff00",
+                          "fill": "#00000000",
                           "stroke": "#00000000",
                           "strokeWidth": 1,
                           "radius": 2,

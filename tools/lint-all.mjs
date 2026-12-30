@@ -22,6 +22,7 @@ const VALID_YOGA_KEYS = new Set([
   'position', 'top', 'bottom', 'left', 'right', 'gap', 'rowGap', 'columnGap', 'overflow', 'display',
 ]);
 const NOT_NODES = new Set(['shaders', 'settings', 'author', 'credits']);
+const COLOR_KEYS = new Set(['fill', 'stroke', 'color', 'track', 'shadow']);
 
 function readSkin(dir) {
   const skin = JSON.parse(fs.readFileSync(path.join(dir, 'skin.json'), 'utf8'));
@@ -54,6 +55,11 @@ function staticChecks(skin, shaderFiles) {
     if (!node || typeof node !== 'object') return;
     if (typeof node.use === 'string') usedParts.add(node.use);
     if (typeof node.shader === 'string') usedShaders.add(node.shader);
+    for (const ck of COLOR_KEYS) {
+      if (typeof node[ck] === 'string' && node[ck].toLowerCase() === '#ffffff00') {
+        issues.push({ severity: 'error', topic: 'hygiene', code: 'hygiene.rgba-hex', path: `${nodePath}.${ck}`, message: 'use "#00000000" instead of "#ffffff00" (Caldera uses #aarrggbb, so #ffffff00 renders opaque yellow)' });
+      }
+    }
     for (const sk of ['style', 'styleRegular', 'styleTv', 'styleBeside']) {
       const sv = node[sk];
       if (!sv || typeof sv !== 'object' || Array.isArray(sv)) continue;

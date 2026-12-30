@@ -657,13 +657,34 @@
   },
   "below": {
     "type": "box",
-    "fill": "=faceBg",
-    "style": { "paddingHorizontal": 14, "paddingTop": 14, "paddingBottom": 24, "gap": 8 },
+    "style": { "paddingHorizontal": 14, "paddingTop": 14, "paddingBottom": 24 },
     "styleBeside": { "flex": 1, "paddingHorizontal": 14, "paddingTop": 16, "paddingBottom": 24 },
     "children": [
       {
         "type": "box",
-        "when": "=listenTogether > 0",
+        "fill": "=faceBg",
+        "stroke": "=frameCol",
+        "strokeWidth": 2,
+        "radius": 8,
+        "clip": true,
+        "style": { "flex": 1, "minHeight": 0 },
+        "children": [
+          {
+            "type": "box",
+            "style": { "height": 28, "flexDirection": "row", "alignItems": "center", "paddingHorizontal": 10, "gap": 6 },
+            "children": [
+              { "type": "shader", "shader": "titlebar", "uniforms": { "scheme": "=scheme" }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
+              { "type": "icon", "icon": "queue", "color": "=captionInk", "style": { "width": 14, "height": 14 } },
+              { "type": "text", "text": "Playlist — Plexamp", "font": "inter", "weight": 700, "size": 12, "lineHeight": 16, "color": "=captionInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } }
+            ]
+          },
+          {
+            "type": "box",
+            "style": { "flex": 1, "minHeight": 0, "padding": 8, "gap": 8 },
+            "children": [
+              {
+                "type": "box",
+                "when": "=listenTogether > 0",
         "fill": "#ffffe1",
         "stroke": "#000000",
         "strokeWidth": 1,
@@ -732,7 +753,7 @@
             "item": {
               "type": "button",
               "action": "play",
-              "fill": "#ffffff00",
+              "fill": "#00000000",
               "current": { "fill": "=selectBg" },
               "hovered": { "fill": "=selectBg" },
               "style": { "flexDirection": "row", "alignItems": "center", "height": 48, "paddingHorizontal": 8, "gap": 8 },
@@ -760,7 +781,7 @@
             "item": {
               "type": "button",
               "action": "play",
-              "fill": "#ffffff00",
+              "fill": "#00000000",
               "hovered": { "fill": "=selectBg" },
               "style": { "flexDirection": "row", "alignItems": "center", "height": 54, "paddingHorizontal": 8, "gap": 8 },
               "children": [
@@ -808,7 +829,7 @@
                   "type": "button",
                   "action": "play",
                   "opacity": 0.85,
-                  "fill": "#ffffff00",
+                  "fill": "#00000000",
                   "hovered": { "fill": "=selectBg", "opacity": 1.0 },
                   "style": { "flexDirection": "row", "alignItems": "center", "height": 50, "paddingHorizontal": 8, "gap": 8 },
                   "children": [
@@ -833,6 +854,10 @@
                   ]
                 }
               }
+            ]
+          }
+        ]
+      }
             ]
           }
         ]
