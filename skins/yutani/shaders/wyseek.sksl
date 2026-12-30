@@ -1,0 +1,33 @@
+uniform float2 resolution;
+uniform float progress;
+uniform float4 deepCol;
+uniform float4 lineCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = deepCol.rgb;
+
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.1) {
+    return half4(half3(lineCol.rgb), 1.0);
+  }
+
+  float ix = p.x - 3.0;
+  float iy = p.y - 3.0;
+  float innerW = max(w - 6.0, 1.0);
+  float innerH = max(h - 6.0, 1.0);
+  if (ix >= 0.0 && ix <= innerW && iy >= 0.0 && iy <= innerH) {
+    float cell = 8.0;
+    float inSeg = step(mod(ix, cell), 5.8);
+    float segU = (floor(ix / cell) + 0.5) * cell / innerW;
+    if (inSeg > 0.5 && segU <= clamp(progress, 0.0, 1.0)) {
+      col = segU > 0.85 ? accent2Col.rgb : accentCol.rgb;
+    } else if (inSeg > 0.5) {
+      col = mix(deepCol.rgb, lineCol.rgb, 0.25);
+    }
+  }
+  return half4(half3(col), 1.0);
+}

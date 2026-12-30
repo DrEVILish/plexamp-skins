@@ -1,0 +1,29 @@
+uniform float2 resolution;
+uniform float4 baseCol;
+uniform float4 lineHiCol;
+uniform float4 accentCol;
+uniform float primary; // 1 = solid phosphor block
+uniform float lit;     // 0..1 hover/focus
+uniform float down;    // 0..1 pressed
+uniform float active;  // 0..1 toggled
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float topY = down > 0.5 ? 2.0 : 0.0;
+  float botY = h - 2.0 + topY;
+
+  // Dark bay recess above the keycap when depressed, underside lip at rest.
+  if (p.y < topY || p.y > botY) {
+    return half4(half3(baseCol.rgb * 0.35), 1.0);
+  }
+  float edge = min(min(p.x, w - p.x), min(p.y - topY, botY - p.y));
+  if (edge < 2.0) {
+    float3 border = (primary > 0.5 || lit > 0.05 || active > 0.5) ? accentCol.rgb : lineHiCol.rgb;
+    return half4(half3(border), 1.0);
+  }
+  float3 fill = primary > 0.5 ? accentCol.rgb
+              : active > 0.5 ? mix(baseCol.rgb, accentCol.rgb, 0.24)
+              : mix(baseCol.rgb, accentCol.rgb, lit * 0.16);
+  return half4(half3(fill), 1.0);
+}

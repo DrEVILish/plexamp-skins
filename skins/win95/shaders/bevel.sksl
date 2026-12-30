@@ -1,0 +1,78 @@
+uniform float2 resolution;
+uniform float pixelRatio;
+uniform float mode;    // 0=raised, 1=pressed/dithered, 2=sunken well, 3=status field
+uniform float isDef;   // 1 = 1px black default-button frame
+uniform float focused; // 1 = dotted marching-ants focus rectangle
+uniform float4 faceCol;
+uniform float4 wellCol;
+
+half4 main(float2 p) {
+  float pr = max(pixelRatio, 1.0);
+  // Keep bevels 1 logical-ish unit at 1x/2x and 2px at 3x so they never shrink to sub-point hairlines.
+  float px = max(1.0, floor(pr * 0.5 + 0.5));
+  float2 q = floor(p * pr);
+  float W = floor(resolution.x * pr);
+  float H = floor(resolution.y * pr);
+  float x = q.x;
+  float y = q.y;
+
+  float3 white = float3(1.0);
+  float3 hi = faceCol.rgb;
+  float3 sh = float3(0.502, 0.502, 0.502);
+  float3 blk = float3(0.0);
+  bool darkFace = dot(hi, float3(0.299, 0.587, 0.114)) < 0.35;
+
+  if (mode > 2.5) {
+    // Mode 3: recessed 1px status bar field (#808080 top/left, #ffffff bottom/right).
+    if (x < px || y < px) { return half4(half3(sh), 1.0); }
+    if (x >= W - px || y >= H - px) { return half4(half3(white), 1.0); }
+    return half4(half3(hi), 1.0);
+  }
+
+  if (mode > 1.5) {
+    // Mode 2: sunken 2px content well (#808080 outer + #000000 inner top/left, #ffffff outer + face inner bottom/right).
+    if (x < px || y < px) { return half4(half3(sh), 1.0); }
+    if (x >= W - px || y >= H - px) { return half4(half3(white), 1.0); }
+    if (x < px * 2.0 || y < px * 2.0) { return half4(half3(blk), 1.0); }
+    if (x >= W - px * 2.0 || y >= H - px * 2.0) { return half4(half3(hi), 1.0); }
+    return half4(half3(wellCol.rgb), 1.0);
+  }
+
+  float inset = isDef > 0.5 ? px : 0.0;
+  if (isDef > 0.5 && (x < px || y < px || x >= W - px || y >= H - px)) {
+    return half4(half3(blk), 1.0);
+  }
+
+  float lx = x - inset;
+  float ly = y - inset;
+  float lw = W - inset * 2.0;
+  float lh = H - inset * 2.0;
+  float checker = mod(floor(x / px) + floor(y / px), 2.0);
+
+  if (mode > 0.5) {
+    // Mode 1: pressed / toggled push button (inverted bevel + 50% dither; dark tint on dark/BSOD face so white ink stays legible).
+    if (lx < px || ly < px) { return half4(half3(blk), 1.0); }
+    if (lx >= lw - px || ly >= lh - px) { return half4(half3(white), 1.0); }
+    if (lx < px * 2.0 || ly < px * 2.0) { return half4(half3(sh), 1.0); }
+    if (lx >= lw - px * 2.0 || ly >= lh - px * 2.0) { return half4(half3(hi), 1.0); }
+    float3 ditherAlt = darkFace ? hi * 0.55 : white;
+    float3 dither = mix(hi, ditherAlt, checker);
+    return half4(half3(dither), 1.0);
+  }
+
+  // Mode 0: classic Windows 95 raised 3D bevel (#ffffff top/left, #000000 then #808080 bottom/right).
+  if (lx >= lw - px || ly >= lh - px) { return half4(half3(blk), 1.0); }
+  if (lx < px || ly < px) { return half4(half3(white), 1.0); }
+  if (lx >= lw - px * 2.0 || ly >= lh - px * 2.0) { return half4(half3(sh), 1.0); }
+
+  // Dotted marching-ants focus rectangle on hover/TV focus.
+  if (focused > 0.5) {
+    float pad = 3.0 * px;
+    bool onTopBot = ((ly >= pad && ly < pad + px) || (ly >= lh - pad - px && ly < lh - pad)) && lx >= pad && lx < lw - pad;
+    bool onSide = ((lx >= pad && lx < pad + px) || (lx >= lw - pad - px && lx < lw - pad)) && ly >= pad && ly < lh - pad;
+    if ((onTopBot || onSide) && checker < 0.5) {
+      return half4(half3(darkFace ? white : blk), 1.0);
+    }
+  }
+  return half4(half3(hi), 1.0);
+}

@@ -1,0 +1,23 @@
+uniform float2 resolution;
+uniform float3 topLeft;
+uniform float3 glowCol;
+uniform float3 botLeft;
+
+half4 main(float2 p) {
+  float2 uv = p / max(resolution, float2(1.0));
+  // Diagonal PS3 XMB sweep: royal blue upper-left -> deep navy bottom-left.
+  float3 col = mix(topLeft, botLeft, smoothstep(0.0, 1.0, uv.y * 0.92 + (1.0 - uv.x) * 0.25));
+  // Broad top-right highlight ellipse (xmb/README.md: ellipse 60% 40% at 60%).
+  float2 g = (uv - float2(0.86, 0.14)) / float2(0.60, 0.42);
+  float bloom = exp(-dot(g, g) * 1.45) * 0.62;
+  col += glowCol * bloom;
+  // Subtle static translucent ribbon sheen across lower middle so the wave always reads.
+  float y1 = 0.56 + 0.08 * sin(uv.x * 3.14159 - 0.6) + 0.025 * cos(uv.x * 6.28318);
+  float y2 = 0.62 + 0.06 * sin(uv.x * 3.8 + 0.4);
+  float s1 = exp(-pow((uv.y - y1) * 9.5, 2.0)) * 0.075 * sin(uv.x * 3.14159);
+  float s2 = exp(-pow((uv.y - y2) * 11.0, 2.0)) * (0.02 + 0.11 * uv.x);
+  float strand = smoothstep(0.005, 0.0, abs(uv.y - y1)) * 0.12
+               + smoothstep(0.004, 0.0, abs(uv.y - y2)) * 0.09;
+  col += float3(1.0) * (s1 + s2 + strand);
+  return half4(half3(clamp(col, 0.0, 1.0)), 1.0);
+}

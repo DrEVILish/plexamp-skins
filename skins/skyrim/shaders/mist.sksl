@@ -1,0 +1,12 @@
+uniform float2 resolution;
+
+half4 main(float2 p) {
+  float2 uv = p / max(resolution, float2(1.0));
+  // Cold slate night behind Skyrim's smoky translucent menus (#101213 -> #1d2124).
+  float3 base = mix(float3(0.11, 0.125, 0.135), float3(0.055, 0.062, 0.066), smoothstep(0.0, 1.0, uv.y));
+  // Subtle mountain mist ridge wash across the middle.
+  float ridge = 0.54 + 0.08 * sin(uv.x * 3.6 + 1.2) + 0.04 * cos(uv.x * 7.8);
+  float mist = exp(-pow((uv.y - ridge) * 4.5, 2.0)) * 0.065;
+  float vig = 1.0 - 0.35 * pow(length(uv - 0.5) * 1.25, 2.0);
+  return half4(half3((base + mist) * vig), 1.0);
+}

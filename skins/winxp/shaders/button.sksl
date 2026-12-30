@@ -1,0 +1,74 @@
+uniform float2 resolution;
+uniform float kind;   // 0=push button, 1=green Start/GO button, 2=red close button
+uniform float lit;    // 0..1 hover/focus glow
+uniform float down;   // 0..1 pressed
+uniform float active; // 0..1 toggled/default state
+uniform float scheme; // 0=Luna, 1=Olive, 2=Silver, 3=Royale, 4=Zune
+
+float sdRBox(float2 q, float2 b, float r) {
+  float2 d = abs(q) - b + r;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float r = 3.0;
+  float d = sdRBox(p - float2(w, h) * 0.5, float2(w, h) * 0.5 - 0.5, r);
+  float shape = smoothstep(0.75, -0.75, d);
+  if (shape <= 0.001) { return half4(0.0); }
+
+  float t = clamp(p.y / h, 0.0, 1.0);
+  float3 col;
+  float3 borderCol;
+  float3 rimCol = float3(1.0);
+
+  if (kind > 1.5) {
+    // Red-orange XP close button
+    col = mix(float3(0.95, 0.54, 0.42), float3(0.84, 0.25, 0.14), smoothstep(0.0, 0.85, t));
+    col = mix(col, float3(1.0, 0.42, 0.28), lit * 0.35);
+    borderCol = float3(0.95, 0.96, 1.0);
+    rimCol = float3(1.0, 0.78, 0.70);
+  } else if (kind > 0.5) {
+    // XP Start / GO glossy green button (orange for Zune!)
+    if (scheme > 3.5) {
+      col = mix(float3(0.92, 0.58, 0.25), float3(0.71, 0.33, 0.05), smoothstep(0.0, 0.88, t));
+      col = mix(col, float3(0.55, 0.24, 0.02), down * 0.35);
+      borderCol = float3(0.32, 0.14, 0.02);
+      rimCol = float3(1.0, 0.82, 0.62);
+    } else {
+      col = mix(float3(0.45, 0.78, 0.42), float3(0.22, 0.55, 0.16), smoothstep(0.0, 0.85, t));
+      col = mix(col, float3(0.18, 0.48, 0.12), down * 0.35);
+      col = mix(col, float3(0.35, 0.75, 0.32), lit * 0.25);
+      borderCol = float3(0.14, 0.34, 0.10);
+      rimCol = float3(0.76, 0.95, 0.72);
+    }
+  } else {
+    // Standard Luna push button (#ffffff -> #ecebe6 -> #d6d0c5)
+    col = mix(float3(1.0, 1.0, 1.0), float3(0.925, 0.922, 0.902), smoothstep(0.0, 0.84, t));
+    col = mix(col, float3(0.839, 0.816, 0.773), smoothstep(0.84, 1.0, t));
+    if (down > 0.5) {
+      col = mix(float3(0.82, 0.80, 0.75), float3(0.90, 0.89, 0.86), t);
+    }
+    borderCol = (scheme > 2.5) ? float3(0.227, 0.227, 0.227) : float3(0.0, 0.235, 0.455);
+    if (lit > 0.05) {
+      // XP orange inner hover glow (#ffc83c / #e68b2c)
+      rimCol = mix(float3(1.0, 0.784, 0.235), float3(0.902, 0.545, 0.173), t);
+    } else if (active > 0.5) {
+      // XP default/active blue inner glow
+      rimCol = (scheme > 3.5) ? float3(0.88, 0.44, 0.11) : float3(0.45, 0.66, 0.96);
+    }
+  }
+
+  // Outer 1px frame and 1.5px inner glow rim.
+  if (d > -1.3) {
+    col = borderCol;
+  } else if (d > -3.1 && (lit > 0.05 || active > 0.5 || kind > 0.5)) {
+    float rimAmt = kind > 0.5 ? 0.55 : max(lit * 0.95, active * 0.85);
+    col = mix(col, rimCol, rimAmt);
+  } else if (p.y < 2.2 && kind < 0.5 && down < 0.5) {
+    col = mix(col, float3(1.0), 0.75);
+  }
+
+  return half4(half3(col) * half(shape), half(shape));
+}

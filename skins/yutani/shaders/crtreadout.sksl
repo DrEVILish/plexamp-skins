@@ -1,0 +1,20 @@
+uniform float2 resolution;
+uniform float4 deepCol;
+uniform float4 lineHiCol;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = deepCol.rgb;
+
+  // Subtle horizontal CRT scanlines (ONLY on readouts, per README).
+  float scan = mod(p.y, 3.0) < 1.0 ? 0.80 : 1.0;
+  col *= scan;
+
+  // Boxed Romulus colony counter cell: 1px outer frame + 1px inner lit line.
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.0) { col = lineHiCol.rgb * 0.55; }
+  else if (edge > 2.0 && edge < 3.0) { col = lineHiCol.rgb; }
+
+  return half4(half3(col), 1.0);
+}

@@ -1,0 +1,602 @@
+{
+  "format": 0,
+  "name": "LCARS",
+  "author": {
+    "name": "Ryan Freeman",
+    "url": "https://github.com/DrEVILish/plexamp-skins"
+  },
+  "grabber": false,
+  "focusRing": false,
+  "landscape": "root",
+  "queueFade": 36,
+  "settings": [
+    {
+      "key": "era",
+      "type": "enum",
+      "label": "Era Palette",
+      "group": "Appearance",
+      "default": 0,
+      "options": [
+        { "value": 0, "label": "Classic TNG" },
+        { "value": 1, "label": "Voyager" },
+        { "value": 2, "label": "Picard (2399)" }
+      ]
+    },
+    {
+      "key": "alert",
+      "type": "enum",
+      "label": "Alert Status",
+      "group": "Appearance",
+      "default": 0,
+      "options": [
+        { "value": 0, "label": "Normal" },
+        { "value": 1, "label": "Red Alert" },
+        { "value": 2, "label": "Yellow Alert" },
+        { "value": 3, "label": "Blue Alert" },
+        { "value": 4, "label": "Gray Alert" },
+        { "value": 5, "label": "Black Alert" }
+      ]
+    }
+  ],
+  "program": "// LCARS — aligned with adejong5/lcars-spec & ftl-themes/themes/lcars\n// Circular elbows (G2/G3), half-circle caps (G6), two gaps 4/12pt (S1), 4 sizes (T11), WCAG contrast (C8), 5 alerts (C10).\nout color accent, frameCol, titleCol, peach, tan, lavender, periwinkle, ink, trackOff, dangerCol;\nout color onAccent, onFrame, onPeach, onTan, onLav, onPeri;\nout string bannerTitle;\nout float meterL, meterR;\n\ncolor inkFor(color bg) {\n    return skin.contrast(bg, #000000) >= skin.contrast(bg, #ffffff) ? #000000 : #ffffff;\n}\n\nvoid main() {\n    // Classic TNG 2369 (lcars-spec/tokens/tng-2369.tokens.json)\n    color eFrame = #ffcc66;\n    color ePeach = #ff9966;\n    color eLav = #cc99cc;\n    color ePeri = #9999ff;\n    color eAccent = #ff9900;\n    color eTan = #ffcc99;\n    color eInk = #ffcc99;\n    color eTitle = #ff9900;\n    color eDanger = #cc6666;\n    string bTitle = \"LCARS 47\";\n\n    if (era > 0.5 && era < 1.5) {\n        // Voyager (lcars-spec/themes/voyager.md)\n        eFrame = #cc9966;\n        ePeach = #cc6666;\n        eLav = #828cad;\n        ePeri = #70b5ff;\n        eAccent = #fb9004;\n        eTan = #ffbb33;\n        eInk = #ffe1ca;\n        eTitle = #ffbb33;\n        eDanger = #e98181;\n    } else if (era > 1.5) {\n        // Picard 2399 (lcars-spec/themes/picard.md)\n        eFrame = #9ea5ba;\n        ePeach = #6d748c;\n        eLav = #52596e;\n        ePeri = #37a6d1;\n        eAccent = #e7442a;\n        eTan = #d2d5df;\n        eInk = #d2d5df;\n        eTitle = #f3f4f7;\n        eDanger = #ff6753;\n    }\n\n    // All 5 alerts (lcars-spec C9, C10, A3)\n    if (alert > 0.5 && alert < 1.5) {\n        eFrame = #ff4d4d;\n        ePeach = #ff3333;\n        eLav = #d44d4d;\n        ePeri = #ff6666;\n        eAccent = #ff2200;\n        eTan = #ff9999;\n        eInk = #ff9999;\n        eTitle = #ff4d4d;\n        eDanger = #ff2200;\n        bTitle = \"RED ALERT\";\n    } else if (alert > 1.5 && alert < 2.5) {\n        eFrame = #ffcc33;\n        ePeach = #ff9900;\n        eLav = #e6a825;\n        ePeri = #ffaa33;\n        eAccent = #ffcc33;\n        eTan = #ffe080;\n        eInk = #ffcc99;\n        eTitle = #ffcc33;\n        bTitle = \"YELLOW ALERT\";\n    } else if (alert > 2.5 && alert < 3.5) {\n        eFrame = #55aaff;\n        ePeach = #3b82e6;\n        eLav = #4088dd;\n        ePeri = #77bbff;\n        eAccent = #55aaff;\n        eTan = #99ccff;\n        eInk = #99ccff;\n        eTitle = #55aaff;\n        bTitle = \"BLUE ALERT\";\n    } else if (alert > 3.5 && alert < 4.5) {\n        eFrame = #a8a8a8;\n        ePeach = #8e8e8e;\n        eLav = #767676;\n        ePeri = #bcbcbc;\n        eAccent = #e0e0e0;\n        eTan = #cccccc;\n        eInk = #e6e6e6;\n        eTitle = #e6e6e6;\n        eDanger = #b8b8b8;\n        bTitle = \"GRAY ALERT\";\n    } else if (alert > 4.5) {\n        eFrame = #32343a;\n        ePeach = #282a30;\n        eLav = #22242a;\n        ePeri = #6e7382;\n        eAccent = #9096a6;\n        eTan = #dcdde2;\n        eInk = #f0f0f4;\n        eTitle = #f0f0f4;\n        eDanger = #a0a4b0;\n        bTitle = \"BLACK ALERT\";\n    }\n\n    frameCol = eFrame;\n    peach = ePeach;\n    lavender = eLav;\n    periwinkle = ePeri;\n    accent = eAccent;\n    tan = eTan;\n    ink = eInk;\n    titleCol = eTitle;\n    dangerCol = eDanger;\n    bannerTitle = bTitle;\n    trackOff = skin.mixc(#000000, eLav, 0.28);\n\n    onFrame = inkFor(eFrame);\n    onPeach = inkFor(ePeach);\n    onLav = inkFor(eLav);\n    onPeri = inkFor(ePeri);\n    onAccent = inkFor(eAccent);\n    onTan = inkFor(eTan);\n\n    float rawL = playing ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = playing ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n}\n",
+  "parts": {
+    "capBar": {
+      "with": { "col": "=frameCol", "ends": 0, "w": 24, "h": 14 },
+      "type": "shader",
+      "shader": "cap",
+      "uniforms": { "col": "$col", "ends": "$ends" },
+      "style": { "width": "$w", "height": "$h" }
+    },
+    "pillKey": {
+      "with": { "glyph": "next", "size": 16, "w": 44, "h": 32, "bg": "=lavender", "fg": "=onLav", "nudge": 0 },
+      "type": "button",
+      "label": "$label",
+      "action": "$action",
+      "fill": "$bg",
+      "radius": 999,
+      "transition": 0.14,
+      "hovered": { "fill": "=tan" },
+      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "icon",
+          "icon": "$glyph",
+          "color": "$fg",
+          "hovered": { "color": "=onTan" },
+          "translateX": "$nudge",
+          "style": { "width": "$size", "height": "$size" }
+        }
+      ]
+    },
+    "tagKey": {
+      "with": { "text": "KEY", "bg": "=lavender", "fg": "=onLav" },
+      "type": "button",
+      "label": "$label",
+      "action": "$action",
+      "fill": "$bg",
+      "radius": 999,
+      "transition": 0.14,
+      "hovered": { "fill": "=tan" },
+      "style": { "minWidth": 48, "height": 30, "paddingHorizontal": 12, "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "text",
+          "text": "$text",
+          "font": "display",
+          "case": "upper",
+          "size": 11,
+          "lineHeight": 14,
+          "tracking": 0.6,
+          "color": "$fg",
+          "hovered": { "color": "=onTan" },
+          "lines": 1
+        }
+      ]
+    },
+    "playToggle": {
+      "type": "button",
+      "action": "toggle",
+      "buffering": "spinner",
+      "label": "Play or pause",
+      "fill": "=accent",
+      "radius": 999,
+      "transition": 0.14,
+      "hovered": { "fill": "=tan" },
+      "style": { "width": 68, "height": 40, "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "icon",
+          "icon": "pause",
+          "color": "=onAccent",
+          "hovered": { "color": "=onTan" },
+          "opacity": "=playing || buffering ? 1.0 : 0.0",
+          "style": { "position": "absolute", "width": 20, "height": 20 }
+        },
+        {
+          "type": "icon",
+          "icon": "play",
+          "color": "=onAccent",
+          "hovered": { "color": "=onTan" },
+          "opacity": "=playing || buffering ? 0.0 : 1.0",
+          "translateX": 1.6,
+          "style": { "position": "absolute", "width": 20, "height": 20 }
+        }
+      ]
+    },
+    "seekBlock": {
+      "type": "box",
+      "style": { "gap": 4 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "height": 24, "justifyContent": "center" },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "seekbar",
+              "uniforms": {
+                "progress": "=floor(progress * 400.0) / 400.0",
+                "litCol": "=periwinkle",
+                "headCol": "=accent",
+                "trackCol": "=trackOff"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            {
+              "type": "seek",
+              "focusRing": true,
+              "color": "#00000000",
+              "track": "#00000000",
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            }
+          ]
+        },
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "gap": 12 },
+          "children": [
+            { "type": "text", "text": "{time}", "font": "display", "size": 14, "lineHeight": 18, "color": "=periwinkle", "lines": 1, "style": { "minWidth": 46 } },
+            {
+              "type": "shader",
+              "shader": "meter",
+              "uniforms": {
+                "levelL": "=meterL",
+                "levelR": "=meterR",
+                "lowCol": "=periwinkle",
+                "midCol": "=accent",
+                "highCol": "=dangerCol",
+                "offCol": "=trackOff"
+              },
+              "style": { "flex": 1, "height": 12, "minWidth": 48 }
+            },
+            { "type": "text", "text": "{end}", "font": "display", "size": 14, "lineHeight": 18, "color": "=periwinkle", "align": "right", "lines": 1, "style": { "minWidth": 46 } }
+          ]
+        }
+      ]
+    },
+    "transportRow": {
+      "type": "box",
+      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 4 },
+      "children": [
+        { "use": "pillKey", "action": "shuffle", "with": { "glyph": "shuffle", "label": "Shuffle", "size": 16, "w": 40, "h": 32, "bg": "=shuffled ? accent : lavender", "fg": "=shuffled ? onAccent : onLav" } },
+        { "use": "pillKey", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "size": 18, "w": 48, "h": 36, "bg": "=lavender", "fg": "=onLav" } },
+        { "use": "playToggle" },
+        { "use": "pillKey", "action": "next", "with": { "glyph": "next", "label": "Next track", "size": 18, "w": 48, "h": 36, "bg": "=lavender", "fg": "=onLav" } },
+        { "use": "pillKey", "action": "repeat", "with": { "glyph": "=repeat == 1 ? \"repeat-one\" : \"repeat\"", "label": "Repeat", "size": 16, "w": 40, "h": 32, "bg": "=repeat > 0 ? accent : lavender", "fg": "=repeat > 0 ? onAccent : onLav" } }
+      ]
+    },
+    "metaBlock": {
+      "type": "box",
+      "style": { "gap": 4 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 12 },
+          "children": [
+            { "type": "text", "text": "{title}", "font": "display", "case": "upper", "size": 26, "lineHeight": 32, "color": "=titleCol", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "rating", "color": "=accent", "track": "=trackOff", "size": 10, "gap": 2, "style": { "flexShrink": 0 } }
+          ]
+        },
+        { "type": "text", "text": "{artist}", "font": "display", "case": "upper", "size": 18, "lineHeight": 24, "color": "=ink", "lines": 1 },
+        { "type": "text", "text": "{albumYear}[ · {queuePosition}/{queueLength}]", "font": "display", "case": "upper", "size": 14, "lineHeight": 18, "color": "=periwinkle", "lines": 1 }
+      ]
+    },
+    "utilityRow": {
+      "type": "box",
+      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 4 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "flexWrap": "wrap" },
+          "children": [
+            { "use": "tagKey", "action": "dj", "with": { "text": "DJ", "label": "Guest DJ", "bg": "=dj > 0.5 ? accent : lavender", "fg": "=dj > 0.5 ? onAccent : onLav" } },
+            { "use": "tagKey", "action": "eq", "with": { "text": "EQ", "label": "Equalizer", "bg": "=eq ? accent : lavender", "fg": "=eq ? onAccent : onLav" } },
+            { "use": "tagKey", "action": "lyrics", "with": { "text": "LYR", "label": "Lyrics", "bg": "=lyricsOn ? accent : lavender", "fg": "=lyricsOn ? onAccent : onLav" } },
+            { "use": "tagKey", "action": "signalPath", "when": "=quality > 0", "with": { "text": "SIG", "label": "Signal path", "bg": "=periwinkle", "fg": "=onPeri" } },
+            { "use": "pillKey", "action": "cast", "when": "!tv", "with": { "glyph": "=casting ? \"cast-on\" : \"cast-off\"", "label": "Cast", "size": 15, "w": 36, "h": 30, "bg": "=casting ? accent : peach", "fg": "=casting ? onAccent : onPeach" } },
+            { "use": "pillKey", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "size": 15, "w": 36, "h": 30, "bg": "=rooms > 1 ? accent : peach", "fg": "=rooms > 1 ? onAccent : onPeach" } }
+          ]
+        },
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "gap": 4 },
+          "children": [
+            { "use": "pillKey", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue", "size": 15, "w": 36, "h": 30, "bg": "=periwinkle", "fg": "=onPeri" } },
+            { "use": "tagKey", "action": "menu", "with": { "text": "MENU", "label": "Menu", "bg": "=tan", "fg": "=onTan" } }
+          ]
+        }
+      ]
+    },
+    "volumeStrip": {
+      "type": "box",
+      "when": "=!tv && volumeControl < 2",
+      "style": { "flexDirection": "row", "alignItems": "center", "gap": 12 },
+      "children": [
+        { "use": "pillKey", "action": "mute", "with": { "glyph": "=muted ? \"volume-mute\" : \"volume-high\"", "label": "Mute", "size": 15, "w": 36, "h": 30, "bg": "=muted ? dangerCol : lavender", "fg": "=muted ? #000000 : onLav" } },
+        { "type": "volume", "focusRing": true, "color": "=periwinkle", "track": "=trackOff", "style": { "flex": 1, "height": 22 } }
+      ]
+    },
+    "splitHeader": {
+      "with": { "barH": 18 },
+      "type": "box",
+      "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "height": 30 },
+      "children": [
+        { "type": "box", "fill": "=frameCol", "style": { "flex": 1, "height": "$barH" } },
+        { "type": "text", "text": "{format}", "font": "display", "size": 11, "lineHeight": 14, "color": "=periwinkle", "lines": 1, "when": "=quality > 0 || bitrate > 0" },
+        { "type": "text", "text": "{=bannerTitle}", "font": "display", "case": "upper", "size": 18, "lineHeight": 22, "tracking": 1.0, "color": "=titleCol", "lines": 1 },
+        { "use": "pillKey", "action": "close", "when": "!tv", "with": { "glyph": "chevron-down", "label": "Close player", "size": 15, "w": 36, "h": 30, "bg": "=peach", "fg": "=onPeach" } },
+        { "use": "capBar", "when": "tv", "with": { "col": "=peach", "ends": 2, "w": 22, "h": "$barH" } }
+      ]
+    },
+    "stubCap": {
+      "with": { "col": "=periwinkle", "h": 34 },
+      "type": "shader",
+      "shader": "cap",
+      "uniforms": { "col": "$col", "ends": 1 },
+      "style": { "width": 12, "height": "$h" }
+    }
+  },
+  "root": {
+    "type": "box",
+    "bleed": true,
+    "fill": "#000000",
+    "style": { "flex": 1 },
+    "children": [
+      {
+        "type": "box",
+        "bleed": true,
+        "fixed": true,
+        "fill": "#000000",
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+      },
+      {
+        "type": "box",
+        "safe": "top",
+        "when": "=hasGrabber",
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 4, "alignItems": "center" },
+        "children": [ { "type": "box", "fill": "=tan", "radius": 999, "style": { "width": 44, "height": 4 } } ]
+      },
+      {
+        "when": "portrait",
+        "type": "box",
+        "safe": "both",
+        "style": { "flex": 1, "paddingHorizontal": 12, "paddingTop": 12, "paddingBottom": 12, "gap": 12 },
+        "children": [
+          {
+            "when": "=!tv || !beside",
+            "type": "box",
+            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "gap": 4 },
+            "children": [
+              {
+                "type": "box",
+                "style": { "width": 42, "gap": 4 },
+                "children": [
+                  { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 0, "barH": 14, "railW": 32, "outerR": 16, "innerR": 8 }, "style": { "height": 34 } },
+                  { "type": "box", "fill": "=lavender", "style": { "width": 32, "height": 48, "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 4, "paddingBottom": 3 }, "children": [ { "type": "text", "text": "47", "font": "display", "size": 11, "lineHeight": 13, "color": "=onLav", "lines": 1 } ] },
+                  { "type": "box", "fill": "=periwinkle", "style": { "width": 32, "flex": 1, "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 4, "paddingBottom": 3 }, "children": [ { "type": "text", "text": "09", "font": "display", "size": 11, "lineHeight": 13, "color": "=onPeri", "lines": 1 } ] },
+                  { "type": "box", "fill": "=peach", "style": { "width": 32, "height": 36, "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 4, "paddingBottom": 3 }, "children": [ { "type": "text", "text": "12", "font": "display", "size": 11, "lineHeight": 13, "color": "=onPeach", "lines": 1 } ] },
+                  { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 1, "barH": 14, "railW": 32, "outerR": 16, "innerR": 8 }, "style": { "height": 34 } }
+                ]
+              },
+              {
+                "type": "box",
+                "style": { "flex": 1, "minWidth": 0, "justifyContent": "space-between", "gap": 12 },
+                "children": [
+                  { "use": "splitHeader", "with": { "barH": 14 } },
+                  {
+                    "type": "box",
+                    "style": { "flex": 1, "minHeight": 0, "justifyContent": "center", "gap": 12 },
+                    "children": [
+                      { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "minHeight": 0, "width": "100%", "aspectRatio": 1, "alignSelf": "center" } },
+                      { "use": "metaBlock" }
+                    ]
+                  },
+                  { "use": "seekBlock" },
+                  { "use": "transportRow" },
+                  { "use": "volumeStrip" },
+                  { "use": "utilityRow" },
+                  {
+                    "type": "box",
+                    "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "height": 14 },
+                    "children": [
+                      { "type": "box", "fill": "=frameCol", "style": { "width": 44, "height": 14 } },
+                      { "type": "box", "fill": "=lavender", "style": { "flex": 1, "height": 14 } },
+                      { "type": "box", "fill": "=periwinkle", "style": { "width": 32, "height": 14 } },
+                      { "use": "capBar", "with": { "col": "=peach", "ends": 2, "w": 20, "h": 14 } }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "when": "=tv && beside",
+            "type": "box",
+            "style": { "flex": 1, "minHeight": 0, "justifyContent": "space-between", "gap": 12 },
+            "children": [
+              {
+                "type": "box",
+                "style": { "flexDirection": "row", "alignItems": "flex-start", "gap": 4, "height": 34 },
+                "children": [
+                  { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 0, "barH": 14, "railW": 28, "outerR": 14, "innerR": 7 }, "style": { "width": 38, "height": 30 } },
+                  { "type": "box", "fill": "=lavender", "style": { "flex": 1, "height": 14 } },
+                  { "type": "text", "text": "{=bannerTitle}", "font": "display", "case": "upper", "size": 18, "lineHeight": 22, "tracking": 1.0, "color": "=titleCol", "lines": 1 },
+                  { "type": "box", "fill": "=peach", "style": { "width": 28, "height": 14 } },
+                  { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 2, "barH": 14, "railW": 28, "outerR": 14, "innerR": 7 }, "style": { "width": 38, "height": 30 } }
+                ]
+              },
+              {
+                "type": "box",
+                "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 12 },
+                "children": [
+                  { "type": "art", "contain": true, "containAlign": "center", "style": { "width": 168, "height": 168, "aspectRatio": 1, "flexShrink": 0 } },
+                  { "type": "box", "style": { "flex": 1, "minWidth": 0 }, "children": [ { "use": "metaBlock" } ] }
+                ]
+              },
+              { "use": "seekBlock" },
+              { "use": "transportRow" },
+              { "use": "utilityRow" },
+              {
+                "type": "box",
+                "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "height": 14 },
+                "children": [
+                  { "use": "capBar", "with": { "col": "=frameCol", "ends": 1, "w": 24, "h": 14 } },
+                  { "type": "box", "fill": "=lavender", "style": { "flex": 1, "height": 14 } },
+                  { "type": "box", "fill": "=periwinkle", "style": { "width": 44, "height": 14 } },
+                  { "use": "capBar", "with": { "col": "=peach", "ends": 2, "w": 24, "h": 14 } }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "when": "landscape",
+        "type": "box",
+        "safe": "both",
+        "style": { "flex": 1, "flexDirection": "row", "paddingHorizontal": 16, "paddingTop": 12, "paddingBottom": 12, "gap": 4 },
+        "children": [
+          {
+            "type": "box",
+            "style": { "width": 94, "gap": 4 },
+            "children": [
+              { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 0, "barH": 18, "railW": 72, "outerR": 36, "innerR": 18 }, "style": { "height": 48 } },
+              {
+                "type": "box",
+                "fill": "=lavender",
+                "style": { "width": 72, "height": 42, "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 6, "paddingBottom": 4 },
+                "children": [ { "type": "text", "text": "47-01", "font": "display", "size": 11, "lineHeight": 14, "color": "=onLav", "lines": 1 } ]
+              },
+              {
+                "type": "box",
+                "fill": "=periwinkle",
+                "style": { "width": 72, "flex": 1, "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 6, "paddingBottom": 4 },
+                "children": [ { "type": "text", "text": "04-92", "font": "display", "size": 11, "lineHeight": 14, "color": "=onPeri", "lines": 1 } ]
+              },
+              {
+                "type": "box",
+                "fill": "=peach",
+                "style": { "width": 72, "height": 30, "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 6, "paddingBottom": 4 },
+                "children": [ { "type": "text", "text": "AUD", "font": "display", "size": 11, "lineHeight": 14, "color": "=onPeach", "lines": 1 } ]
+              },
+              { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 1, "barH": 18, "railW": 72, "outerR": 36, "innerR": 18 }, "style": { "height": 48 } }
+            ]
+          },
+          {
+            "type": "box",
+            "style": { "flex": 1, "minWidth": 0, "justifyContent": "space-between", "gap": 12 },
+            "children": [
+              { "use": "splitHeader", "with": { "barH": 18 } },
+              {
+                "type": "box",
+                "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 12, "paddingLeft": 4 },
+                "children": [
+                  { "type": "art", "contain": true, "containAlign": "center", "style": { "height": "100%", "maxWidth": "40%", "aspectRatio": 1, "flexShrink": 1 } },
+                  {
+                    "type": "box",
+                    "style": { "flex": 1, "minWidth": 0, "justifyContent": "center", "gap": 12 },
+                    "children": [
+                      { "use": "metaBlock" },
+                      { "use": "seekBlock" },
+                      { "use": "transportRow" },
+                      { "use": "volumeStrip" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "height": 30 },
+                "children": [
+                  { "use": "utilityRow", "style": { "flex": 1 } },
+                  { "use": "capBar", "with": { "col": "=frameCol", "ends": 2, "w": 36, "h": 18 } }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "below": {
+    "type": "box",
+    "fill": "#000000",
+    "style": { "paddingHorizontal": 16, "paddingTop": 12, "paddingBottom": 24, "gap": 12 },
+    "styleBeside": { "flex": 1, "paddingHorizontal": 16, "paddingTop": 12, "paddingBottom": 24 },
+    "children": [
+      {
+        "type": "box",
+        "when": "=listenTogether > 0",
+        "style": { "flexDirection": "row", "alignItems": "center", "gap": 12 },
+        "children": [
+          { "type": "box", "fill": "=peach", "style": { "width": 8, "height": 36 } },
+          {
+            "type": "box",
+            "style": { "flex": 1, "minWidth": 0, "gap": 4 },
+            "children": [
+              { "type": "text", "text": "{party}", "font": "display", "case": "upper", "size": 18, "lineHeight": 22, "color": "=titleCol", "lines": 1 },
+              { "type": "text", "text": "{partyStatus}", "when": "=listenTogether == 1", "font": "display", "case": "upper", "size": 11, "lineHeight": 14, "color": "=periwinkle", "lines": 1 },
+              { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "display", "case": "upper", "size": 11, "lineHeight": 14, "color": "=periwinkle", "lines": 1 }
+            ]
+          },
+          { "use": "pillKey", "action": "room", "with": { "glyph": "watch-together", "label": "Room", "size": 16, "w": 36, "h": 36, "bg": "=lavender", "fg": "=onLav" } },
+          { "type": "box", "when": "=partyQr", "fill": "#ffffff", "style": { "padding": 3 }, "children": [ { "type": "art", "image": "partyQr", "style": { "width": 48, "height": 48 } } ] }
+        ]
+      },
+      {
+        "type": "box",
+        "style": { "flexDirection": "row", "alignItems": "center", "gap": 4 },
+        "children": [
+          { "use": "capBar", "with": { "col": "=frameCol", "ends": 1, "w": 24, "h": 18 } },
+          { "type": "text", "text": "QUEUE MANIFEST", "font": "display", "case": "upper", "size": 14, "lineHeight": 18, "tracking": 1.0, "color": "=titleCol", "lines": 1 },
+          { "type": "box", "fill": "=frameCol", "style": { "flex": 1, "height": 18, "alignItems": "flex-end", "justifyContent": "center", "paddingRight": 6 }, "children": [ { "type": "text", "text": "Q-01", "font": "display", "size": 11, "lineHeight": 13, "color": "=onFrame", "lines": 1 } ] },
+          { "use": "capBar", "with": { "col": "=peach", "ends": 2, "w": 18, "h": 18 } }
+        ]
+      },
+      {
+        "type": "box",
+        "scrolls": true,
+        "styleBeside": { "flex": 1, "minHeight": 0 },
+        "children": [
+          {
+            "type": "repeat",
+            "of": "queue",
+            "from": -2,
+            "when": "=listenTogether == 0",
+            "item": {
+              "type": "button",
+              "action": "play",
+              "fill": "#00000000",
+              "transition": 0.14,
+              "hovered": { "fill": "=skin.alpha(tan, 0.22)" },
+              "style": { "flexDirection": "row", "alignItems": "center", "height": 54, "gap": 12, "paddingRight": 6 },
+              "children": [
+                { "use": "stubCap", "with": { "col": "=item.current ? accent : periwinkle", "h": 34 } },
+                { "type": "art", "image": "item", "style": { "width": 36, "height": 36 } },
+                {
+                  "type": "box",
+                  "style": { "flex": 1, "minWidth": 0, "gap": 2 },
+                  "children": [
+                    { "type": "text", "text": "{item.title}", "font": "display", "case": "upper", "size": 14, "lineHeight": 18, "color": "=ink", "current": { "color": "=accent" }, "lines": 1 },
+                    { "type": "text", "text": "{item.artist}", "font": "display", "case": "upper", "size": 11, "lineHeight": 15, "color": "=periwinkle", "lines": 1 }
+                  ]
+                },
+                { "type": "rating", "color": "=accent", "track": "=trackOff", "size": 8, "style": { "width": 46, "justifyContent": "flex-end" } },
+                { "type": "text", "text": "{item.duration}", "font": "display", "size": 14, "lineHeight": 18, "color": "=periwinkle", "current": { "color": "=accent" }, "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+              ]
+            }
+          },
+          {
+            "type": "repeat",
+            "of": "queue",
+            "from": "next",
+            "pool": false,
+            "when": "=listenTogether > 0",
+            "item": {
+              "type": "button",
+              "action": "play",
+              "fill": "#00000000",
+              "transition": 0.14,
+              "hovered": { "fill": "=skin.alpha(tan, 0.22)" },
+              "style": { "flexDirection": "row", "alignItems": "center", "height": 58, "gap": 12, "paddingRight": 6 },
+              "children": [
+                { "use": "stubCap", "with": { "col": "=periwinkle", "h": 36 } },
+                {
+                  "type": "box",
+                  "style": { "width": 38, "height": 38 },
+                  "children": [
+                    { "type": "art", "image": "item", "style": { "width": 38, "height": 38 } },
+                    { "type": "art", "image": "itemAddedBy", "radius": 999, "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 16, "height": 16 } }
+                  ]
+                },
+                {
+                  "type": "box",
+                  "style": { "flex": 1, "minWidth": 0, "gap": 2 },
+                  "children": [
+                    { "type": "text", "text": "{item.title}", "font": "display", "case": "upper", "size": 14, "lineHeight": 18, "color": "=ink", "lines": 1 },
+                    { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "display", "case": "upper", "size": 11, "lineHeight": 15, "color": "=periwinkle", "lines": 1 },
+                    { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "display", "case": "upper", "size": 11, "lineHeight": 15, "color": "=accent", "lines": 1 }
+                  ]
+                },
+                { "type": "text", "text": "{item.duration}", "font": "display", "size": 14, "lineHeight": 18, "color": "=periwinkle", "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+              ]
+            }
+          },
+          {
+            "type": "box",
+            "when": "=poolSongs > 0",
+            "style": { "marginTop": 12, "gap": 4 },
+            "children": [
+              {
+                "type": "box",
+                "style": { "flexDirection": "row", "alignItems": "center", "gap": 4 },
+                "children": [
+                  { "use": "capBar", "with": { "col": "=lavender", "ends": 1, "w": 18, "h": 14 } },
+                  { "type": "text", "text": "POOL", "font": "display", "case": "upper", "size": 11, "lineHeight": 14, "tracking": 0.8, "color": "=lavender", "lines": 1 },
+                  { "type": "box", "fill": "=lavender", "style": { "flex": 1, "height": 14 } },
+                  { "type": "text", "text": "{=poolSongs}", "font": "display", "size": 11, "lineHeight": 14, "color": "=lavender", "lines": 1 }
+                ]
+              },
+              {
+                "type": "repeat",
+                "of": "queue",
+                "from": "pool",
+                "pool": false,
+                "item": {
+                  "type": "button",
+                  "action": "play",
+                  "opacity": 0.8,
+                  "fill": "#00000000",
+                  "transition": 0.14,
+                  "hovered": { "fill": "=skin.alpha(tan, 0.22)", "opacity": 1.0 },
+                  "style": { "flexDirection": "row", "alignItems": "center", "height": 54, "gap": 12, "paddingRight": 6 },
+                  "children": [
+                    { "use": "stubCap", "with": { "col": "=lavender", "h": 32 } },
+                    {
+                      "type": "box",
+                      "style": { "width": 36, "height": 36 },
+                      "children": [
+                        { "type": "art", "image": "item", "style": { "width": 36, "height": 36 } },
+                        { "type": "art", "image": "itemAddedBy", "radius": 999, "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 14, "height": 14 } }
+                      ]
+                    },
+                    {
+                      "type": "box",
+                      "style": { "flex": 1, "minWidth": 0, "gap": 2 },
+                      "children": [
+                        { "type": "text", "text": "{item.title}", "font": "display", "case": "upper", "size": 14, "lineHeight": 18, "color": "=ink", "lines": 1 },
+                        { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "display", "case": "upper", "size": 11, "lineHeight": 15, "color": "=periwinkle", "lines": 1 },
+                        { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "display", "case": "upper", "size": 11, "lineHeight": 15, "color": "=accent", "lines": 1 }
+                      ]
+                    },
+                    { "type": "text", "text": "{item.duration}", "font": "display", "size": 14, "lineHeight": 18, "color": "=periwinkle", "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

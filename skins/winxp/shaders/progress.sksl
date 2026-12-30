@@ -1,0 +1,50 @@
+uniform float2 resolution;
+uniform float progress;
+uniform float scheme;
+
+float sdRBox(float2 q, float2 b, float r) {
+  float2 d = abs(q) - b + r;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float d = sdRBox(p - float2(w, h) * 0.5, float2(w, h) * 0.5 - 0.5, 3.0);
+  float shape = smoothstep(0.75, -0.75, d);
+  if (shape <= 0.001) { return half4(0.0); }
+
+  // Crisp white sunken XP progress trough in #9d9da1 frame.
+  float3 col = float3(1.0);
+  float pad = 3.0;
+  float innerW = max(w - pad * 2.0, 1.0);
+  float innerH = max(h - pad * 2.0, 1.0);
+  float ix = p.x - pad;
+  float iy = p.y - pad;
+
+  if (ix >= 0.0 && ix <= innerW && iy >= 0.0 && iy <= innerH) {
+    // Classic 8px green blocks with 2px gaps.
+    float cell = 10.0;
+    float inBlock = step(mod(ix, cell), 7.8);
+    float blockEnd = (floor(ix / cell) + 0.5) * cell / innerW;
+    if (inBlock > 0.5 && blockEnd <= progress) {
+      float yt = clamp(iy / innerH, 0.0, 1.0);
+      // Authentic XP glossy green stops (orange for Zune!)
+      if (scheme > 3.5) {
+        col = mix(float3(1.0, 0.82, 0.62), float3(0.88, 0.44, 0.11), smoothstep(0.0, 0.42, yt));
+        col = mix(col, float3(0.95, 0.56, 0.24), smoothstep(0.42, 0.88, yt));
+      } else {
+        col = mix(float3(0.675, 0.929, 0.678), float3(0.180, 0.827, 0.188), smoothstep(0.0, 0.42, yt));
+        col = mix(col, float3(0.561, 0.906, 0.569), smoothstep(0.42, 0.86, yt));
+        col = mix(col, float3(0.96, 1.0, 0.96), smoothstep(0.86, 1.0, yt));
+      }
+    }
+  }
+
+  if (d > -1.2) {
+    col = float3(0.41, 0.41, 0.42);
+  } else if (p.y < 2.2) {
+    col = mix(col, float3(0.75, 0.75, 0.77), 0.7);
+  }
+  return half4(half3(col) * half(shape), half(shape));
+}

@@ -1,0 +1,37 @@
+uniform float2 resolution;
+uniform float levelL;
+uniform float levelR;
+uniform float4 deepCol;
+uniform float4 lineCol;
+uniform float4 lowCol;
+uniform float4 midCol;
+uniform float4 highCol;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.0) { return half4(half3(lineCol.rgb), 1.0); }
+
+  float iy = p.y - 2.0;
+  float innerH = max(h - 4.0, 2.0);
+  float gap = 2.0;
+  float rowH = max((innerH - gap) * 0.5, 1.0);
+  float isL = iy < rowH ? 1.0 : 0.0;
+  float isR = iy > rowH + gap ? 1.0 : 0.0;
+  if (max(isL, isR) < 0.5) { return half4(half3(deepCol.rgb), 1.0); }
+
+  float lvl = isL > 0.5 ? clamp(levelL, 0.0, 1.0) : clamp(levelR, 0.0, 1.0);
+  float segs = 24.0;
+  float ix = p.x - 2.0;
+  float innerW = max(w - 4.0, 1.0);
+  float cellW = innerW / segs;
+  float idx = floor(ix / cellW);
+  float inCell = step(fract(ix / cellW), 0.72);
+  float u = (idx + 0.5) / segs;
+
+  float3 offCol = mix(deepCol.rgb, lineCol.rgb, 0.20);
+  float3 litCol = u < 0.62 ? lowCol.rgb : (u < 0.84 ? midCol.rgb : highCol.rgb);
+  float3 col = inCell > 0.5 ? (u <= lvl ? litCol : offCol) : deepCol.rgb;
+  return half4(half3(col), 1.0);
+}

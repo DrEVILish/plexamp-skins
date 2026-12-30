@@ -1,0 +1,35 @@
+uniform float2 resolution;
+uniform float levelL;
+uniform float levelR;
+uniform float4 lowCol;
+uniform float4 midCol;
+uniform float4 highCol;
+uniform float4 offCol;
+
+float barRow(float2 p, float w, float y0, float rowH, float lvl) {
+  if (p.y < y0 || p.y > y0 + rowH) { return 0.0; }
+  float segs = 24.0;
+  float cellW = w / segs;
+  float idx = floor(p.x / cellW);
+  float inCell = step(fract(p.x / cellW), 0.78);
+  float frac = (idx + 0.5) / segs;
+  return inCell * (frac <= lvl ? 1.0 : 0.25);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float gap = 3.0;
+  float rowH = max((h - gap) * 0.5, 2.0);
+  float u = clamp(p.x / w, 0.0, 1.0);
+
+  float mL = barRow(p, w, 0.0, rowH, clamp(levelL, 0.0, 1.0));
+  float mR = barRow(p, w, rowH + gap, rowH, clamp(levelR, 0.0, 1.0));
+  float m = max(mL, mR);
+  if (m <= 0.001) { return half4(0.0); }
+
+  float4 litCol = u < 0.62 ? lowCol : (u < 0.84 ? midCol : highCol);
+  float4 outCol = m > 0.5 ? litCol : offCol;
+  float a = outCol.a;
+  return half4(half3(outCol.rgb) * half(a), half(a));
+}

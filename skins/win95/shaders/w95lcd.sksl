@@ -1,0 +1,28 @@
+uniform float2 resolution;
+uniform float levelL;
+uniform float levelR;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  // Black recessed CD Player LCD with crisp VGA green/yellow/red segments.
+  float gap = 2.0;
+  float rowH = max((h - gap) * 0.5, 2.0);
+  float isL = p.y < rowH ? 1.0 : 0.0;
+  float isR = p.y > rowH + gap ? 1.0 : 0.0;
+  if (max(isL, isR) < 0.5) { return half4(0.0, 0.0, 0.0, 1.0); }
+
+  float lvl = isL > 0.5 ? clamp(levelL, 0.0, 1.0) : clamp(levelR, 0.0, 1.0);
+  float segs = 16.0;
+  float cellW = w / segs;
+  float idx = floor(p.x / cellW);
+  float inCell = step(fract(p.x / cellW), 0.72);
+  float u = (idx + 0.5) / segs;
+
+  float3 lit = u < 0.65 ? float3(0.0, 0.75, 0.0)
+             : u < 0.86 ? float3(1.0, 1.0, 0.0)
+             : float3(1.0, 0.0, 0.0);
+  float3 off = float3(0.0, 0.16, 0.0);
+  float3 col = inCell > 0.5 ? (u <= lvl ? lit : off) : float3(0.0);
+  return half4(half3(col), 1.0);
+}

@@ -1,0 +1,35 @@
+uniform float2 resolution;
+uniform float lit;      // 0..1 hover/focus glow
+uniform float selected; // 0..1 active white tile
+uniform float4 glowCol;
+
+float sdRBox(float2 q, float2 b, float r) {
+  float2 d = abs(q) - b + r;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float r = min(w, h) * 0.24;
+  float pad = 4.0;
+  float d = sdRBox(p - float2(w, h) * 0.5, float2(w, h) * 0.5 - pad, r);
+
+  // Premultiplied source-over composition: halo -> fill -> border, keeping rgb <= a <= 1.
+  float haloA = clamp(exp(-max(d, 0.0) * 0.48) * (selected * 0.48 + lit * 0.36), 0.0, 1.0);
+  float3 haloRgb = glowCol.rgb * haloA;
+
+  float fillMask = smoothstep(0.8, -0.8, d);
+  float fillA = clamp(mix(0.24 + 0.14 * lit, 0.96, selected) * fillMask, 0.0, 1.0);
+  float3 fillCol = mix(float3(0.0, 0.09, 0.31), float3(0.95, 0.97, 1.0), selected);
+  float3 rgb = fillCol * fillA + haloRgb * (1.0 - fillA);
+  float a = fillA + haloA * (1.0 - fillA);
+
+  float borderA = clamp(smoothstep(1.2, 0.0, abs(d)) * (0.28 + 0.42 * lit + 0.45 * selected), 0.0, 1.0);
+  rgb = float3(borderA) + rgb * (1.0 - borderA);
+  a = borderA + a * (1.0 - borderA);
+
+  a = clamp(a, 0.0, 1.0);
+  rgb = clamp(rgb, float3(0.0), float3(a));
+  return half4(half3(rgb), half(a));
+}

@@ -1,0 +1,26 @@
+uniform float2 resolution;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float halfH = h * 0.5;
+  float dy = abs(p.y - halfH);
+  float tip = min(halfH, 16.0);
+  float dx = max(0.0, max(tip - p.x, p.x - (w - tip)));
+  float dEdge = max(dy - (halfH - 0.5), dx * (halfH / max(tip, 1.0)) + dy - (halfH - 0.5));
+  float mask = smoothstep(0.75, -0.75, dEdge);
+  if (mask <= 0.001) { return half4(0.0); }
+
+  float border = smoothstep(-1.4, -0.2, dEdge);
+  float3 col = mix(float3(0.055, 0.055, 0.050), float3(0.55, 0.55, 0.53), border);
+  float a = mix(0.86, 0.96, border) * mask;
+
+  float endDist = min(p.x, w - p.x);
+  if (endDist > 4.0 && endDist < tip + 4.0) {
+    float nd = abs(endDist - tip * 0.72) + dy;
+    float dMark = smoothstep(0.9, 0.1, abs(nd - 3.0)) * mask;
+    col = mix(col, float3(0.72, 0.72, 0.70), dMark);
+    a = max(a, dMark);
+  }
+  return half4(half3(col) * half(a), half(a));
+}

@@ -1,0 +1,37 @@
+uniform float2 resolution;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float u = clamp(p.x / w, 0.0, 1.0);
+
+  // Warm near-black smoke gradient (exact skyrim/theme.css --sky-smoke stops).
+  float3 cL = float3(0.031, 0.031, 0.027);
+  float3 cM = float3(0.094, 0.090, 0.078);
+  float3 cR = float3(0.055, 0.055, 0.047);
+  float3 col = u < 0.55 ? mix(cL, cM, u / 0.55) : mix(cM, cR, (u - 0.55) / 0.45);
+  float a = 0.84;
+
+  // Outer 1px silver rule (#6f6f6c) + faint inner second rule (#3a3a36).
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.2) {
+    col = float3(0.435, 0.435, 0.424);
+    a = 1.0;
+  } else if (edge > 3.8 && edge < 4.9) {
+    col = float3(0.24, 0.24, 0.22);
+    a = 0.92;
+  }
+
+  // Geometric Nordic diamond corner knots in all 4 corners (symmetric distance to nearest corner).
+  float cx = min(p.x, w - p.x);
+  float cy = min(p.y, h - p.y);
+  if (cx < 18.0 && cy < 18.0) {
+    float diamond = abs(cx - 7.0) + abs(cy - 7.0);
+    float dRing = smoothstep(1.1, 0.2, abs(diamond - 4.0));
+    float dCore = smoothstep(1.2, 0.3, diamond - 1.2);
+    float knot = max(dRing, dCore * 0.7);
+    col = mix(col, float3(0.725, 0.725, 0.710), knot);
+    a = max(a, knot);
+  }
+  return half4(half3(col) * half(a), half(a));
+}

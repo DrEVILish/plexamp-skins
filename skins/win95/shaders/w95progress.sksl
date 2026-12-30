@@ -1,0 +1,36 @@
+uniform float2 resolution;
+uniform float pixelRatio;
+uniform float progress;
+uniform float4 faceCol;
+uniform float4 accentCol;
+
+half4 main(float2 p) {
+  float pr = max(pixelRatio, 1.0);
+  float px = max(1.0, floor(pr * 0.5 + 0.5));
+  float2 q = floor(p * pr);
+  float W = floor(resolution.x * pr);
+  float H = floor(resolution.y * pr);
+  float x = q.x;
+  float y = q.y;
+
+  // Sunken 2px bevel well matching bevel.sksl across 1x/2x/3x displays.
+  if (x < px || y < px) { return half4(0.502, 0.502, 0.502, 1.0); }
+  if (x >= W - px || y >= H - px) { return half4(1.0, 1.0, 1.0, 1.0); }
+  if (x < px * 2.0 || y < px * 2.0) { return half4(0.0, 0.0, 0.0, 1.0); }
+  if (x >= W - px * 2.0 || y >= H - px * 2.0) { return half4(half3(faceCol.rgb), 1.0); }
+
+  float w = max(resolution.x, 1.0);
+  float padPt = px * 2.0 / pr + 1.0;
+  float ix = p.x - padPt;
+  float innerW = max(w - padPt * 2.0, 1.0);
+  if (ix >= 0.0 && ix <= innerW && p.y >= padPt && p.y <= resolution.y - padPt) {
+    // Classic Win95 progress: 8pt solid navy blocks with 2pt gaps.
+    float cell = 10.0;
+    float inBlock = step(mod(ix, cell), 7.8);
+    float blockU = (floor(ix / cell) + 0.5) * cell / innerW;
+    if (inBlock > 0.5 && blockU <= clamp(progress, 0.0, 1.0)) {
+      return half4(half3(accentCol.rgb), 1.0);
+    }
+  }
+  return half4(half3(faceCol.rgb), 1.0);
+}

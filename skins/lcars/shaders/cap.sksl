@@ -1,0 +1,18 @@
+uniform float2 resolution;
+uniform float4 col;
+uniform float ends; // 0=square, 1=round-left, 2=round-right, 3=pill
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float r = min(h * 0.5, w * 0.5);
+  float mask = 1.0;
+  if ((ends > 0.5 && ends < 1.5) || ends > 2.5) {
+    if (p.x < r) { mask = min(mask, smoothstep(0.75, -0.75, length(p - float2(r, h * 0.5)) - r)); }
+  }
+  if (ends > 1.5) {
+    if (p.x > w - r) { mask = min(mask, smoothstep(0.75, -0.75, length(p - float2(w - r, h * 0.5)) - r)); }
+  }
+  float a = col.a * mask;
+  return half4(half3(col.rgb) * half(a), half(a));
+}

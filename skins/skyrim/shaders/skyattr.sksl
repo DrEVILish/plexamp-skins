@@ -1,0 +1,33 @@
+uniform float2 resolution;
+uniform float progress;
+uniform float4 fillCol;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float mid = h * 0.5;
+  float barH = min(h * 0.62, 12.0);
+  float halfH = barH * 0.5;
+  float tip = halfH;
+
+  // Diamond-capped Skyrim attribute bar (<----->).
+  float dy = abs(p.y - mid);
+  float dx = max(tip - p.x, p.x - (w - tip));
+  float dEdge = max(dy - halfH, (dx + dy) - tip);
+  float mask = smoothstep(0.8, -0.8, dEdge);
+  if (mask <= 0.001) { return half4(0.0); }
+
+  float3 col = float3(0.043, 0.043, 0.039); // #0b0b0a track
+  float u = clamp(p.x / w, 0.0, 1.0);
+  if (u <= clamp(progress, 0.0, 1.0)) {
+    // Metallic frost-steel/attribute vertical sheen (dark edge -> bright band -> core -> dark edge).
+    float ty = clamp((p.y - (mid - halfH)) / max(barH, 1.0), 0.0, 1.0);
+    float3 darkC = fillCol.rgb * 0.52;
+    float3 hiC = mix(fillCol.rgb, float3(0.95, 0.97, 1.0), 0.52);
+    col = ty < 0.44 ? mix(darkC, hiC, ty / 0.44) : mix(fillCol.rgb, darkC, (ty - 0.44) / 0.56);
+  }
+
+  float border = smoothstep(-1.4, -0.2, dEdge);
+  col = mix(col, float3(0.55, 0.55, 0.53), border);
+  return half4(half3(col) * half(mask), half(mask));
+}
