@@ -15,7 +15,7 @@ half4 main(float2 p) {
   float lvl = isL > 0.5 ? clamp(levelL, 0.0, 1.0) : clamp(levelR, 0.0, 1.0);
   float u = clamp(p.x / w, 0.0, 1.0);
 
-  float3 track = mix(float3(0.902, 0.902, 0.902), float3(0.965, 0.965, 0.965), ry);
+  float3 track = mix(float3(0.075, 0.135, 0.235), float3(0.115, 0.195, 0.315), ry);
   float3 base = u < 0.65 ? float3(0.133, 0.753, 0.094)
               : u < 0.86 ? float3(0.878, 0.604, 0.0)
               : float3(0.800, 0.169, 0.133);

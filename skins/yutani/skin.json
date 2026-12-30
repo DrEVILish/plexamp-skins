@@ -24,7 +24,7 @@
       ]
     }
   ],
-  "program": "// Weyland-Yutani — derived from ftl-themes/themes/weyland-yutani\n// Bone-beige riveted plate header, double phosphor rules, CRT readouts, registration L-marks, hazard overload lamp.\nout color bgCol, surfaceCol, keyBg, deepCol, lineCol, lineHiCol, plateBg, plateFg, accent, accent2, textInk, mutedInk, dangerCol, selectBg, onAccent;\nout float meterL, meterR, clipLamp;\n\nvoid main() {\n    bgCol = #0e0d0a;\n    surfaceCol = #17150f;\n    keyBg = #201d15;\n    deepCol = #0a0908;\n    lineCol = #57503f;\n    lineHiCol = #6b634e;\n    plateBg = #d4cbb1;\n    plateFg = #14120d;\n    accent = #ffb92e;\n    accent2 = #ffe08f;\n    textInk = #e4dcc8;\n    mutedInk = #a89f88;\n    dangerCol = #ff5a3d;\n    onAccent = #0e0d0a;\n\n    if (terminal > 0.5 && terminal < 1.5) {\n        // MU/TH/UR 6000\n        bgCol = #020603;\n        surfaceCol = #060d08;\n        keyBg = #0b160e;\n        deepCol = #010603;\n        lineCol = #2f6a3c;\n        lineHiCol = #3f8a50;\n        plateBg = #4dff7c;\n        plateFg = #020603;\n        accent = #4dff7c;\n        accent2 = #b6ffc8;\n        textInk = #a6f7b8;\n        mutedInk = #7fc18d;\n        onAccent = #020a05;\n    } else if (terminal > 1.5 && terminal < 2.5) {\n        // Emergency Purge\n        bgCol = #080202;\n        surfaceCol = #110706;\n        keyBg = #1a0b09;\n        deepCol = #070101;\n        lineCol = #7a2a1e;\n        lineHiCol = #9a3a2a;\n        plateBg = #ff5640;\n        plateFg = #080202;\n        accent = #ff5640;\n        accent2 = #ffa18f;\n        textInk = #ffbcaa;\n        mutedInk = #d48f80;\n        dangerCol = #ffd21f;\n        onAccent = #0c0302;\n    } else if (terminal > 2.5) {\n        // Alien: Earth\n        bgCol = #020608;\n        surfaceCol = #060e11;\n        keyBg = #0a171b;\n        deepCol = #010507;\n        lineCol = #23687a;\n        lineHiCol = #2f8aa0;\n        plateBg = #4fe0ff;\n        plateFg = #020608;\n        accent = #4fe0ff;\n        accent2 = #b4f2ff;\n        textInk = #a4efff;\n        mutedInk = #80c3d2;\n        onAccent = #02090c;\n    }\n    selectBg = skin.mixc(surfaceCol, accent, 0.22);\n\n    float rawL = playing ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = playing ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n    clipLamp = skin.decay(overload ? 1.0 : 0.0, 0.90);\n}\n",
+  "program": "// Weyland-Yutani — derived from ftl-themes/themes/weyland-yutani\n// Bone-beige riveted plate header, double phosphor rules, CRT readouts, registration L-marks, hazard overload lamp.\nstate bool lowBat;\nout color bgCol, surfaceCol, keyBg, deepCol, lineCol, lineHiCol, plateBg, plateFg, accent, accent2, textInk, mutedInk, dangerCol, selectBg, onAccent;\nout float meterL, meterR, clipLamp;\n\nvoid main() {\n    bgCol = #0e0d0a;\n    surfaceCol = #17150f;\n    keyBg = #201d15;\n    deepCol = #0a0908;\n    lineCol = #57503f;\n    lineHiCol = #6b634e;\n    plateBg = #d4cbb1;\n    plateFg = #14120d;\n    accent = #ffb92e;\n    accent2 = #ffe08f;\n    textInk = #e4dcc8;\n    mutedInk = #a89f88;\n    dangerCol = #ff5a3d;\n    onAccent = #0e0d0a;\n\n    if (terminal > 0.5 && terminal < 1.5) {\n        // MU/TH/UR 6000\n        bgCol = #020603;\n        surfaceCol = #060d08;\n        keyBg = #0b160e;\n        deepCol = #010603;\n        lineCol = #2f6a3c;\n        lineHiCol = #3f8a50;\n        plateBg = #4dff7c;\n        plateFg = #020603;\n        accent = #4dff7c;\n        accent2 = #b6ffc8;\n        textInk = #a6f7b8;\n        mutedInk = #7fc18d;\n        onAccent = #020a05;\n    } else if (terminal > 1.5 && terminal < 2.5) {\n        // Emergency Purge\n        bgCol = #080202;\n        surfaceCol = #110706;\n        keyBg = #1a0b09;\n        deepCol = #070101;\n        lineCol = #7a2a1e;\n        lineHiCol = #9a3a2a;\n        plateBg = #ff5640;\n        plateFg = #080202;\n        accent = #ff5640;\n        accent2 = #ffa18f;\n        textInk = #ffbcaa;\n        mutedInk = #d48f80;\n        dangerCol = #ffd21f;\n        onAccent = #0c0302;\n    } else if (terminal > 2.5) {\n        // Alien: Earth\n        bgCol = #020608;\n        surfaceCol = #060e11;\n        keyBg = #0a171b;\n        deepCol = #010507;\n        lineCol = #23687a;\n        lineHiCol = #2f8aa0;\n        plateBg = #4fe0ff;\n        plateFg = #020608;\n        accent = #4fe0ff;\n        accent2 = #b4f2ff;\n        textInk = #a4efff;\n        mutedInk = #80c3d2;\n        onAccent = #02090c;\n    }\n    selectBg = skin.mixc(surfaceCol, accent, 0.22);\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    float rawL = (playing && !lowBat) ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = (playing && !lowBat) ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n    clipLamp = skin.decay(overload ? 1.0 : 0.0, 0.90);\n}\n",
   "parts": {
     "wyBtn": {
       "with": {
@@ -340,7 +340,7 @@
       {
         "type": "box",
         "safe": "top",
-        "when": "=hasGrabber",
+        "when": "=!tv && hasGrabber",
         "style": { "position": "absolute", "left": 0, "right": 0, "top": 4, "alignItems": "center" },
         "children": [ { "type": "box", "fill": "=accent", "style": { "width": 44, "height": 3 } } ]
       },
@@ -348,13 +348,13 @@
         "when": "portrait",
         "type": "box",
         "safe": "both",
-        "style": { "flex": 1, "paddingHorizontal": 16, "paddingTop": 14, "paddingBottom": 14, "gap": 10 },
-        "styleBeside": { "paddingHorizontal": 14, "paddingTop": 10, "paddingBottom": 10, "gap": 8 },
+        "style": { "flex": 1, "paddingLeft": 12, "paddingRight": 8, "paddingTop": 8, "paddingBottom": 8, "gap": 8 },
+        "styleBeside": { "paddingLeft": 12, "paddingRight": 8, "paddingTop": 8, "paddingBottom": 8, "gap": 8 },
         "children": [
           { "use": "headerPlate" },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "padding": 14, "gap": 10, "justifyContent": "space-between" },
+            "style": { "flex": 1, "minHeight": 0, "padding": 10, "gap": 10, "justifyContent": "space-between" },
             "children": [
               { "type": "shader", "shader": "wyframe", "uniforms": { "surfaceCol": "=surfaceCol", "lineCol": "=lineCol", "accentCol": "=accent" }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
               {
@@ -368,11 +368,13 @@
                     "children": [
                       {
                         "type": "box",
+                        "when": "=!lyricsOn",
                         "stroke": "=lineHiCol",
                         "strokeWidth": 1,
                         "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "padding": 2 },
                         "children": [ { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 } } ]
-                      }
+                      },
+                      { "type": "lyrics", "when": "=lyricsOn", "font": "mono", "size": 19, "color": "=skin.alpha(textInk, 0.55)", "sung": "=accent", "style": { "flex": 1, "width": "100%", "height": "100%" } }
                     ]
                   },
                   { "use": "metaBlock" }
@@ -385,12 +387,14 @@
                 "children": [
                   {
                     "type": "box",
+                    "when": "=!lyricsOn",
                     "stroke": "=lineHiCol",
                     "strokeWidth": 1,
                     "style": { "width": 152, "height": 152, "padding": 2, "flexShrink": 0 },
                     "children": [ { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } } ]
                   },
-                  { "type": "box", "style": { "flex": 1, "minWidth": 0 }, "children": [ { "use": "metaBlock" } ] }
+                  { "type": "lyrics", "when": "=lyricsOn", "font": "mono", "size": 17, "color": "=skin.alpha(textInk, 0.55)", "sung": "=accent", "style": { "flex": 1, "height": "100%" } },
+                  { "type": "box", "when": "=!lyricsOn", "style": { "flex": 1, "minWidth": 0 }, "children": [ { "use": "metaBlock" } ] }
                 ]
               },
               { "use": "seekBlock" },
@@ -405,21 +409,23 @@
         "when": "landscape",
         "type": "box",
         "safe": "both",
-        "style": { "flex": 1, "paddingHorizontal": 20, "paddingTop": 14, "paddingBottom": 12, "gap": 10 },
+        "style": { "flex": 1, "paddingLeft": 14, "paddingRight": 10, "paddingTop": 8, "paddingBottom": 8, "gap": 8 },
         "children": [
           { "use": "headerPlate" },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "padding": 16, "flexDirection": "row", "alignItems": "center", "gap": 20 },
+            "style": { "flex": 1, "minHeight": 0, "padding": 12, "flexDirection": "row", "alignItems": "center", "gap": 18 },
             "children": [
               { "type": "shader", "shader": "wyframe", "uniforms": { "surfaceCol": "=surfaceCol", "lineCol": "=lineCol", "accentCol": "=accent" }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
               {
                 "type": "box",
+                "when": "=!lyricsOn",
                 "stroke": "=lineHiCol",
                 "strokeWidth": 1,
-                "style": { "height": "100%", "maxWidth": "40%", "aspectRatio": 1, "padding": 2, "flexShrink": 1 },
+                "style": { "height": "100%", "maxWidth": "44%", "aspectRatio": 1, "padding": 2, "flexShrink": 1 },
                 "children": [ { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } } ]
               },
+              { "type": "lyrics", "when": "=lyricsOn", "font": "mono", "size": 19, "color": "=skin.alpha(textInk, 0.55)", "sung": "=accent", "style": { "flex": 1, "height": "100%" } },
               {
                 "type": "box",
                 "style": { "flex": 1, "minWidth": 0, "gap": 12, "justifyContent": "center" },

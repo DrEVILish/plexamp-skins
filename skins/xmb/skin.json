@@ -25,7 +25,7 @@
       ]
     }
   ],
-  "program": "// XMB (Cross Media Bar) — derived from ftl-themes/themes/xmb\n// Translucent deep-blue glass panels, glowing white-tile selection, no opaque slabs.\nout color topLeft, glowCol, botLeft, accent, textInk, mutedInk, glassFill, topEdge;\nout float meterL, meterR;\n\nvoid main() {\n    color cTop = #0056b9;\n    color cGlow = #0398f6;\n    color cBot = #021059;\n    color cAcc = #7ec8ff;\n    color cGlass = #42001650;\n\n    if (palette > 0.5 && palette < 1.5) {\n        cTop = #10192b;\n        cGlow = #35588c;\n        cBot = #03060c;\n        cAcc = #9ec5ff;\n        cGlass = #47080d1a;\n    } else if (palette > 1.5 && palette < 2.5) {\n        cTop = #6d081c;\n        cGlow = #d92b4b;\n        cBot = #24020a;\n        cAcc = #ff9eb0;\n        cGlass = #4728040c;\n    } else if (palette > 2.5 && palette < 3.5) {\n        cTop = #045242;\n        cGlow = #12b886;\n        cBot = #021f1c;\n        cAcc = #8fe8c0;\n        cGlass = #4702241e;\n    } else if (palette > 3.5) {\n        float h = skin.hue(art0);\n        cTop = skin.hsv(h, 0.78, 0.58);\n        cGlow = skin.hsv(h, 0.70, 0.90);\n        cBot = skin.hsv(h, 0.85, 0.22);\n        cAcc = skin.hsv(h, 0.35, 1.0);\n        cGlass = skin.alpha(skin.hsv(h, 0.82, 0.26), 0.30);\n    }\n\n    topLeft = cTop;\n    glowCol = cGlow;\n    botLeft = cBot;\n    accent = cAcc;\n    glassFill = cGlass;\n    topEdge = #29ffffff;\n    textInk = #f2f7ff;\n    mutedInk = #dbe6f7;\n\n    float rawL = playing ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = playing ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n}\n",
+  "program": "// XMB (Cross Media Bar) — derived from ftl-themes/themes/xmb\n// Translucent deep-blue glass panels, glowing white-tile selection, OKLCH Dynamic Cover contrast.\nstate bool lowBat;\nout color topLeft, glowCol, botLeft, accent, textInk, mutedInk, glassFill, topEdge;\nout float meterL, meterR;\n\nvoid main() {\n    color cTop = #0056b9;\n    color cGlow = #0398f6;\n    color cBot = #021059;\n    color cAcc = #7ec8ff;\n    color cGlass = #42001650;\n\n    if (palette > 0.5 && palette < 1.5) {\n        cTop = #10192b;\n        cGlow = #35588c;\n        cBot = #03060c;\n        cAcc = #9ec5ff;\n        cGlass = #47080d1a;\n    } else if (palette > 1.5 && palette < 2.5) {\n        cTop = #6d081c;\n        cGlow = #d92b4b;\n        cBot = #24020a;\n        cAcc = #ff9eb0;\n        cGlass = #4728040c;\n    } else if (palette > 2.5 && palette < 3.5) {\n        cTop = #045242;\n        cGlow = #12b886;\n        cBot = #021f1c;\n        cAcc = #8fe8c0;\n        cGlass = #4702241e;\n    } else if (palette > 3.5) {\n        float h = skin.hue(art0);\n        cTop = skin.oklch(0.36, 0.12, h);\n        cGlow = skin.oklch(0.48, 0.14, h);\n        cBot = skin.oklch(0.14, 0.08, h);\n        cAcc = skin.oklch(0.86, 0.08, h);\n        cGlass = skin.alpha(skin.oklch(0.15, 0.07, h), 0.36);\n    }\n\n    topLeft = cTop;\n    glowCol = cGlow;\n    botLeft = cBot;\n    accent = cAcc;\n    glassFill = cGlass;\n    topEdge = #29ffffff;\n    textInk = #f2f7ff;\n    mutedInk = #dbe6f7;\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    float rawL = (playing && !lowBat) ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = (playing && !lowBat) ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n}\n",
   "parts": {
     "xmbIconKey": {
       "with": {
@@ -311,7 +311,7 @@
       {
         "type": "box",
         "safe": "top",
-        "when": "=hasGrabber",
+        "when": "=!tv && hasGrabber",
         "style": { "position": "absolute", "left": 0, "right": 0, "top": 4, "alignItems": "center" },
         "children": [
           { "type": "box", "fill": "#88ffffff", "radius": 999, "style": { "width": 44, "height": 4 } }
@@ -321,7 +321,7 @@
         "when": "portrait",
         "type": "box",
         "safe": "both",
-        "style": { "flex": 1, "paddingHorizontal": 20, "paddingTop": 16, "paddingBottom": 18, "gap": 12, "justifyContent": "space-between" },
+        "style": { "flex": 1, "paddingHorizontal": 12, "paddingTop": 10, "paddingBottom": 10, "gap": 10, "justifyContent": "space-between" },
         "styleBeside": { "paddingHorizontal": 16, "paddingTop": 12, "paddingBottom": 12, "gap": 10 },
         "children": [
           {
@@ -341,11 +341,26 @@
             "style": { "flex": 1, "minHeight": 0, "justifyContent": "center", "gap": 14 },
             "children": [
               {
-                "type": "art",
-                "radius": 12,
-                "contain": true,
-                "containAlign": "center",
-                "style": { "flex": 1, "minHeight": 0, "width": "100%", "aspectRatio": 1, "alignSelf": "center" }
+                "type": "box",
+                "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
+                "children": [
+                  {
+                    "type": "art",
+                    "when": "=!lyricsOn",
+                    "radius": 12,
+                    "contain": true,
+                    "containAlign": "center",
+                    "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1 }
+                  },
+                  {
+                    "type": "lyrics",
+                    "when": "=lyricsOn",
+                    "size": 22,
+                    "color": "#88f2f7ff",
+                    "sung": "#ffffff",
+                    "style": { "flex": 1, "width": "100%", "height": "100%" }
+                  }
+                ]
               },
               { "use": "metaBlock" }
             ]
@@ -357,12 +372,14 @@
             "children": [
               {
                 "type": "art",
+                "when": "=!lyricsOn",
                 "radius": 12,
                 "contain": true,
                 "containAlign": "center",
                 "style": { "width": 164, "height": 164, "aspectRatio": 1, "flexShrink": 0 }
               },
-              { "type": "box", "style": { "flex": 1, "minWidth": 0 }, "children": [ { "use": "metaBlock" } ] }
+              { "type": "lyrics", "when": "=lyricsOn", "size": 19, "color": "#88f2f7ff", "sung": "#ffffff", "style": { "flex": 1, "height": "100%" } },
+              { "type": "box", "when": "=!lyricsOn", "style": { "flex": 1, "minWidth": 0 }, "children": [ { "use": "metaBlock" } ] }
             ]
           },
           { "use": "seekBlock" },
@@ -381,7 +398,7 @@
         "when": "landscape",
         "type": "box",
         "safe": "both",
-        "style": { "flex": 1, "paddingHorizontal": 24, "paddingTop": 14, "paddingBottom": 16, "gap": 12, "justifyContent": "space-between" },
+        "style": { "flex": 1, "paddingHorizontal": 16, "paddingTop": 10, "paddingBottom": 10, "gap": 10, "justifyContent": "space-between" },
         "children": [
           {
             "type": "box",
@@ -400,11 +417,13 @@
             "children": [
               {
                 "type": "art",
+                "when": "=!lyricsOn",
                 "radius": 14,
                 "contain": true,
                 "containAlign": "center",
-                "style": { "height": "100%", "maxWidth": "42%", "aspectRatio": 1, "flexShrink": 1 }
+                "style": { "height": "100%", "maxWidth": "44%", "aspectRatio": 1, "flexShrink": 1 }
               },
+              { "type": "lyrics", "when": "=lyricsOn", "size": 22, "color": "#88f2f7ff", "sung": "#ffffff", "style": { "flex": 1, "height": "100%" } },
               {
                 "type": "box",
                 "fill": "=glassFill",

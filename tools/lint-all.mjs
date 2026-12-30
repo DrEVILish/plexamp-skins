@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const skinsDir = path.join(root, 'skins');
-const linter = path.join(root, 'tools', 'skin-lint.mjs');
 const SITE = process.env.CALDERA_SKINS_SITE || 'https://caldera.homes/music/skins';
 const strict = process.argv.includes('--strict');
 const showNotes = process.argv.includes('--notes');
@@ -109,21 +107,41 @@ function nodeTypes(value, out = new Set()) {
   return out;
 }
 
-async function loadEngine(firstDir) {
+async function loadEngine() {
   const cache = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'caldera-skins-lint');
+  fs.mkdirSync(cache, { recursive: true });
   const wasmGlue = path.join(cache, 'canvaskit.cjs');
-  if (!fs.existsSync(wasmGlue)) {
-    // Bootstrap the cache via the official skin-lint.mjs once.
-    spawnSync(process.execPath, [linter, firstDir, '--json'], { encoding: 'utf8', stdio: 'inherit' });
-  }
-  if (!fs.existsSync(wasmGlue)) {
-    throw new Error(`CanvasKit cache missing at ${wasmGlue}`);
-  }
+  const wasmBin = path.join(cache, 'canvaskit.wasm');
   const iconsFile = path.join(cache, 'icons.json');
-  if (!fs.existsSync(iconsFile)) {
-    const resp = await fetch(`${SITE}/docs/icons.json`);
-    if (!resp.ok) throw new Error(`${SITE}/docs/icons.json: ${resp.status}`);
-    fs.writeFileSync(iconsFile, await resp.text());
+  const stamp = path.join(cache, 'REVISION');
+
+  const fetchChecked = async url => {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`${url}: ${resp.status}`);
+    return resp;
+  };
+
+  let revision = null;
+  try {
+    revision = (await (await fetchChecked(`${SITE}/engine/REVISION`)).text()).trim();
+  } catch (e) {
+    if (!fs.existsSync(wasmGlue) || !fs.existsSync(wasmBin)) throw e;
+  }
+  const have = fs.existsSync(stamp) ? fs.readFileSync(stamp, 'utf8').trim() : null;
+  const stale = revision && revision !== have;
+  if (stale || !fs.existsSync(wasmGlue) || !fs.existsSync(wasmBin)) {
+    for (const name of ['canvaskit.js', 'canvaskit.wasm']) {
+      const bytes = Buffer.from(await (await fetchChecked(`${SITE}/engine/${name}`)).arrayBuffer());
+      fs.writeFileSync(path.join(cache, name === 'canvaskit.js' ? 'canvaskit.cjs' : name), bytes);
+    }
+    if (revision) fs.writeFileSync(stamp, revision);
+  }
+  if (stale || !fs.existsSync(iconsFile)) {
+    try {
+      fs.writeFileSync(iconsFile, await (await fetchChecked(`${SITE}/docs/icons.json`)).text());
+    } catch (e) {
+      if (!fs.existsSync(iconsFile)) throw e;
+    }
   }
   const init = createRequire(import.meta.url)(wasmGlue);
   const kit = await init({ locateFile: name => path.join(cache, name), print: () => {}, printErr: () => {} });
@@ -146,7 +164,7 @@ if (!dirs.length) {
   process.exit(2);
 }
 
-const SkinEngine = await loadEngine(dirs[0]);
+const SkinEngine = await loadEngine();
 const table = JSON.parse(SkinEngine.levelTable());
 const engineLevel = table.engineLevel;
 const knownTypes = new Set(table.known?.type ?? []);

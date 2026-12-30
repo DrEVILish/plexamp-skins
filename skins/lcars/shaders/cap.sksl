@@ -1,5 +1,7 @@
 uniform float2 resolution;
 uniform float4 col;
+uniform float4 hoverCol;
+uniform float lit;
 uniform float ends; // 0=square, 1=round-left, 2=round-right, 3=pill
 
 half4 main(float2 p) {
@@ -14,6 +16,7 @@ half4 main(float2 p) {
   if (ends > 1.5) {
     if (p.x > w - r) { mask = min(mask, smoothstep(0.75, -0.75, length(p - float2(w - r, cy)) - r)); }
   }
-  float a = col.a * mask;
-  return half4(half3(col.rgb) * half(a), half(a));
+  float4 c = mix(col, hoverCol, clamp(lit, 0.0, 1.0));
+  float a = c.a * mask;
+  return half4(half3(c.rgb) * half(a), half(a));
 }

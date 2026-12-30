@@ -1,0 +1,42 @@
+uniform float2 resolution;
+uniform float side; // 0 = left wing (Previous), 1 = right wing (Next)
+uniform float lit;  // 0..1 hover/focus glow
+uniform float down; // 0..1 pressed
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float px = side > 0.5 ? (w - p.x) : p.x;
+  float cy = h * 0.5;
+  float rOut = h * 0.5 - 1.0;
+
+  // Rounded outer end, flat-tucked inner edge facing the WMP 12 Play orb.
+  float dOuter = px < rOut ? length(float2(px - rOut, p.y - cy)) - rOut : abs(p.y - cy) - rOut;
+  // Subtle concave bite matching the Play orb curve on the inner side.
+  float orbR = h * 0.82;
+  float dInner = orbR - length(float2(px - (w + orbR * 0.76), p.y - cy));
+  float d = max(dOuter, dInner);
+
+  float shape = smoothstep(0.8, -0.8, d);
+  if (shape <= 0.001) { return half4(0.0); }
+
+  float ty = clamp(p.y / h, 0.0, 1.0);
+  // Dark translucent WMP 12 steel-blue glass pill wing (50% glass split) for crisp white icons.
+  float3 gTop = mix(float3(0.42, 0.56, 0.72), float3(0.24, 0.38, 0.54), smoothstep(0.0, 0.48, ty));
+  float3 gBot = mix(float3(0.11, 0.21, 0.34), float3(0.08, 0.16, 0.26), smoothstep(0.50, 1.0, ty));
+  float3 col = ty < 0.49 ? gTop : gBot;
+
+  if (lit > 0.05) {
+    col = mix(col, ty < 0.49 ? float3(0.86, 0.96, 1.0) : float3(0.32, 0.68, 0.96), lit * 0.55);
+  }
+  if (down > 0.5) { col *= 0.84; }
+
+  float a = 0.88;
+  if (d > -1.2) {
+    col = mix(float3(0.14, 0.28, 0.44), float3(0.45, 0.82, 1.0), lit * 0.65);
+    a = 0.96;
+  } else if (d > -2.3) {
+    col = mix(col, float3(0.92, 0.98, 1.0), 0.65);
+  }
+  return half4(half3(col) * half(a * shape), half(a * shape));
+}

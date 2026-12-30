@@ -8,18 +8,18 @@ Every skin is authored in the Caldera skin language (engine level 37, verified o
 
 | Skin | Folder | Aesthetic | Built-in Variant Settings |
 |---|---|---|---|
-| **LCARS** | [`skins/lcars/`](skins/lcars/) | Star Trek Okuda design aligned with [`adejong5/lcars-spec`](https://github.com/adejong5/lcars-spec): circular elbows, half-circle caps, two gaps (4/12pt), dynamic WCAG contrast, alert banner | **Era Palette:** Classic TNG (`tng-2369`), Voyager, Picard (2399)<br>**Alert Status:** Normal, Red Alert, Yellow Alert, Blue Alert, Gray Alert, Black Alert |
-| **Windows XP** | [`skins/winxp/`](skins/winxp/) | Luna gloss window chrome, tan workspace, green Start/GO | **Luna Color Scheme:** Luna Blue, Olive Green, Silver, Royale Noir, Zune |
-| **XMB** | [`skins/xmb/`](skins/xmb/) | PS3 / PSP Cross Media Bar over deep translucent glass wave | **Wave Palette:** Original Blue, Midnight Obsidian, Crimson PSP, Emerald Wave, Dynamic Cover |
-| **Windows 7** | [`skins/win7/`](skins/win7/) | Aero frosted glass frame over opaque white Explorer pane | **Aero Glass Color:** Sky, Frost, Twilight, Sea, Ruby, Slate |
+| **LCARS** | [`skins/lcars/`](skins/lcars/) | Star Trek Okuda design aligned with `ftl-themes/themes/lcars` & `RESEARCH.md`: bundled SIL OFL Antonio font, canonical `#ff9900` TNG flush thick→thin elbows, joined square-interior/end-capped bars, functional rail keys, segmented volume & seek bars, square queue state legs | **Era Palette:** Classic TNG, Voyager, Picard (2399)<br>**Alert Status:** Normal, Red Alert, Yellow Alert, Blue Alert, Gray Alert, Black Alert |
+| **Windows XP** | [`skins/winxp/`](skins/winxp/) | Full-bleed Luna chrome edge-to-edge (no floating desktop margins), glossy title strip & rebar, green Start/GO, white playlist | **Luna Color Scheme:** Luna Blue, Olive Green, Silver, Royale Noir, Zune |
+| **XMB** | [`skins/xmb/`](skins/xmb/) | PS3 / PSP Cross Media Bar over deep translucent glass wave with OKLCH Dynamic Cover contrast | **Wave Palette:** Original Blue, Midnight Obsidian, Crimson PSP, Emerald Wave, Dynamic Cover |
+| **Windows 7** | [`skins/win7/`](skins/win7/) | Full-bleed Windows Media Player 12 Aero Now Playing: translucent glass dock, circular sapphire Play/Pause orb, curved Prev/Next glass wings, glowing seek bar, white Play list | **Aero Glass Color:** Sky, Frost, Twilight, Sea, Ruby, Slate |
 | **Skyrim** | [`skins/skyrim/`](skins/skyrim/) | Smoke panels, silver knotwork corners, chevron bars, SkyUI queue | **Attribute Bar:** Level (Frost), Health (Red), Magicka (Blue), Stamina (Green) |
-| **Weyland-Yutani** | [`skins/yutani/`](skins/yutani/) | Freighter steel, bone-beige header plate, CRT readouts, hazard lamp | **Terminal Variant:** Nostromo (Amber), MU/TH/UR 6000 (Green), Emergency (Red), Alien: Earth (Cyan) |
-| **Windows 95** | [`skins/win95/`](skins/win95/) | Zero-radius pixel-snapped 3D bevels, navy title bar, teal desktop | **Desktop Scheme:** Windows Standard, Rainy Day, Desert, BSOD |
+| **Weyland-Yutani** | [`skins/yutani/`](skins/yutani/) | Freighter steel, bone-beige header plate, CRT readouts, Emergency hazard lamp | **Terminal Variant:** Nostromo (Amber), MU/TH/UR 6000 (Green), Emergency (Red), Alien: Earth (Cyan) |
+| **Windows 95** | [`skins/win95/`](skins/win95/) | Full-bleed zero-radius pixel-snapped 3D bevel CD Player chrome (no teal wallpaper margin) | **Color Scheme:** Windows Standard, Rainy Day, Desert, BSOD |
 
 ## Compatibility & Requirements
 
-- **Player:** Plexamp `5.0.1+` desktop or Caldera Music.
-- **Engine level:** All 7 skins use `lyricsOn` and `action: "lyrics"`, which require **engine level 37** (**Plexamp `5.1.0-beta.3+`** / `caldera-skins >= 0.37.0`), verified on **engine level 40** (`caldera-skins v0.40.0`).
+- **Player:** Plexamp `5.1.0-beta.3+` desktop/mobile/TV or Caldera Music (`caldera-skins >= 0.37.0`).
+- **Engine level:** All 7 skins include synced `lyrics` views toggled by `lyricsOn` and `action: "lyrics"`, which require **engine level 37**, verified on **engine level 40** (`caldera-skins v0.40.0`).
 - **Local tooling:** Node.js 18+ and Python 3.10+.
 
 ## Documentation

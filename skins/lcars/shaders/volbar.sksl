@@ -1,0 +1,38 @@
+uniform float2 resolution;
+uniform float volume;
+uniform float4 litCol;
+uniform float4 headCol;
+uniform float4 trackCol;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float mid = h * 0.5;
+  float barHalf = min(h * 0.30, 7.0);
+  float dy = abs(p.y - mid);
+  if (dy > barHalf + 1.0) { return half4(0.0); }
+
+  // Flat on left join, half-circle cap on right free end (LCARS ruled level).
+  float r = barHalf;
+  float shape = smoothstep(0.75, -0.75, dy - barHalf);
+  if (p.x > w - r) {
+    float dCap = length(float2(p.x - (w - r), dy)) - r;
+    shape = min(shape, smoothstep(0.75, -0.75, dCap));
+  }
+
+  float segs = 16.0;
+  float cellW = w / segs;
+  float idx = floor(p.x / cellW);
+  float inSeg = step(fract(p.x / cellW), (cellW - 2.0) / cellW);
+  float v = clamp(volume, 0.0, 1.0);
+  float headIdx = floor(clamp(v * segs - 0.001, 0.0, segs - 1.0));
+  float isLit = step((idx + 0.5) / segs, v + 0.001);
+  if (v <= 0.001) { isLit = 0.0; }
+
+  float4 outCol = trackCol;
+  if (isLit > 0.5) {
+    outCol = abs(idx - headIdx) < 0.5 ? headCol : litCol;
+  }
+  float a = outCol.a * shape * inSeg;
+  return half4(half3(outCol.rgb) * half(a), half(a));
+}

@@ -53,12 +53,5 @@ half4 main(float2 p) {
   if (p.y < 1.5) { col = lip1; }
   else if (p.y < 3.0) { col = lip2; }
 
-  float alpha = 1.0;
-  float r = 7.0;
-  if (p.x < r && p.y < r) {
-    alpha = smoothstep(0.7, -0.7, length(p - float2(r, r)) - r);
-  } else if (p.x > w - r && p.y < r) {
-    alpha = smoothstep(0.7, -0.7, length(p - float2(w - r, r)) - r);
-  }
-  return half4(half3(col) * half(alpha), half(alpha));
+  return half4(half3(col), 1.0);
 }

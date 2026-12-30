@@ -24,7 +24,7 @@
       ]
     }
   ],
-  "program": "// Skyrim — derived from ftl-themes/themes/skyrim\n// Warm smoke panels with silver knotwork rules, chevron bars, diamond attribute meters, SkyUI column queue.\nout color attrCol, textInk, mutedInk, silverLine, silverHi, goldCol, healthCol, magickaCol, staminaCol;\nout float meterL, meterR;\n\nvoid main() {\n    textInk = #ecebe6;\n    mutedInk = #a7a7a5;\n    silverLine = #6f6f6c;\n    silverHi = #b9b9b5;\n    goldCol = #e3c35a;\n    healthCol = #b33e3f;\n    magickaCol = #8f9fe6;\n    staminaCol = #2a7a4b;\n\n    attrCol = #aec0d5;\n    if (barColor > 0.5 && barColor < 1.5) {\n        attrCol = #b33e3f;\n    } else if (barColor > 1.5 && barColor < 2.5) {\n        attrCol = #6b88d6;\n    } else if (barColor > 2.5) {\n        attrCol = #2a7a4b;\n    }\n\n    float rawL = playing ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = playing ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n}\n",
+  "program": "// Skyrim — derived from ftl-themes/themes/skyrim\n// Warm smoke panels with silver knotwork rules, chevron bars, diamond attribute meters, SkyUI column queue.\nstate bool lowBat;\nout color attrCol, textInk, mutedInk, silverLine, silverHi, goldCol, healthCol, magickaCol, staminaCol;\nout float meterL, meterR;\n\nvoid main() {\n    textInk = #ecebe6;\n    mutedInk = #a7a7a5;\n    silverLine = #6f6f6c;\n    silverHi = #b9b9b5;\n    goldCol = #e3c35a;\n    healthCol = #b33e3f;\n    magickaCol = #8f9fe6;\n    staminaCol = #2a7a4b;\n\n    attrCol = #aec0d5;\n    if (barColor > 0.5 && barColor < 1.5) {\n        attrCol = #b33e3f;\n    } else if (barColor > 1.5 && barColor < 2.5) {\n        attrCol = #6b88d6;\n    } else if (barColor > 2.5) {\n        attrCol = #2a7a4b;\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    float rawL = (playing && !lowBat) ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = (playing && !lowBat) ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n}\n",
   "parts": {
     "skyKey": {
       "with": {
@@ -237,7 +237,7 @@
       {
         "type": "box",
         "safe": "top",
-        "when": "=hasGrabber",
+        "when": "=!tv && hasGrabber",
         "style": { "position": "absolute", "left": 0, "right": 0, "top": 4, "alignItems": "center" },
         "children": [ { "type": "box", "fill": "=silverHi", "style": { "width": 44, "height": 3 } } ]
       },
@@ -245,13 +245,13 @@
         "when": "portrait",
         "type": "box",
         "safe": "both",
-        "style": { "flex": 1, "paddingHorizontal": 16, "paddingTop": 14, "paddingBottom": 14, "gap": 10 },
-        "styleBeside": { "paddingHorizontal": 16, "paddingTop": 10, "paddingBottom": 10, "gap": 8 },
+        "style": { "flex": 1, "paddingHorizontal": 8, "paddingTop": 8, "paddingBottom": 8, "gap": 8 },
+        "styleBeside": { "paddingHorizontal": 10, "paddingTop": 8, "paddingBottom": 8, "gap": 8 },
         "children": [
           { "use": "skyHeader" },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "padding": 16, "gap": 12, "justifyContent": "space-between" },
+            "style": { "flex": 1, "minHeight": 0, "padding": 10, "gap": 10, "justifyContent": "space-between" },
             "children": [
               { "type": "shader", "shader": "skyframe", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
               {
@@ -265,13 +265,15 @@
                     "children": [
                       {
                         "type": "box",
+                        "when": "=!lyricsOn",
                         "stroke": "=silverLine",
                         "strokeWidth": 1,
                         "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "padding": 2 },
                         "children": [
                           { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 } }
                         ]
-                      }
+                      },
+                      { "type": "lyrics", "when": "=lyricsOn", "size": 22, "color": "#88ecebe6", "sung": "=goldCol", "style": { "flex": 1, "width": "100%", "height": "100%" } }
                     ]
                   },
                   { "use": "metaBlock" }
@@ -284,12 +286,14 @@
                 "children": [
                   {
                     "type": "box",
+                    "when": "=!lyricsOn",
                     "stroke": "=silverLine",
                     "strokeWidth": 1,
                     "style": { "width": 152, "height": 152, "padding": 2, "flexShrink": 0 },
                     "children": [ { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } } ]
                   },
-                  { "type": "box", "style": { "flex": 1, "minWidth": 0 }, "children": [ { "use": "metaBlock" } ] }
+                  { "type": "lyrics", "when": "=lyricsOn", "size": 19, "color": "#88ecebe6", "sung": "=goldCol", "style": { "flex": 1, "height": "100%" } },
+                  { "type": "box", "when": "=!lyricsOn", "style": { "flex": 1, "minWidth": 0 }, "children": [ { "use": "metaBlock" } ] }
                 ]
               },
               { "use": "seekBlock" },
@@ -305,21 +309,23 @@
         "when": "landscape",
         "type": "box",
         "safe": "both",
-        "style": { "flex": 1, "paddingHorizontal": 20, "paddingTop": 14, "paddingBottom": 12, "gap": 10 },
+        "style": { "flex": 1, "paddingHorizontal": 12, "paddingTop": 8, "paddingBottom": 8, "gap": 8 },
         "children": [
           { "use": "skyHeader" },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "padding": 18, "flexDirection": "row", "alignItems": "center", "gap": 22 },
+            "style": { "flex": 1, "minHeight": 0, "padding": 12, "flexDirection": "row", "alignItems": "center", "gap": 18 },
             "children": [
               { "type": "shader", "shader": "skyframe", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
               {
                 "type": "box",
+                "when": "=!lyricsOn",
                 "stroke": "=silverLine",
                 "strokeWidth": 1,
-                "style": { "height": "100%", "maxWidth": "40%", "aspectRatio": 1, "padding": 2, "flexShrink": 1 },
+                "style": { "height": "100%", "maxWidth": "44%", "aspectRatio": 1, "padding": 2, "flexShrink": 1 },
                 "children": [ { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } } ]
               },
+              { "type": "lyrics", "when": "=lyricsOn", "size": 22, "color": "#88ecebe6", "sung": "=goldCol", "style": { "flex": 1, "height": "100%" } },
               {
                 "type": "box",
                 "style": { "flex": 1, "minWidth": 0, "gap": 12, "justifyContent": "center" },

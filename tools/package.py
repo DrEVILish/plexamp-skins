@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import re
 import wave
@@ -13,7 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKINS_DIR = ROOT / "skins"
 DIST_DIR = ROOT / "dist"
 BUNDLE_DIRS = ("shaders", "pictures", "sounds", "fonts")
-PICTURE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+PICTURE_EXTS = {".png", ".jpg", ".webp"}
 FONT_EXTS = {".ttf", ".otf"}
 MAX_FONT_BYTES = 1_048_576
 VALID_SAMPLE_RATES = {44100, 48000}
@@ -39,9 +40,10 @@ def collect_refs(value: object, shaders: set[str], icon_exprs: list[str], path: 
             icon_exprs.append(f"{path}.icon={icon!r}")
         with_map = value.get("with")
         if isinstance(with_map, dict):
-            glyph = with_map.get("glyph")
-            if isinstance(glyph, str) and glyph.startswith("="):
-                icon_exprs.append(f"{path}.with.glyph={glyph!r}")
+            for gk in ("glyph", "glyphOn"):
+                glyph = with_map.get(gk)
+                if isinstance(glyph, str) and glyph.startswith("="):
+                    icon_exprs.append(f"{path}.with.{gk}={glyph!r}")
         for key, child in value.items():
             if key in NOT_NODES:
                 continue
@@ -181,7 +183,8 @@ def package_skin(skin_dir: pathlib.Path, data: dict, files: dict[str, pathlib.Pa
     out_json.write_text(json.dumps(inlined, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     out_zip = DIST_DIR / f"{slug}.plexampskin"
-    with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    tmp_zip = DIST_DIR / f"{slug}.plexampskin.tmp"
+    with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.write(skin_json_path, arcname="skin.json")
         for rel, path in sorted(files.items()):
             zf.write(path, arcname=rel)
@@ -189,7 +192,12 @@ def package_skin(skin_dir: pathlib.Path, data: dict, files: dict[str, pathlib.Pa
         if preview.is_file():
             zf.write(preview, arcname="preview.png")
 
-    verify_archive(out_zip)
+    try:
+        verify_archive(tmp_zip)
+        os.replace(tmp_zip, out_zip)
+    except Exception:
+        tmp_zip.unlink(missing_ok=True)
+        raise
     return out_json, out_zip
 
 
@@ -201,6 +209,11 @@ def main() -> None:
         raise SystemExit("No skins found in skins/.")
     seen_names: dict[str, str] = {}
     validated = [(d, *validate_skin(d, seen_names)) for d in dirs]
+    active_slugs = {d.name for d, _, _ in validated}
+    if DIST_DIR.is_dir():
+        for stale in list(DIST_DIR.glob("*.json")) + list(DIST_DIR.glob("*.plexampskin")):
+            if stale.stem not in active_slugs:
+                stale.unlink()
     for skin_dir, data, files in validated:
         out_json, out_zip = package_skin(skin_dir, data, files)
         print(f"{skin_dir.name}: {out_json.relative_to(ROOT)} ({out_json.stat().st_size} B), {out_zip.relative_to(ROOT)} ({out_zip.stat().st_size} B)")
