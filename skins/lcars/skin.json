@@ -68,6 +68,37 @@
         }
       ]
     },
+    "pillDualKey": {
+      "with": { "glyph": "next", "glyphOn": "next", "cond": "false", "size": 16, "w": 44, "h": 32, "bg": "=lavender", "fg": "=onLav", "nudge": 0 },
+      "type": "button",
+      "label": "$label",
+      "action": "$action",
+      "fill": "$bg",
+      "radius": 999,
+      "transition": 0.14,
+      "hovered": { "fill": "=tan" },
+      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "icon",
+          "icon": "$glyph",
+          "when": "=!($cond)",
+          "color": "$fg",
+          "hovered": { "color": "=onTan" },
+          "translateX": "$nudge",
+          "style": { "width": "$size", "height": "$size" }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyphOn",
+          "when": "=$cond",
+          "color": "$fg",
+          "hovered": { "color": "=onTan" },
+          "translateX": "$nudge",
+          "style": { "width": "$size", "height": "$size" }
+        }
+      ]
+    },
     "tagKey": {
       "with": { "text": "KEY", "bg": "=lavender", "fg": "=onLav" },
       "type": "button",
@@ -182,7 +213,7 @@
         { "use": "pillKey", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "size": 18, "w": 48, "h": 36, "bg": "=lavender", "fg": "=onLav" } },
         { "use": "playToggle" },
         { "use": "pillKey", "action": "next", "with": { "glyph": "next", "label": "Next track", "size": 18, "w": 48, "h": 36, "bg": "=lavender", "fg": "=onLav" } },
-        { "use": "pillKey", "action": "repeat", "with": { "glyph": "=repeat == 1 ? \"repeat-one\" : \"repeat\"", "label": "Repeat", "size": 16, "w": 40, "h": 32, "bg": "=repeat > 0 ? accent : lavender", "fg": "=repeat > 0 ? onAccent : onLav" } }
+        { "use": "pillDualKey", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "size": 16, "w": 40, "h": 32, "bg": "=repeat > 0 ? accent : lavender", "fg": "=repeat > 0 ? onAccent : onLav" } }
       ]
     },
     "metaBlock": {
@@ -213,7 +244,7 @@
             { "use": "tagKey", "action": "eq", "with": { "text": "EQ", "label": "Equalizer", "bg": "=eq ? accent : lavender", "fg": "=eq ? onAccent : onLav" } },
             { "use": "tagKey", "action": "lyrics", "with": { "text": "LYR", "label": "Lyrics", "bg": "=lyricsOn ? accent : lavender", "fg": "=lyricsOn ? onAccent : onLav" } },
             { "use": "tagKey", "action": "signalPath", "when": "=quality > 0", "with": { "text": "SIG", "label": "Signal path", "bg": "=periwinkle", "fg": "=onPeri" } },
-            { "use": "pillKey", "action": "cast", "when": "!tv", "with": { "glyph": "=casting ? \"cast-on\" : \"cast-off\"", "label": "Cast", "size": 15, "w": 36, "h": 30, "bg": "=casting ? accent : peach", "fg": "=casting ? onAccent : onPeach" } },
+            { "use": "pillDualKey", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "size": 15, "w": 36, "h": 30, "bg": "=casting ? accent : peach", "fg": "=casting ? onAccent : onPeach" } },
             { "use": "pillKey", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "size": 15, "w": 36, "h": 30, "bg": "=rooms > 1 ? accent : peach", "fg": "=rooms > 1 ? onAccent : onPeach" } }
           ]
         },
@@ -232,7 +263,7 @@
       "when": "=!tv && volumeControl < 2",
       "style": { "flexDirection": "row", "alignItems": "center", "gap": 12 },
       "children": [
-        { "use": "pillKey", "action": "mute", "with": { "glyph": "=muted ? \"volume-mute\" : \"volume-high\"", "label": "Mute", "size": 15, "w": 36, "h": 30, "bg": "=muted ? dangerCol : lavender", "fg": "=muted ? #000000 : onLav" } },
+        { "use": "pillDualKey", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "size": 15, "w": 36, "h": 30, "bg": "=muted ? dangerCol : lavender", "fg": "=muted ? #000000 : onLav" } },
         { "type": "volume", "focusRing": true, "color": "=periwinkle", "track": "=trackOff", "style": { "flex": 1, "height": 22 } }
       ]
     },

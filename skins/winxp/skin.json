@@ -78,6 +78,71 @@
         }
       ]
     },
+    "xpDualBtn": {
+      "with": {
+        "glyph": "next",
+        "glyphOn": "next",
+        "cond": "false",
+        "w": 38,
+        "h": 34,
+        "size": 16,
+        "kind": 0,
+        "active": "0.0",
+        "iconCol": "=btnIconInk",
+        "nudge": 0
+      },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "style": {
+        "width": "$w",
+        "height": "$h",
+        "alignItems": "center",
+        "justifyContent": "center"
+      },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "button",
+          "uniforms": {
+            "kind": "$kind",
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": "$active",
+            "scheme": "=scheme"
+          },
+          "style": {
+            "position": "absolute",
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+          }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyph",
+          "when": "=!($cond)",
+          "color": "$iconCol",
+          "translateX": "$nudge",
+          "style": {
+            "width": "$size",
+            "height": "$size"
+          }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyphOn",
+          "when": "=$cond",
+          "color": "$iconCol",
+          "translateX": "$nudge",
+          "style": {
+            "width": "$size",
+            "height": "$size"
+          }
+        }
+      ]
+    },
     "xpPlay": {
       "type": "button",
       "action": "toggle",
@@ -226,10 +291,10 @@
           "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
           "children": [
             {
-              "use": "xpBtn",
+              "use": "xpDualBtn",
               "action": "cast",
               "when": "!tv",
-              "with": { "glyph": "=casting ? \"cast-on\" : \"cast-off\"", "label": "Cast", "w": 32, "h": 28, "size": 15, "active": "=casting ? 1.0 : 0.0", "iconCol": "=casting ? accent : btnIconInk" }
+              "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 32, "h": 28, "size": 15, "active": "=casting ? 1.0 : 0.0", "iconCol": "=casting ? accent : btnIconInk" }
             },
             {
               "use": "xpBtn",
@@ -357,7 +422,7 @@
         { "use": "xpBtn", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "w": 42, "h": 34, "size": 16 } },
         { "use": "xpPlay" },
         { "use": "xpBtn", "action": "next", "with": { "glyph": "next", "label": "Next track", "w": 42, "h": 34, "size": 16 } },
-        { "use": "xpBtn", "action": "repeat", "with": { "glyph": "=repeat == 1 ? \"repeat-one\" : \"repeat\"", "label": "Repeat", "w": 36, "h": 34, "size": 15, "active": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? accent : btnIconInk" } }
+        { "use": "xpDualBtn", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 36, "h": 34, "size": 15, "active": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? accent : btnIconInk" } }
       ]
     },
     "volumeStrip": {
@@ -365,7 +430,7 @@
       "when": "=!tv && volumeControl < 2",
       "style": { "flexDirection": "row", "alignItems": "center", "gap": 8 },
       "children": [
-        { "use": "xpBtn", "action": "mute", "with": { "glyph": "=muted ? \"volume-mute\" : \"volume-high\"", "label": "Mute", "w": 32, "h": 28, "size": 15, "active": "=muted ? 1.0 : 0.0", "iconCol": "=muted ? #cc0000 : btnIconInk" } },
+        { "use": "xpDualBtn", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 32, "h": 28, "size": 15, "active": "=muted ? 1.0 : 0.0", "iconCol": "=muted ? #cc0000 : btnIconInk" } },
         { "type": "volume", "focusRing": true, "color": "=accent", "track": "=borderCol", "style": { "flex": 1, "height": 22 } }
       ]
     },

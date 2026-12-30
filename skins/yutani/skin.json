@@ -58,6 +58,41 @@
         { "type": "icon", "icon": "$glyph", "color": "$iconCol", "style": { "width": "$size", "height": "$size" } }
       ]
     },
+    "wyDualBtn": {
+      "with": {
+        "glyph": "next",
+        "glyphOn": "next",
+        "cond": "false",
+        "w": 38,
+        "h": 34,
+        "size": 16,
+        "primary": 0,
+        "active": "0.0",
+        "iconCol": "=textInk"
+      },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "wykey",
+          "uniforms": {
+            "baseCol": "=keyBg",
+            "lineHiCol": "=lineHiCol",
+            "accentCol": "=accent",
+            "primary": "$primary",
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": "$active"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        { "type": "icon", "icon": "$glyph", "when": "=!($cond)", "color": "$iconCol", "style": { "width": "$size", "height": "$size" } },
+        { "type": "icon", "icon": "$glyphOn", "when": "=$cond", "color": "$iconCol", "style": { "width": "$size", "height": "$size" } }
+      ]
+    },
     "wyPlay": {
       "type": "button",
       "action": "toggle",
@@ -234,7 +269,7 @@
         { "use": "wyBtn", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "w": 42, "h": 34, "size": 16 } },
         { "use": "wyPlay" },
         { "use": "wyBtn", "action": "next", "with": { "glyph": "next", "label": "Next track", "w": 42, "h": 34, "size": 16 } },
-        { "use": "wyBtn", "action": "repeat", "with": { "glyph": "=repeat == 1 ? \"repeat-one\" : \"repeat\"", "label": "Repeat", "w": 36, "h": 34, "size": 15, "active": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? accent : textInk" } }
+        { "use": "wyDualBtn", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 36, "h": 34, "size": 15, "active": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? accent : textInk" } }
       ]
     },
     "volumeStrip": {
@@ -242,7 +277,7 @@
       "when": "=!tv && volumeControl < 2",
       "style": { "flexDirection": "row", "alignItems": "center", "gap": 8 },
       "children": [
-        { "use": "wyBtn", "action": "mute", "with": { "glyph": "=muted ? \"volume-mute\" : \"volume-high\"", "label": "Mute", "w": 34, "h": 30, "size": 15, "active": "=muted ? 1.0 : 0.0", "iconCol": "=muted ? dangerCol : textInk" } },
+        { "use": "wyDualBtn", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 34, "h": 30, "size": 15, "active": "=muted ? 1.0 : 0.0", "iconCol": "=muted ? dangerCol : textInk" } },
         { "type": "volume", "focusRing": true, "color": "=accent", "track": "=lineCol", "style": { "flex": 1, "height": 22 } }
       ]
     },
@@ -269,7 +304,7 @@
               "type": "box",
               "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
               "children": [
-                { "use": "wyBtn", "action": "cast", "when": "!tv", "with": { "glyph": "=casting ? \"cast-on\" : \"cast-off\"", "label": "Cast", "w": 32, "h": 28, "size": 14, "active": "=casting ? 1.0 : 0.0" } },
+                { "use": "wyDualBtn", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 32, "h": 28, "size": 14, "active": "=casting ? 1.0 : 0.0" } },
                 { "use": "wyBtn", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 32, "h": 28, "size": 14, "active": "=rooms > 1 ? 1.0 : 0.0" } },
                 { "use": "wyBtn", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue", "w": 32, "h": 28, "size": 14 } },
                 { "use": "wySoftKey", "action": "menu", "with": { "text": "MENU", "label": "Menu", "active": 0 } }

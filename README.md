@@ -48,8 +48,9 @@ Every skin is authored in the Caldera skin language (engine level 37, verified o
   - `sounds/*.wav` (16-bit PCM, mono, 44.1 or 48 kHz)
   - `fonts/*.{ttf,otf}` (`<= 1 MB` each, shareable license such as SIL OFL; oversize or invalid fonts fall back to Inter)
   - `preview.png` (optional thumbnail; not read by the engine and ignored by Caldera Skins upload — choose the site's sample cover with `"preview": { "cover": "sunburst|night|mono|busy|type|pale" }`)
+- **Static icon names:** `icon` requires a static literal glyph name from `icons.json` (not an `"=..."` expression). To switch icons dynamically, toggle two `icon` nodes with `when` or `opacity`.
 - **Layout & audit rules:** Include an `"action": "menu"` button (unless using the `buttons` widget), `"bleed": true` on full-bleed backdrops, `"safe"` insets, landscape support, TV layout (`when: "!tv"` on volume, close, cast, speakers, and queue controls, plus visible focus/hover), beside-queue layout, and Listen Together party & pool views.
-- **What each tool checks:** `tools/skin-lint.mjs` runs the Caldera Skins site's exact CanvasKit WASM engine (compile, minimum engine level, and audit). Asset and package rules are checked by the site's upload page and enforced locally by `tools/package.py`.
+- **What each tool checks:** `tools/skin-lint.mjs` runs the Caldera Skins site's exact CanvasKit WASM engine (compile, minimum engine level, and audit), but does not load the icon font. `tools/lint-all.mjs` additionally loads `icons.json` via `SkinEngine.setIconFont()` to validate icon names the way Plexamp does. Asset and package rules are checked by the site's upload page and enforced locally by `tools/package.py` (which also rejects `"=..."` expressions in `icon` and `with.glyph`).
 
 ## Building & Validating Locally
 

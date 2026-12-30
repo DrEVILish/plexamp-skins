@@ -62,6 +62,51 @@
         }
       ]
     },
+    "xmbDualIconKey": {
+      "with": {
+        "glyph": "next",
+        "glyphOn": "next",
+        "cond": "false",
+        "w": 44,
+        "h": 44,
+        "size": 20,
+        "selected": "0.0",
+        "iconCol": "#f2f7ff"
+      },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "scale": 1.0,
+      "transition": 0.16,
+      "hovered": { "scale": 1.12 },
+      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "glowtile",
+          "uniforms": {
+            "lit": "=hovered ? 1.0 : 0.0",
+            "selected": "$selected",
+            "glowCol": "=accent"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyph",
+          "when": "=!($cond)",
+          "color": "$iconCol",
+          "style": { "width": "$size", "height": "$size" }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyphOn",
+          "when": "=$cond",
+          "color": "$iconCol",
+          "style": { "width": "$size", "height": "$size" }
+        }
+      ]
+    },
     "xmbPlay": {
       "type": "button",
       "action": "toggle",
@@ -111,7 +156,7 @@
             { "use": "xmbIconKey", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "w": 44, "h": 44, "size": 20 } },
             { "use": "xmbPlay" },
             { "use": "xmbIconKey", "action": "next", "with": { "glyph": "next", "label": "Next track", "w": 44, "h": 44, "size": 20 } },
-            { "use": "xmbIconKey", "action": "repeat", "with": { "glyph": "=repeat == 1 ? \"repeat-one\" : \"repeat\"", "label": "Repeat", "w": 40, "h": 40, "size": 17, "selected": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? #04162e : #f2f7ff" } }
+            { "use": "xmbDualIconKey", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 40, "h": 40, "size": 17, "selected": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? #04162e : #f2f7ff" } }
           ]
         },
         {
@@ -236,7 +281,7 @@
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
           "children": [
-            { "use": "xmbIconKey", "action": "cast", "when": "!tv", "with": { "glyph": "=casting ? \"cast-on\" : \"cast-off\"", "label": "Cast", "w": 34, "h": 34, "size": 16, "selected": "=casting ? 1.0 : 0.0", "iconCol": "=casting ? #04162e : #f2f7ff" } },
+            { "use": "xmbDualIconKey", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 34, "h": 34, "size": 16, "selected": "=casting ? 1.0 : 0.0", "iconCol": "=casting ? #04162e : #f2f7ff" } },
             { "use": "xmbIconKey", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 34, "h": 34, "size": 16, "selected": "=rooms > 1 ? 1.0 : 0.0", "iconCol": "=rooms > 1 ? #04162e : #f2f7ff" } },
             { "use": "xmbIconKey", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue", "w": 34, "h": 34, "size": 16 } },
             { "use": "xmbIconKey", "action": "menu", "with": { "glyph": "more", "label": "Menu", "w": 34, "h": 34, "size": 16 } }
@@ -249,7 +294,7 @@
       "when": "=!tv && volumeControl < 2",
       "style": { "flexDirection": "row", "alignItems": "center", "gap": 8 },
       "children": [
-        { "use": "xmbIconKey", "action": "mute", "with": { "glyph": "=muted ? \"volume-mute\" : \"volume-high\"", "label": "Mute", "w": 34, "h": 34, "size": 16, "selected": "=muted ? 1.0 : 0.0", "iconCol": "=muted ? #04162e : #f2f7ff" } },
+        { "use": "xmbDualIconKey", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 34, "h": 34, "size": 16, "selected": "=muted ? 1.0 : 0.0", "iconCol": "=muted ? #04162e : #f2f7ff" } },
         { "type": "volume", "focusRing": true, "color": "#ffffff", "track": "#88ffffff", "style": { "flex": 1, "height": 22 } }
       ]
     }

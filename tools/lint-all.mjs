@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const skinsDir = path.join(root, 'skins');
 const linter = path.join(root, 'tools', 'skin-lint.mjs');
+const SITE = process.env.CALDERA_SKINS_SITE || 'https://caldera.homes/music/skins';
 const strict = process.argv.includes('--strict');
 const showNotes = process.argv.includes('--notes');
 
@@ -112,8 +113,15 @@ async function loadEngine(firstDir) {
   if (!fs.existsSync(wasmGlue)) {
     throw new Error(`CanvasKit cache missing at ${wasmGlue}`);
   }
+  const iconsFile = path.join(cache, 'icons.json');
+  if (!fs.existsSync(iconsFile)) {
+    const resp = await fetch(`${SITE}/docs/icons.json`);
+    if (!resp.ok) throw new Error(`${SITE}/docs/icons.json: ${resp.status}`);
+    fs.writeFileSync(iconsFile, await resp.text());
+  }
   const init = createRequire(import.meta.url)(wasmGlue);
   const kit = await init({ locateFile: name => path.join(cache, name), print: () => {}, printErr: () => {} });
+  kit.SkinEngine.setIconFont(fs.readFileSync(iconsFile, 'utf8'));
   return kit.SkinEngine;
 }
 

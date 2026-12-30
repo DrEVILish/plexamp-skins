@@ -26,18 +26,26 @@ def is_junk(rel: pathlib.PurePosixPath) -> bool:
     return any(part.startswith(".") or part == "__MACOSX" for part in rel.parts)
 
 
-def collect_refs(value: object, shaders: set[str], assets: set[str]) -> None:
+def collect_refs(value: object, shaders: set[str], icon_exprs: list[str], path: str = "") -> None:
     if isinstance(value, list):
-        for item in value:
-            collect_refs(item, shaders, assets)
+        for i, item in enumerate(value):
+            collect_refs(item, shaders, icon_exprs, f"{path}[{i}]")
     elif isinstance(value, dict):
         shader = value.get("shader")
         if isinstance(shader, str):
             shaders.add(shader)
+        icon = value.get("icon")
+        if isinstance(icon, str) and icon.startswith("="):
+            icon_exprs.append(f"{path}.icon={icon!r}")
+        with_map = value.get("with")
+        if isinstance(with_map, dict):
+            glyph = with_map.get("glyph")
+            if isinstance(glyph, str) and glyph.startswith("="):
+                icon_exprs.append(f"{path}.with.glyph={glyph!r}")
         for key, child in value.items():
             if key in NOT_NODES:
                 continue
-            collect_refs(child, shaders, assets)
+            collect_refs(child, shaders, icon_exprs, f"{path}.{key}" if path else key)
 
 
 def collect_asset_refs(value: object, assets: set[str]) -> None:
@@ -114,9 +122,13 @@ def validate_skin(skin_dir: pathlib.Path, seen_names: dict[str, str]) -> tuple[d
             files[str(rel)] = item
 
     shader_refs: set[str] = set()
+    icon_exprs: list[str] = []
     asset_refs: set[str] = set()
-    collect_refs(data, shader_refs, asset_refs)
+    collect_refs(data, shader_refs, icon_exprs)
     collect_asset_refs(data, asset_refs)
+
+    if icon_exprs:
+        raise ValueError(f"{slug}: icon/glyph must be a static icon name, not an expression: {icon_exprs[0]}")
 
     inline_shaders = data.get("shaders") or {}
     if not isinstance(inline_shaders, dict):
