@@ -1,52 +1,183 @@
 #!/usr/bin/env python3
-"""Package skins/<slug>/ into dist/<slug>.json (inlined shaders) and dist/<slug>.plexampskin (zip)."""
+"""Validate and package skins/<slug>/ into dist/<slug>.json and dist/<slug>.plexampskin."""
 
 from __future__ import annotations
 
 import json
 import pathlib
+import re
+import wave
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKINS_DIR = ROOT / "skins"
 DIST_DIR = ROOT / "dist"
 BUNDLE_DIRS = ("shaders", "pictures", "sounds", "fonts")
+PICTURE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+FONT_EXTS = {".ttf", ".otf"}
+MAX_FONT_BYTES = 1_048_576
+VALID_SAMPLE_RATES = {44100, 48000}
+NOT_NODES = {"shaders", "settings", "author", "credits"}
+NON_REF_KEYS = {"shaders", "author", "credits", "program", "library"}
+ASSET_REF_RE = re.compile(r"^(?:pictures|sounds|fonts)/.+$")
 
 
-def package_skin(skin_dir: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
+def is_junk(rel: pathlib.PurePosixPath) -> bool:
+    return any(part.startswith(".") or part == "__MACOSX" for part in rel.parts)
+
+
+def collect_refs(value: object, shaders: set[str], assets: set[str]) -> None:
+    if isinstance(value, list):
+        for item in value:
+            collect_refs(item, shaders, assets)
+    elif isinstance(value, dict):
+        shader = value.get("shader")
+        if isinstance(shader, str):
+            shaders.add(shader)
+        for key, child in value.items():
+            if key in NOT_NODES:
+                continue
+            collect_refs(child, shaders, assets)
+
+
+def collect_asset_refs(value: object, assets: set[str]) -> None:
+    if isinstance(value, str):
+        if ASSET_REF_RE.match(value):
+            assets.add(value)
+    elif isinstance(value, list):
+        for item in value:
+            collect_asset_refs(item, assets)
+    elif isinstance(value, dict):
+        for key, child in value.items():
+            if key not in NON_REF_KEYS:
+                collect_asset_refs(child, assets)
+
+
+def validate_wav(path: pathlib.Path, label: str) -> None:
+    try:
+        with wave.open(str(path), "rb") as wf:
+            if wf.getcomptype() != "NONE":
+                raise ValueError(f"{label}: {path.name} must be uncompressed PCM WAV")
+            if wf.getsampwidth() != 2:
+                raise ValueError(f"{label}: {path.name} must be 16-bit PCM WAV")
+            if wf.getnchannels() != 1:
+                raise ValueError(f"{label}: {path.name} must be mono WAV")
+            if wf.getframerate() not in VALID_SAMPLE_RATES:
+                raise ValueError(f"{label}: {path.name} sample rate must be 44100 or 48000 Hz")
+    except wave.Error as exc:
+        raise ValueError(f"{label}: invalid WAV {path.name}: {exc}") from exc
+
+
+def validate_skin(skin_dir: pathlib.Path, seen_names: dict[str, str]) -> tuple[dict, dict[str, pathlib.Path]]:
+    slug = skin_dir.name
+    data = json.loads((skin_dir / "skin.json").read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"{slug}: skin.json must be a JSON object")
+    fmt = data.get("format")
+    if isinstance(fmt, bool) or fmt != 0:
+        raise ValueError(f"{slug}: format must be 0, got {fmt!r}")
+    name = data.get("name")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError(f"{slug}: name must be a non-empty string")
+    if "frame" in data:
+        raise ValueError(f"{slug}: legacy 'frame' key is rejected by Caldera Skins; use SkSL 'program'")
+    if name in seen_names:
+        raise ValueError(f"{slug}: duplicate skin name {name!r} (already used by {seen_names[name]})")
+    seen_names[name] = slug
+
+    files: dict[str, pathlib.Path] = {}
+    for sub in BUNDLE_DIRS:
+        sub_dir = skin_dir / sub
+        if not sub_dir.is_dir():
+            continue
+        for item in sorted(sub_dir.rglob("*")):
+            if not item.is_file():
+                continue
+            rel = pathlib.PurePosixPath(item.relative_to(skin_dir).as_posix())
+            if is_junk(rel):
+                continue
+            ext = item.suffix.lower()
+            if sub == "shaders" and ext != ".sksl":
+                raise ValueError(f"{slug}: unsupported shader file {rel}")
+            elif sub == "pictures" and ext not in PICTURE_EXTS:
+                raise ValueError(f"{slug}: unsupported picture file {rel}")
+            elif sub == "sounds":
+                if ext != ".wav":
+                    raise ValueError(f"{slug}: unsupported sound file {rel}")
+                validate_wav(item, slug)
+            elif sub == "fonts":
+                if ext in FONT_EXTS:
+                    if item.stat().st_size > MAX_FONT_BYTES:
+                        raise ValueError(f"{slug}: font {rel} exceeds 1 MB limit ({item.stat().st_size} B)")
+                elif ext != ".txt":
+                    raise ValueError(f"{slug}: unsupported font file {rel}")
+            files[str(rel)] = item
+
+    shader_refs: set[str] = set()
+    asset_refs: set[str] = set()
+    collect_refs(data, shader_refs, asset_refs)
+    collect_asset_refs(data, asset_refs)
+
+    inline_shaders = data.get("shaders") or {}
+    if not isinstance(inline_shaders, dict):
+        raise ValueError(f"{slug}: shaders must be a JSON object")
+    external_shaders = {pathlib.PurePosixPath(rel).stem for rel in files if rel.startswith("shaders/")}
+    for sref in sorted(shader_refs):
+        if sref not in inline_shaders and sref not in external_shaders:
+            raise ValueError(f"{slug}: referenced shader {sref!r} not found inline or in shaders/{sref}.sksl")
+
+    for aref in sorted(asset_refs):
+        if aref not in files:
+            raise ValueError(f"{slug}: referenced asset {aref!r} missing from bundle")
+
+    return data, files
+
+
+def verify_archive(out_zip: pathlib.Path) -> None:
+    with zipfile.ZipFile(out_zip, "r") as zf:
+        bad = zf.testzip()
+        if bad is not None:
+            raise ValueError(f"{out_zip.name}: corrupt zip entry {bad!r}")
+        names = zf.namelist()
+        if "skin.json" not in names:
+            raise ValueError(f"{out_zip.name}: skin.json missing at archive root")
+        for entry in names:
+            if entry.startswith("/") or entry.startswith(".") or "\\" in entry:
+                raise ValueError(f"{out_zip.name}: invalid archive path {entry!r}")
+            parts = entry.split("/")
+            if ".." in parts or any(p.startswith(".") or p == "__MACOSX" for p in parts):
+                raise ValueError(f"{out_zip.name}: forbidden archive path {entry!r}")
+
+
+def package_skin(skin_dir: pathlib.Path, data: dict, files: dict[str, pathlib.Path]) -> tuple[pathlib.Path, pathlib.Path]:
     slug = skin_dir.name
     skin_json_path = skin_dir / "skin.json"
-    data = json.loads(skin_json_path.read_text(encoding="utf-8"))
 
     # Inline shaders/*.sksl where not already defined inline in skin.json.
-    shader_dir = skin_dir / "shaders"
-    if shader_dir.is_dir():
-        shaders = dict(data.get("shaders") or {})
-        for sksl_path in sorted(shader_dir.glob("*.sksl")):
-            name = sksl_path.stem
+    inlined = dict(data)
+    shaders = dict(data.get("shaders") or {})
+    for rel, path in sorted(files.items()):
+        if rel.startswith("shaders/"):
+            name = pathlib.PurePosixPath(rel).stem
             if name not in shaders:
-                shaders[name] = sksl_path.read_text(encoding="utf-8")
-        if shaders:
-            data["shaders"] = shaders
+                shaders[name] = path.read_text(encoding="utf-8")
+    if shaders:
+        inlined["shaders"] = shaders
 
     DIST_DIR.mkdir(parents=True, exist_ok=True)
     out_json = DIST_DIR / f"{slug}.json"
-    out_json.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    out_json.write_text(json.dumps(inlined, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     out_zip = DIST_DIR / f"{slug}.plexampskin"
     with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.write(skin_json_path, arcname="skin.json")
-        for sub in BUNDLE_DIRS:
-            sub_dir = skin_dir / sub
-            if not sub_dir.is_dir():
-                continue
-            for item in sorted(sub_dir.rglob("*")):
-                if item.is_file():
-                    zf.write(item, arcname=item.relative_to(skin_dir).as_posix())
+        for rel, path in sorted(files.items()):
+            zf.write(path, arcname=rel)
         preview = skin_dir / "preview.png"
         if preview.is_file():
             zf.write(preview, arcname="preview.png")
 
+    verify_archive(out_zip)
     return out_json, out_zip
 
 
@@ -56,8 +187,10 @@ def main() -> None:
     dirs = sorted(p for p in SKINS_DIR.iterdir() if p.is_dir() and (p / "skin.json").is_file())
     if not dirs:
         raise SystemExit("No skins found in skins/.")
-    for skin_dir in dirs:
-        out_json, out_zip = package_skin(skin_dir)
+    seen_names: dict[str, str] = {}
+    validated = [(d, *validate_skin(d, seen_names)) for d in dirs]
+    for skin_dir, data, files in validated:
+        out_json, out_zip = package_skin(skin_dir, data, files)
         print(f"{skin_dir.name}: {out_json.relative_to(ROOT)} ({out_json.stat().st_size} B), {out_zip.relative_to(ROOT)} ({out_zip.stat().st_size} B)")
 
 
