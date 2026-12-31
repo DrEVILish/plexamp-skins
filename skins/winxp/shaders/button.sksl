@@ -37,13 +37,15 @@ half4 main(float2 p) {
       borderS = mix(float3(0.36, 0.14, 0.02), float3(1.0, 0.94, 0.72), lit * 0.88);
       rimS = mix(float3(1.0, 0.84, 0.62), float3(1.0, 1.0, 0.88), lit);
     } else if (scheme > 2.5) {
-      // Royale Noir glossy deep-navy Start pill
-      colS = mix(float3(0.24, 0.34, 0.46), float3(0.09, 0.16, 0.26), smoothstep(0.0, 0.48, t));
-      colS = mix(colS, float3(0.03, 0.06, 0.12), smoothstep(0.48, 1.0, t));
-      colS = mix(colS, float3(0.28, 0.54, 0.82), lit * 0.45);
+      // Royale Noir: glossy obsidian-black Start pill turning emerald green on hover/focus (exact msstyles behavior)
+      float3 baseNoir = mix(float3(0.20, 0.21, 0.23), float3(0.08, 0.09, 0.10), smoothstep(0.0, 0.48, t));
+      baseNoir = mix(baseNoir, float3(0.03, 0.04, 0.05), smoothstep(0.48, 1.0, t));
+      float3 hoverGreen = mix(float3(0.40, 0.78, 0.34), float3(0.16, 0.54, 0.14), smoothstep(0.0, 0.50, t));
+      hoverGreen = mix(hoverGreen, float3(0.10, 0.40, 0.09), smoothstep(0.50, 1.0, t));
+      colS = mix(baseNoir, hoverGreen, lit * 0.92);
       if (down > 0.5) { colS *= 0.78; }
-      borderS = mix(float3(0.04, 0.08, 0.14), float3(0.75, 0.92, 1.0), lit * 0.90);
-      rimS = mix(float3(0.52, 0.68, 0.86), float3(0.95, 0.98, 1.0), lit);
+      borderS = mix(float3(0.04, 0.05, 0.06), float3(0.76, 0.98, 0.68), lit * 0.90);
+      rimS = mix(float3(0.46, 0.48, 0.52), float3(0.86, 1.0, 0.82), lit);
     } else {
       // Classic Luna Blue / Olive / Silver kelly-green Start pill
       colS = mix(float3(0.50, 0.86, 0.40), float3(0.22, 0.64, 0.16), smoothstep(0.0, 0.48, t));

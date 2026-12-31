@@ -5,6 +5,9 @@
     "name": "Ryan Freeman",
     "url": "https://github.com/DrEVILish/plexamp-skins"
   },
+  "preview": {
+    "cover": "sunburst"
+  },
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
@@ -37,11 +40,13 @@
         "kind": 0,
         "active": "0.0",
         "iconCol": "=btnIconInk",
-        "nudge": 0
+        "nudge": 0,
+        "op": "=disabled ? 0.62 : 1.0"
       },
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "opacity": "$op",
       "style": {
         "width": "$w",
         "height": "$h",
@@ -95,6 +100,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "opacity": "=disabled ? 0.62 : 1.0",
       "style": {
         "width": "$w",
         "height": "$h",
@@ -239,7 +245,8 @@
                 "h": 26,
                 "size": 14,
                 "kind": 2,
-                "iconCol": "#ffffff"
+                "iconCol": "#ffffff",
+                "op": "1.0"
               }
             }
           ]
@@ -397,7 +404,18 @@
         },
         {
           "type": "text",
-          "text": "{albumYear}[ · Track {queuePosition} of {queueLength}]",
+          "text": "{albumYear} · Track {queuePosition} of {queueLength}",
+          "when": "=queuePosition > 0 && queueLength > 1",
+          "font": "fonts/notosans-regular.ttf",
+          "size": 12,
+          "lineHeight": 17,
+          "color": "=mutedInk",
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "text": "{albumYear}",
+          "when": "=queuePosition <= 0 || queueLength <= 1",
           "font": "fonts/notosans-regular.ttf",
           "size": 12,
           "lineHeight": 17,

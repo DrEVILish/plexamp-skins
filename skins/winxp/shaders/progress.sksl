@@ -29,11 +29,21 @@ half4 main(float2 p) {
     float blockEnd = (floor(ix / cell) + 0.5) * cell / innerW;
     if (inBlock > 0.5 && blockEnd <= clamp(progress, 0.0, 1.0)) {
       float yt = clamp(iy / innerH, 0.0, 1.0);
-      // Authentic XP glossy green stops (orange for Zune!)
+      // Authentic per-scheme XP glossy 3D segmented progress blocks
       if (scheme > 3.5) {
-        col = mix(float3(1.0, 0.82, 0.62), float3(0.88, 0.44, 0.11), smoothstep(0.0, 0.42, yt));
-        col = mix(col, float3(0.95, 0.56, 0.24), smoothstep(0.42, 0.88, yt));
+        // Zune vivid orange blocks
+        col = mix(float3(1.0, 0.82, 0.62), float3(0.88, 0.30, 0.16), smoothstep(0.0, 0.42, yt));
+        col = mix(col, float3(0.95, 0.48, 0.22), smoothstep(0.42, 0.88, yt));
+      } else if (scheme > 2.5) {
+        // Royale Noir steel-blue blocks
+        col = mix(float3(0.66, 0.80, 0.96), float3(0.24, 0.44, 0.76), smoothstep(0.0, 0.42, yt));
+        col = mix(col, float3(0.48, 0.66, 0.88), smoothstep(0.42, 0.88, yt));
+      } else if (scheme > 0.5 && scheme < 1.5) {
+        // Luna Olive Green (Homestead) sage blocks
+        col = mix(float3(0.78, 0.87, 0.60), float3(0.44, 0.59, 0.22), smoothstep(0.0, 0.42, yt));
+        col = mix(col, float3(0.66, 0.79, 0.44), smoothstep(0.42, 0.88, yt));
       } else {
+        // Classic Luna Blue & Silver vivid green blocks
         col = mix(float3(0.675, 0.929, 0.678), float3(0.180, 0.827, 0.188), smoothstep(0.0, 0.42, yt));
         col = mix(col, float3(0.561, 0.906, 0.569), smoothstep(0.42, 0.86, yt));
         col = mix(col, float3(0.96, 1.0, 0.96), smoothstep(0.86, 1.0, yt));
