@@ -1,0 +1,216 @@
+uniform float2 resolution;
+uniform float4 wellCol;
+uniform float4 ruleCol;
+uniform float4 accentCol;
+uniform float4 q1Col;
+uniform float4 q2Col;
+uniform float4 q3Col;
+uniform float4 q4Col;
+uniform float4 ledCol;
+uniform float4 ledOffCol;
+uniform float4 focusCol;
+uniform float prog;      // 0..1 track playback progress
+uniform float acid;      // 1 = 303 Acid Squelch Mode
+uniform float animT;     // wrapped phase (0 when paused or acid=0)
+uniform float bassHit;   // 0..1 bass beat pulse
+uniform float focused;   // 1 = TV / hover focus highlight
+uniform shader bars;     // 16x1 specB
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+
+  // Outer recessed dark TR-REC sequencer trough.
+  float dOuter = sdRoundBox(rel, halfSz - float2(0.5), 4.5);
+  float a = smoothstep(0.8, -0.6, dOuter);
+  if (a <= 0.001) {
+    return half4(0.0);
+  }
+
+  float3 col = wellCol.rgb;
+  // Subtle brushed recessed trough floor shading.
+  float vNorm = clamp(p.y / h, 0.0, 1.0);
+  col = mix(col * 0.85, col * 1.18, vNorm);
+
+  // Outer machined bezel border.
+  if (dOuter > -1.3) {
+    col = mix(wellCol.rgb, ruleCol.rgb, 0.42);
+  }
+
+  // Geometry: 4 quadrants x 4 step keys = 16 steps with authentic TR-808 quadrant gutters.
+  float padX = 6.0;
+  float iw = max(w - padX * 2.0, 48.0);
+  float groupGap = 4.0;
+  float qSpan = (iw - groupGap * 3.0) * 0.25;
+  float qPitch = qSpan + groupGap;
+  float stepW = qSpan * 0.25;
+
+  float ledZoneTop = 4.0;
+  float ledZoneBot = h * 0.34;
+  float ruleY = ledZoneBot + 1.8;
+  float keyTop = ledZoneBot + 4.8;
+  float keyBot = h - 4.5;
+  float keyH = max(keyBot - keyTop, 14.0);
+
+  // Crisp silkscreen horizontal divider rule separating TLR124 LEDs ABOVE from sculpted step keys BELOW.
+  if (p.x >= padX && p.x <= w - padX && abs(p.y - ruleY) < 0.7) {
+    col = mix(col, ruleCol.rgb, 0.45);
+  }
+
+  float pClamped = clamp(prog, 0.0, 0.9999);
+  float curStep = floor(pClamped * 16.0);
+  float subStep = fract(pClamped * 16.0);
+  float3 acidYellow = float3(0.92, 1.0, 0.16);
+
+  float ix = p.x - padX;
+  if (ix >= 0.0 && ix < iw) {
+    float qIdx = clamp(floor(ix / qPitch), 0.0, 3.0);
+    float inQ = ix - qIdx * qPitch;
+
+    // Subtle vertical quadrant separator hairline inside the 4px gutter.
+    if (inQ >= qSpan) {
+      float gx = inQ - qSpan;
+      if (abs(gx - groupGap * 0.5) < 0.65 && p.y > ledZoneTop + 2.0 && p.y < keyBot - 1.0) {
+        col = mix(col, ruleCol.rgb, 0.32);
+      }
+    } else {
+      float localIdx = clamp(floor(inQ / stepW), 0.0, 3.0);
+      float stepIdx = qIdx * 4.0 + localIdx;
+      float slotX = inQ - localIdx * stepW;
+      float slotCenterX = padX + qIdx * qPitch + (localIdx + 0.5) * stepW;
+
+      float specLvl = clamp(bars.eval(float2(stepIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float isCur = abs(stepIdx - curStep) < 0.5 ? 1.0 : 0.0;
+      float isPlayed = stepIdx < curStep ? 1.0 : 0.0;
+
+      // TB-303 Acid resonance sweep wave across the 16 LEDs when acidMode is active.
+      float acidWave = 0.0;
+      if (acid > 0.5) {
+        float sweepPos = fract(animT * 0.42) * 16.0;
+        float dSw = min(abs(stepIdx - sweepPos), 16.0 - abs(stepIdx - sweepPos));
+        acidWave = smoothstep(3.4, 0.0, dSw) * (0.48 + 0.52 * max(specLvl, bassHit));
+      }
+
+      // --- TOP ROW: Discrete Red TLR124 LEDs sitting ABOVE the step keys ---
+      float2 ledPt = float2(slotCenterX, (ledZoneTop + ledZoneBot) * 0.5);
+      float ledR = clamp(min(stepW * 0.25, (ledZoneBot - ledZoneTop) * 0.34), 2.3, 5.2);
+      float dLed = length(p - ledPt);
+
+      // Beat-1 bar accent pip on the silkscreen divider rule (steps 1, 5, 9, 13).
+      if (localIdx < 0.5 && abs(p.x - slotCenterX) < 1.6 && abs(p.y - ruleY) < 1.5) {
+        col = mix(col, accentCol.rgb, 0.85);
+      }
+
+      // LED brightness: playhead chases brightly, played steps glow with real spectrum energy.
+      float lit = isCur > 0.5
+        ? 1.0
+        : (isPlayed > 0.5
+          ? clamp(0.24 + specLvl * 0.64 + bassHit * 0.14, 0.0, 0.96)
+          : clamp(max(smoothstep(0.28, 0.92, specLvl) * 0.58, acidWave * 0.88), 0.0, 0.92));
+
+      float acidBlend = acid > 0.5 ? clamp(acidWave * 1.15 + isCur * 0.78, 0.0, 1.0) : 0.0;
+      float3 activeLedCol = mix(ledCol.rgb, acidYellow, acidBlend);
+
+      // Soft physical LED glow halo on recessed faceplate around lit LEDs.
+      if (lit > 0.08 && dLed < ledR * 2.55) {
+        float halo = smoothstep(ledR * 2.55, ledR * 0.8, dLed);
+        col += activeLedCol * halo * lit * 0.34;
+      }
+
+      // Dark machined LED collar bezel + domed lens body.
+      if (dLed < ledR + 1.35) {
+        if (dLed >= ledR) {
+          col = mix(wellCol.rgb * 0.55, ruleCol.rgb * 0.45, smoothstep(ledR + 1.35, ledR, dLed));
+        } else {
+          float nr = clamp(dLed / max(ledR, 0.5), 0.0, 1.0);
+          float3 baseLens = mix(ledOffCol.rgb * 1.25, ledOffCol.rgb * 0.58, nr * nr);
+          float3 litLens = mix(mix(activeLedCol, float3(1.0), 0.52), activeLedCol * 0.82, nr * nr);
+          float3 lensCol = mix(baseLens, litLens, lit);
+          // Crisp top-left glass dome specular glint.
+          float glint = smoothstep(ledR * 0.48, 0.0, length((p - ledPt) - float2(-ledR * 0.30, -ledR * 0.32)));
+          lensCol = mix(lensCol, float3(1.0), glint * (0.28 + 0.42 * lit));
+          col = lensCol;
+        }
+      }
+
+      // --- BOTTOM ROW: 16 Sculpted 3D Rectangular TR-808 Quadrant Step Keys ---
+      if (p.y >= keyTop - 1.0 && p.y <= keyBot + 1.0) {
+        float3 kBase = qIdx < 0.5 ? q1Col.rgb : (qIdx < 1.5 ? q2Col.rgb : (qIdx < 2.5 ? q3Col.rgb : q4Col.rgb));
+        float keyMarginX = max(1.1, stepW * 0.09);
+        float2 kHalf = float2(max(stepW * 0.5 - keyMarginX, 2.0), keyH * 0.5 - 0.8);
+        float pressShift = isCur > 0.5 ? 1.6 : 0.0;
+        float2 kCenter = float2(slotCenterX, (keyTop + keyBot) * 0.5 + pressShift * 0.5);
+
+        // Dark recessed key well shadow behind bottom of key.
+        float dWell = sdRoundBox(p - float2(slotCenterX, (keyTop + keyBot) * 0.5 + 0.8), kHalf + float2(0.5, 0.6), 2.4);
+        if (dWell < 0.5) {
+          col = mix(col, float3(0.02, 0.02, 0.025), smoothstep(0.5, -0.5, dWell) * 0.85);
+        }
+
+        float dKey = sdRoundBox(p - kCenter, kHalf, 2.0);
+        float aKey = smoothstep(0.75, -0.55, dKey);
+        if (aKey > 0.01) {
+          float ky = clamp((p.y - (kCenter.y - kHalf.y)) / max(kHalf.y * 2.0, 1.0), 0.0, 1.0);
+          float kx = clamp((slotX - keyMarginX) / max(kHalf.x * 2.0, 1.0), 0.0, 1.0);
+
+          // Molded 3D keycap vertical gradient + subtle finger-scoop lighting.
+          float3 face = mix(kBase * 1.12, kBase * 0.88, ky);
+          if (isPlayed > 0.5) {
+            face = mix(face, mix(kBase, float3(1.0), 0.14), 0.25);
+          } else if (isCur > 0.5) {
+            face = mix(face, float3(1.0), 0.16);
+          }
+
+          // Molded bottom front key skirt lip (compresses when current step is seated).
+          float lipFrac = isCur > 0.5 ? 0.12 : 0.22;
+          float skirtMask = smoothstep(1.0 - lipFrac - 0.04, 1.0 - lipFrac + 0.03, ky);
+          face = mix(face, kBase * 0.58, skirtMask);
+
+          // Authentic TR-808 horizontal tactile ridge groove across upper-third of step key!
+          if (abs(ky - 0.24) < 0.045 && kx > 0.14 && kx < 0.86) {
+            face *= 0.80;
+          } else if (abs(ky - 0.30) < 0.035 && kx > 0.14 && kx < 0.86) {
+            face = mix(face, float3(1.0), 0.18);
+          }
+
+          // Crisp top specular bevel rim.
+          if (ky < 0.08) {
+            float3 topRim = (acid > 0.5 && (acidWave > 0.25 || isCur > 0.5)) ? acidYellow : float3(1.0);
+            face = mix(face, topRim, acid > 0.5 && acidWave > 0.25 ? 0.55 : 0.32);
+          }
+
+          // Crisp sub-step progress hairline along bottom edge of active playhead key!
+          if (isCur > 0.5 && ky > 0.82 && kx <= subStep) {
+            face = acid > 0.5 ? acidYellow : activeLedCol;
+          }
+
+          // Subtle dark outer molded keycap edge.
+          if (dKey > -0.95) {
+            face = mix(face, wellCol.rgb * 0.5, 0.72);
+          }
+
+          col = mix(col, face, aKey);
+        }
+      }
+    }
+  }
+
+  // Unmistakable TV / desktop focus rim when seek control is focused.
+  if (focused > 0.5) {
+    float dRing = abs(sdRoundBox(rel, halfSz - float2(1.5), 4.5));
+    if (dRing < 1.8) {
+      col = focusCol.rgb;
+      a = 1.0;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

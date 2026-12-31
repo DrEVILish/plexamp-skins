@@ -1,0 +1,125 @@
+uniform float2 resolution;
+uniform float4 capCol;
+uniform float4 wellCol;
+uniform float4 ruleCol;
+uniform float4 accentCol;
+uniform float4 ledCol;
+uniform float4 ledOffCol;
+uniform float4 focusCol;
+uniform float kind;      // 0 = mechanical Roland key, 1 = START/STOP hardware key, 2 = recessed dark glass display bezel
+uniform float down;      // 1 = tactile pressed travel
+uniform float active;    // 1 = active/lit LED state
+uniform float hasLed;    // 1 = discrete top LED indicator pip
+uniform float focused;   // 1 = crisp TV / hover focus rim
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+
+  if (kind > 1.5) {
+    // Kind 2: Recessed dark glass instrument display bay & track readout bezel.
+    float d = sdRoundBox(rel, halfSz - float2(0.5), 4.0);
+    float a = smoothstep(0.8, -0.6, d);
+    if (a <= 0.001) {
+      return half4(0.0);
+    }
+    float3 col = wellCol.rgb;
+    // Inner dark recessed bezel shadow + subtle machined silkscreen hairline border.
+    if (d > -2.2) {
+      col = mix(wellCol.rgb * 0.55, ruleCol.rgb, 0.36);
+    } else if (d > -4.0) {
+      col = mix(col, float3(0.01, 0.01, 0.015), 0.52);
+    }
+    // Faint instrument glass top-left studio sheen.
+    float sheen = smoothstep(0.42, 0.0, (p.x / w) * 0.32 + (p.y / h) * 0.92) * 0.055;
+    col += float3(sheen);
+
+    if (focused > 0.5 && d > -2.8) {
+      col = focusCol.rgb;
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(a), half(a));
+  }
+
+  // Kind 0 & Kind 1: Chunky molded mechanical Roland keycap with tactile pressed travel!
+  float travel = down > 0.5 ? 1.8 : 0.0;
+  float lipH = down > 0.5 ? 1.6 : 3.8;
+
+  // Recessed dark mechanical switch socket well.
+  float dWell = sdRoundBox(rel - float2(0.0, 0.8), halfSz - float2(0.5, 0.8), 3.6);
+  float aWell = smoothstep(0.8, -0.6, dWell);
+
+  float2 kCenter = float2(w * 0.5, h * 0.5 - 0.8 + travel * 0.5);
+  float2 kHalf = float2(w * 0.5 - 1.1, h * 0.5 - 1.4);
+  float dKey = sdRoundBox(p - kCenter, kHalf, 3.0);
+  float aKey = smoothstep(0.8, -0.6, dKey);
+
+  float a = max(aWell, aKey);
+  if (a <= 0.001) {
+    return half4(0.0);
+  }
+
+  float3 col = wellCol.rgb * 0.65;
+
+  if (aKey > 0.01) {
+    float ly = clamp((p.y - (kCenter.y - kHalf.y)) / max(kHalf.y * 2.0, 1.0), 0.0, 1.0);
+    float3 topFace = mix(capCol.rgb * 1.10, capCol.rgb * 0.90, ly);
+    float3 skirt = capCol.rgb * 0.58;
+
+    float fromBot = (kCenter.y + kHalf.y) - p.y;
+    float isSkirt = smoothstep(lipH + 0.7, lipH - 0.7, fromBot);
+    float3 kCol = mix(topFace, skirt, isSkirt);
+
+    // Kind 1 (START/STOP): Bold Roland top accent stripe band across key shoulder.
+    float fromTop = p.y - (kCenter.y - kHalf.y);
+    if (kind > 0.5 && fromTop >= 1.2 && fromTop <= 4.4) {
+      kCol = mix(kCol, accentCol.rgb, 0.92);
+    }
+
+    // Crisp top bevel specular highlight.
+    if (fromTop < 1.5) {
+      kCol = mix(kCol, float3(1.0), 0.28);
+    }
+
+    // Molded keycap outer dark rim.
+    if (dKey > -1.05) {
+      kCol = mix(wellCol.rgb * 0.5, ruleCol.rgb * 0.45, 0.35);
+    }
+
+    // Optional discrete top LED pip (top-left on START/STOP, top-center on toggle keys).
+    if (hasLed > 0.5) {
+      float2 ledPt = kind > 0.5
+        ? float2(kCenter.x - kHalf.x + 8.5, kCenter.y - kHalf.y + 9.0)
+        : float2(kCenter.x, kCenter.y - kHalf.y + 5.2);
+      float ld = length(p - ledPt);
+      if (active > 0.5 && ld < 5.5) {
+        kCol += ledCol.rgb * smoothstep(5.5, 1.8, ld) * 0.28;
+      }
+      if (ld < 2.8) {
+        float3 pip = active > 0.5 ? mix(ledCol.rgb, float3(1.0), smoothstep(1.8, 0.0, ld) * 0.5) : ledOffCol.rgb;
+        kCol = ld > 2.0 ? wellCol.rgb * 0.6 : pip;
+      }
+    }
+
+    col = mix(col, kCol, aKey);
+  }
+
+  // Unmistakable TV / hover focus highlight rim.
+  if (focused > 0.5) {
+    float dRing = abs(sdRoundBox(rel, halfSz - float2(1.4), 3.6));
+    if (dRing < 1.8) {
+      col = focusCol.rgb;
+      a = 1.0;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

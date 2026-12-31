@@ -1,0 +1,82 @@
+uniform float2 resolution;
+uniform float system;    // 0=WB 1.3, 1=WB 2.04, 2=ProTracker 2.3D, 3=Guru Meditation
+uniform float topBandY;  // Top of safe area screen bar
+uniform float topBandH;  // Bottom edge of top Workbench screen bar
+uniform float boingMode; // 1.0 when Boing Ball Easter Egg is enabled
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float tY = clamp(topBandY, 0.0, h);
+  float tH = clamp(topBandH, tY + 1.0, h);
+
+  // Top Amiga Workbench Screen Bar / Guru Meditation Software Failure Header
+  if (p.y < tH) {
+    if (system > 2.5) {
+      // System 3: Guru Meditation — pure black with blazing #ff0000 double-bordered error box
+      float3 col = float3(0.0, 0.0, 0.0);
+      float bx0 = 4.0;
+      float bx1 = w - 4.0;
+      float by0 = tY + 1.0;
+      float by1 = tH - 2.0;
+      if (p.x >= bx0 && p.x <= bx1 && p.y >= by0 && p.y <= by1) {
+        float dOuter = min(min(p.x - bx0, bx1 - p.x), min(p.y - by0, by1 - p.y));
+        // 2px outer red border, 2px black gap, 2px inner red border
+        if (dOuter < 2.0 || (dOuter >= 4.0 && dOuter < 6.0)) {
+          col = float3(1.0, 0.0, 0.0);
+        }
+      }
+      return half4(half3(col), 1.0);
+    } else if (system > 1.5) {
+      // System 2: ProTracker 2.3D — deep charcoal tracker bar with mint accent hairline
+      float3 col = float3(0.102, 0.114, 0.133); // #1a1d22
+      if (p.y < tY + 1.0) { col = float3(0.58, 0.61, 0.66); }
+      else if (p.y >= tH - 2.0) { col = float3(0.0, 0.0, 0.0); }
+      else if (p.y >= tH - 3.0) { col = float3(0.267, 0.910, 0.627); } // #44e8a0
+      return half4(half3(col), 1.0);
+    } else if (system > 0.5) {
+      // System 1: Workbench 2.04 — crisp white screen bar with 2px black rule
+      float3 col = float3(1.0, 1.0, 1.0);
+      if (p.y >= tH - 2.0) { col = float3(0.0, 0.0, 0.0); }
+      return half4(half3(col), 1.0);
+    } else {
+      // System 0: Workbench 1.3 — crisp white screen bar with midnight black rule
+      float3 col = float3(1.0, 1.0, 1.0);
+      if (p.y >= tH - 2.0) { col = float3(0.0, 0.0, 0.133); } // #000022
+      else if (p.y >= tH - 3.0) { col = float3(0.0, 0.333, 0.667); } // #0055aa
+      return half4(half3(col), 1.0);
+    }
+  }
+
+  // Main Amiga Desktop Screen Backdrop (continues seamlessly into beside queue)
+  float3 col;
+  float gx = step(mod(floor(p.x), 24.0), 0.5);
+  float gy = step(mod(floor(p.y - tH), 24.0), 0.5);
+  float gridLine = max(gx, gy) * boingMode;
+
+  if (system > 2.5) {
+    // Guru Meditation: pure black with faint technical scanline rhythm
+    col = float3(0.0, 0.0, 0.0);
+    if (mod(floor(p.y), 4.0) < 1.0) { col = float3(0.035, 0.0, 0.0); }
+    col = mix(col, float3(0.18, 0.02, 0.06), gridLine * 0.65);
+  } else if (system > 1.5) {
+    // ProTracker 2.3D: slate chassis #888888 with subtle machined stipple
+    float dither = mod(floor(p.x) + floor(p.y), 2.0);
+    col = mix(float3(0.514, 0.514, 0.514), float3(0.549, 0.549, 0.549), dither);
+    col = mix(col, float3(0.45, 0.36, 0.52), gridLine * 0.35);
+  } else if (system > 0.5) {
+    // Workbench 2.04: iconic steel-grey #aaaaaa with 2x2 pixel desktop stipple
+    float dither = mod(floor(p.x) + floor(p.y), 2.0);
+    col = mix(float3(0.647, 0.647, 0.647), float3(0.686, 0.686, 0.686), dither);
+    col = mix(col, float3(0.60, 0.42, 0.70), gridLine * 0.32);
+  } else {
+    // Workbench 1.3: exact Commodore 12-bit RGB Royal Amiga Blue #0055aa (0x05A)
+    col = float3(0.0, 0.333, 0.667);
+    float scan = mod(floor(p.y), 3.0) < 1.0 ? 0.96 : 1.0;
+    col *= scan;
+    col = mix(col, float3(0.28, 0.24, 0.72), gridLine * 0.40);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

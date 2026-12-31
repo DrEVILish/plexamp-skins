@@ -1,0 +1,1187 @@
+{
+  "format": 0,
+  "name": "Phantom HUD",
+  "author": {
+    "name": "Ryan Freeman",
+    "url": "https://github.com/DrEVILish/plexamp-skins"
+  },
+  "preview": {
+    "cover": "busy"
+  },
+  "grabber": false,
+  "focusRing": false,
+  "landscape": "root",
+  "queueBackdrop": "continue",
+  "queueFade": 20,
+  "settings": [
+    {
+      "key": "palace",
+      "type": "enum",
+      "label": "Metaverse Palette",
+      "group": "Appearance",
+      "default": 0,
+      "options": [
+        { "value": 0, "label": "Phantom Red (P5)" },
+        { "value": 1, "label": "Velvet Room" },
+        { "value": 2, "label": "Midnight Channel (P4)" },
+        { "value": 3, "label": "Dark Hour (P3 Reload)" }
+      ]
+    },
+    {
+      "key": "callingCard",
+      "type": "bool",
+      "label": "Calling Card Mode",
+      "group": "Easter Eggs",
+      "default": false,
+      "description": "Switches the banner to TAKE YOUR HEART // CALLING CARD, intensifies Ben-Day halftone dot borders, and launches the Phantom Starburst sonic stage."
+    }
+  ],
+  "program": "// Phantom HUD — Persona 5 Phantom UI / Velvet Room / Midnight Channel (P4) / Dark Hour (P3 Reload)\n// Diagonal Ben-Day halftone slash, asymmetric skewed comic panels, starburst Play/Pause, 16-spike Phantom Starburst sonic stage.\nstate bool lowBat;\nstate float fAcc;\nstate bool showtimeOn;\nstate bool prevCalling;\nstate bool vizHot;\nstate float animT;\nstate float bBeat, tBeat, lvlS;\nstate float specB[16];\nstate float waveBufL[64];\nstate float waveBufR[64];\n\nout color slashCol, inkBg, cardBg, surface2, borderWhite, borderDark;\nout color accentFill, onAccent, goldCol, onGold, accentText, textInk, mutedInk, stripeCol, dangerCol;\nout float ccMode, vizActive, bBeatOut, tBeatOut, energyOut, showtimeFlag;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.showtimeBtnP || e.node == nodes.showtimeBtnL) {\n        showtimeOn = !showtimeOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Phantom Red (P5) — exact Atlus #e60012 crimson, #0b0b0d ink black, #ffffff white, #ffe600 warning gold\n    slashCol = #e60012;\n    inkBg = #0b0b0d;\n    cardBg = #f00b0b0d;\n    surface2 = #1a181e;\n    borderWhite = #ffffff;\n    borderDark = #050507;\n    accentFill = #cc0010;\n    onAccent = #ffffff;\n    goldCol = #ffe600;\n    onGold = #0b0b0d;\n    accentText = #ff4755;\n    textInk = #ffffff;\n    mutedInk = #d6d4dc;\n    stripeCol = #ffe600;\n    dangerCol = #ff4d5a;\n\n    if (palace > 0.5 && palace < 1.5) {\n        // 1: Velvet Room — deep cobalt #071130, electric royal blue #1848d8, silver-white #f2f6ff, velvet gold #f2c641\n        slashCol = #1848d8;\n        inkBg = #071130;\n        cardBg = #f0071130;\n        surface2 = #0e1e4f;\n        borderWhite = #f2f6ff;\n        borderDark = #03081a;\n        accentFill = #1848d8;\n        onAccent = #f2f6ff;\n        goldCol = #f2c641;\n        onGold = #071130;\n        accentText = #7ab0ff;\n        textInk = #f2f6ff;\n        mutedInk = #bdd0ee;\n        stripeCol = #f2c641;\n        dangerCol = #ff707d;\n    } else if (palace >= 1.5 && palace < 2.5) {\n        // 2: Midnight Channel (P4) — canary yellow #f5c800, bold charcoal #11100c, stark white #ffffff cutouts\n        slashCol = #f5c800;\n        inkBg = #11100c;\n        cardBg = #f211100c;\n        surface2 = #201e15;\n        borderWhite = #ffffff;\n        borderDark = #070604;\n        accentFill = #f5c800;\n        onAccent = #11100c;\n        goldCol = #f5c800;\n        onGold = #11100c;\n        accentText = #f5c800;\n        textInk = #ffffff;\n        mutedInk = #e2dac0;\n        stripeCol = #11100c;\n        dangerCol = #ff6b6b;\n    } else if (palace >= 2.5) {\n        // 3: Dark Hour (P3 Reload) — midnight navy #051329, liquid-metal cyan #00d2ff, stark white #f2f8ff, moonlight gold #ffd24c\n        slashCol = #00d2ff;\n        inkBg = #051329;\n        cardBg = #f0051329;\n        surface2 = #0b2142;\n        borderWhite = #f2f8ff;\n        borderDark = #020914;\n        accentFill = #00d2ff;\n        onAccent = #051329;\n        goldCol = #ffd24c;\n        onGold = #051329;\n        accentText = #00d2ff;\n        textInk = #f2f8ff;\n        mutedInk = #b2d4f0;\n        stripeCol = #051329;\n        dangerCol = #ff7582;\n    }\n\n    bool cc = callingCard > 0.5;\n    if (cc != prevCalling) {\n        showtimeOn = cc;\n        prevCalling = cc;\n    }\n    ccMode = cc ? 1.0 : 0.0;\n    showtimeFlag = showtimeOn ? 1.0 : 0.0;\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool live = playing && !lowBat && showtimeOn && !lyricsOn;\n    bool doStep = false;\n    float stepDt = 0.0333;\n    if (live) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n        if (vizHot) {\n            doStep = true;\n        }\n    }\n\n    if (doStep) {\n        if (live) {\n            animT = mod(animT + stepDt, 628.3185);\n            for (int i = 0; i < 16; i++) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                float raw = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n                float bVal = max(raw, specB[i] * 0.70);\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n            }\n            for (int j = 0; j < 64; j++) {\n                int wi = j * 9;\n                waveBufL[j] = clamp(waveL[wi] * 0.94, -0.95, 0.95);\n                waveBufR[j] = clamp(waveR[wi] * 0.94, -0.95, 0.95);\n            }\n            float rawLvl = clamp(sqrt(max((levelL + levelR) * 0.5, 0.0)) * 1.15, 0.0, 1.0);\n            lvlS = max(rawLvl, lvlS * 0.74);\n            if (lvlS < 0.006) { lvlS = 0.0; }\n            bBeat = bass_beat ? 1.0 : bBeat * 0.70;\n            if (bBeat < 0.006) { bBeat = 0.0; }\n            tBeat = treb_beat ? 1.0 : tBeat * 0.70;\n            if (tBeat < 0.006) { tBeat = 0.0; }\n            vizHot = true;\n        } else if (vizHot) {\n            bool anyHot = false;\n            for (int i = 0; i < 16; i++) {\n                float bVal = specB[i] * 0.62;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                if (bVal > 0.0) { anyHot = true; }\n            }\n            for (int j = 0; j < 64; j++) {\n                float wL = waveBufL[j] * 0.55;\n                float wR = waveBufR[j] * 0.55;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n                waveBufL[j] = wL;\n                waveBufR[j] = wR;\n                if (wL != 0.0 || wR != 0.0) { anyHot = true; }\n            }\n            lvlS = lvlS * 0.62;\n            if (lvlS < 0.006) { lvlS = 0.0; } else { anyHot = true; }\n            bBeat = bBeat * 0.62;\n            if (bBeat < 0.006) { bBeat = 0.0; } else { anyHot = true; }\n            tBeat = tBeat * 0.62;\n            if (tBeat < 0.006) { tBeat = 0.0; } else { anyHot = true; }\n            vizHot = anyHot;\n        }\n    }\n\n    vizActive = (live || vizHot) ? 1.0 : 0.0;\n    bBeatOut = bBeat;\n    tBeatOut = tBeat;\n    energyOut = lvlS;\n}\n",
+  "parts": {
+    "p5Blade": {
+      "with": {
+        "glyph": "next",
+        "w": 38,
+        "h": 34,
+        "size": 16,
+        "active": "0.0",
+        "iconCol": "=textInk"
+      },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "opacity": "=disabled ? 0.52 : 1.0",
+      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "p5blade",
+          "uniforms": {
+            "baseCol": "=surface2",
+            "accentCol": "=accentFill",
+            "whiteCol": "=borderWhite",
+            "darkCol": "=borderDark",
+            "goldCol": "=goldCol",
+            "slashCol": "=slashCol",
+            "primary": 0.0,
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": "$active"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyph",
+          "color": "$iconCol",
+          "hovered": { "color": "=onGold" },
+          "style": { "width": "$size", "height": "$size" }
+        }
+      ]
+    },
+    "p5DualBlade": {
+      "with": {
+        "glyph": "next",
+        "glyphOn": "next",
+        "cond": "false",
+        "w": 38,
+        "h": 34,
+        "size": 16,
+        "active": "0.0",
+        "iconCol": "=textInk"
+      },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "opacity": "=disabled ? 0.52 : 1.0",
+      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "p5blade",
+          "uniforms": {
+            "baseCol": "=surface2",
+            "accentCol": "=accentFill",
+            "whiteCol": "=borderWhite",
+            "darkCol": "=borderDark",
+            "goldCol": "=goldCol",
+            "slashCol": "=slashCol",
+            "primary": 0.0,
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": "$active"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyph",
+          "when": "=!($cond)",
+          "color": "$iconCol",
+          "hovered": { "color": "=onGold" },
+          "style": { "width": "$size", "height": "$size" }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyphOn",
+          "when": "=$cond",
+          "color": "$iconCol",
+          "hovered": { "color": "=onGold" },
+          "style": { "width": "$size", "height": "$size" }
+        }
+      ]
+    },
+    "p5CloseBtn": {
+      "type": "button",
+      "action": "close",
+      "when": "!tv",
+      "label": "Close player",
+      "style": { "width": 30, "height": 26, "alignItems": "center", "justifyContent": "center", "flexShrink": 0 },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "p5blade",
+          "uniforms": {
+            "baseCol": "=surface2",
+            "accentCol": "=accentFill",
+            "whiteCol": "=borderWhite",
+            "darkCol": "=borderDark",
+            "goldCol": "=goldCol",
+            "slashCol": "=slashCol",
+            "primary": 0.0,
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": 0.0
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "icon",
+          "icon": "chevron-down",
+          "color": "=textInk",
+          "hovered": { "color": "=onGold" },
+          "style": { "width": 14, "height": 14 }
+        }
+      ]
+    },
+    "p5SoftKey": {
+      "with": {
+        "text": "KEY",
+        "active": "0.0",
+        "fg": "=textInk",
+        "minW": 30
+      },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "opacity": "=disabled ? 0.52 : 1.0",
+      "style": { "minWidth": "$minW", "height": 30, "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "p5blade",
+          "uniforms": {
+            "baseCol": "=surface2",
+            "accentCol": "=accentFill",
+            "whiteCol": "=borderWhite",
+            "darkCol": "=borderDark",
+            "goldCol": "=goldCol",
+            "slashCol": "=slashCol",
+            "primary": 0.0,
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": "$active"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "text",
+          "text": "$text",
+          "font": "fonts/archivo-bold.ttf",
+          "case": "upper",
+          "size": 10,
+          "lineHeight": 14,
+          "tracking": 0.5,
+          "color": "$fg",
+          "hovered": { "color": "=onGold" },
+          "lines": 1
+        }
+      ]
+    },
+    "p5Play": {
+      "type": "button",
+      "action": "toggle",
+      "buffering": "spinner",
+      "label": "Play or pause",
+      "opacity": "=disabled ? 0.52 : 1.0",
+      "style": { "width": 68, "height": 42, "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "p5blade",
+          "uniforms": {
+            "baseCol": "=surface2",
+            "accentCol": "=accentFill",
+            "whiteCol": "=borderWhite",
+            "darkCol": "=borderDark",
+            "goldCol": "=goldCol",
+            "slashCol": "=slashCol",
+            "primary": 1.0,
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": 0.0
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "icon",
+          "icon": "pause",
+          "color": "=onGold",
+          "hovered": { "color": "=onGold" },
+          "opacity": "=playing || buffering ? 1.0 : 0.0",
+          "style": { "position": "absolute", "width": 20, "height": 20 }
+        },
+        {
+          "type": "icon",
+          "icon": "play",
+          "color": "=onGold",
+          "hovered": { "color": "=onGold" },
+          "opacity": "=playing || buffering ? 0.0 : 1.0",
+          "translateX": 1.6,
+          "style": { "position": "absolute", "width": 20, "height": 20 }
+        }
+      ]
+    },
+    "p5Header": {
+      "type": "box",
+      "fill": "=inkBg",
+      "stroke": "=borderWhite",
+      "strokeWidth": 2,
+      "style": { "height": 36, "paddingHorizontal": 8, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 6 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 6 },
+          "children": [
+            {
+              "type": "box",
+              "when": "=ccMode < 0.5",
+              "fill": "=accentFill",
+              "style": { "paddingHorizontal": 6, "paddingVertical": 2, "flexShrink": 0 },
+              "children": [
+                { "type": "text", "text": "PHANTOM", "when": "=palace < 0.5", "font": "fonts/archivo-bold.ttf", "case": "upper", "size": 10, "lineHeight": 14, "tracking": 0.7, "color": "=onAccent", "lines": 1 },
+                { "type": "text", "text": "VELVET", "when": "=palace >= 0.5 && palace < 1.5", "font": "fonts/archivo-bold.ttf", "case": "upper", "size": 10, "lineHeight": 14, "tracking": 0.7, "color": "=onAccent", "lines": 1 },
+                { "type": "text", "text": "MIDNIGHT", "when": "=palace >= 1.5 && palace < 2.5", "font": "fonts/archivo-bold.ttf", "case": "upper", "size": 10, "lineHeight": 14, "tracking": 0.7, "color": "=onAccent", "lines": 1 },
+                { "type": "text", "text": "DARK HOUR", "when": "=palace >= 2.5", "font": "fonts/archivo-bold.ttf", "case": "upper", "size": 10, "lineHeight": 14, "tracking": 0.7, "color": "=onAccent", "lines": 1 }
+              ]
+            },
+            {
+              "type": "box",
+              "when": "=ccMode > 0.5",
+              "fill": "=goldCol",
+              "style": { "width": 20, "height": 20, "alignItems": "center", "justifyContent": "center", "flexShrink": 0 },
+              "children": [
+                { "type": "path", "d": "M12 2L14.9 8.6L22 9.3L16.6 14L18.2 21L12 17.3L5.8 21L7.4 14L2 9.3L9.1 8.6Z", "viewBox": "0 0 24 24", "fill": "=onGold", "style": { "width": 13, "height": 13 } }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "{app} // PHANTOM HUD",
+              "when": "=ccMode < 0.5",
+              "font": "fonts/archivo-bold.ttf",
+              "case": "upper",
+              "size": 12,
+              "lineHeight": 16,
+              "tracking": 0.7,
+              "color": "=textInk",
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            },
+            {
+              "type": "text",
+              "text": "TAKE YOUR HEART // CALLING CARD",
+              "when": "=ccMode > 0.5",
+              "font": "fonts/antonio-bold.ttf",
+              "case": "upper",
+              "size": 15,
+              "lineHeight": 19,
+              "tracking": 0.6,
+              "color": "=goldCol",
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            }
+          ]
+        },
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "gap": 5, "flexShrink": 0 },
+          "children": [
+            {
+              "type": "box",
+              "when": ["landscape", "=quality > 0 || bitrate > 0"],
+              "fill": "=surface2",
+              "stroke": "=borderWhite",
+              "strokeWidth": 1,
+              "style": { "paddingHorizontal": 6, "paddingVertical": 2, "flexShrink": 0 },
+              "children": [
+                {
+                  "type": "text",
+                  "text": "{format}",
+                  "font": "fonts/notosans-bold.ttf",
+                  "case": "upper",
+                  "size": 10,
+                  "lineHeight": 14,
+                  "color": "=goldCol",
+                  "lines": 1
+                }
+              ]
+            },
+            {
+              "type": "box",
+              "when": ["portrait", "=(quality > 0 || bitrate > 0) && ccMode < 0.5"],
+              "fill": "=surface2",
+              "stroke": "=borderWhite",
+              "strokeWidth": 1,
+              "style": { "paddingHorizontal": 5, "paddingVertical": 2, "flexShrink": 0 },
+              "children": [
+                {
+                  "type": "text",
+                  "text": "{codec}",
+                  "font": "fonts/notosans-bold.ttf",
+                  "case": "upper",
+                  "size": 10,
+                  "lineHeight": 14,
+                  "color": "=goldCol",
+                  "lines": 1
+                }
+              ]
+            },
+            { "use": "p5CloseBtn" }
+          ]
+        }
+      ]
+    },
+    "showtimeStage": {
+      "type": "box",
+      "style": { "flex": 1, "width": "100%", "height": "100%", "minHeight": 0 },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "p5starburst",
+          "density": 1,
+          "data": { "bars": "specB", "waveL": "waveBufL", "waveR": "waveBufR" },
+          "uniforms": {
+            "animT": "=animT",
+            "bBeat": "=bBeatOut",
+            "tBeat": "=tBeatOut",
+            "energy": "=energyOut",
+            "ccMode": "=ccMode",
+            "isActive": "=vizActive",
+            "slashCol": "=slashCol",
+            "inkBg": "=inkBg",
+            "whiteCol": "=borderWhite",
+            "goldCol": "=goldCol"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "box",
+          "fill": "=borderWhite",
+          "stroke": "=borderDark",
+          "strokeWidth": 1.5,
+          "style": { "position": "absolute", "left": 8, "top": 8, "paddingHorizontal": 7, "paddingVertical": 2 },
+          "children": [
+            {
+              "type": "text",
+              "text": "SHOWTIME // STARBURST",
+              "when": "=ccMode < 0.5",
+              "font": "fonts/archivo-bold.ttf",
+              "case": "upper",
+              "size": 10,
+              "lineHeight": 14,
+              "tracking": 0.7,
+              "color": "=onGold",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "text": "CALLING CARD // SHOWTIME",
+              "when": "=ccMode > 0.5",
+              "font": "fonts/archivo-bold.ttf",
+              "case": "upper",
+              "size": 10,
+              "lineHeight": 14,
+              "tracking": 0.7,
+              "color": "=onGold",
+              "lines": 1
+            }
+          ]
+        }
+      ]
+    },
+    "compactLyricsHeader": {
+      "type": "box",
+      "style": { "gap": 1, "paddingBottom": 4 },
+      "children": [
+        { "type": "text", "text": "{title}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 20, "lineHeight": 24, "color": "=textInk", "lines": 1, "scroll": "once" },
+        { "type": "text", "text": "{artist}", "font": "fonts/notosans-bold.ttf", "size": 12, "lineHeight": 16, "color": "=goldCol", "lines": 1 }
+      ]
+    },
+    "metaBlock": {
+      "type": "box",
+      "style": { "gap": 3 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+          "children": [
+            {
+              "type": "text",
+              "text": "{title}",
+              "font": "fonts/antonio-bold.ttf",
+              "case": "upper",
+              "size": 25,
+              "lineHeight": 29,
+              "landscape": { "size": 27, "lineHeight": 31 },
+              "tracking": 0.5,
+              "color": "=textInk",
+              "lines": 1,
+              "scroll": "once",
+              "style": { "flex": 1, "minWidth": 0 }
+            },
+            { "type": "rating", "color": "=goldCol", "track": "=skin.alpha(textInk, 0.28)", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "{artist}",
+          "font": "fonts/notosans-bold.ttf",
+          "case": "upper",
+          "size": 13,
+          "lineHeight": 17,
+          "tracking": 0.5,
+          "color": "=accentText",
+          "lines": 1
+        },
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
+          "children": [
+            {
+              "type": "text",
+              "text": "{albumYear} // #{queuePosition}/{queueLength}",
+              "when": "=queuePosition > 0 && queueLength > 1",
+              "font": "fonts/notosans-bold.ttf",
+              "case": "upper",
+              "size": 11,
+              "lineHeight": 15,
+              "color": "=mutedInk",
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            },
+            {
+              "type": "text",
+              "text": "{albumYear}",
+              "when": "=queuePosition <= 0 || queueLength <= 1",
+              "font": "fonts/notosans-bold.ttf",
+              "case": "upper",
+              "size": 11,
+              "lineHeight": 15,
+              "color": "=mutedInk",
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            }
+          ]
+        }
+      ]
+    },
+    "seekBlock": {
+      "type": "box",
+      "style": { "gap": 4 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "height": 22 },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "p5seek",
+              "uniforms": {
+                "val": "=floor(progress * 200.0) / 200.0",
+                "lit": 0.0,
+                "trackCol": "=surface2",
+                "fillCol": "=accentFill",
+                "stripeCol": "=stripeCol",
+                "whiteCol": "=borderWhite",
+                "darkCol": "=borderDark"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            {
+              "type": "seek",
+              "focusRing": true,
+              "color": "#00000000",
+              "track": "#00000000",
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            }
+          ]
+        },
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 2 },
+          "children": [
+            {
+              "type": "text",
+              "text": "{time}",
+              "font": "fonts/antonio-bold.ttf",
+              "size": 14,
+              "lineHeight": 17,
+              "tracking": 0.6,
+              "color": "=textInk",
+              "lines": 1,
+              "style": { "minWidth": 42 }
+            },
+            {
+              "type": "text",
+              "text": "ON AIR",
+              "when": "=playing",
+              "font": "fonts/archivo-bold.ttf",
+              "case": "upper",
+              "size": 10,
+              "lineHeight": 14,
+              "tracking": 1.0,
+              "color": "=goldCol",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "text": "HOLD",
+              "when": "=!playing",
+              "font": "fonts/archivo-bold.ttf",
+              "case": "upper",
+              "size": 10,
+              "lineHeight": 14,
+              "tracking": 1.0,
+              "color": "=mutedInk",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "text": "{end}",
+              "font": "fonts/antonio-bold.ttf",
+              "size": 14,
+              "lineHeight": 17,
+              "tracking": 0.6,
+              "color": "=mutedInk",
+              "align": "right",
+              "lines": 1,
+              "style": { "minWidth": 42 }
+            }
+          ]
+        }
+      ]
+    },
+    "transportRow": {
+      "type": "box",
+      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 8 },
+      "children": [
+        { "use": "p5Blade", "action": "shuffle", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 38, "h": 34, "size": 15, "active": "=shuffled ? 1.0 : 0.0", "iconCol": "=shuffled ? onAccent : textInk" } },
+        { "use": "p5Blade", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "w": 44, "h": 36, "size": 17 } },
+        { "use": "p5Play" },
+        { "use": "p5Blade", "action": "next", "with": { "glyph": "next", "label": "Next track", "w": 44, "h": 36, "size": 17 } },
+        { "use": "p5DualBlade", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 38, "h": 34, "size": 15, "active": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? onAccent : textInk" } }
+      ]
+    },
+    "volumeStrip": {
+      "type": "box",
+      "when": "=!tv && volumeControl < 2",
+      "style": { "flexDirection": "row", "alignItems": "center", "gap": 8 },
+      "children": [
+        { "use": "p5DualBlade", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 34, "h": 28, "size": 15, "active": "=muted ? 1.0 : 0.0", "iconCol": "=muted ? onAccent : textInk" } },
+        {
+          "type": "box",
+          "style": { "flex": 1, "height": 20 },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "p5seek",
+              "uniforms": {
+                "val": "=muted ? 0.0 : floor(volume * 200.0) / 200.0",
+                "lit": 0.0,
+                "trackCol": "=surface2",
+                "fillCol": "=goldCol",
+                "stripeCol": "=inkBg",
+                "whiteCol": "=borderWhite",
+                "darkCol": "=borderDark"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            {
+              "type": "volume",
+              "focusRing": true,
+              "color": "#00000000",
+              "track": "#00000000",
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            }
+          ]
+        }
+      ]
+    },
+    "utilityBar": {
+      "with": { "stId": "showtimeBtnP", "wide": "false" },
+      "type": "box",
+      "fill": "=inkBg",
+      "stroke": "=borderWhite",
+      "strokeWidth": 1.5,
+      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 5, "paddingVertical": 4, "gap": 4 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 3 },
+          "children": [
+            {
+              "type": "box",
+              "as": "$stId",
+              "role": "button",
+              "label": "Toggle Phantom Starburst stage",
+              "style": { "minWidth": 42, "height": 30, "paddingHorizontal": 6, "alignItems": "center", "justifyContent": "center" },
+              "children": [
+                {
+                  "type": "shader",
+                  "shader": "p5blade",
+                  "uniforms": {
+                    "baseCol": "=surface2",
+                    "accentCol": "=accentFill",
+                    "whiteCol": "=borderWhite",
+                    "darkCol": "=borderDark",
+                    "goldCol": "=goldCol",
+                    "slashCol": "=slashCol",
+                    "primary": 0.0,
+                    "lit": "=hovered ? 1.0 : 0.0",
+                    "down": 0.0,
+                    "active": "=showtimeFlag"
+                  },
+                  "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                },
+                {
+                  "type": "text",
+                  "text": "SHOW",
+                  "when": "=!($wide) && !tv",
+                  "font": "fonts/archivo-bold.ttf",
+                  "case": "upper",
+                  "size": 10,
+                  "lineHeight": 14,
+                  "tracking": 0.5,
+                  "color": "=showtimeFlag > 0.5 ? onAccent : goldCol",
+                  "hovered": { "color": "=onGold" },
+                  "lines": 1
+                },
+                {
+                  "type": "text",
+                  "text": "SHOWTIME",
+                  "when": "=($wide) || tv",
+                  "font": "fonts/archivo-bold.ttf",
+                  "case": "upper",
+                  "size": 10,
+                  "lineHeight": 14,
+                  "tracking": 0.6,
+                  "color": "=showtimeFlag > 0.5 ? onAccent : goldCol",
+                  "hovered": { "color": "=onGold" },
+                  "lines": 1
+                }
+              ]
+            },
+            { "use": "p5SoftKey", "action": "dj", "with": { "text": "DJ", "label": "Guest DJ", "minW": 28, "active": "=dj > 0.5 ? 1.0 : 0.0", "fg": "=dj > 0.5 ? onAccent : textInk" } },
+            { "use": "p5SoftKey", "action": "eq", "with": { "text": "EQ", "label": "Equalizer", "minW": 28, "active": "=eq ? 1.0 : 0.0", "fg": "=eq ? onAccent : textInk" } },
+            { "use": "p5SoftKey", "action": "lyrics", "with": { "text": "LYR", "label": "Lyrics", "minW": 30, "active": "=lyricsOn ? 1.0 : 0.0", "fg": "=lyricsOn ? onAccent : textInk" } },
+            { "use": "p5SoftKey", "action": "signalPath", "when": "=quality > 0", "with": { "text": "SIG", "label": "Signal path", "minW": 30 } }
+          ]
+        },
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "gap": 3, "flexShrink": 0 },
+          "children": [
+            { "use": "p5DualBlade", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 30, "h": 30, "size": 14, "active": "=casting ? 1.0 : 0.0", "iconCol": "=casting ? onAccent : textInk" } },
+            { "use": "p5Blade", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 30, "h": 30, "size": 14, "active": "=rooms > 1 ? 1.0 : 0.0", "iconCol": "=rooms > 1 ? onAccent : textInk" } },
+            { "use": "p5Blade", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue", "w": 30, "h": 30, "size": 14 } },
+            { "use": "p5Blade", "action": "menu", "when": "=!($wide) && !tv", "with": { "glyph": "more", "label": "Menu", "w": 30, "h": 30, "size": 14 } },
+            { "use": "p5SoftKey", "action": "menu", "when": "=($wide) || tv", "with": { "text": "MENU", "label": "Menu", "minW": 44, "active": 0.0 } }
+          ]
+        }
+      ]
+    }
+  },
+  "root": {
+    "type": "box",
+    "bleed": true,
+    "fill": "#0b0b0d",
+    "style": { "flex": 1 },
+    "children": [
+      {
+        "type": "shader",
+        "shader": "p5backdrop",
+        "bleed": true,
+        "fixed": true,
+        "density": 1,
+        "uniforms": {
+          "slashCol": "=slashCol",
+          "inkBg": "=inkBg",
+          "borderWhite": "=borderWhite",
+          "goldCol": "=goldCol",
+          "ccMode": "=ccMode"
+        },
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+      },
+      {
+        "when": "portrait",
+        "type": "box",
+        "safe": "both",
+        "style": { "flex": 1, "paddingHorizontal": 10, "paddingTop": 14, "paddingBottom": 8, "gap": 8 },
+        "styleTv": { "paddingTop": 8 },
+        "styleBeside": { "paddingHorizontal": 10, "paddingTop": 10, "paddingBottom": 8, "gap": 8 },
+        "children": [
+          { "use": "p5Header" },
+          {
+            "type": "box",
+            "style": { "flex": 1, "minHeight": 0, "paddingHorizontal": 15, "paddingVertical": 14, "gap": 8, "justifyContent": "space-between" },
+            "children": [
+              {
+                "type": "shader",
+                "shader": "p5panel",
+                "density": 1,
+                "uniforms": {
+                  "cardBg": "=cardBg",
+                  "borderWhite": "=borderWhite",
+                  "borderDark": "=borderDark",
+                  "slashCol": "=slashCol",
+                  "goldCol": "=goldCol",
+                  "ccMode": "=ccMode",
+                  "skewPx": 7.5
+                },
+                "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+              },
+              {
+                "when": "=!tv || !beside",
+                "type": "box",
+                "style": { "flex": 1, "minHeight": 0, "justifyContent": "center", "gap": 10 },
+                "children": [
+                  {
+                    "type": "box",
+                    "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
+                    "children": [
+                      {
+                        "type": "box",
+                        "when": "=!lyricsOn && showtimeFlag < 0.5",
+                        "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "padding": 12 },
+                        "styleTv": { "maxHeight": 204, "maxWidth": 204 },
+                        "children": [
+                          {
+                            "type": "shader",
+                            "shader": "p5panel",
+                            "density": 1,
+                            "uniforms": {
+                              "cardBg": "=surface2",
+                              "borderWhite": "=borderWhite",
+                              "borderDark": "=borderDark",
+                              "slashCol": "=slashCol",
+                              "goldCol": "=goldCol",
+                              "ccMode": "=ccMode",
+                              "skewPx": 3.0
+                            },
+                            "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                          },
+                          { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 } }
+                        ]
+                      },
+                      {
+                        "type": "box",
+                        "when": "=!lyricsOn && showtimeFlag > 0.5",
+                        "style": { "flex": 1, "width": "100%", "height": "100%", "minHeight": 0 },
+                        "children": [ { "use": "showtimeStage" } ]
+                      },
+                      {
+                        "type": "box",
+                        "when": "=lyricsOn",
+                        "style": { "flex": 1, "width": "100%", "height": "100%", "minHeight": 0, "gap": 4 },
+                        "children": [
+                          { "use": "compactLyricsHeader" },
+                          { "type": "lyrics", "font": "fonts/notosans-bold.ttf", "size": 19, "color": "=skin.alpha(textInk, 0.55)", "sung": "=goldCol", "style": { "flex": 1, "width": "100%", "minHeight": 0 } }
+                        ]
+                      }
+                    ]
+                  },
+                  { "use": "metaBlock", "when": "=!lyricsOn" }
+                ]
+              },
+              {
+                "when": "=tv && beside",
+                "type": "box",
+                "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 14 },
+                "children": [
+                  {
+                    "type": "box",
+                    "when": "=!lyricsOn && showtimeFlag < 0.5",
+                    "style": { "width": 180, "height": 180, "padding": 12, "flexShrink": 0 },
+                    "children": [
+                      {
+                        "type": "shader",
+                        "shader": "p5panel",
+                        "density": 1,
+                        "uniforms": {
+                          "cardBg": "=surface2",
+                          "borderWhite": "=borderWhite",
+                          "borderDark": "=borderDark",
+                          "slashCol": "=slashCol",
+                          "goldCol": "=goldCol",
+                          "ccMode": "=ccMode",
+                          "skewPx": 3.0
+                        },
+                        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                      },
+                      { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } }
+                    ]
+                  },
+                  {
+                    "type": "box",
+                    "when": "=!lyricsOn && showtimeFlag > 0.5",
+                    "style": { "width": 196, "height": 180, "flexShrink": 0 },
+                    "children": [ { "use": "showtimeStage" } ]
+                  },
+                  {
+                    "type": "box",
+                    "when": "=lyricsOn",
+                    "style": { "flex": 1, "height": "100%", "minHeight": 0, "gap": 4 },
+                    "children": [
+                      { "use": "compactLyricsHeader" },
+                      { "type": "lyrics", "font": "fonts/notosans-bold.ttf", "size": 18, "color": "=skin.alpha(textInk, 0.55)", "sung": "=goldCol", "style": { "flex": 1, "minHeight": 0 } }
+                    ]
+                  },
+                  {
+                    "type": "box",
+                    "when": "=!lyricsOn",
+                    "style": { "flex": 1, "minWidth": 0 },
+                    "children": [ { "use": "metaBlock" } ]
+                  }
+                ]
+              },
+              { "use": "seekBlock" },
+              { "use": "transportRow" },
+              { "use": "volumeStrip" }
+            ]
+          },
+          { "use": "utilityBar", "with": { "stId": "showtimeBtnP", "wide": "false" } }
+        ]
+      },
+      {
+        "when": "landscape",
+        "type": "box",
+        "safe": "both",
+        "style": { "flex": 1, "paddingHorizontal": 14, "paddingTop": 10, "paddingBottom": 8, "gap": 8 },
+        "children": [
+          { "use": "p5Header" },
+          {
+            "type": "box",
+            "style": { "flex": 1, "minHeight": 0, "paddingHorizontal": 16, "paddingVertical": 14, "flexDirection": "row", "alignItems": "center", "gap": 18 },
+            "children": [
+              {
+                "type": "shader",
+                "shader": "p5panel",
+                "density": 1,
+                "uniforms": {
+                  "cardBg": "=cardBg",
+                  "borderWhite": "=borderWhite",
+                  "borderDark": "=borderDark",
+                  "slashCol": "=slashCol",
+                  "goldCol": "=goldCol",
+                  "ccMode": "=ccMode",
+                  "skewPx": 7.5
+                },
+                "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+              },
+              {
+                "type": "box",
+                "when": "=!lyricsOn && showtimeFlag < 0.5",
+                "style": { "height": "100%", "maxWidth": "44%", "aspectRatio": 1, "padding": 12, "flexShrink": 1 },
+                "children": [
+                  {
+                    "type": "shader",
+                    "shader": "p5panel",
+                    "density": 1,
+                    "uniforms": {
+                      "cardBg": "=surface2",
+                      "borderWhite": "=borderWhite",
+                      "borderDark": "=borderDark",
+                      "slashCol": "=slashCol",
+                      "goldCol": "=goldCol",
+                      "ccMode": "=ccMode",
+                      "skewPx": 3.0
+                    },
+                    "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                  },
+                  { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } }
+                ]
+              },
+              {
+                "type": "box",
+                "when": "=!lyricsOn && showtimeFlag > 0.5",
+                "style": { "height": "100%", "width": "44%", "minWidth": 180, "flexShrink": 1 },
+                "children": [ { "use": "showtimeStage" } ]
+              },
+              {
+                "type": "lyrics",
+                "when": "=lyricsOn",
+                "font": "fonts/notosans-bold.ttf",
+                "size": 20,
+                "color": "=skin.alpha(textInk, 0.55)",
+                "sung": "=goldCol",
+                "style": { "flex": 1, "height": "100%", "minHeight": 0 }
+              },
+              {
+                "type": "box",
+                "style": { "flex": 1, "minWidth": 0, "gap": 12, "justifyContent": "center" },
+                "children": [
+                  { "use": "metaBlock" },
+                  { "use": "seekBlock" },
+                  { "use": "transportRow" },
+                  { "use": "volumeStrip" }
+                ]
+              }
+            ]
+          },
+          { "use": "utilityBar", "with": { "stId": "showtimeBtnL", "wide": "true" } }
+        ]
+      },
+      {
+        "type": "box",
+        "safe": "top",
+        "when": "=!tv && hasGrabber",
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 4, "alignItems": "center" },
+        "children": [
+          {
+            "type": "box",
+            "fill": "=inkBg",
+            "stroke": "=borderWhite",
+            "strokeWidth": 1,
+            "style": { "flexDirection": "row", "alignItems": "center", "paddingHorizontal": 4, "paddingVertical": 1, "gap": 3 },
+            "children": [
+              { "type": "box", "fill": "=slashCol", "style": { "width": 14, "height": 3 } },
+              { "type": "box", "fill": "=borderWhite", "style": { "width": 12, "height": 3 } },
+              { "type": "box", "fill": "=goldCol", "style": { "width": 14, "height": 3 } }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "below": {
+    "type": "box",
+    "style": { "paddingHorizontal": 12, "paddingTop": 14, "paddingBottom": 24, "gap": 8 },
+    "styleBeside": { "flex": 1, "paddingHorizontal": 12, "paddingTop": 10, "paddingBottom": 8, "gap": 8 },
+    "children": [
+      {
+        "type": "box",
+        "when": "=listenTogether > 0",
+        "fill": "=inkBg",
+        "stroke": "=borderWhite",
+        "strokeWidth": 2,
+        "style": { "flexDirection": "row", "alignItems": "center", "padding": 10, "gap": 10 },
+        "children": [
+          { "type": "box", "fill": "=goldCol", "style": { "width": 5, "height": 34 } },
+          {
+            "type": "box",
+            "style": { "flex": 1, "minWidth": 0, "gap": 2 },
+            "children": [
+              { "type": "text", "text": "{party}", "font": "fonts/archivo-bold.ttf", "case": "upper", "size": 14, "lineHeight": 18, "tracking": 0.7, "color": "=goldCol", "lines": 1 },
+              { "type": "text", "text": "{partyStatus}", "when": "=listenTogether == 1", "font": "fonts/notosans-bold.ttf", "size": 12, "lineHeight": 16, "color": "=textInk", "lines": 1 },
+              { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "fonts/notosans-bold.ttf", "size": 12, "lineHeight": 16, "color": "=textInk", "lines": 1 }
+            ]
+          },
+          { "use": "p5Blade", "action": "room", "with": { "glyph": "watch-together", "label": "Room", "w": 36, "h": 34, "size": 16, "iconCol": "=goldCol" } },
+          {
+            "type": "box",
+            "when": "=partyQr",
+            "fill": "#ffffff",
+            "style": { "padding": 3 },
+            "children": [ { "type": "art", "image": "partyQr", "style": { "width": 48, "height": 48 } } ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "style": { "paddingHorizontal": 14, "paddingVertical": 12, "gap": 6 },
+        "styleBeside": { "flex": 1, "minHeight": 0 },
+        "children": [
+          {
+            "type": "shader",
+            "shader": "p5panel",
+            "density": 1,
+            "uniforms": {
+              "cardBg": "=cardBg",
+              "borderWhite": "=borderWhite",
+              "borderDark": "=borderDark",
+              "slashCol": "=slashCol",
+              "goldCol": "=goldCol",
+              "ccMode": "=ccMode",
+              "skewPx": 5.0
+            },
+            "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+          },
+          {
+            "type": "box",
+            "fill": "=borderWhite",
+            "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 8, "paddingVertical": 4 },
+            "children": [
+              { "type": "text", "text": "PHANTOM QUEUE // SETLIST", "when": "=ccMode < 0.5", "font": "fonts/archivo-bold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "tracking": 0.9, "color": "=onGold", "lines": 1 },
+              { "type": "text", "text": "CALLING CARD // SETLIST", "when": "=ccMode > 0.5", "font": "fonts/archivo-bold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "tracking": 0.9, "color": "=onGold", "lines": 1 },
+              { "type": "text", "text": "TIME", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 12, "lineHeight": 15, "tracking": 0.8, "color": "=onGold", "lines": 1 }
+            ]
+          },
+          {
+            "type": "box",
+            "scrolls": true,
+            "follow": "current",
+            "style": { "paddingVertical": 2 },
+            "styleBeside": { "flex": 1, "minHeight": 0, "paddingVertical": 2 },
+            "children": [
+              {
+                "type": "repeat",
+                "of": "queue",
+                "from": -2,
+                "when": "=listenTogether == 0",
+                "item": {
+                  "type": "button",
+                  "action": "play",
+                  "fill": "=surface2",
+                  "stroke": "#00000000",
+                  "strokeWidth": 1.5,
+                  "current": { "fill": "=accentFill", "stroke": "=borderWhite" },
+                  "hovered": { "fill": "=borderWhite", "stroke": "=goldCol" },
+                  "transition": 0.12,
+                  "style": { "flexDirection": "row", "alignItems": "center", "height": 50, "paddingHorizontal": 7, "gap": 7, "marginBottom": 3 },
+                  "children": [
+                    { "type": "box", "fill": "=goldCol", "opacity": 0.0, "current": { "opacity": 1.0, "fill": "=onAccent" }, "hovered": { "opacity": 1.0, "fill": "=slashCol" }, "style": { "width": 4, "height": 28, "flexShrink": 0 } },
+                    {
+                      "type": "text",
+                      "text": "{=queuePosition > 0 ? queuePosition + item.rel : item.index + 1}",
+                      "font": "fonts/antonio-bold.ttf",
+                      "size": 13,
+                      "lineHeight": 16,
+                      "color": "=mutedInk",
+                      "current": { "color": "=onAccent" },
+                      "hovered": { "color": "=onGold" },
+                      "align": "right",
+                      "lines": 1,
+                      "style": { "minWidth": 20, "flexShrink": 0 }
+                    },
+                    { "type": "art", "image": "item", "style": { "width": 32, "height": 32, "flexShrink": 0 } },
+                    {
+                      "type": "box",
+                      "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                      "children": [
+                        { "type": "text", "text": "{item.title}", "font": "fonts/notosans-bold.ttf", "size": 13, "lineHeight": 17, "color": "=textInk", "current": { "color": "=onAccent" }, "hovered": { "color": "=onGold" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist}", "font": "fonts/notosans-bold.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "current": { "color": "=onAccent" }, "hovered": { "color": "=onGold" }, "lines": 1 }
+                      ]
+                    },
+                    { "type": "rating", "color": "=goldCol", "track": "=skin.alpha(textInk, 0.28)", "current": { "color": "=onAccent", "track": "=skin.alpha(onAccent, 0.35)" }, "hovered": { "color": "=onGold", "track": "=skin.alpha(onGold, 0.30)" }, "size": 7, "gap": 1, "style": { "flexShrink": 0 } },
+                    { "type": "text", "text": "{item.duration}", "font": "fonts/antonio-bold.ttf", "size": 13, "lineHeight": 16, "color": "=accentText", "current": { "color": "=onAccent" }, "hovered": { "color": "=onGold" }, "align": "right", "lines": 1, "style": { "minWidth": 34, "flexShrink": 0 } }
+                  ]
+                }
+              },
+              {
+                "type": "repeat",
+                "of": "queue",
+                "from": "next",
+                "pool": false,
+                "when": "=listenTogether > 0",
+                "item": {
+                  "type": "button",
+                  "action": "play",
+                  "fill": "=surface2",
+                  "stroke": "#00000000",
+                  "strokeWidth": 1.5,
+                  "hovered": { "fill": "=borderWhite", "stroke": "=goldCol" },
+                  "transition": 0.12,
+                  "style": { "flexDirection": "row", "alignItems": "center", "height": 54, "paddingHorizontal": 7, "gap": 7, "marginBottom": 3 },
+                  "children": [
+                    {
+                      "type": "box",
+                      "style": { "width": 34, "height": 34, "flexShrink": 0 },
+                      "children": [
+                        { "type": "art", "image": "item", "style": { "width": 34, "height": 34 } },
+                        { "type": "art", "image": "itemAddedBy", "stroke": "=borderWhite", "strokeWidth": 1, "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 16, "height": 16 } }
+                      ]
+                    },
+                    {
+                      "type": "box",
+                      "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                      "children": [
+                        { "type": "text", "text": "{item.title}", "font": "fonts/notosans-bold.ttf", "size": 13, "lineHeight": 17, "color": "=textInk", "hovered": { "color": "=onGold" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/notosans-bold.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "hovered": { "color": "=onGold" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist} · YOUR PICK", "when": "=item.addedByMe", "font": "fonts/notosans-bold.ttf", "size": 11, "lineHeight": 15, "color": "=goldCol", "hovered": { "color": "=onGold" }, "lines": 1 }
+                      ]
+                    },
+                    { "type": "text", "text": "{item.duration}", "font": "fonts/antonio-bold.ttf", "size": 13, "lineHeight": 16, "color": "=accentText", "hovered": { "color": "=onGold" }, "align": "right", "lines": 1, "style": { "minWidth": 34, "flexShrink": 0 } }
+                  ]
+                }
+              },
+              {
+                "type": "box",
+                "when": "=poolSongs > 0",
+                "style": { "marginTop": 10, "gap": 4 },
+                "children": [
+                  {
+                    "type": "box",
+                    "fill": "=accentFill",
+                    "stroke": "=borderWhite",
+                    "strokeWidth": 1,
+                    "style": { "flexDirection": "row", "justifyContent": "space-between", "alignItems": "center", "paddingHorizontal": 8, "paddingVertical": 3 },
+                    "children": [
+                      { "type": "text", "text": "CONFIDANT POOL", "font": "fonts/archivo-bold.ttf", "case": "upper", "size": 10, "lineHeight": 14, "tracking": 0.9, "color": "=onAccent", "lines": 1 },
+                      { "type": "text", "text": "{=poolSongs} WAITING", "font": "fonts/antonio-bold.ttf", "size": 11, "lineHeight": 14, "color": "=onAccent", "lines": 1 }
+                    ]
+                  },
+                  {
+                    "type": "repeat",
+                    "of": "queue",
+                    "from": "pool",
+                    "item": {
+                      "type": "button",
+                      "action": "play",
+                      "opacity": 0.88,
+                      "fill": "=surface2",
+                      "stroke": "#00000000",
+                      "strokeWidth": 1.5,
+                      "hovered": { "fill": "=borderWhite", "stroke": "=goldCol", "opacity": 1.0 },
+                      "transition": 0.12,
+                      "style": { "flexDirection": "row", "alignItems": "center", "height": 50, "paddingHorizontal": 7, "gap": 7, "marginBottom": 3 },
+                      "children": [
+                        {
+                          "type": "box",
+                          "style": { "width": 32, "height": 32, "flexShrink": 0 },
+                          "children": [
+                            { "type": "art", "image": "item", "style": { "width": 32, "height": 32 } },
+                            { "type": "art", "image": "itemAddedBy", "stroke": "=borderWhite", "strokeWidth": 1, "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 14, "height": 14 } }
+                          ]
+                        },
+                        {
+                          "type": "box",
+                          "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                          "children": [
+                            { "type": "text", "text": "{item.title}", "font": "fonts/notosans-bold.ttf", "size": 13, "lineHeight": 17, "color": "=textInk", "hovered": { "color": "=onGold" }, "lines": 1 },
+                            { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/notosans-bold.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "hovered": { "color": "=onGold" }, "lines": 1 },
+                            { "type": "text", "text": "{item.artist} · YOUR PICK", "when": "=item.addedByMe", "font": "fonts/notosans-bold.ttf", "size": 11, "lineHeight": 15, "color": "=goldCol", "hovered": { "color": "=onGold" }, "lines": 1 }
+                          ]
+                        },
+                        { "type": "text", "text": "{item.duration}", "font": "fonts/antonio-bold.ttf", "size": 13, "lineHeight": 16, "color": "=accentText", "hovered": { "color": "=onGold" }, "align": "right", "lines": 1, "style": { "minWidth": 34, "flexShrink": 0 } }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

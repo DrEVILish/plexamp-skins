@@ -1,0 +1,118 @@
+uniform float2 resolution;
+uniform float system;   // 0=WB 1.3, 1=WB 2.04, 2=ProTracker 2.3D, 3=Guru Meditation
+uniform float titleH;   // Window titlebar height (e.g. 28.0)
+uniform float hasClose; // 1.0 when left Close gadget compartment is visible
+uniform float hasDepth; // 1.0 when right Depth-Arrangement gadget compartment is visible
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float tH = clamp(titleH, 18.0, max(h - 4.0, 18.0));
+
+  float3 bodyCol;
+  float3 titleCol;
+  float3 hiCol;
+  float3 loCol;
+  float3 stripeHi;
+  float3 stripeLo;
+
+  if (system > 2.5) {
+    // Guru Meditation: pure black window with blazing #ff0000 double frame
+    bodyCol  = float3(0.0, 0.0, 0.0);
+    titleCol = float3(0.0, 0.0, 0.0);
+    hiCol    = float3(1.0, 0.0, 0.0);
+    loCol    = float3(1.0, 0.0, 0.0);
+    stripeHi = float3(1.0, 0.0, 0.0);
+    stripeLo = float3(0.65, 0.0, 0.0);
+  } else if (system > 1.5) {
+    // ProTracker 2.3D: slate 3D beveled chassis with dark gunmetal titlebar
+    bodyCol  = float3(0.533, 0.533, 0.533); // #888888
+    titleCol = float3(0.149, 0.169, 0.200); // #262b33
+    hiCol    = float3(0.800, 0.800, 0.800);
+    loCol    = float3(0.090, 0.102, 0.125);
+    stripeHi = float3(0.267, 0.910, 0.627); // #44e8a0
+    stripeLo = float3(0.45, 0.50, 0.56);
+  } else if (system > 0.5) {
+    // Workbench 2.04: steel-grey 3D bevel window with active sapphire #6688bb titlebar
+    bodyCol  = float3(0.667, 0.667, 0.667); // #aaaaaa
+    titleCol = float3(0.400, 0.533, 0.733); // #6688bb
+    hiCol    = float3(1.0, 1.0, 1.0);
+    loCol    = float3(0.0, 0.0, 0.0);
+    stripeHi = float3(1.0, 1.0, 1.0);
+    stripeLo = float3(0.0, 0.0, 0.0);
+  } else {
+    // Workbench 1.3: exact Royal Blue #0055aa body, crisp white titlebar & 2px white frame
+    bodyCol  = float3(0.0, 0.333, 0.667);   // #0055aa
+    titleCol = float3(1.0, 1.0, 1.0);       // #ffffff
+    hiCol    = float3(1.0, 1.0, 1.0);
+    loCol    = float3(1.0, 1.0, 1.0);
+    stripeHi = float3(0.0, 0.333, 0.667);   // #0055aa double stripes
+    stripeLo = float3(0.0, 0.0, 0.133);     // #000022
+  }
+
+  float3 col = (p.y < tH) ? titleCol : bodyCol;
+
+  // Signature Amiga Horizontal Double-Bar Striped Titlebar
+  if (p.y >= 3.0 && p.y < tH - 3.0) {
+    float x0 = hasClose > 0.5 ? tH + 3.0 : 6.0;
+    float x1 = hasDepth > 0.5 ? w - tH - 3.0 : w - 6.0;
+    if (p.x >= x0 && p.x <= x1) {
+      float midY = tH * 0.5;
+      float dy = p.y - midY;
+      // Two horizontal drag-bars (top bar at -4..-2, bottom bar at +2..+4)
+      if (dy >= -4.5 && dy < -2.0) {
+        col = (dy < -3.2) ? stripeHi : stripeLo;
+      } else if (dy >= 2.0 && dy < 4.5) {
+        col = (dy < 3.2) ? stripeHi : stripeLo;
+      }
+    }
+  }
+
+  // Titlebar bottom separator line
+  if (p.y >= tH - 2.0 && p.y < tH) {
+    if (system > 2.5) {
+      col = float3(1.0, 0.0, 0.0);
+    } else if (system > 1.5) {
+      col = (p.y < tH - 1.0) ? float3(0.267, 0.910, 0.627) : loCol;
+    } else if (system > 0.5) {
+      col = loCol;
+    } else {
+      col = float3(0.0, 0.0, 0.133); // #000022 crisp WB 1.3 divider
+    }
+  }
+
+  // Vertical gadget compartment dividers inside titlebar
+  if (p.y < tH) {
+    if (hasClose > 0.5 && p.x >= tH - 1.0 && p.x < tH + 1.0) {
+      col = (system > 2.5) ? float3(1.0, 0.0, 0.0) : (system < 0.5 ? float3(0.0, 0.0, 0.133) : loCol);
+    }
+    if (hasDepth > 0.5 && p.x >= w - tH - 1.0 && p.x < w - tH + 1.0) {
+      col = (system > 2.5) ? float3(1.0, 0.0, 0.0) : (system < 0.5 ? float3(0.0, 0.0, 0.133) : loCol);
+    }
+  }
+
+  // Outer Window Borders (2px beveled on WB 2.04/ProTracker, stark 2px white on WB 1.3, double red on Guru)
+  if (system > 2.5) {
+    float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+    if (edge < 2.0 || (edge >= 4.0 && edge < 5.2 && p.y >= tH)) {
+      col = float3(1.0, 0.0, 0.0);
+    }
+  } else if (system < 0.5) {
+    // Workbench 1.3: crisp 2px white border + 1px midnight black inner shadow on right/bottom
+    if (p.x < 2.0 || p.y < 2.0 || p.x >= w - 2.0 || p.y >= h - 2.0) {
+      col = float3(1.0, 1.0, 1.0);
+    } else if (p.y >= tH && (p.x >= w - 3.0 || p.y >= h - 3.0)) {
+      col = float3(0.0, 0.0, 0.133);
+    }
+  } else {
+    // Workbench 2.04 & ProTracker 2.3D: authentic 2px raised 3D bevel frame
+    if (p.x < 2.0 || p.y < 2.0) {
+      col = hiCol;
+    } else if (p.x >= w - 2.0 || p.y >= h - 2.0) {
+      col = loCol;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

@@ -1,0 +1,109 @@
+uniform float2 resolution;
+uniform float progress; // Quantized 0..1 position
+uniform float system;   // 0=WB 1.3, 1=WB 2.04, 2=ProTracker 2.3D, 3=Guru Meditation
+uniform float focused;  // 0..1 hovered/TV focus
+uniform float kind;     // 0=seek proportional scrollbar, 1=volume proportional slider
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float pr = clamp(progress, 0.0, 1.0);
+  bool isFoc = (focused > 0.5);
+
+  float3 troughBg;
+  float3 hatchCol;
+  float3 fillCol;
+  float3 thumbCol;
+  float3 hiCol;
+  float3 loCol;
+  float3 gripCol;
+
+  if (system > 2.5) {
+    // Guru Meditation
+    troughBg = float3(0.0, 0.0, 0.0);
+    hatchCol = float3(0.42, 0.0, 0.0);
+    fillCol  = float3(0.55, 0.0, 0.0);
+    thumbCol = isFoc ? float3(1.0, 1.0, 1.0) : float3(1.0, 0.0, 0.0);
+    hiCol    = isFoc ? float3(1.0, 1.0, 1.0) : float3(1.0, 0.0, 0.0);
+    loCol    = isFoc ? float3(1.0, 1.0, 1.0) : float3(1.0, 0.0, 0.0);
+    gripCol  = float3(0.0, 0.0, 0.0);
+  } else if (system > 1.5) {
+    // ProTracker 2.3D
+    troughBg = float3(0.102, 0.114, 0.133); // #1a1d22
+    hatchCol = float3(0.22, 0.25, 0.30);
+    fillCol  = (kind > 0.5) ? float3(0.267, 0.910, 0.627) : float3(0.18, 0.62, 0.44);
+    thumbCol = isFoc ? float3(1.0, 0.667, 0.133) : float3(0.267, 0.910, 0.627);
+    hiCol    = float3(0.06, 0.07, 0.09);
+    loCol    = float3(0.75, 0.78, 0.82);
+    gripCol  = float3(0.08, 0.10, 0.12);
+  } else if (system > 0.5) {
+    // Workbench 2.04: classic hatched proportional gadget with 3D sapphire thumb
+    troughBg = float3(0.667, 0.667, 0.667); // #aaaaaa
+    hatchCol = float3(0.35, 0.35, 0.35);
+    fillCol  = float3(0.49, 0.61, 0.78);
+    thumbCol = isFoc ? float3(1.0, 1.0, 1.0) : float3(0.400, 0.533, 0.733); // #6688bb
+    hiCol    = float3(0.0, 0.0, 0.0);
+    loCol    = float3(1.0, 1.0, 1.0);
+    gripCol  = float3(0.0, 0.0, 0.0);
+  } else {
+    // Workbench 1.3: crisp midnight well + hatched Royal Blue/White stipple + Electric Orange drag-box!
+    troughBg = float3(0.0, 0.0, 0.133);   // #000022
+    hatchCol = float3(0.0, 0.333, 0.667); // #0055aa
+    fillCol  = float3(0.0, 0.42, 0.82);
+    thumbCol = isFoc ? float3(1.0, 1.0, 1.0) : float3(1.0, 0.533, 0.0); // #ff8800
+    hiCol    = float3(1.0, 1.0, 1.0);
+    loCol    = float3(1.0, 1.0, 1.0);
+    gripCol  = float3(0.0, 0.0, 0.133);
+  }
+
+  // Outer 2px recessed proportional trough frame
+  float3 col = troughBg;
+  if (p.x < 2.0 || p.y < 2.0) {
+    col = isFoc ? (system > 0.5 && system < 1.5 ? float3(0.0) : float3(1.0, 1.0, 1.0)) : hiCol;
+  } else if (p.x >= w - 2.0 || p.y >= h - 2.0) {
+    col = isFoc ? (system > 0.5 && system < 1.5 ? float3(0.0) : float3(1.0, 1.0, 1.0)) : loCol;
+  } else {
+    // Inner track coordinates
+    float pad = 3.0;
+    float ix = p.x - pad;
+    float iy = p.y - pad;
+    float iw = max(w - pad * 2.0, 8.0);
+    float ih = max(h - pad * 2.0, 4.0);
+
+    // Classic Amiga 2x2 pixel checkerboard stipple hatch in the proportional trough
+    float hatch = mod(floor(p.x * 0.5) + floor(p.y * 0.5), 2.0);
+    col = mix(troughBg, hatchCol, hatch);
+
+    if (ix >= 0.0 && ix <= iw && iy >= 0.0 && iy <= ih) {
+      float knobW = min(kind > 0.5 ? 16.0 : 22.0, iw * 0.25);
+      float travel = max(iw - knobW, 1.0);
+      float thumbX0 = pr * travel;
+      float thumbX1 = thumbX0 + knobW;
+
+      if (ix < thumbX0) {
+        // Subtle played progress ribbon inside the hatched track
+        float band = step(0.18, iy / ih) * step(iy / ih, 0.82);
+        col = mix(col, fillCol, 0.72 * band);
+      } else if (ix >= thumbX0 && ix <= thumbX1) {
+        // Solid Amiga Proportional Drag-Box Thumb with crisp 3D bevel + centered grip notch
+        col = thumbCol;
+        float lx = ix - thumbX0;
+        float rx = thumbX1 - ix;
+        if (lx < 1.5 || iy < 1.5) {
+          col = float3(1.0, 1.0, 1.0);
+        } else if (rx < 1.5 || iy > ih - 1.5) {
+          col = float3(0.0, 0.0, 0.0);
+        } else {
+          // Vertical grip notches at center of drag-box
+          float cx = abs(lx - knobW * 0.5);
+          if ((cx < 0.8 || (cx > 2.4 && cx < 3.4)) && iy > 3.0 && iy < ih - 3.0) {
+            col = gripCol;
+          }
+        }
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

@@ -4,7 +4,7 @@ Custom Caldera Music and Plexamp skins inspired by [`ftl-themes`](https://github
 
 Every skin is authored in the Caldera skin language (engine level 37, verified on engine level 40) with external SkSL shaders under `skins/<slug>/shaders/`, bundled static fonts, real sonic audio visualizers (`spectrum[]`, `peaks[]`, `waveL`/`waveR`, `chroma[]`, `levelL`/`levelR`), full portrait / landscape / TV / beside-queue layouts, and Listen Together party & pool support.
 
-All **42 skins** cover **93 / 93** themes from `ftl-themes` (grouped with sub-theme variant selectors and non-intrusive **Easter Egg** settings).
+All **47 skins** cover **93 / 93** themes from `ftl-themes` plus 5 iconic hardware, retro OS & UI classics (all grouped with sub-theme variant selectors and non-intrusive **Easter Egg** settings).
 
 ## Skins
 
@@ -75,10 +75,20 @@ All **42 skins** cover **93 / 93** themes from `ftl-themes` (grouped with sub-th
 | **Marvel HUD** | [`skins/marvel/`](skins/marvel/) | Circular J.A.R.V.I.S. / Arc Reactor & Cerebro polar HUD with dynamic hero callsigns | `Chakra Petch`, `Titillium Web`, `Share Tech Mono` | 12-segment chroma Arc Reactor + 24-band polar EQ + 2D wave; **Easter Egg:** `400% Power Overdrive` | 30 hero sub-themes covering all 21 Marvel `ftl-themes` + Stealth, Banner, Symbiote & 5 X-Men variants |
 | **DC Watchtower HUD** | [`skins/dc/`](skins/dc/) | Angular faceted stealth-wing Batcomputer & Justice League Watchtower console | `Barlow Condensed`, `Archivo`, `Share Tech Mono` | Symmetrical winged 16-band sonar EQ + 2D echo waveform; **Easter Egg:** `Gotham Bat-Signal Beacon` | 14 hero sub-themes covering all 12 DC `ftl-themes` + Batman Beyond & Fortress of Solitude |
 
+### Iconic Hardware, Retro OS & UI Classics (`v2.2`)
+
+| Skin | Folder | Layout & Aesthetic | Bundled Fonts (Zero-RFN SIL OFL) | Sonic Visualizer & Easter Egg Setting | Sub-Theme Variants |
+|---|---|---|---|---|---|
+| **Amiga Workbench** | [`skins/amiga/`](skins/amiga/) | Commodore Amiga 12-bit blue/white/orange Workbench screen bar, Intuition double-striped window frame, Close/Depth gadgets, proportional hatched scrollbars | `Silkscreen`, `Space Mono` | ProTracker 4-channel Paula scope + 16-band MOD spectrum; **Easter Egg:** `Boing Ball 3D Demo` (ray-traced 3D checkered sphere bouncing to bass over violet grid) | Workbench 1.3, Workbench 2.04, ProTracker 2.3D, Guru Meditation |
+| **Macintosh 1984** | [`skins/macintosh/`](skins/macintosh/) | Susan Kare 1-bit monochrome desktop: 50% checkerboard dither, 6 horizontal titlebar pinstripes, double-bordered default Play button, dithered scrollbars | `W95FA`, `Silkscreen` | 4×4 Bayer ordered-dither SoundEdit 1-bit waveform & 16-band spectrum; **Easter Egg:** `Happy Mac & SoundEdit Mode` (bouncing 16×16 pixel-art Happy Mac badge) | 1984 Macintosh 128K, Classic P4 Phosphor, Macintosh Portable, System 7 Platinum |
+| **TR-808 Rhythm Composer** | [`skins/roland/`](skins/roland/) | Charcoal anodized drum-machine console, 4-quadrant 16-step TR-REC sequencer seekbar (`Red / Orange / Yellow / Cream`) with discrete overhead `TLR124` LEDs & rotary `dial` | `Barlow Condensed`, `Space Mono` | 4-voice drum pattern matrix + 2D analog oscilloscope + 16-band spectrum; **Easter Egg:** `303 Acid Squelch Mode` (acid-yellow step sweep & resonance trace) | TR-808 (1980), TR-909 (1983), TB-303 Bass Line (1981), SP-1200 Sampler (1987) |
+| **Phantom HUD** | [`skins/persona/`](skins/persona/) | Skewed comic-book trapezoids, `#e60012` blazing crimson/black/white zine slash, Ben-Day halftone dots, starburst Play key, hazard-striped chevron bars | `Archivo`, `Antonio`, `Noto Sans` | Phantom Starburst 16-spike comic sonic stage + 2D ink-outlined waveform + beat speed-lines; **Easter Egg:** `Calling Card Mode` (`TAKE YOUR HEART // CALLING CARD`) | Phantom Red (P5), Velvet Room, Midnight Channel (P4), Dark Hour (P3 Reload) |
+| **Braun Atelier** | [`skins/braun/`](skins/braun/) | Dieter Rams industrial design: matte alabaster SK 4 with walnut side hairline trim, analog Vernier MHz frequency scale seekbar, circular functional color-coded keys & knurled `dial` | `Noto Sans`, `Space Mono` | 16×12 perforated speaker dot-grid acoustic field + stereo vector scope; **Easter Egg:** `Good Design Vernier Edition` (`FS 1 // LESS, BUT BETTER` + Vernier caliper ticks) | SK 4 Alabaster (1956), Atelier Black (1982), T 3 Warm Sand (1958), ET 66 Calculator (1987) |
+
 ## Compatibility & Requirements
 
 - **Player:** Plexamp `5.1.0-beta.3+` desktop/mobile/TV (verified live on `5.1.0-beta.5` macOS) or Caldera Music (`caldera-skins >= 0.37.0`).
-- **Engine level:** All 42 skins include synced `lyrics` views toggled by `lyricsOn` and `action: "lyrics"`, which require **engine level 37**, verified on **engine level 40** (`caldera-skins v0.40.0`).
+- **Engine level:** All 47 skins include synced `lyrics` views toggled by `lyricsOn` and `action: "lyrics"`, which require **engine level 37**, verified on **engine level 41** (`caldera-skins`).
 - **Local tooling:** Node.js 18+ and Python 3.10+.
 - **macOS `5.1.0-beta.5+` debug path note:** `/debug/skin/folder?path=...` and `/debug/skin/package?dest=...` only access paths inside Plexamp's configured `skinsFolder`.
 

@@ -1,0 +1,79 @@
+uniform float2 resolution;
+uniform float4 bodyCol;
+uniform float4 hairCol;
+uniform float4 walnutCol;
+uniform float isSK4;
+uniform float isDark;
+uniform float ramsTen;
+
+float hashGrain(float2 c) {
+  return fract(sin(c.x * 127.1 + c.y * 311.7) * 43758.5453);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float v = clamp(p.y / h, 0.0, 1.0);
+
+  // Matte powder-coated enamel housing with ultra-subtle micro-grain.
+  float g = (hashGrain(floor(p * 1.25)) - 0.5) * (isDark > 0.5 ? 0.014 : 0.011);
+  float sheen = (0.5 - v) * (isDark > 0.5 ? 0.018 : 0.014);
+  float3 col = bodyCol.rgb + float3(g + sheen);
+
+  // Subtle top-corner Braun T 3 / SK 4 micro-perforated dot accents (3x2 precision array).
+  float sideInset = isSK4 > 0.5 ? 10.0 : 6.0;
+  float topInset = 6.0;
+  float pitch = 5.0;
+  float2 pLeft = p - float2(sideInset, topInset);
+  float2 pRight = float2(w - sideInset - p.x, p.y - topInset);
+  float3 dotCol = isDark > 0.5 ? bodyCol.rgb * 0.42 : mix(bodyCol.rgb, hairCol.rgb, 0.72);
+  if (pLeft.x >= 0.0 && pLeft.x < pitch * 3.0 && pLeft.y >= 0.0 && pLeft.y < pitch * 2.0) {
+    float2 cell = mod(pLeft, pitch) - float2(pitch * 0.5);
+    float dDot = length(cell);
+    col = mix(col, dotCol, smoothstep(1.35, 0.65, dDot) * 0.75);
+  }
+  if (pRight.x >= 0.0 && pRight.x < pitch * 3.0 && pRight.y >= 0.0 && pRight.y < pitch * 2.0) {
+    float2 cell = mod(pRight, pitch) - float2(pitch * 0.5);
+    float dDot = length(cell);
+    col = mix(col, dotCol, smoothstep(1.35, 0.65, dDot) * 0.75);
+  }
+
+  // Ultra-clean Swiss outer hairline bevel.
+  if (p.y < 1.2) {
+    col = mix(col, float3(1.0), isDark > 0.5 ? 0.08 : 0.35);
+  } else if (p.y > h - 1.2) {
+    col = mix(col, hairCol.rgb, 0.42);
+  }
+
+  // Subtle architectural grid registration crosshairs when Good Design Vernier Edition is enabled.
+  if (ramsTen > 0.5) {
+    float m = isSK4 > 0.5 ? 10.0 : 6.0;
+    float arm = 7.0;
+    float2 bL = abs(p - float2(m, h - m));
+    float2 bR = abs(p - float2(w - m, h - m));
+    if ((bL.x < 0.7 && bL.y < arm) || (bL.y < 0.7 && bL.x < arm) ||
+        (bR.x < 0.7 && bR.y < arm) || (bR.y < 0.7 && bR.x < arm)) {
+      col = mix(col, hairCol.rgb, 0.65);
+    }
+  }
+
+  // Signature SK 4 warm walnut side-panel accent hairline trim (Edition 0 only).
+  if (isSK4 > 0.5) {
+    float edgeDist = min(p.x, w - p.x);
+    if (edgeDist < 4.5) {
+      float woodWave = sin(p.y * 0.14 + sin(p.x * 0.9) * 1.6) * 0.045;
+      float3 wood = walnutCol.rgb + float3(woodWave, woodWave * 0.75, woodWave * 0.4);
+      col = wood;
+      if (edgeDist > 3.5) {
+        col = mix(wood, hairCol.rgb * 0.65, 0.65);
+      }
+    } else if (edgeDist < 5.5) {
+      col = mix(col, hairCol.rgb, 0.55);
+    }
+  } else if (p.x < 1.2 || p.x > w - 1.2) {
+    col = mix(col, hairCol.rgb, 0.35);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

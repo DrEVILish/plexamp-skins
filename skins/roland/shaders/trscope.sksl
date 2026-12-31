@@ -1,0 +1,246 @@
+uniform float2 resolution;
+uniform float4 wellCol;
+uniform float4 ruleCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float4 ledCol;
+uniform float4 q1Col;
+uniform float4 q2Col;
+uniform float4 q3Col;
+uniform float4 q4Col;
+uniform float prog;      // 0..1 track progress
+uniform float animT;     // wrapped phase (frozen when paused)
+uniform float acid;      // 1 = 303 Acid Squelch Mode
+uniform float bBeat;     // 0..1 bass beat pulse
+uniform float mBeat;     // 0..1 mid beat pulse
+uniform float tBeat;     // 0..1 treble beat pulse
+uniform shader bars;     // 16x1 specB
+uniform shader scopeL;   // 64x1 wBufL
+uniform shader scopeR;   // 64x1 wBufR
+
+float segDist(float2 p, float2 a, float2 b) {
+  float2 pa = p - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.0001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float acidEnv(float idx, float phase, float bHit) {
+  float u = idx / 63.0;
+  float sL = clamp(scopeL.eval(float2(idx + 0.5, 0.5)).r, -0.95, 0.95);
+  float sR = clamp(scopeR.eval(float2(idx + 0.5, 0.5)).r, -0.95, 0.95);
+  float sweepX = 0.16 + 0.68 * (0.5 + 0.5 * sin(phase * 1.45));
+  float dx = (u - sweepX) * 7.5;
+  float qPeak = exp(-dx * dx) * (0.42 + 0.42 * bHit);
+  float ripple = sin(u * 28.0 - phase * 5.2) * 0.12 * qPeak;
+  float env = (sL + sR) * 0.36 + (qPeak + ripple) * (0.35 + 0.65 * clamp(abs(sL) + abs(sR) + bHit, 0.0, 1.0));
+  return clamp(env, -0.92, 0.92);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = wellCol.rgb;
+  float3 acidYellow = float3(0.92, 1.0, 0.18);
+
+  float splitY = h * 0.49;
+
+  // --- UPPER HALF: Analog Dual-Channel Drum Oscilloscope (+ 303 Acid Resonance Envelope) ---
+  float scTop = 20.0;
+  float scBot = splitY - 5.0;
+  float scLeft = 8.0;
+  float scRight = w - 8.0;
+  float scW = max(scRight - scLeft, 24.0);
+  float scH = max(scBot - scTop, 24.0);
+  float scMidY = (scTop + scBot) * 0.5;
+
+  if (p.x >= scLeft && p.x <= scRight && p.y >= scTop && p.y <= scBot) {
+    float sx = p.x - scLeft;
+    float sy = p.y - scTop;
+
+    // Subtle analog oscilloscope CRT graticule grid (8 x 4 divisions).
+    float gx = mod(sx, scW * 0.125);
+    float gy = mod(sy, scH * 0.25);
+    if (gx < 0.75 || gy < 0.75) {
+      col = mix(col, ruleCol.rgb, 0.10);
+    }
+    if (abs(p.y - scMidY) < 0.7) {
+      col = mix(col, ruleCol.rgb, 0.22);
+    }
+
+    // 4-tap window -> 3-segment segDist 2D polyline (zero wedges!).
+    float u = clamp(sx / scW, 0.0, 1.0);
+    float segW = scW / 63.0;
+    float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+    float iM = max(i0 - 1.0, 0.0);
+    float i1 = min(i0 + 1.0, 63.0);
+    float i2 = min(i0 + 2.0, 63.0);
+
+    float amp = scH * 0.44;
+    float2 q = float2(sx, p.y);
+
+    // Left channel waveform trace (accentCol).
+    float lM = clamp(scopeL.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float l0 = clamp(scopeL.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float l1 = clamp(scopeL.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float l2 = clamp(scopeL.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+    float dL = min(
+      segDist(q, float2(i0 * segW, scMidY - l0 * amp), float2(i1 * segW, scMidY - l1 * amp)),
+      min(
+        segDist(q, float2(iM * segW, scMidY - lM * amp), float2(i0 * segW, scMidY - l0 * amp)),
+        segDist(q, float2(i1 * segW, scMidY - l1 * amp), float2(i2 * segW, scMidY - l2 * amp))
+      )
+    );
+
+    // Right channel waveform trace (accent2Col).
+    float rM = clamp(scopeR.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float r0 = clamp(scopeR.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float r1 = clamp(scopeR.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float r2 = clamp(scopeR.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+    float dR = min(
+      segDist(q, float2(i0 * segW, scMidY - r0 * amp), float2(i1 * segW, scMidY - r1 * amp)),
+      min(
+        segDist(q, float2(iM * segW, scMidY - rM * amp), float2(i0 * segW, scMidY - r0 * amp)),
+        segDist(q, float2(i1 * segW, scMidY - r1 * amp), float2(i2 * segW, scMidY - r2 * amp))
+      )
+    );
+
+    // Soft phosphor bloom + sharp trace cores.
+    col += accent2Col.rgb * smoothstep(5.0, 0.4, dR) * 0.24;
+    col = mix(col, accent2Col.rgb, smoothstep(1.55, 0.35, dR) * 0.85);
+
+    col += accentCol.rgb * smoothstep(5.5, 0.4, dL) * 0.30;
+    col = mix(col, accentCol.rgb, smoothstep(1.85, 0.4, dL));
+    col += float3(1.0) * smoothstep(0.95, 0.0, dL) * 0.45;
+
+    // 303 Acid Squelch Mode: glowing acid-yellow resonant filter envelope overlay!
+    if (acid > 0.5) {
+      float aM = acidEnv(iM, animT, bBeat);
+      float a0 = acidEnv(i0, animT, bBeat);
+      float a1 = acidEnv(i1, animT, bBeat);
+      float a2 = acidEnv(i2, animT, bBeat);
+      float dA = min(
+        segDist(q, float2(i0 * segW, scMidY - a0 * amp), float2(i1 * segW, scMidY - a1 * amp)),
+        min(
+          segDist(q, float2(iM * segW, scMidY - aM * amp), float2(i0 * segW, scMidY - a0 * amp)),
+          segDist(q, float2(i1 * segW, scMidY - a1 * amp), float2(i2 * segW, scMidY - a2 * amp))
+        )
+      );
+      col += acidYellow * smoothstep(7.5, 0.5, dA) * 0.38;
+      col = mix(col, acidYellow, smoothstep(1.9, 0.4, dA));
+      col += float3(1.0) * smoothstep(0.85, 0.0, dA) * 0.55;
+    }
+  }
+
+  // Crisp silkscreen horizontal divider between Oscilloscope and 4-Voice Rhythm Matrix.
+  if (p.x >= 6.0 && p.x <= w - 6.0 && abs(p.y - splitY) < 0.75) {
+    col = mix(col, ruleCol.rgb, 0.36);
+  }
+
+  // --- LOWER HALF: 4-Row x 16-Step Live Drum Pattern Matrix (BD, SD, LT/MT, CH/OH) + 16-Band Spectrum ---
+  float matTop = splitY + 6.0;
+  float matBot = h - 7.0;
+  float matLeft = 28.0; // Clean left gutter for crisp Caldera text lane labels (BD/SD/TM/HH)
+  float matRight = w - 8.0;
+  float matW = max(matRight - matLeft, 48.0);
+  float matH = max(matBot - matTop, 28.0);
+
+  if (p.x >= matLeft && p.x <= matRight && p.y >= matTop && p.y <= matBot) {
+    float mx = p.x - matLeft;
+    float my = p.y - matTop;
+    float groupGap = 3.5;
+    float qSpan = (matW - groupGap * 3.0) * 0.25;
+    float qPitch = qSpan + groupGap;
+    float colW = qSpan * 0.25;
+
+    float qIdx = clamp(floor(mx / qPitch), 0.0, 3.0);
+    float inQ = mx - qIdx * qPitch;
+
+    if (inQ < qSpan) {
+      float localCol = clamp(floor(inQ / colW), 0.0, 3.0);
+      float stepIdx = qIdx * 4.0 + localCol;
+      float curStep = floor(clamp(prog, 0.0, 0.9999) * 16.0);
+      float isPlayCol = abs(stepIdx - curStep) < 0.5 ? 1.0 : 0.0;
+
+      // Live 16-band spectrum column backdrop pulsing behind the 4-voice drum matrix!
+      float colSpec = clamp(bars.eval(float2(stepIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float normFromBot = clamp((matBot - p.y) / matH, 0.0, 1.0);
+      if (normFromBot <= colSpec * 0.92 && colSpec > 0.02) {
+        float3 barTint = qIdx < 0.5 ? q1Col.rgb : (qIdx < 1.5 ? q2Col.rgb : (qIdx < 2.5 ? q3Col.rgb : q4Col.rgb));
+        col = mix(col, barTint, 0.16 + 0.10 * isPlayCol);
+      }
+
+      // Subtle vertical playhead column rail.
+      if (isPlayCol > 0.5) {
+        col = mix(col, acid > 0.5 ? acidYellow : ruleCol.rgb, 0.12);
+      }
+
+      // 4 drum voice rows: 0=BD (sub-bass), 1=SD (snare mid), 2=LT/MT (toms), 3=CH/OH (hi-hats).
+      float rowH = matH * 0.25;
+      float rowIdx = clamp(floor(my / rowH), 0.0, 3.0);
+      float cellCX = matLeft + qIdx * qPitch + (localCol + 0.5) * colW;
+      float cellCY = matTop + (rowIdx + 0.5) * rowH;
+      float2 padHalf = float2(max(colW * 0.38, 1.8), clamp(min(rowH * 0.34, colW * 0.62), 2.2, rowH * 0.38));
+      float dPad = sdRoundBox(p - float2(cellCX, cellCY), padHalf, 2.0);
+
+      if (dPad < 0.6) {
+        // Compute live voice energy from real spectrum bands + beat detectors!
+        float vEnergy = 0.0;
+        float3 vCol = q1Col.rgb;
+        float patBias = 0.0;
+
+        if (rowIdx < 0.5) {
+          // BD: bands 0..3 + bass_beat
+          float bAvg = (bars.eval(float2(0.5, 0.5)).r + bars.eval(float2(1.5, 0.5)).r + bars.eval(float2(2.5, 0.5)).r + bars.eval(float2(3.5, 0.5)).r) * 0.25;
+          vEnergy = clamp(bAvg * 0.85 + bBeat * 0.55, 0.0, 1.0);
+          vCol = mix(q1Col.rgb, ledCol.rgb, 0.35);
+          patBias = (localCol < 0.5 || abs(stepIdx - 10.0) < 0.5) ? 0.26 : 0.0;
+        } else if (rowIdx < 1.5) {
+          // SD: bands 4..7 + mid_beat
+          float mAvg = (bars.eval(float2(4.5, 0.5)).r + bars.eval(float2(5.5, 0.5)).r + bars.eval(float2(6.5, 0.5)).r + bars.eval(float2(7.5, 0.5)).r) * 0.25;
+          vEnergy = clamp(mAvg * 0.88 + mBeat * 0.52, 0.0, 1.0);
+          vCol = mix(q2Col.rgb, accentCol.rgb, 0.35);
+          patBias = (abs(stepIdx - 4.0) < 0.5 || abs(stepIdx - 12.0) < 0.5) ? 0.28 : 0.0;
+        } else if (rowIdx < 2.5) {
+          // LT/MT: bands 8..11 + mid_beat
+          float tAvg = (bars.eval(float2(8.5, 0.5)).r + bars.eval(float2(9.5, 0.5)).r + bars.eval(float2(10.5, 0.5)).r + bars.eval(float2(11.5, 0.5)).r) * 0.25;
+          vEnergy = clamp(tAvg * 0.92 + mBeat * 0.36, 0.0, 1.0);
+          vCol = mix(q3Col.rgb, accent2Col.rgb, 0.35);
+          patBias = (abs(localCol - 2.0) < 0.5 || stepIdx > 13.5) ? 0.22 : 0.0;
+        } else {
+          // CH/OH: bands 12..15 + treb_beat
+          float hAvg = (bars.eval(float2(12.5, 0.5)).r + bars.eval(float2(13.5, 0.5)).r + bars.eval(float2(14.5, 0.5)).r + bars.eval(float2(15.5, 0.5)).r) * 0.25;
+          vEnergy = clamp(hAvg * 0.98 + tBeat * 0.54, 0.0, 1.0);
+          vCol = mix(q4Col.rgb, ruleCol.rgb, 0.25);
+          patBias = mod(stepIdx, 2.0) < 0.5 ? 0.24 : 0.05;
+        }
+
+        // Only light pads when live audio is present (settles to calm hardware dark pads when paused!).
+        float liveGate = smoothstep(0.015, 0.09, max(vEnergy, colSpec));
+        float padDrive = clamp((vEnergy * 0.55 + colSpec * 0.45 + patBias * liveGate) * liveGate, 0.0, 1.0);
+        float litPad = smoothstep(0.24, 0.72, padDrive);
+        if (isPlayCol > 0.5) {
+          litPad = max(litPad, liveGate * 0.85);
+        }
+
+        float3 offPad = mix(wellCol.rgb * 1.45, ruleCol.rgb * 0.22, 0.35);
+        float3 onPad = (acid > 0.5 && isPlayCol > 0.5) ? mix(vCol, acidYellow, 0.75) : vCol;
+        float3 padCol = mix(offPad, onPad, litPad);
+        if (isPlayCol > 0.5 && dPad > -1.05) {
+          padCol = mix(padCol, acid > 0.5 ? acidYellow : float3(1.0), 0.75);
+        }
+
+        col = mix(col, padCol, smoothstep(0.6, -0.45, dPad));
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

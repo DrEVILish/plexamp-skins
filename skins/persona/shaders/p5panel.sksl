@@ -1,0 +1,94 @@
+uniform float2 resolution;
+uniform float4 cardBg;
+uniform float4 borderWhite;
+uniform float4 borderDark;
+uniform float4 slashCol;
+uniform float4 goldCol;
+uniform float ccMode;
+uniform float skewPx;
+
+float edgeDist(float2 pt, float2 a, float2 b) {
+  float2 e = b - a;
+  float len = max(length(e), 0.001);
+  float2 n = float2(e.y, -e.x) / len;
+  return dot(pt - a, n);
+}
+
+float quadSD(float2 pt, float2 v0, float2 v1, float2 v2, float2 v3) {
+  float d0 = edgeDist(pt, v0, v1);
+  float d1 = edgeDist(pt, v1, v2);
+  float d2 = edgeDist(pt, v2, v3);
+  float d3 = edgeDist(pt, v3, v0);
+  return max(max(d0, d1), max(d2, d3));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float pad = 2.0;
+  float sh = 3.5;
+  float sk = clamp(skewPx, 2.0, min(w, h) * 0.065);
+
+  // Asymmetric skewed comic trapezoid (clockwise vertices in Y-down screen space).
+  float2 v0 = float2(pad + sk * 0.90, pad);
+  float2 v1 = float2(w - pad - sh, pad + sk * 0.50);
+  float2 v2 = float2(w - pad - sh - sk * 0.85, h - pad - sh);
+  float2 v3 = float2(pad, h - pad - sh - sk * 0.40);
+
+  float sdCard = quadSD(p, v0, v1, v2, v3);
+  float sdSh = quadSD(p - float2(sh, sh), v0, v1, v2, v3);
+
+  float cardMask = smoothstep(0.75, -0.75, sdCard);
+  float shMask = smoothstep(0.75, -0.75, sdSh) * (1.0 - cardMask);
+
+  if (cardMask <= 0.001 && shMask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float3 col = cardBg.rgb;
+  float alpha = cardBg.a;
+
+  // Subtle corner Ben-Day halftone dots tucked safely inside top-right & bottom-left corners.
+  float cornerTR = length(float2(w - p.x, p.y));
+  float cornerBL = length(float2(p.x, h - p.y));
+  float cornerD = min(cornerTR, cornerBL);
+  float cornerSpan = mix(64.0, 108.0, ccMode);
+  if (cornerD < cornerSpan && sdCard < -4.0) {
+    float2 pRot = float2(p.x * 0.8660254 - p.y * 0.5, p.x * 0.5 + p.y * 0.8660254);
+    float cell = 8.0;
+    float dDot = length(mod(pRot, cell) - cell * 0.5);
+    float tC = clamp(1.0 - cornerD / cornerSpan, 0.0, 1.0);
+    float rDot = tC * cell * 0.40;
+    float dotA = smoothstep(rDot + 0.65, rDot - 0.65, dDot);
+    col = mix(col, slashCol.rgb, dotA * mix(0.22, 0.36, ccMode));
+  }
+
+  // Top-left graphic slash tab tucked along inner border.
+  if (sdCard < -4.0 && sdCard > -7.8 && p.x < min(w * 0.24, 52.0) && p.y < 14.0) {
+    col = ccMode > 0.5 ? goldCol.rgb : slashCol.rgb;
+    alpha = 1.0;
+  }
+
+  // Double stark-white + black offset ink border (razor-crisp on both dark & yellow backdrops).
+  float innerTrim = smoothstep(-5.2, -4.3, sdCard) * smoothstep(-3.6, -4.2, sdCard);
+  float whiteRim = smoothstep(-4.3, -3.5, sdCard) * smoothstep(-1.1, -1.7, sdCard);
+  float outerInk = smoothstep(-1.6, -0.9, sdCard);
+
+  float3 rimCol = borderWhite.rgb;
+  if (ccMode > 0.5 && (p.x < 34.0 && p.y < 26.0 || p.x > w - 34.0 && p.y > h - 26.0)) {
+    rimCol = goldCol.rgb;
+  }
+
+  col = mix(col, borderDark.rgb, innerTrim * 0.95);
+  col = mix(col, rimCol, whiteRim);
+  col = mix(col, borderDark.rgb, outerInk);
+
+  float borderSolid = max(whiteRim, max(outerInk, innerTrim));
+  float cardA = clamp(max(alpha, borderSolid), 0.0, 1.0) * cardMask;
+  float shadowA = shMask * 0.92;
+
+  float outA = clamp(cardA + shadowA, 0.0, 1.0);
+  float3 outCol = cardMask > 0.01 ? mix(borderDark.rgb, col, clamp(cardA / max(outA, 0.001), 0.0, 1.0)) : borderDark.rgb;
+  outCol = clamp(outCol, 0.0, 1.0);
+  return half4(half3(outCol) * half(outA), half(outA));
+}

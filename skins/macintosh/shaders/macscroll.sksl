@@ -1,0 +1,79 @@
+uniform float2 resolution;
+uniform float val;
+uniform float lit;
+uniform float4 paperCol;
+uniform float4 inkCol;
+uniform float4 selectBg;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 24.0);
+  float h = max(resolution.y, 12.0);
+  float ix = floor(p.x);
+  float iy = floor(p.y);
+  float bw = floor(w);
+  float bh = floor(h);
+  float endW = min(bh, floor(bw * 0.25));
+
+  // Crisp 1px outer frame (2px when focused/hovered).
+  float bd = lit > 0.5 ? 2.0 : 1.0;
+  if (ix < bd || ix >= bw - bd || iy < bd || iy >= bh - bd) {
+    float3 bCol = clamp(inkCol.rgb, 0.0, 1.0);
+    return half4(half3(bCol), 1.0);
+  }
+
+  float midY = floor(bh * 0.5);
+
+  // Left arrow endcap with iconic hollow 1-bit Macintosh left arrow.
+  if (ix < endW) {
+    if (ix == endW - 1.0) {
+      float3 dCol = clamp(inkCol.rgb, 0.0, 1.0);
+      return half4(half3(dCol), 1.0);
+    }
+    float3 col = paperCol.rgb;
+    float ax = ix - floor(endW * 0.5);
+    float ay = abs(iy - midY);
+    bool inBody = (ax >= -4.0 && ax <= 0.0 && ay <= (ax + 4.0)) || (ax >= 1.0 && ax <= 3.0 && ay <= 1.0);
+    bool inHole = (ax >= -3.0 && ax <= -1.0 && ay <= (ax + 3.0)) || (ax >= 0.0 && ax <= 2.0 && ay == 0.0);
+    if (inBody && !inHole) {
+      col = inkCol.rgb;
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Right arrow endcap with mirrored hollow 1-bit Macintosh right arrow.
+  if (ix >= bw - endW) {
+    if (ix == bw - endW) {
+      float3 dCol = clamp(inkCol.rgb, 0.0, 1.0);
+      return half4(half3(dCol), 1.0);
+    }
+    float3 col = paperCol.rgb;
+    float ax = floor(bw - endW * 0.5) - ix;
+    float ay = abs(iy - midY);
+    bool inBody = (ax >= -4.0 && ax <= 0.0 && ay <= (ax + 4.0)) || (ax >= 1.0 && ax <= 3.0 && ay <= 1.0);
+    bool inHole = (ax >= -3.0 && ax <= -1.0 && ay <= (ax + 3.0)) || (ax >= 0.0 && ax <= 2.0 && ay == 0.0);
+    if (inBody && !inHole) {
+      col = inkCol.rgb;
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Square elevator thumb riding along the 50% checkerboard dithered scroll trough.
+  float thumbW = max(bh - 2.0, 12.0);
+  float troughSpan = max(bw - endW * 2.0 - thumbW, 0.0);
+  float thumbX = floor(endW + clamp(val, 0.0, 1.0) * troughSpan);
+
+  if (ix >= thumbX && ix < thumbX + thumbW) {
+    bool isEdge = (ix == thumbX || ix == thumbX + thumbW - 1.0 || iy == 1.0 || iy == bh - 2.0);
+    float3 col = isEdge ? inkCol.rgb : (lit > 0.5 ? selectBg.rgb : paperCol.rgb);
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Authentic 50% 1px checkerboard dither scroll trough.
+  float chk = mod(ix + iy, 2.0);
+  float3 col = chk < 0.5 ? paperCol.rgb : inkCol.rgb;
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

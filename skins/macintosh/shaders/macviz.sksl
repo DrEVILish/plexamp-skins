@@ -1,0 +1,218 @@
+uniform float2 resolution;
+uniform float4 paperCol;
+uniform float4 inkCol;
+uniform float4 accentTint;
+uniform float mode;      // 0 = compact Bayer spectrum strip, 1 = full SoundEdit 1-bit waveform + Bayer peak-hold analyzer
+uniform float animTime;
+uniform float beatGlow;
+uniform shader bars;     // 16x1 specB
+uniform shader peaks;    // 16x1 specP
+uniform shader scope;    // 64x1 waveBuf
+
+// Canonical 4x4 Bayer ordered-dither threshold matrix in [0.03125, 0.96875] using 2-level bit decomposition.
+float bayer4(float2 px) {
+  float x0 = mod(floor(px.x), 2.0);
+  float y0 = mod(floor(px.y), 2.0);
+  float x1 = mod(floor(floor(px.x) * 0.5), 2.0);
+  float y1 = mod(floor(floor(px.y) * 0.5), 2.0);
+  float b0 = 2.0 * abs(x0 - y0) + y0;
+  float b1 = 2.0 * abs(x1 - y1) + y1;
+  return (4.0 * b0 + b1 + 0.5) / 16.0;
+}
+
+float segDist(float2 pt, float2 a, float2 b) {
+  float2 pa = pt - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.0001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 16.0);
+  float h = max(resolution.y, 12.0);
+  float ix = floor(p.x);
+  float iy = floor(p.y);
+  float bw = floor(w);
+  float bh = floor(h);
+  float3 col = paperCol.rgb;
+
+  // Crisp 1px SoundEdit stage frame.
+  if (ix == 0.0 || ix >= bw - 1.0 || iy == 0.0 || iy >= bh - 1.0) {
+    float3 bd = clamp(inkCol.rgb, 0.0, 1.0);
+    return half4(half3(bd), 1.0);
+  }
+
+  float thresh = bayer4(p);
+
+  if (mode < 0.5) {
+    // Mode 0: Compact 16-band 1-bit Bayer Ordered-Dither mini spectrum strip.
+    float padX = 4.0;
+    float iw = max(bw - padX * 2.0, 16.0);
+    float lx = ix - padX;
+    float botY = bh - 3.0;
+    float specH = max(bh - 6.0, 6.0);
+    if (lx >= 0.0 && lx < iw && iy >= 3.0 && iy <= botY) {
+      float bands = 16.0;
+      float cellW = iw / bands;
+      float bIdx = clamp(floor(lx / cellW), 0.0, bands - 1.0);
+      float cx = lx - bIdx * cellW;
+      float barW = max(floor(cellW - 2.0), 3.0);
+      if (cx >= 0.0 && cx < barW) {
+        float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+        float pk = clamp(peaks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+        float normY = clamp((botY - iy) / specH, 0.0, 1.0);
+        if (lvl > 0.015 && normY <= lvl) {
+          float tone = clamp(0.28 + 0.72 * normY, 0.0, 1.0);
+          bool isEdge = (cx == 0.0 || cx >= barW - 1.0);
+          if (isEdge || tone >= thresh) {
+            col = inkCol.rgb;
+          }
+        }
+        if (pk > 0.03) {
+          float pkY = floor(botY - pk * specH);
+          if (abs(iy - pkY) < 0.6) {
+            col = accentTint.rgb;
+          }
+        }
+      }
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Mode 1: Full 1-Bit Bayer Ordered-Dither SoundEdit 1986 Audio Stage!
+  float rulerH = 11.0;
+  float splitY = floor(rulerH + (bh - rulerH) * 0.48);
+
+  // Top SoundEdit 1-bit time tick ruler + moving playhead notch + beat indicator square.
+  if (iy <= rulerH) {
+    if (iy == rulerH) {
+      col = inkCol.rgb;
+    } else {
+      bool majorTick = mod(ix - 4.0, 24.0) < 1.0 && iy >= 3.0;
+      bool minorTick = mod(ix - 4.0, 6.0) < 1.0 && iy >= 7.0;
+      if (ix >= 4.0 && ix <= bw - 14.0 && (majorTick || minorTick)) {
+        col = inkCol.rgb;
+      }
+      // Subtle SoundEdit playhead cursor triangle gliding cleanly along ruler.
+      float cursorX = 6.0 + mod(animTime * 18.0, max(bw - 24.0, 8.0));
+      float cdx = abs(ix - floor(cursorX));
+      if (iy >= 2.0 && iy <= 6.0 && cdx <= (6.0 - iy)) {
+        col = accentTint.rgb;
+      }
+      // Beat indicator LED box at right edge of ruler.
+      if (ix >= bw - 10.0 && ix <= bw - 4.0 && iy >= 3.0 && iy <= 8.0) {
+        bool edge = (ix == bw - 10.0 || ix == bw - 4.0 || iy == 3.0 || iy == 8.0);
+        if (edge || beatGlow > 0.25) {
+          col = inkCol.rgb;
+        }
+      }
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Divider rule separating SoundEdit Oscilloscope (top) and 16-Band Bayer Analyzer (bottom).
+  if (iy == splitY) {
+    col = inkCol.rgb;
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  float padX = 5.0;
+  float iw = max(bw - padX * 2.0, 16.0);
+  float lx = p.x - padX;
+
+  // Upper half: Real waveL/waveR 2D polyline oscilloscope (3-segment Euclidean segDist, zero wedges!).
+  if (iy < splitY) {
+    float waveTop = rulerH + 2.0;
+    float waveH = max(splitY - waveTop - 2.0, 12.0);
+    float midY = waveTop + waveH * 0.5;
+
+    // Subtle 1-bit dotted zero-crossing baseline + quarter-amplitude guides.
+    if (abs(iy - floor(midY)) < 0.5 && mod(ix, 4.0) < 1.0) {
+      col = inkCol.rgb;
+    } else if (abs(abs(iy - floor(midY)) - floor(waveH * 0.28)) < 0.5 && mod(ix, 8.0) < 1.0) {
+      col = inkCol.rgb;
+    }
+
+    if (lx >= 0.0 && lx <= iw) {
+      float u = clamp(lx / iw, 0.0, 1.0);
+      float segW = iw / 63.0;
+      float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+      float iM = max(i0 - 1.0, 0.0);
+      float i1 = min(i0 + 1.0, 63.0);
+      float i2 = min(i0 + 2.0, 63.0);
+
+      float sM = clamp(scope.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+      float s0 = clamp(scope.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+      float s1 = clamp(scope.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+      float s2 = clamp(scope.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+
+      float amp = waveH * 0.44;
+      float2 q = float2(lx, p.y);
+      float2 ptM = float2(iM * segW, midY - sM * amp);
+      float2 pt0 = float2(i0 * segW, midY - s0 * amp);
+      float2 pt1 = float2(i1 * segW, midY - s1 * amp);
+      float2 pt2 = float2(i2 * segW, midY - s2 * amp);
+
+      float dist = min(segDist(q, pt0, pt1), min(segDist(q, ptM, pt0), segDist(q, pt1, pt2)));
+      if (dist < 1.25) {
+        col = inkCol.rgb;
+      }
+    }
+
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Lower half: 16-Band Peak-Hold Spectrum Analyzer with true 4x4 Bayer ordered-dither stippling!
+  float specTop = splitY + 4.0;
+  float specBot = bh - 4.0;
+  float specH = max(specBot - specTop, 12.0);
+  float flx = ix - padX;
+
+  // Faint 1-bit dotted dB horizontal reference ticks.
+  if (mod(floor(specBot - iy), max(floor(specH * 0.25), 4.0)) < 1.0 && mod(ix, 6.0) < 1.0 && flx >= 0.0 && flx < iw) {
+    col = inkCol.rgb;
+  }
+
+  if (flx >= 0.0 && flx < iw && iy >= specTop && iy <= specBot) {
+    float bands = 16.0;
+    float cellW = iw / bands;
+    float bIdx = clamp(floor(flx / cellW), 0.0, bands - 1.0);
+    float cx = flx - bIdx * cellW;
+    float barW = max(floor(cellW - 2.0), 4.0);
+
+    if (cx >= 0.0 && cx < barW) {
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float pk = clamp(peaks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float normY = clamp((specBot - iy) / specH, 0.0, 1.0);
+
+      if (lvl > 0.015 && normY <= lvl) {
+        // Pure 1-bit MacPaint / SoundEdit Bayer ordered-dither intensity ramp (25% -> 50% -> 75% -> 100%).
+        float barTopY = floor(specBot - lvl * specH);
+        bool isOutline = (cx == 0.0 || cx >= barW - 1.0 || iy <= barTopY + 0.5 || iy == specBot);
+        float relH = clamp(normY / max(lvl, 0.08), 0.0, 1.0);
+        float tone = clamp(0.22 + 0.45 * normY + 0.38 * relH, 0.0, 1.0);
+        if (isOutline || tone >= thresh) {
+          col = inkCol.rgb;
+        } else {
+          col = paperCol.rgb;
+        }
+      }
+
+      // Floating 2px solid peak-hold cap.
+      if (pk > 0.025) {
+        float pkY = floor(specBot - pk * specH);
+        if (iy >= pkY - 1.0 && iy <= pkY) {
+          col = accentTint.rgb;
+        }
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

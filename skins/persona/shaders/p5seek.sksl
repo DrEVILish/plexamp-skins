@@ -1,0 +1,87 @@
+uniform float2 resolution;
+uniform float val;
+uniform float lit;
+uniform float4 trackCol;
+uniform float4 fillCol;
+uniform float4 stripeCol;
+uniform float4 whiteCol;
+uniform float4 darkCol;
+
+float edgeDist(float2 pt, float2 a, float2 b) {
+  float2 e = b - a;
+  float len = max(length(e), 0.001);
+  float2 n = float2(e.y, -e.x) / len;
+  return dot(pt - a, n);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float padY = 2.5;
+  float sh = 2.0;
+  float slant = clamp(h * 0.24, 3.2, 5.5);
+
+  // Jagged slanted comic-strip seek/volume housing.
+  float2 v0 = float2(1.5 + slant, padY);
+  float2 v1 = float2(w - 1.5 - sh, padY);
+  float2 v2 = float2(w - 1.5 - sh - slant, h - padY - sh);
+  float2 v3 = float2(1.5, h - padY - sh);
+
+  float sd = max(max(edgeDist(p, v0, v1), edgeDist(p, v1, v2)), max(edgeDist(p, v2, v3), edgeDist(p, v3, v0)));
+  float sdSh = max(max(edgeDist(p - float2(sh, sh), v0, v1), edgeDist(p - float2(sh, sh), v1, v2)),
+                   max(edgeDist(p - float2(sh, sh), v2, v3), edgeDist(p - float2(sh, sh), v3, v0)));
+
+  float mask = smoothstep(0.65, -0.65, sd);
+  float shMask = smoothstep(0.65, -0.65, sdSh) * (1.0 - mask);
+  if (mask <= 0.001 && shMask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float3 col = trackCol.rgb;
+  float v = clamp(val, 0.0, 1.0);
+  float padX = 5.0 + slant * 0.5;
+  float innerW = max(w - padX * 2.0 - sh, 4.0);
+  float cy = (padY + (h - padY - sh)) * 0.5;
+
+  // Slanted progress coordinate along the track.
+  float skewOffset = (cy - p.y) * (slant / max(h - padY * 2.0 - sh, 4.0));
+  float tx = (p.x - padX - skewOffset) / innerW;
+
+  // Faint comic gauge graduation ticks along unplayed track.
+  float tickCell = mod(p.x - skewOffset + 160.0, 16.0);
+  float tickMask = smoothstep(1.3, 0.4, tickCell) * (abs(p.y - cy) < (h * 0.28) ? 1.0 : 0.0);
+  col = mix(col, whiteCol.rgb, tickMask * 0.14);
+
+  // Played fill with diagonal comic hazard stripes.
+  float playMask = smoothstep(0.008, -0.008, tx - v);
+  if (playMask > 0.001) {
+    float stripePhase = mod(p.x + p.y * 1.15 + 400.0, 11.0);
+    float stripe = smoothstep(4.6, 5.4, stripePhase) * (1.0 - smoothstep(9.6, 10.4, stripePhase));
+    float3 hazCol = mix(fillCol.rgb, stripeCol.rgb, stripe * 0.40);
+    col = mix(col, hazCol, playMask);
+  }
+
+  // Crisp white comic ink frame (gold glow on focus/hover).
+  float bw = lit > 0.05 ? 2.4 : 1.9;
+  float rim = smoothstep(bw + 0.5, bw - 0.5, -sd);
+  float3 frameCol = mix(whiteCol.rgb, stripeCol.rgb, clamp(lit, 0.0, 1.0) * 0.75);
+  col = mix(col, frameCol, rim);
+
+  // Outer black ink trim hairline.
+  float outerInk = smoothstep(-0.85, -0.1, sd);
+  col = mix(col, darkCol.rgb, outerInk * 0.85);
+
+  // Razor chevron playhead marker (>) right at the current value!
+  float headX = padX + v * innerW;
+  float chevX = (p.x - headX) + abs(p.y - cy) * 0.62;
+  float inY = smoothstep(h * 0.46, h * 0.34, abs(p.y - cy));
+  float chevInk = smoothstep(4.0, 3.0, abs(chevX)) * inY;
+  float chevCore = smoothstep(2.0, 1.1, abs(chevX)) * inY;
+  col = mix(col, darkCol.rgb, chevInk);
+  col = mix(col, whiteCol.rgb, chevCore);
+
+  float a = clamp(mask + shMask * 0.85, 0.0, 1.0);
+  float3 outCol = mask > 0.01 ? mix(darkCol.rgb, col, clamp(mask / max(a, 0.001), 0.0, 1.0)) : darkCol.rgb;
+  outCol = clamp(outCol, 0.0, 1.0);
+  return half4(half3(outCol) * half(a), half(a));
+}

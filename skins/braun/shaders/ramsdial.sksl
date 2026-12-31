@@ -1,0 +1,105 @@
+uniform float2 resolution;
+uniform float4 wellCol;
+uniform float4 knobCol;
+uniform float4 rimCol;
+uniform float4 redCol;
+uniform float4 focusCol;
+uniform float val;      // 0..1 volume readout
+uniform float angle;    // radians (-2.3562..+2.3562 + dialTurn offset)
+uniform float focused;  // 1 = TV / hover focus ring
+uniform float touched;  // 1 = actively turning
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 c = float2(w, h) * 0.5;
+  float2 d = p - c;
+  float r = length(d);
+  float maxR = min(w, h) * 0.48;
+  float knobR = maxR * 0.78;
+  float vClamped = clamp(val, 0.0, 1.0);
+
+  float a = 0.0;
+  float3 col = float3(0.0);
+
+  // Subtle radial 270-degree calibrated scale ticks around the dial collar.
+  if (r >= knobR + 1.2 && r <= maxR) {
+    float theta = atan(d.x, -d.y); // 0 at top, -pi..pi
+    float normA = (theta + 2.3562) / 4.7124; // 0..1 over 270 deg
+    if (normA >= -0.02 && normA <= 1.02) {
+      float tickCell = abs(fract(normA * 10.0 + 0.5) - 0.5);
+      float arcDist = tickCell * (4.7124 / 10.0) * r;
+      if (arcDist < 0.78 && r <= maxR - 0.8) {
+        float lit = normA <= vClamped + 0.01 ? 1.0 : 0.0;
+        col = lit > 0.5 ? redCol.rgb : rimCol.rgb;
+        a = smoothstep(0.78, 0.25, arcDist) * (lit > 0.5 ? 0.95 : 0.72);
+      }
+    }
+  }
+
+  // Soft downward cast shadow beneath machined rotary cylinder.
+  float rSh = length(d - float2(0.0, 2.0));
+  float aSh = smoothstep(knobR + 1.6, knobR - 1.2, rSh);
+  if (aSh > 0.01) {
+    col = mix(col, float3(0.0), aSh * 0.34);
+    a = max(a, aSh * 0.34);
+  }
+
+  // Recessed outer collar ring.
+  float aWell = smoothstep(knobR + 1.3, knobR + 0.2, r);
+  if (aWell > 0.01) {
+    col = mix(col, wellCol.rgb, aWell);
+    a = max(a, aWell);
+  }
+
+  // Precision knurled matte rotary knob body.
+  float aKnob = smoothstep(knobR + 0.5, knobR - 0.6, r);
+  if (aKnob > 0.01) {
+    float theta = atan(d.x, -d.y);
+    float nr = clamp(r / max(knobR, 1.0), 0.0, 1.0);
+    float3 kCol = touched > 0.5 ? mix(knobCol.rgb, float3(1.0), 0.08) : knobCol.rgb;
+
+    if (nr > 0.82) {
+      // Precision 36-tooth knurled grip rim rotating smoothly with dial angle.
+      float knurl = sin((theta - angle) * 36.0) * 0.08;
+      float topShade = -d.y / max(knobR, 1.0) * 0.08;
+      kCol = mix(knobCol.rgb, rimCol.rgb, 0.28) + float3(knurl + topShade);
+      if (r > knobR - 0.9) {
+        kCol *= 0.74;
+      }
+    } else {
+      // Subtle matte machined chamfer + silky top face.
+      float bevel = smoothstep(0.75, 0.82, nr);
+      float topLight = clamp(0.95 - (d.y / max(knobR, 1.0)) * 0.10, 0.82, 1.08);
+      kCol = kCol * topLight;
+      kCol = mix(kCol, mix(kCol, rimCol.rgb, 0.5), bevel * 0.6);
+    }
+
+    // Iconic Braun vermilion position dot along knob angle.
+    float2 dotPos = float2(sin(angle), -cos(angle)) * (knobR * 0.56);
+    float dDot = length(d - dotPos);
+    if (dDot < 2.9) {
+      float dotRim = smoothstep(2.9, 2.1, dDot);
+      kCol = mix(kCol, kCol * 0.55, dotRim * 0.65);
+      if (dDot < 2.2) {
+        float dotFill = smoothstep(2.2, 1.4, dDot);
+        kCol = mix(kCol, redCol.rgb, dotFill);
+      }
+    }
+
+    col = mix(col, kCol, aKnob);
+    a = max(a, aKnob);
+  }
+
+  // Razor-sharp TV / hover focus ring.
+  if (focused > 0.5) {
+    float dRing = abs(r - (maxR - 0.5));
+    if (dRing < 1.55) {
+      col = focusCol.rgb;
+      a = 1.0;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

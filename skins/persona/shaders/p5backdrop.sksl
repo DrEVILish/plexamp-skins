@@ -1,0 +1,78 @@
+uniform float2 resolution;
+uniform float4 slashCol;
+uniform float4 inkBg;
+uniform float4 borderWhite;
+uniform float4 goldCol;
+uniform float ccMode;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 uv = p / float2(w, h);
+  float minDim = min(w, h);
+
+  // Dramatic Atlus diagonal zine slash splitting primary Metaverse color and deep ink black.
+  float diag = (uv.x - 0.50) * 0.86 + (uv.y - 0.48) * 0.51;
+  float dPx = diag * minDim;
+
+  // Base split with razor AA seam.
+  float splitT = smoothstep(-0.9, 0.9, dPx);
+  float3 topSide = slashCol.rgb;
+  float3 botSide = inkBg.rgb;
+
+  // Secondary graphic shadow wedge at top-left for layered zine collage depth.
+  float topWedge = ((uv.x - 0.16) * 0.80 + (uv.y - 0.18) * 0.60) * minDim;
+  float wedgeMask = smoothstep(0.9, -0.9, topWedge);
+  topSide = mix(topSide, mix(slashCol.rgb, inkBg.rgb, 0.24), wedgeMask);
+
+  // Counter-diagonal graphic ribbon slicing the lower-right corner.
+  float botRibbon = ((uv.x - 0.88) * 0.78 + (uv.y - 0.85) * 0.62) * minDim;
+  float ribMask = smoothstep(-0.9, 0.9, botRibbon);
+  botSide = mix(botSide, slashCol.rgb, ribMask * 0.92);
+
+  float3 col = mix(topSide, botSide, splitT);
+
+  // Rotated 30-degree Ben-Day comic halftone screen.
+  float2 pRot = float2(p.x * 0.8660254 - p.y * 0.5, p.x * 0.5 + p.y * 0.8660254);
+  float cell = mix(11.0, 9.5, ccMode);
+  float2 local = mod(pRot, cell) - cell * 0.5;
+  float dDot = length(local);
+
+  // Crisp Ben-Day halftone dot gradient straddling the diagonal seam.
+  float bandW = mix(86.0, 142.0, ccMode);
+  float tSeam = clamp(1.0 - abs(dPx) / bandW, 0.0, 1.0);
+  if (tSeam > 0.04) {
+    float rDot = tSeam * cell * 0.45;
+    float dotA = smoothstep(rDot + 0.75, rDot - 0.75, dDot);
+    float3 dotTint = dPx >= 0.0 ? slashCol.rgb : inkBg.rgb;
+    col = mix(col, dotTint, dotA * 0.90);
+  }
+
+  // Calling Card Mode: intensified Ben-Day halftone dot borders framing viewport edges.
+  if (ccMode > 0.5) {
+    float edgeD = min(min(p.y, h - p.y), min(p.x, w - p.x) * 1.35);
+    float tEdge = clamp(1.0 - edgeD / 74.0, 0.0, 1.0);
+    if (tEdge > 0.05) {
+      float rEdge = tEdge * cell * 0.44;
+      float eDot = smoothstep(rEdge + 0.75, rEdge - 0.75, dDot);
+      float3 eTint = dPx >= 0.0 ? borderWhite.rgb : inkBg.rgb;
+      col = mix(col, eTint, eDot * 0.42);
+    }
+  }
+
+  // Razor stark-white comic cutout stripe paralleling the main diagonal seam.
+  float whiteStripe = smoothstep(2.6, 1.2, abs(dPx - 4.5));
+  col = mix(col, borderWhite.rgb, whiteStripe * 0.92);
+
+  // Secondary gold/ink lightning accent stripe in Calling Card Mode (or subtle dark accent normally).
+  float twinStripe = smoothstep(2.1, 0.8, abs(dPx + 9.5));
+  float3 twinCol = ccMode > 0.5 ? goldCol.rgb : inkBg.rgb;
+  col = mix(col, twinCol, twinStripe * (ccMode > 0.5 ? 0.92 : 0.75));
+
+  // Bottom ribbon white trim hairline.
+  float ribLine = smoothstep(1.9, 0.7, abs(botRibbon));
+  col = mix(col, borderWhite.rgb, ribLine * 0.82);
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

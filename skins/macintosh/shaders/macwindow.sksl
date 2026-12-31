@@ -1,0 +1,73 @@
+uniform float2 resolution;
+uniform float4 paperCol;
+uniform float4 inkCol;
+uniform float4 stripeCol;
+uniform float titleMaskW;
+uniform float hasClose;
+uniform float closeDown;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 8.0);
+  float h = max(resolution.y, 24.0);
+  float ix = floor(p.x);
+  float iy = floor(p.y);
+  float bw = floor(w) - 1.0;
+  float bh = floor(h) - 1.0;
+
+  // Classic 1px hard right and bottom drop shadow outside window body.
+  if (ix >= bw || iy >= bh) {
+    bool rightShad = (ix == bw && iy >= 1.0 && iy <= bh);
+    bool botShad = (iy == bh && ix >= 1.0 && ix <= bw);
+    if (rightShad || botShad) {
+      float3 sh = clamp(inkCol.rgb, 0.0, 1.0);
+      return half4(half3(sh), 1.0);
+    }
+    return half4(0.0);
+  }
+
+  // Crisp 1px outer window border and 20pt titlebar bottom rule (y = 19).
+  if (ix == 0.0 || ix == bw - 1.0 || iy == 0.0 || iy == bh - 1.0 || iy == 19.0) {
+    float3 bd = clamp(inkCol.rgb, 0.0, 1.0);
+    return half4(half3(bd), 1.0);
+  }
+
+  // Window interior below 20pt titlebar.
+  if (iy > 19.0) {
+    float3 bg = clamp(paperCol.rgb, 0.0, 1.0);
+    return half4(half3(bg), 1.0);
+  }
+
+  // Active 1984 Macintosh 20pt titlebar: exact 6 horizontal 1px pinstripes (y = 4, 6, 8, 10, 12, 14).
+  float3 col = paperCol.rgb;
+  if (ix >= 2.0 && ix <= bw - 3.0 && iy >= 4.0 && iy <= 14.0 && mod(iy, 2.0) < 0.5) {
+    col = stripeCol.rgb;
+  }
+
+  // Centered solid white mask behind the window title text.
+  float halfMask = min(titleMaskW * 0.5, bw * 0.42);
+  if (abs(ix - (bw - 1.0) * 0.5) < halfMask) {
+    col = paperCol.rgb;
+  }
+
+  // Crisp 11x11 left square Close box (x = 8..18, y = 4..14) with 1px white moat.
+  if (hasClose > 0.5) {
+    if (ix >= 7.0 && ix <= 19.0 && iy >= 3.0 && iy <= 15.0) {
+      col = paperCol.rgb;
+    }
+    if (ix >= 8.0 && ix <= 18.0 && iy >= 4.0 && iy <= 14.0) {
+      if (ix == 8.0 || ix == 18.0 || iy == 4.0 || iy == 14.0) {
+        col = inkCol.rgb;
+      } else if (closeDown > 0.5) {
+        // Authentic 1984 Mac close-box starburst rays on press/focus.
+        float dx = abs(ix - 13.0);
+        float dy = abs(iy - 9.0);
+        if ((dx == dy || dx == 0.0 || dy == 0.0) && (dx + dy >= 2.0)) {
+          col = inkCol.rgb;
+        }
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

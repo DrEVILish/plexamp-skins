@@ -1,0 +1,114 @@
+uniform float2 resolution;
+uniform float4 baseCol;
+uniform float4 accentCol;
+uniform float4 whiteCol;
+uniform float4 darkCol;
+uniform float4 goldCol;
+uniform float4 slashCol;
+uniform float primary; // 1.0 = jagged starburst Play/Pause, 0.0 = skewed parallelogram blade
+uniform float lit;     // 0..1 hover / TV focus
+uniform float down;    // 0..1 pressed
+uniform float active;  // 0..1 toggled on
+
+float edgeDist(float2 pt, float2 a, float2 b) {
+  float2 e = b - a;
+  float len = max(length(e), 0.001);
+  float2 n = float2(e.y, -e.x) / len;
+  return dot(pt - a, n);
+}
+
+float starSD(float2 pt, float2 center, float2 radii) {
+  float2 e = (pt - center) / max(radii, float2(1.0));
+  float r = length(e);
+  float ang = atan(e.y, e.x);
+  float tooth = abs(fract((ang / 6.2831853 + 1.0) * 10.0 + 0.12) - 0.5) * 2.0;
+  float targetR = 0.72 + 0.25 * tooth + 0.03 * sin(ang * 3.0);
+  return (r - targetR) * min(radii.x, radii.y);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float fLit = clamp(lit, 0.0, 1.0);
+  float fDown = clamp(down, 0.0, 1.0);
+
+  if (primary > 0.5) {
+    // Bold jagged comic starburst for PLAY/PAUSE with double-layer P5 silhouette!
+    float2 ctr = float2(w * 0.5, h * 0.5) + float2(fDown * 1.2, fDown * 1.2);
+    float2 radii = float2(w * 0.45, h * 0.45);
+    float sdMain = starSD(p, ctr, radii);
+    float sdSlash = starSD(p - float2(-2.2, 1.8), ctr, radii);
+    float sdSh = starSD(p - float2(2.4, 2.4), ctr, radii);
+
+    float mMain = smoothstep(0.75, -0.75, sdMain);
+    float mSlash = smoothstep(0.75, -0.75, sdSlash) * (1.0 - mMain);
+    float mSh = smoothstep(0.75, -0.75, sdSh) * (1.0 - max(mMain, mSlash));
+
+    if (mMain <= 0.001 && mSlash <= 0.001 && mSh <= 0.001) {
+      return half4(0.0, 0.0, 0.0, 0.0);
+    }
+
+    // High-contrast stark white/black pop -> blazing gold on hover/TV focus or press!
+    float3 fill = mix(whiteCol.rgb, goldCol.rgb, max(fLit, fDown * 0.85));
+    float innerRim = smoothstep(-2.4, -1.2, sdMain);
+    float3 mainCol = mix(fill, darkCol.rgb, innerRim * 0.92);
+
+    float3 backCol = mix(slashCol.rgb, goldCol.rgb, fLit * 0.35);
+    float a = clamp(mMain + mSlash * 0.96 + mSh * 0.90, 0.0, 1.0);
+    float3 col = darkCol.rgb;
+    if (mSlash > 0.01) {
+      col = mix(col, backCol, clamp(mSlash / max(mSlash + mSh, 0.001), 0.0, 1.0));
+    }
+    if (mMain > 0.01) {
+      col = mix(col, mainCol, clamp(mMain / max(a, 0.001), 0.0, 1.0));
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(a), half(a));
+  }
+
+  // Skewed parallelogram comic action blade.
+  float2 q = p - float2(fDown * 1.2, fDown * 1.2);
+  float pad = 1.5;
+  float sh = 2.2 * (1.0 - fDown * 0.65);
+  float slant = clamp(h * 0.16, 2.8, 5.2);
+
+  float2 v0 = float2(pad + slant, pad);
+  float2 v1 = float2(w - pad - 2.2, pad);
+  float2 v2 = float2(w - pad - 2.2 - slant, h - pad - 2.2);
+  float2 v3 = float2(pad, h - pad - 2.2);
+
+  float sd = max(max(edgeDist(q, v0, v1), edgeDist(q, v1, v2)), max(edgeDist(q, v2, v3), edgeDist(q, v3, v0)));
+  float2 qSh = p - float2(sh, sh);
+  float sdSh = max(max(edgeDist(qSh, v0, v1), edgeDist(qSh, v1, v2)), max(edgeDist(qSh, v2, v3), edgeDist(qSh, v3, v0)));
+
+  float mask = smoothstep(0.7, -0.7, sd);
+  float shMask = smoothstep(0.7, -0.7, sdSh) * (1.0 - mask);
+  if (mask <= 0.001 && shMask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  // Crisp state machine: normal dark blade -> active vivid accent -> inverted stark white/gold on hover/focus!
+  float3 fill = active > 0.5 ? accentCol.rgb : baseCol.rgb;
+  fill = mix(fill, whiteCol.rgb, fLit);
+  fill = mix(fill, goldCol.rgb, fDown * 0.78);
+
+  // Active corner gold indicator slash.
+  if (active > 0.5 && fLit < 0.5 && q.x < slant + 8.0 && q.y < 4.0) {
+    fill = goldCol.rgb;
+  }
+
+  // Focus/hover double comic border (bold gold + slash accent on hover, crisp white normally).
+  float bw = fLit > 0.05 ? 2.2 : (active > 0.5 ? 1.8 : 1.45);
+  float bMask = smoothstep(bw + 0.5, bw - 0.5, -sd);
+  float3 bCol = fLit > 0.05 ? mix(goldCol.rgb, slashCol.rgb, 0.35) : whiteCol.rgb;
+  float3 bladeCol = mix(fill, bCol, bMask);
+
+  // Outer 0.9px ink hairline so white borders stay crisp against any background.
+  float outerInk = smoothstep(-0.9, -0.1, sd);
+  bladeCol = mix(bladeCol, darkCol.rgb, outerInk * 0.85);
+
+  float a = clamp(mask + shMask * 0.88, 0.0, 1.0);
+  float3 col = mask > 0.01 ? mix(darkCol.rgb, bladeCol, clamp(mask / max(a, 0.001), 0.0, 1.0)) : darkCol.rgb;
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

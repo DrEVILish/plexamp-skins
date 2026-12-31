@@ -1,0 +1,117 @@
+uniform float2 resolution;
+uniform float4 wellCol;
+uniform float4 ruleCol;
+uniform float4 dialBodyCol;
+uniform float4 dialCapCol;
+uniform float4 dialNotchCol;
+uniform float4 accentCol;
+uniform float4 focusCol;
+uniform float val;       // 0..1 normalized volume
+uniform float angle;     // radians (-2.3562..+2.3562 + subtle dialTurn nudge)
+uniform float focused;   // 1 = TV / hover focus highlight
+uniform float touched;   // 1 = actively turning
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 c = float2(w, h) * 0.5;
+  float2 d = p - c;
+  float r = length(d);
+  float maxR = min(w, h) * 0.48;
+  float vClamped = clamp(val, 0.0, 1.0);
+
+  // Outer transparent bounds.
+  float outerA = smoothstep(maxR + 1.0, maxR - 0.6, r);
+  if (outerA <= 0.001) {
+    return half4(0.0);
+  }
+
+  float skirtR = maxR * 0.72;
+  float capR = maxR * 0.48;
+
+  // Radial angle: 0 at top (-Y), -pi..+pi.
+  float theta = atan(d.x, -d.y);
+  float normA = (theta + 2.3562) / 4.7124; // 0..1 across 270 deg sweep
+
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  // Crisp 11-tick Roland rotary calibration scale ring outside the knob skirt.
+  if (r >= skirtR + 1.2 && r <= maxR - 0.8 && normA >= -0.02 && normA <= 1.02) {
+    float tickPos = clamp(normA, 0.0, 1.0) * 10.0;
+    float dTick = abs(tickPos - floor(tickPos + 0.5));
+    float angularPx = dTick * (4.7124 / 10.0) * r;
+    float isEnd = (tickPos < 0.4 || tickPos > 9.6 || abs(tickPos - 5.0) < 0.4) ? 1.0 : 0.0;
+    float tickLen = isEnd > 0.5 ? (maxR - skirtR - 1.6) : (maxR - skirtR - 3.0);
+    if (r <= skirtR + 1.6 + tickLen) {
+      float tA = smoothstep(1.15, 0.35, angularPx);
+      if (tA > 0.01) {
+        float3 tCol = normA <= vClamped + 0.02 ? accentCol.rgb : mix(ruleCol.rgb, wellCol.rgb, 0.08);
+        col = tCol;
+        a = max(a, tA);
+      }
+    }
+  }
+
+  // Grounded cylindrical drop shadow beneath the knob skirt.
+  float rSh = length(d - float2(0.0, 2.2));
+  float aSh = smoothstep(skirtR + 1.6, skirtR - 0.6, rSh);
+  if (aSh > 0.01) {
+    col = mix(col, float3(0.02, 0.02, 0.025), aSh * 0.72);
+    a = max(a, aSh * 0.72);
+  }
+
+  // Matte black/charcoal fluted cylindrical Roland knob body.
+  float aSkirt = smoothstep(skirtR + 0.7, skirtR - 0.6, r);
+  if (aSkirt > 0.01) {
+    float flute = cos((theta - angle) * 18.0) * 0.5 + 0.5;
+    float lightGrad = clamp(0.5 - d.y / max(skirtR * 2.2, 1.0), 0.0, 1.0);
+    float3 body = dialBodyCol.rgb * (0.82 + 0.26 * lightGrad + 0.12 * flute);
+    if (r > skirtR - 1.3) {
+      body = mix(body, wellCol.rgb * 0.45, 0.65);
+    }
+    col = mix(col, body, aSkirt);
+    a = max(a, aSkirt);
+  }
+
+  // Raised colored top cap (orange on 808/909, dark charcoal on 303, sky-blue on SP-1200).
+  float aCap = smoothstep(capR + 0.7, capR - 0.6, r);
+  if (aCap > 0.01) {
+    float capGrad = clamp(0.5 - d.y / max(capR * 2.0, 1.0), 0.0, 1.0);
+    float3 cap = dialCapCol.rgb * (0.88 + 0.22 * capGrad);
+    if (touched > 0.5) {
+      cap = mix(cap, float3(1.0), 0.14);
+    }
+    if (r > capR - 1.1) {
+      cap = mix(cap, d.y < 0.0 ? float3(1.0) : dialBodyCol.rgb * 0.5, 0.35);
+    }
+    col = mix(col, cap, aCap);
+    a = max(a, aCap);
+  }
+
+  // Crisp white indicator notch line from cap center out to outer skirt rim at `angle`!
+  float ca = cos(angle);
+  float sa = sin(angle);
+  // Rotate d so angle=0 points straight UP (-Y).
+  float2 rotD = float2(d.x * ca + d.y * sa, -d.x * sa + d.y * ca);
+  if (rotD.y <= -capR * 0.10 && rotD.y >= -skirtR * 0.94) {
+    float notchA = smoothstep(1.55, 0.55, abs(rotD.x));
+    if (notchA > 0.01) {
+      col = mix(col, dialNotchCol.rgb, notchA);
+      a = max(a, notchA);
+    }
+  }
+
+  // Crisp focus ring on hover/TV.
+  if (focused > 0.5) {
+    float ringA = smoothstep(1.6, 0.4, abs(r - (maxR - 1.2)));
+    if (ringA > 0.01) {
+      col = mix(col, focusCol.rgb, ringA);
+      a = max(a, ringA);
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  a = clamp(a * outerA, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

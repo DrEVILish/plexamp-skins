@@ -1,0 +1,339 @@
+uniform float2 resolution;
+uniform float mode;       // 0.0 = ProTracker 4-Ch Paula Scope & 16-Band Spectrum, 1.0 = 1984 CES 3D Boing Ball Demo
+uniform float system;     // 0=WB 1.3, 1=WB 2.04, 2=ProTracker 2.3D, 3=Guru Meditation
+uniform float animT;      // Wrapped continuous time for Boing Ball spin & bounce
+uniform float bassBeat;   // 0..1 bass beat impulse for Boing Ball bounce & Paula LED
+uniform float bassEnergy; // 0..1 low-frequency energy
+uniform shader bars;      // 16x1 data texture: specB[0..15]
+uniform shader peaks;     // 16x1 data texture: specP[0..15]
+uniform shader scopeL;    // 64x1 data texture: waveBufL[0..63]
+uniform shader scopeR;    // 64x1 data texture: waveBufR[0..63]
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(dot(ba, ba), 0.00001);
+  float t = clamp(dot(pa, ba) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 uv = p / float2(w, h);
+
+  // =========================================================================
+  // MODE 1: 1984 CES RAY-TRACED 3D AMIGA BOING BALL DEMO
+  // =========================================================================
+  if (mode >= 0.5) {
+    bool isGuru = (system > 2.5);
+    float floorY = 0.76;
+
+    // Classic 1984 Amiga grey demo room wall (or ominous black-red chamber on Guru Meditation)
+    float3 wallBase = isGuru ? float3(0.05, 0.0, 0.02) : float3(0.64, 0.64, 0.66);
+    float3 gridCol  = isGuru ? float3(0.86, 0.08, 0.24) : float3(0.667, 0.267, 0.800); // #aa44cc Amiga violet
+    float3 pulseCol = isGuru ? float3(1.0, 0.30, 0.30)  : float3(0.92, 0.44, 1.0);
+
+    // Subtle radial room shading
+    float2 vig = (uv - float2(0.5, 0.44)) * float2(1.1, 1.2);
+    float3 col = wallBase * (1.0 - dot(vig, vig) * 0.22);
+
+    // Back wall lattice grid (uv.y < floorY) & 3D perspective floor grid (uv.y >= floorY)
+    if (uv.y < floorY) {
+      float marginX = 0.05;
+      float marginT = 0.05;
+      if (uv.x >= marginX && uv.x <= 1.0 - marginX && uv.y >= marginT) {
+        float gx = (uv.x - marginX) / (1.0 - marginX * 2.0) * 10.0;
+        float gy = (uv.y - marginT) / (floorY - marginT) * 6.0;
+        float fx = abs(fract(gx + 0.5) - 0.5);
+        float fy = abs(fract(gy + 0.5) - 0.5);
+        float lineX = smoothstep(0.055, 0.015, fx);
+        float lineY = smoothstep(0.055, 0.015, fy);
+        float grid = max(lineX, lineY);
+        col = mix(col, gridCol, grid * 0.90);
+      }
+    } else {
+      // 3D perspective floor projection
+      float fy = clamp((uv.y - floorY) / max(1.0 - floorY, 0.01), 0.0, 1.0);
+      float zDepth = 1.0 / (fy + 0.17);
+      float wx = (uv.x - 0.5) * zDepth * 2.35;
+      float wz = zDepth * 0.92;
+
+      // Spectrum-reactive pulsing floor columns & rows!
+      float colIdx = clamp(floor(uv.x * 16.0), 0.0, 15.0);
+      float rowIdx = clamp(floor(fy * 12.0), 0.0, 15.0);
+      float sCol = clamp(bars.eval(float2(colIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float sRow = clamp(bars.eval(float2(rowIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float floorPulse = clamp(sRow * 0.65 + sCol * 0.45 + bassEnergy * 0.25, 0.0, 1.0);
+
+      col = mix(wallBase * 0.84, wallBase * 0.70, fy);
+      // Subtle floor cell spectrum glow
+      col = mix(col, mix(gridCol, pulseCol, 0.5), floorPulse * 0.26 * (0.35 + 0.65 * fy));
+
+      float flX = smoothstep(0.075, 0.018, abs(fract(wx + 0.5) - 0.5));
+      float flZ = smoothstep(0.095, 0.022, abs(fract(wz) - 0.5));
+      float fGrid = max(flX, flZ);
+      float3 fLineCol = mix(gridCol, pulseCol, clamp(floorPulse * 0.85, 0.0, 1.0));
+      col = mix(col, fLineCol, fGrid * 0.95);
+
+      // Crisp horizon line
+      float hLine = smoothstep(0.012, 0.0, abs(uv.y - floorY));
+      col = mix(col, gridCol, hLine * 0.95);
+    }
+
+    // Ray-traced 3D Sphere Setup
+    float aspect = w / h;
+    float2 sc = float2((uv.x - 0.5) * aspect * 2.0, (0.5 - uv.y) * 2.0);
+
+    // Horizontal wall-to-wall ping-pong bounce + gravity/bass_beat vertical bounce
+    // Offset initial phases so at animT=0 the Boing Ball hovers heroically center-stage!
+    float hPhase = fract(animT * 0.13 + 0.25);
+    float ping = 1.0 - abs(hPhase * 2.0 - 1.0);
+    float r = clamp(min(0.46, aspect * 0.36), 0.26, 0.46);
+    float maxX = max(aspect * 0.58 - r * 0.55, 0.12);
+    float ballX = mix(-maxX, maxX, ping);
+
+    float arc = abs(sin(animT * 1.95 + 1.15));
+    float bounceH = clamp(arc * 0.48 + bassBeat * 0.24 + bassEnergy * 0.12, 0.0, 0.78);
+    float ballY = -0.32 + bounceH;
+
+    // Soft cast shadow onto back wall (offset right & slightly down from upper-left key light)
+    float2 shW = sc - float2(ballX + 0.20, ballY - 0.09);
+    float wallShadow = smoothstep(r * 1.10, r * 0.70, length(shW)) * step(uv.y, floorY);
+    col *= (1.0 - wallShadow * 0.44);
+
+    // Soft contact shadow directly underneath ball on perspective floor
+    if (uv.y >= floorY) {
+      float shScale = clamp(1.0 - bounceH * 0.55, 0.38, 1.0);
+      float2 shF = float2((sc.x - (ballX + 0.08)) / max(r * 1.05 * shScale, 0.05),
+                          (uv.y - (floorY + 0.075)) / max(0.055 * shScale, 0.01));
+      float flShadow = smoothstep(1.15, 0.25, length(shF)) * (0.52 * shScale);
+      col *= (1.0 - flShadow);
+    }
+
+    // Procedural Ray-Sphere Intersection: dot(oc, oc) - r*r
+    float3 ro = float3(0.0, 0.0, 0.0);
+    float3 rd = normalize(float3(sc.x, sc.y, 2.2));
+    float3 center = float3(ballX, ballY, 2.2);
+    float3 oc = ro - center;
+    float b = dot(oc, rd);
+    float c = dot(oc, oc) - r * r;
+    float disc = b * b - c;
+
+    if (disc > 0.0) {
+      float tHit = -b - sqrt(disc);
+      float3 hitP = ro + rd * tHit;
+      float3 n = normalize(hitP - center);
+
+      // Authentic 16-degree axial tilt rotation (cos 16° = 0.96126, sin 16° = 0.27564)
+      float3 tn = float3(
+        n.x * 0.96126 - n.y * 0.27564,
+        n.x * 0.27564 + n.y * 0.96126,
+        n.z
+      );
+
+      // Continuous axial rotation driven by animT
+      float lon = atan(tn.x, tn.z) + animT * 2.4 + 0.35;
+      float lat = asin(clamp(tn.y, -1.0, 1.0));
+
+      // Iconic 16-longitude x 8-latitude Red (#e81818) & White (#ffffff) Boing Ball facets
+      float uCheck = floor(lon * 2.546479); // 8 / PI
+      float vCheck = floor((lat * 0.3183099 + 0.5) * 8.0);
+      float isRed = mod(uCheck + vCheck, 2.0);
+      float3 checkerCol = (isRed > 0.5) ? float3(0.910, 0.094, 0.094) : float3(1.0, 1.0, 1.0);
+
+      // Directional lighting + smooth plastic specular via repeated squaring
+      float3 lightDir = normalize(float3(-0.55, 0.65, -0.52));
+      float diff = max(dot(n, lightDir), 0.0);
+      float3 halfV = normalize(lightDir - rd);
+      float ndh = max(dot(n, halfV), 0.0);
+      float s2 = ndh * ndh;
+      float s4 = s2 * s2;
+      float spec = s4 * s4 * s4 * s2;
+
+      float3 ballCol = checkerCol * (0.28 + 0.72 * diff) + float3(0.96, 0.96, 1.0) * spec * 0.48;
+      // Subtle bounce light from violet perspective floor below
+      float floorBounce = max(-n.y, 0.0) * (0.14 + 0.12 * bassEnergy);
+      ballCol += gridCol * floorBounce;
+
+      // Clean anti-aliased sphere silhouette edge
+      float edgeAA = smoothstep(0.0, 0.012, disc);
+      col = mix(col, ballCol, edgeAA);
+    }
+
+    // Subtle 1px sunken monitor frame
+    if (p.x < 1.5 || p.y < 1.5) { col *= 0.45; }
+    else if (p.x > w - 1.5 || p.y > h - 1.5) { col = mix(col, float3(1.0), 0.25); }
+
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // =========================================================================
+  // MODE 0: PROTRACKER 4-CHANNEL PAULA STEREO SCOPE & 16-BAND MOD SPECTRUM
+  // =========================================================================
+  float3 bgCol;
+  float3 gridCol;
+  float3 traceLCol;
+  float3 traceRCol;
+  float3 barLoCol;
+  float3 barHiCol;
+  float3 peakCol;
+
+  if (system > 2.5) {
+    // Guru Meditation
+    bgCol     = float3(0.0, 0.0, 0.0);
+    gridCol   = float3(0.32, 0.0, 0.0);
+    traceLCol = float3(1.0, 0.0, 0.0);
+    traceRCol = float3(1.0, 1.0, 1.0);
+    barLoCol  = float3(0.70, 0.0, 0.0);
+    barHiCol  = float3(1.0, 0.0, 0.0);
+    peakCol   = float3(1.0, 1.0, 1.0);
+  } else if (system > 1.5) {
+    // ProTracker 2.3D
+    bgCol     = float3(0.102, 0.114, 0.133); // #1a1d22
+    gridCol   = float3(0.20, 0.24, 0.29);
+    traceLCol = float3(0.267, 0.910, 0.627); // #44e8a0
+    traceRCol = float3(1.0, 0.667, 0.133);   // #ffaa22
+    barLoCol  = float3(0.267, 0.910, 0.627);
+    barHiCol  = float3(1.0, 0.667, 0.133);
+    peakCol   = float3(1.0, 0.96, 0.85);
+  } else if (system > 0.5) {
+    // Workbench 2.04
+    bgCol     = float3(0.08, 0.10, 0.14);
+    gridCol   = float3(0.22, 0.29, 0.40);
+    traceLCol = float3(0.45, 0.68, 1.0);
+    traceRCol = float3(1.0, 1.0, 1.0);
+    barLoCol  = float3(0.30, 0.45, 0.68);
+    barHiCol  = float3(0.58, 0.78, 1.0);
+    peakCol   = float3(1.0, 1.0, 1.0);
+  } else {
+    // Workbench 1.3
+    bgCol     = float3(0.0, 0.0, 0.133);     // #000022
+    gridCol   = float3(0.0, 0.24, 0.48);
+    traceLCol = float3(1.0, 1.0, 1.0);       // Crisp White CH1/CH4
+    traceRCol = float3(1.0, 0.533, 0.0);     // Electric Orange CH2/CH3
+    barLoCol  = float3(0.0, 0.42, 0.82);
+    barHiCol  = float3(1.0, 0.533, 0.0);
+    peakCol   = float3(1.0, 1.0, 1.0);
+  }
+
+  float3 col = bgCol;
+
+  // Subtle low-band energy aura
+  float2 cDist = (uv - float2(0.5, 0.60)) / float2(0.65, 0.55);
+  col += traceLCol * exp(-dot(cDist, cDist) * 2.5) * (0.04 + 0.12 * bassEnergy);
+
+  float splitY = h * 0.48;
+
+  // Subtle CRT reticle grid
+  float gx = smoothstep(0.95, 1.0, abs(sin(uv.x * 16.0 * 3.14159)));
+  float gy = smoothstep(0.95, 1.0, abs(sin(uv.y * 8.0 * 3.14159)));
+  col = mix(col, gridCol, max(gx, gy) * 0.35);
+
+  if (p.y < splitY) {
+    // Upper half: Dual Stereo 4-Channel Paula Oscilloscope (2D polyline 3-segment segDist, ZERO wedges!)
+    float midSplit = splitY * 0.5;
+    float midL = splitY * 0.25;
+    float midR = splitY * 0.75;
+    float amp = splitY * 0.21;
+
+    // Subtle horizontal zero-axis & channel divider lines
+    if (abs(p.y - midSplit) < 0.8) { col = mix(col, gridCol, 0.75); }
+    if (abs(p.y - midL) < 0.6 || abs(p.y - midR) < 0.6) { col = mix(col, gridCol, 0.32); }
+
+    // Beat pulse indicator LED in top-right corner of scope
+    if (p.x > w - 12.0 && p.x < w - 5.0 && p.y > 5.0 && p.y < 10.0) {
+      col = mix(gridCol, traceRCol, clamp(bassBeat * 0.95 + 0.15, 0.0, 1.0));
+    }
+
+    float segW = w / 63.0;
+    float i0 = clamp(floor((p.x / w) * 63.0), 0.0, 63.0);
+    float iM = max(i0 - 1.0, 0.0);
+    float i1 = min(i0 + 1.0, 63.0);
+    float i2 = min(i0 + 2.0, 63.0);
+
+    // Channel L (upper lane)
+    if (p.y < midSplit + 8.0) {
+      float lM = clamp(scopeL.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+      float l0 = clamp(scopeL.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+      float l1 = clamp(scopeL.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+      float l2 = clamp(scopeL.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+
+      float2 pLM = float2(iM * segW, midL - lM * amp);
+      float2 pL0 = float2(i0 * segW, midL - l0 * amp);
+      float2 pL1 = float2(i1 * segW, midL - l1 * amp);
+      float2 pL2 = float2(i2 * segW, midL - l2 * amp);
+
+      float dL = min(segDist(p, pL0, pL1), min(segDist(p, pLM, pL0), segDist(p, pL1, pL2)));
+      float glowL = smoothstep(6.0, 0.6, dL) * 0.36;
+      float coreL = smoothstep(1.8, 0.35, dL) * 0.96;
+      col += traceLCol * (glowL + coreL);
+    }
+
+    // Channel R (lower lane)
+    if (p.y > midSplit - 8.0) {
+      float rM = clamp(scopeR.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+      float r0 = clamp(scopeR.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+      float r1 = clamp(scopeR.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+      float r2 = clamp(scopeR.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+
+      float2 pRM = float2(iM * segW, midR - rM * amp);
+      float2 pR0 = float2(i0 * segW, midR - r0 * amp);
+      float2 pR1 = float2(i1 * segW, midR - r1 * amp);
+      float2 pR2 = float2(i2 * segW, midR - r2 * amp);
+
+      float dR = min(segDist(p, pR0, pR1), min(segDist(p, pRM, pR0), segDist(p, pR1, pR2)));
+      float glowR = smoothstep(6.0, 0.6, dR) * 0.36;
+      float coreR = smoothstep(1.8, 0.35, dR) * 0.96;
+      col += traceRCol * (glowR + coreR);
+    }
+  } else if (abs(p.y - splitY) < 1.2) {
+    // Crisp ProTracker section separator bar
+    col = gridCol * 1.45;
+  } else {
+    // Lower half: 16-Band Peak-Hold ProTracker MOD Spectrum Bars
+    float padX = 5.0;
+    float padB = 5.0;
+    float topS = splitY + 5.0;
+    float iw = max(w - padX * 2.0, 16.0);
+    float ih = max((h - padB) - topS, 8.0);
+    float ix = p.x - padX;
+    float iy = (h - padB) - p.y; // 0 at bottom, ih at top
+
+    if (ix >= 0.0 && ix < iw && iy >= 0.0 && iy <= ih) {
+      float bands = 16.0;
+      float cw = iw / bands;
+      float bIdx = clamp(floor(ix / cw), 0.0, bands - 1.0);
+      float lx = ix - bIdx * cw;
+
+      if (lx >= 1.2 && lx <= cw - 1.8) {
+        float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 0.98);
+        float pk  = clamp(peaks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 0.99);
+        float ny  = iy / ih;
+
+        // Stepped MOD brick quantization (3px lit brick + 1.5px dark gap)
+        float brick = step(1.4, mod(iy, 4.5));
+        if (lvl > 0.01 && ny <= lvl) {
+          float3 bCol = mix(barLoCol, barHiCol, smoothstep(0.20, 0.85, ny));
+          col = mix(col, bCol, 0.35 + 0.65 * brick);
+        } else {
+          // Subtle unlit tracker LED grid cell
+          col = mix(col, gridCol * 0.45, 0.25 * brick);
+        }
+
+        // Crisp floating peak-hold cap
+        if (pk > 0.03 && abs(ny - pk) < (2.2 / ih)) {
+          col = peakCol;
+        }
+      }
+    }
+  }
+
+  // Subtle Amiga 1084S scanline texture
+  float scan = mod(floor(p.y), 3.0) < 1.0 ? 0.92 : 1.0;
+  col *= scan;
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

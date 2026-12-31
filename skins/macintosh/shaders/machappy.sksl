@@ -1,0 +1,58 @@
+uniform float2 resolution;
+uniform float4 paperCol;
+uniform float4 inkCol;
+uniform float beatGlow;
+
+// Procedural 16x16 Susan Kare 1984 Happy Mac pixel-art sprite (hops 1px and winks on bass_beat!).
+half4 main(float2 p) {
+  float sz = max(min(resolution.x, resolution.y), 16.0);
+  float2 off = (resolution - float2(sz)) * 0.5;
+  float2 lp = p - off;
+  float gx = floor(lp.x * 16.0 / sz);
+  float gyRaw = floor(lp.y * 16.0 / sz);
+
+  // Hop up 1 sprite pixel on bass_beat (rest at gy=1..15, hop to gy=0..14).
+  bool hopping = beatGlow > 0.30;
+  float gy = hopping ? gyRaw : (gyRaw - 1.0);
+
+  if (gx < 0.0 || gx > 15.0 || gy < 0.0 || gy > 14.0) {
+    return half4(0.0);
+  }
+
+  // Transparent background outside the Macintosh 128K silhouette.
+  bool inUpper = (gy == 0.0 && gx >= 3.0 && gx <= 12.0) || (gy >= 1.0 && gy <= 12.0 && gx >= 2.0 && gx <= 13.0);
+  bool inBase = (gy >= 13.0 && gy <= 14.0 && gx >= 3.0 && gx <= 12.0);
+  if (!inUpper && !inBase) {
+    return half4(0.0);
+  }
+
+  bool ink = false;
+
+  // Outer Macintosh 128K compact computer case border & recessed base.
+  if (gy == 0.0 && gx >= 3.0 && gx <= 12.0) { ink = true; }
+  else if (gy >= 1.0 && gy <= 11.0 && (gx == 2.0 || gx == 13.0)) { ink = true; }
+  else if (gy == 12.0 && gx >= 2.0 && gx <= 13.0) { ink = true; }
+  else if (gy == 13.0 && (gx == 3.0 || gx == 12.0)) { ink = true; }
+  else if (gy == 14.0 && gx >= 3.0 && gx <= 12.0) { ink = true; }
+
+  // 9-inch CRT bezel frame (gx = 4..11, gy = 2..8).
+  if ((gy == 2.0 || gy == 8.0) && gx >= 4.0 && gx <= 11.0) { ink = true; }
+  if (gy >= 3.0 && gy <= 7.0 && (gx == 4.0 || gx == 11.0)) { ink = true; }
+
+  // Susan Kare's iconic smiling Happy Mac face inside the CRT (gx = 5..10, gy = 3..7).
+  // Left eye at (6, 4); right eye at (9, 4) winks to (9..10, 4) on bass_beat!
+  if (gy == 4.0 && gx == 6.0) { ink = true; }
+  if (gy == 4.0 && (gx == 9.0 || (hopping && gx == 10.0))) { ink = true; }
+  // Classic tiny centered nose at (7, 5).
+  if (gy == 5.0 && gx == 7.0) { ink = true; }
+  // Happy smile: corners at (6, 6) & (9, 6), bottom curve at (7..8, 7).
+  if (gy == 6.0 && (gx == 6.0 || gx == 9.0)) { ink = true; }
+  if (gy == 7.0 && (gx == 7.0 || gx == 8.0)) { ink = true; }
+
+  // Lower front panel: left badge mark (4..5, 10) + right 3.5" Sony floppy drive slot (9..11, 10).
+  if (gy == 10.0 && ((gx >= 4.0 && gx <= 5.0) || (gx >= 9.0 && gx <= 11.0))) { ink = true; }
+
+  float3 col = ink ? inkCol.rgb : paperCol.rgb;
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

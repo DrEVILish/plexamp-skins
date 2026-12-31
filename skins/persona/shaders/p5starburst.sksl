@@ -1,0 +1,192 @@
+uniform float2 resolution;
+uniform float animT;
+uniform float bBeat;
+uniform float tBeat;
+uniform float energy;
+uniform float ccMode;
+uniform float isActive;
+uniform float4 slashCol;
+uniform float4 inkBg;
+uniform float4 whiteCol;
+uniform float4 goldCol;
+uniform shader bars;  // 16x1 aggregated from spectrum[0..63]
+uniform shader waveL; // 64x1 waveL[0..575]
+uniform shader waveR; // 64x1 waveR[0..575]
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(dot(ba, ba), 0.00001);
+  float h = clamp(dot(pa, ba) / denom, 0.0, 1.0);
+  return length(pa - ba * h);
+}
+
+float starburstRadius(float ang, float spinOffset, float valR, float peakBase, float peakGain, float beatBoost) {
+  float sPos = mod(ang / 6.2831853 + 2.0 + spinOffset, 1.0) * 16.0;
+  float i0 = floor(sPos);
+  float f = fract(sPos);
+  float bVal = clamp(bars.eval(float2(mod(i0, 16.0) + 0.5, 0.5)).r, 0.0, 1.0);
+  float tooth = 1.0 - abs(f - 0.5) * 2.0;
+  float rPeak = peakBase + peakGain * bVal + beatBoost;
+  return mix(valR, rPeak, tooth);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 uv = p / float2(w, h);
+  float2 ctr = float2(w * 0.5, h * 0.5);
+  float2 rel = p - ctr;
+  float rad = max(min(w, h) * 0.48, 12.0);
+  float dist = length(rel);
+  float rn = dist / rad;
+  float ang = atan(rel.y, rel.x);
+  bool compact = min(w, h) < 150.0;
+
+  // 1) Dramatic comic stage backdrop with bold diagonal zine cut.
+  float diag = (uv.x - 0.52) * 0.82 + (uv.y - 0.48) * 0.57;
+  float3 col = mix(inkBg.rgb, mix(inkBg.rgb, slashCol.rgb, 0.28), smoothstep(0.06, -0.06, diag));
+
+  // 2) Concentric Ben-Day halftone rings pulsing with music energy.
+  float2 pRot = float2(p.x * 0.8660254 - p.y * 0.5, p.x * 0.5 + p.y * 0.8660254);
+  float cell = compact ? 9.0 : 8.0;
+  float dDot = length(mod(pRot, cell) - cell * 0.5);
+
+  float ringA = clamp(1.0 - abs(rn - (0.45 + 0.03 * energy)) / 0.12, 0.0, 1.0);
+  float ringB = clamp(1.0 - abs(rn - (0.72 + 0.04 * tBeat)) / 0.12, 0.0, 1.0);
+  float ringC = clamp(1.0 - abs(rn - 0.96) / 0.13, 0.0, 1.0);
+  float ringEnv = max(ringA, max(ringB * 0.94, ringC * 0.88));
+  if (ringEnv > 0.05) {
+    float rDot = ringEnv * cell * (0.37 + 0.10 * energy);
+    float dotA = smoothstep(rDot + 0.65, rDot - 0.65, dDot);
+    float3 ringTint = ringB > ringA ? whiteCol.rgb : slashCol.rgb;
+    col = mix(col, ringTint, dotA * (ringB > ringA ? 0.48 : 0.74));
+  }
+
+  // 3) Explosive bass_beat radial manga speed-lines shooting inward from the edges.
+  float rayCount = compact ? 48.0 : 72.0;
+  float aNorm = (ang + 3.14159265) / 6.2831853;
+  float rayPos = aNorm * rayCount;
+  float rayIdx = floor(rayPos);
+  float rayFrac = fract(rayPos) - 0.5;
+  float rayRnd = fract(sin(rayIdx * 127.1 + 31.7) * 43758.5453);
+  float speedDrive = clamp(bBeat * 1.15 + energy * 0.28 + ccMode * 0.20, 0.0, 1.0);
+  float rStart = mix(1.08, 0.54, speedDrive) + rayRnd * 0.28;
+  if (rn > rStart) {
+    float taper = clamp((rn - rStart) / 0.52, 0.0, 1.0);
+    float halfW = (0.04 + 0.14 * taper) * (0.42 + 0.58 * rayRnd);
+    float lineA = smoothstep(halfW + 0.04, halfW - 0.03, abs(rayFrac)) * smoothstep(rStart, rStart + 0.09, rn);
+    float3 lineCol = rayRnd > 0.68 ? goldCol.rgb : (rayRnd > 0.30 ? whiteCol.rgb : slashCol.rgb);
+    col = mix(col, lineCol, lineA * (0.26 + 0.64 * bBeat));
+  }
+
+  // 4) Dramatic 16-spike jagged comic starburst driven directly by real spectrum[0..63]!
+  float spin = animT * 0.035;
+  float valR = 0.20 + 0.06 * energy + 0.05 * bBeat;
+
+  // Hard offset black ink comic drop silhouette behind starburst.
+  float2 relSh = rel - float2(4.0, 4.0);
+  float rnSh = length(relSh) / rad;
+  float angSh = atan(relSh.y, relSh.x);
+  float rShTarget = starburstRadius(angSh, spin, valR, 0.38, 0.50, 0.11 * bBeat);
+  float shMask = smoothstep(0.025, -0.015, rnSh - rShTarget);
+  col = mix(col, inkBg.rgb, shMask * 0.88);
+
+  // Primary 16-spike jagged starburst in blazing slashCol with stark white comic outline!
+  float rOuter = starburstRadius(ang, spin, valR, 0.38, 0.50, 0.11 * bBeat);
+  float dOuter = (rn - rOuter) * rad;
+  float mOuter = smoothstep(1.2, -1.2, dOuter);
+  float rimOuter = smoothstep(3.6, 1.6, abs(dOuter)) * smoothstep(2.2, -0.5, dOuter);
+  if (mOuter > 0.001) {
+    float3 burstFill = mix(slashCol.rgb, mix(slashCol.rgb, whiteCol.rgb, 0.16), clamp(1.0 - rn, 0.0, 1.0));
+    col = mix(col, burstFill, mOuter);
+    col = mix(col, whiteCol.rgb, rimOuter);
+  }
+
+  // Inner counter-spinning 16-spike stark-white/gold punch starburst driven by upper spectrum + treble beat!
+  float rInner = starburstRadius(ang, -spin * 1.45 + 0.03125, 0.10 + 0.03 * energy, 0.19, 0.24, 0.08 * tBeat);
+  float dInner = (rn - rInner) * rad;
+  float mInner = smoothstep(1.1, -1.1, dInner);
+  float rimInner = smoothstep(2.5, 0.8, abs(dInner));
+  if (mInner > 0.001 || rimInner > 0.001) {
+    float3 innerCol = mix(whiteCol.rgb, goldCol.rgb, 0.18 + 0.36 * tBeat);
+    col = mix(col, innerCol, mInner * 0.96);
+    col = mix(col, inkBg.rgb, rimInner * 0.95);
+  }
+
+  // 5) Real 2D razor-sharp stereo polyline waveform (waveL / waveR, 3-segment segDist, zero wedges!).
+  float padX = w * 0.07;
+  float iw = max(w - padX * 2.0, 16.0);
+  float ix = p.x - padX;
+  float amp = h * 0.21;
+  float iy = p.y - ctr.y;
+  if (ix >= -6.0 && ix <= iw + 6.0 && abs(iy) <= amp + 12.0) {
+    float u = clamp(ix / iw, 0.0, 1.0);
+    float segW = iw / 63.0;
+    float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+    float iM = max(i0 - 1.0, 0.0);
+    float i1 = min(i0 + 1.0, 63.0);
+    float i2 = min(i0 + 2.0, 63.0);
+    float2 q = float2(ix, iy);
+
+    float lM = clamp(waveL.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float l0 = clamp(waveL.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float l1 = clamp(waveL.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float l2 = clamp(waveL.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+    float2 pLM = float2(iM * segW, -lM * amp);
+    float2 pL0 = float2(i0 * segW, -l0 * amp);
+    float2 pL1 = float2(i1 * segW, -l1 * amp);
+    float2 pL2 = float2(i2 * segW, -l2 * amp);
+    float distL = min(segDist(q, pL0, pL1), min(segDist(q, pLM, pL0), segDist(q, pL1, pL2)));
+
+    float rM = clamp(waveR.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float r0 = clamp(waveR.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float r1 = clamp(waveR.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float r2 = clamp(waveR.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+    float2 pRM = float2(iM * segW, -rM * amp);
+    float2 pR0 = float2(i0 * segW, -r0 * amp);
+    float2 pR1 = float2(i1 * segW, -r1 * amp);
+    float2 pR2 = float2(i2 * segW, -r2 * amp);
+    float distR = min(segDist(q, pR0, pR1), min(segDist(q, pRM, pR0), segDist(q, pR1, pR2)));
+
+    float dMin = min(distL, distR);
+    float edgeFade = smoothstep(-2.0, 10.0, ix) * smoothstep(iw + 2.0, iw - 10.0, ix);
+    float gain = 0.70 + 0.30 * isActive;
+
+    // Thick ink black comic outline behind razor polyline so it slices cleanly across every palette!
+    col = mix(col, inkBg.rgb, smoothstep(5.4, 3.0, dMin) * 0.96 * edgeFade);
+    // Right channel in blazing gold, left channel in stark white.
+    col = mix(col, goldCol.rgb, smoothstep(2.9, 0.9, distR) * 0.88 * gain * edgeFade);
+    col = mix(col, whiteCol.rgb, smoothstep(2.3, 0.55, distL) * edgeFade);
+  }
+
+  // 6) Dramatic high-contrast Calling Card ransom frame (when ccMode > 0.5) + clean comic border.
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (ccMode > 0.5) {
+    // Corner halftone vignette intensify inside calling card frame.
+    float cDist = min(min(length(p), length(p - float2(w, 0.0))), min(length(p - float2(0.0, h)), length(p - float2(w, h))));
+    if (cDist < 58.0) {
+      float tC = clamp(1.0 - cDist / 58.0, 0.0, 1.0);
+      float cDot = smoothstep(tC * cell * 0.44 + 0.6, tC * cell * 0.44 - 0.6, dDot);
+      col = mix(col, whiteCol.rgb, cDot * 0.38);
+    }
+    // Diagonal ransom tape cuts on top-left and bottom-right corners.
+    float tlCut = p.x + p.y;
+    float brCut = (w - p.x) + (h - p.y);
+    float cornerBand = smoothstep(26.0, 24.5, min(tlCut, brCut)) * smoothstep(11.0, 12.5, min(tlCut, brCut));
+    col = mix(col, goldCol.rgb, cornerBand * 0.95);
+    // Bold high-contrast double white + ink cutout border.
+    float outerWhite = smoothstep(4.2, 3.2, edge);
+    float innerBlack = smoothstep(6.2, 5.2, edge) * (1.0 - smoothstep(4.4, 3.6, edge));
+    col = mix(col, inkBg.rgb, innerBlack);
+    col = mix(col, whiteCol.rgb, outerWhite);
+  } else {
+    float rim = smoothstep(2.4, 1.4, edge);
+    float inLine = smoothstep(3.6, 2.8, edge) * (1.0 - rim);
+    col = mix(col, inkBg.rgb, inLine);
+    col = mix(col, whiteCol.rgb, rim);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

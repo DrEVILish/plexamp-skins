@@ -1,0 +1,115 @@
+uniform float2 resolution;
+uniform float4 wellCol;
+uniform float4 capCol;
+uniform float4 pipCol;
+uniform float4 focusCol;
+uniform float shape;    // 0 = circular convex push button, 1 = stadium pill push button
+uniform float down;     // 1 = pressed tactile travel
+uniform float active;   // 1 = active LED pip state
+uniform float hasPip;   // 1 = show recessed functional LED pip
+uniform float focused;  // 1 = TV / hover focus ring
+uniform float isDark;   // 1 = dark edition, 0 = light edition
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float keySDF(float2 pt, float2 halfSz, float isPill, float inset) {
+  if (isPill < 0.5) {
+    float rad = max(min(halfSz.x, halfSz.y) - inset, 1.0);
+    return length(pt) - rad;
+  }
+  float2 b = max(halfSz - float2(inset), float2(1.0));
+  float r = min(b.x, b.y);
+  return sdRoundBox(pt, b, r);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+  float isPill = shape;
+
+  // Recessed socket bezel cutout.
+  float dWell = keySDF(rel, halfSz, isPill, 1.0);
+  float aWell = smoothstep(0.8, -0.6, dWell);
+  if (aWell <= 0.001 && focused < 0.5) {
+    return half4(0.0);
+  }
+
+  float3 col = wellCol.rgb;
+  // Subtle recessed inner wall shading (top darker, bottom lighter).
+  float wellGrad = clamp(rel.y / max(halfSz.y, 1.0), -1.0, 1.0);
+  col = mix(col * (isDark > 0.5 ? 0.58 : 0.80), mix(col, float3(1.0), isDark > 0.5 ? 0.08 : 0.25), wellGrad * 0.5 + 0.5);
+
+  float travel = down > 0.5 ? 1.0 : 0.0;
+  float capInset = isPill < 0.5 ? 2.5 : 2.1;
+
+  // Soft cast mechanical shadow beneath the convex push-button cap.
+  float2 shOff = float2(0.0, down > 0.5 ? 0.8 : 1.7);
+  float dSh = keySDF(rel - shOff, halfSz, isPill, capInset - 0.2);
+  float aSh = smoothstep(1.4, -0.6, dSh);
+  col = mix(col, float3(0.0), aSh * (isDark > 0.5 ? 0.55 : 0.26));
+
+  // Convex silky-matte Dieter Rams push-button dome.
+  float2 capRel = rel - float2(0.0, travel - 0.4);
+  float dCap = keySDF(capRel, halfSz, isPill, capInset);
+  float aCap = smoothstep(0.75, -0.6, dCap);
+
+  if (aCap > 0.001) {
+    float2 normXY = capRel / max(halfSz - float2(capInset), float2(1.0));
+    float r2 = min(dot(normXY, normXY), 0.98);
+    float nz = sqrt(max(0.0, 1.0 - r2));
+    float3 nrm = normalize(float3(normXY.x * 0.45, normXY.y * 0.45, max(nz, 0.2)));
+    float3 lightDir = normalize(float3(-0.22, -0.58, 0.78));
+    float ndl = clamp(dot(nrm, lightDir), 0.0, 1.0);
+
+    // Silky matte dome highlight (subtle, honest injection-molded finish).
+    float3 dome = capCol.rgb * (0.86 + 0.22 * ndl);
+    dome = mix(dome, float3(1.0), smoothstep(0.84, 1.0, ndl) * (isDark > 0.5 ? 0.10 : 0.14));
+
+    // Crisp rim bevel darkening around perimeter of convex cap.
+    if (dCap > -1.2) {
+      dome *= 0.80;
+    } else if (dCap > -2.3 && capRel.y < 0.0) {
+      dome = mix(dome, float3(1.0), 0.12);
+    }
+
+    // Optional recessed signal LED indicator pip.
+    if (hasPip > 0.5) {
+      float2 pipCenter = isPill < 0.5
+        ? float2(0.0, -(min(halfSz.x, halfSz.y) - capInset) * 0.64)
+        : float2(halfSz.x - capInset - 5.2, -(halfSz.y - capInset) * 0.44);
+      float dPip = length(capRel - pipCenter);
+      if (dPip < 2.6) {
+        if (active > 0.5) {
+          float glow = smoothstep(2.6, 1.4, dPip);
+          dome = mix(dome, pipCol.rgb, glow * 0.45);
+          if (dPip < 1.65) {
+            dome = mix(pipCol.rgb, float3(1.0), smoothstep(1.65, 0.2, dPip) * 0.28);
+          }
+        } else if (dPip < 1.55) {
+          dome = mix(dome * 0.58, wellCol.rgb * 0.65, smoothstep(1.55, 0.6, dPip));
+        }
+      }
+    }
+
+    col = mix(col, dome, aCap);
+  }
+
+  float a = aWell;
+
+  // Razor-sharp TV / hover focus ring around perimeter.
+  if (focused > 0.5) {
+    float dRing = abs(keySDF(rel, halfSz, isPill, 1.2));
+    if (dRing < 1.55) {
+      col = focusCol.rgb;
+      a = 1.0;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}
