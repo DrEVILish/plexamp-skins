@@ -170,7 +170,8 @@
             "attrCol": "=attrCol",
             "magickaCol": "=magickaCol",
             "staminaCol": "=staminaCol",
-            "goldCol": "=goldCol"
+            "goldCol": "=goldCol",
+            "barColor": "=barColor"
           },
           "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
         },
@@ -178,7 +179,10 @@
           "type": "box",
           "style": { "position": "absolute", "left": 10, "right": 10, "bottom": 8, "flexDirection": "row", "justifyContent": "space-between", "alignItems": "center" },
           "children": [
-            { "type": "text", "text": "CONSTELLATION", "font": "fonts/sofiasanscondensed-medium.ttf", "case": "upper", "size": 13, "lineHeight": 16, "tracking": 0.6, "color": "=silverHi", "lines": 1 }
+            { "type": "text", "text": "CONSTELLATION // SOVNGARDE", "when": "=barColor < 0.5", "font": "fonts/sofiasanscondensed-medium.ttf", "case": "upper", "size": 13, "lineHeight": 16, "tracking": 0.6, "color": "=silverHi", "lines": 1 },
+            { "type": "text", "text": "CONSTELLATION // WARRIOR", "when": "=barColor >= 0.5 && barColor < 1.5", "font": "fonts/sofiasanscondensed-medium.ttf", "case": "upper", "size": 13, "lineHeight": 16, "tracking": 0.6, "color": "=silverHi", "lines": 1 },
+            { "type": "text", "text": "CONSTELLATION // MAGE", "when": "=barColor >= 1.5 && barColor < 2.5", "font": "fonts/sofiasanscondensed-medium.ttf", "case": "upper", "size": 13, "lineHeight": 16, "tracking": 0.6, "color": "=silverHi", "lines": 1 },
+            { "type": "text", "text": "CONSTELLATION // THIEF", "when": "=barColor >= 2.5", "font": "fonts/sofiasanscondensed-medium.ttf", "case": "upper", "size": 13, "lineHeight": 16, "tracking": 0.6, "color": "=silverHi", "lines": 1 }
           ]
         }
       ]
@@ -208,7 +212,8 @@
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "gap": 8, "marginTop": 2 },
           "children": [
-            { "type": "text", "text": "{albumYear}[ · {queuePosition}/{queueLength}]", "font": "fonts/sofiasanscondensed-regular.ttf", "size": 14, "lineHeight": 18, "color": "=mutedInk", "lines": 1, "style": { "flexShrink": 1, "minWidth": 0 } },
+            { "type": "text", "text": "{albumYear} · {queuePosition}/{queueLength}", "when": "=queuePosition > 0 && queueLength > 1", "font": "fonts/sofiasanscondensed-regular.ttf", "size": 14, "lineHeight": 18, "color": "=mutedInk", "lines": 1, "style": { "flexShrink": 1, "minWidth": 0 } },
+            { "type": "text", "text": "{albumYear}", "when": "=queuePosition <= 0 || queueLength <= 1", "font": "fonts/sofiasanscondensed-regular.ttf", "size": 14, "lineHeight": 18, "color": "=mutedInk", "lines": 1, "style": { "flexShrink": 1, "minWidth": 0 } },
             { "type": "box", "fill": "=silverLine", "style": { "flex": 1, "minWidth": 14, "height": 1 } },
             { "type": "path", "d": "M6 1l5 5-5 5-5-5z", "viewBox": "0 0 12 12", "stroke": "=silverHi", "strokeWidth": 1.2, "fill": "#00000000", "style": { "width": 9, "height": 9, "flexShrink": 0 } },
             { "type": "rating", "color": "=goldCol", "track": "#406f6f6c", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }

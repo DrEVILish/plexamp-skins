@@ -55,25 +55,42 @@ half4 main(float2 p) {
         col = gb3.rgb;
       } else {
         float cols = 10.0;
-        float rows = 12.0;
+        float rows = wellH >= 110.0 ? 18.0 : 12.0;
         float cellW = wellW / cols;
         float cellH = wellH / rows;
         float cIdx = clamp(floor(wx / cellW), 0.0, cols - 1.0);
-        float rIdx = clamp(floor(wy / cellH), 0.0, rows - 1.0); // 0 = top, 11 = bottom
+        float rIdx = clamp(floor(wy / cellH), 0.0, rows - 1.0); // 0 = top, rows-1 = bottom
         float rowFromBot = (rows - 1.0) - rIdx;
         float2 luv = float2((wx - cIdx * cellW) / cellW, (wy - rIdx * cellH) / cellH);
 
         // Map 10 columns across real 16-band spectrum!
         float bF = clamp(cIdx * 1.55, 0.0, 15.0);
         float sVal = clamp(bars.eval(float2(floor(bF) + 0.5, 0.5)).r, 0.0, 1.0);
-        float stackH = floor(sVal * 9.5 + 0.6);
+        float stackH = floor(sVal * (rows * 0.72) + 0.6);
 
-        // Active falling tetromino (T/L/Z shape cycling across columns on animT).
+        // Active falling 4-cell tetromino cycling through T, L, O, S shapes on animT.
+        float dropCycle = max(rows - 3.0, 8.0);
         float dropStep = floor(animT * 3.2);
-        float dropRow = mod(dropStep, 9.0);
-        float pieceCol = mod(floor(dropStep / 9.0) * 3.0 + 2.0, 7.0) + 1.0;
-        bool inFalling = (rIdx == dropRow && abs(cIdx - pieceCol) <= 1.0)
-                      || (rIdx == dropRow + 1.0 && cIdx == pieceCol);
+        float dropRow = mod(dropStep, dropCycle);
+        float pieceIdx = floor(dropStep / dropCycle);
+        float pieceType = mod(pieceIdx, 4.0);
+        float pieceCol = mod(pieceIdx * 3.0 + 2.0, 6.0) + 2.0;
+        float dc = cIdx - pieceCol;
+        float dr = rIdx - dropRow;
+        bool inFalling = false;
+        if (pieceType < 0.5) {
+          // T-piece
+          inFalling = (dr == 0.0 && abs(dc) <= 1.0) || (dr == 1.0 && dc == 0.0);
+        } else if (pieceType < 1.5) {
+          // L-piece
+          inFalling = (dr == 0.0 && abs(dc) <= 1.0) || (dr == 1.0 && dc == -1.0);
+        } else if (pieceType < 2.5) {
+          // O-piece (2x2 square)
+          inFalling = (dr == 0.0 || dr == 1.0) && (dc == 0.0 || dc == 1.0);
+        } else {
+          // S-piece
+          inFalling = (dr == 0.0 && (dc == 0.0 || dc == 1.0)) || (dr == 1.0 && (dc == -1.0 || dc == 0.0));
+        }
 
         // Bass-beat line-clear flash on bottom 2 rows!
         if (beatGlow > 0.25 && rowFromBot < 2.0) {
@@ -110,7 +127,19 @@ half4 main(float2 p) {
           float nc = floor((sx - nx0) / max(nCell, 1.0));
           float nr = floor((sy - ny0) / max(nCell, 1.0));
           float2 nluv = float2((sx - nx0 - nc * nCell) / max(nCell, 1.0), (sy - ny0 - nr * nCell) / max(nCell, 1.0));
-          bool inNext = (nr == 0.0 && nc >= 0.0 && nc <= 2.0) || (nr == 1.0 && nc == 1.0);
+          float rowsN = wellH >= 110.0 ? 18.0 : 12.0;
+          float dropCycleN = max(rowsN - 3.0, 8.0);
+          float nextType = mod(floor(floor(animT * 3.2) / dropCycleN) + 1.0, 4.0);
+          bool inNext = false;
+          if (nextType < 0.5) {
+            inNext = (nr == 0.0 && nc >= 0.0 && nc <= 2.0) || (nr == 1.0 && nc == 1.0);
+          } else if (nextType < 1.5) {
+            inNext = (nr == 0.0 && nc >= 0.0 && nc <= 2.0) || (nr == 1.0 && nc == 0.0);
+          } else if (nextType < 2.5) {
+            inNext = (nr == 0.0 || nr == 1.0) && (nc == 0.0 || nc == 1.0);
+          } else {
+            inNext = (nr == 0.0 && (nc == 1.0 || nc == 2.0)) || (nr == 1.0 && (nc == 0.0 || nc == 1.0));
+          }
           if (inNext && sx >= nx0 && sy >= ny0) {
             col = drawBlockTile(nluv, 1.0, gb0.rgb, gb1.rgb, gb2.rgb, gb3.rgb);
           }

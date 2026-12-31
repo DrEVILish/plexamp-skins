@@ -11,6 +11,7 @@ uniform float4 attrCol;
 uniform float4 magickaCol;
 uniform float4 staminaCol;
 uniform float4 goldCol;
+uniform float barColor; // 0=Sovngarde Frost, 1=Warrior Crimson, 2=Mage Royal Blue, 3=Thief Emerald
 uniform shader bars;    // 16x1 specB
 uniform shader chroma;  // 12x1 chromaB
 uniform shader scope;   // 64x1 waveBuf
@@ -66,13 +67,25 @@ half4 main(float2 p) {
   float2 pA = (uv - float2(0.5, 0.47)) * float2(aspect, 1.0);
   float fitScale = min(aspect, 1.0) * 1.56;
 
-  // Deep Sovngarde midnight-indigo sky with subtle cosmic violet nebula & bass breath.
-  float3 skyTop = float3(0.024, 0.034, 0.070) + magickaCol.rgb * (0.015 * bass);
+  // Deep Sovngarde / Skills archetype nebula skybox (Warrior crimson-amber, Mage arcane violet-blue, Thief emerald-teal, Level Sovngarde violet-indigo).
+  float3 nebTint = float3(0.14, 0.07, 0.26);
+  float3 skyAccent = magickaCol.rgb;
+  if (barColor > 0.5 && barColor < 1.5) {
+    nebTint = float3(0.28, 0.07, 0.06);
+    skyAccent = float3(0.75, 0.24, 0.16);
+  } else if (barColor >= 1.5 && barColor < 2.5) {
+    nebTint = float3(0.08, 0.12, 0.30);
+    skyAccent = magickaCol.rgb;
+  } else if (barColor >= 2.5) {
+    nebTint = float3(0.05, 0.22, 0.14);
+    skyAccent = staminaCol.rgb;
+  }
+  float3 skyTop = float3(0.024, 0.034, 0.070) + skyAccent * (0.020 * bass);
   float3 skyBot = float3(0.010, 0.014, 0.024);
   float3 col = mix(skyTop, skyBot, uv.y);
   float2 nebPt = uv - float2(0.54 + 0.05 * sin(animT * 0.14), 0.38);
   float nebDist2 = nebPt.x * nebPt.x * 2.2 + nebPt.y * nebPt.y * 4.5;
-  col += float3(0.14, 0.07, 0.26) * exp(-nebDist2 * 2.8) * (0.45 + 0.35 * mid);
+  col += nebTint * exp(-nebDist2 * 2.8) * (0.48 + 0.36 * mid);
 
   // 1. Two-layer parallax drifting starfield.
   float2 farGrid = (uv + float2(animT * 0.007, -animT * 0.0025)) * float2(30.0, 22.0);
