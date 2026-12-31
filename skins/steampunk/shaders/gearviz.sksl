@@ -76,16 +76,16 @@ half4 main(float2 p) {
     col = mix(col, borderCol.rgb, 0.55);
   }
 
-  // --- LEFT BAY: Three Mathematically Meshing Clockwork Gears ---
-  float bayW = splitX - 8.0;
-  float bayH = h - 12.0;
-  float gScale = min(bayW * 0.25, bayH * 0.27);
-  float r1 = max(gScale * 1.02, 14.0);       // 12-tooth main brass drive gear
+  // --- LEFT BAY: Three Mathematically Meshing Clockwork Gears (inset cleanly inside housing) ---
+  float usableW = max(splitX - 20.0, 24.0);
+  float usableH = max(h - 20.0, 24.0);
+  float gScale = min(usableW * 0.224, usableH * 0.224);
+  float r1 = max(gScale, 12.0);              // 12-tooth main brass drive gear
   float r2 = r1 * (8.0 / 12.0);              // 8-tooth meshing upper-right pinion
   float r3 = r1 * (10.0 / 12.0);             // 10-tooth meshing lower-left idler
-  float toothH = clamp(r1 * 0.16, 2.5, 6.0);
+  float toothH = clamp(r1 * 0.16, 2.2, 5.6);
 
-  float2 c1 = float2(splitX * 0.44, h * 0.48);
+  float2 c1 = float2(splitX * 0.505, h * 0.445);
   // Position meshing centers at exact pitch circle tangent distance (r1 + r2) along crisp angles.
   float meshAng2 = -0.68;
   float2 c2 = c1 + float2(cos(meshAng2), sin(meshAng2)) * (r1 + r2 + toothH * 0.06);
@@ -143,31 +143,33 @@ half4 main(float2 p) {
     float gr = length(gv);
     float ga = atan(gv.y, gv.x); // -pi .. 0 is upper semicircle
 
-    // Recessed gauge dial semicircle.
-    if (gv.y <= 3.0 && gr <= gRad + 2.5) {
-      float dialM = smoothstep(gRad + 1.2, gRad - 0.5, gr);
+    // Recessed gauge dial semicircle with smooth anti-aliased brass rim & scale arc.
+    if (gv.y <= 3.5 && gr <= gRad + 3.0) {
+      float semiMask = smoothstep(2.2, -0.3, gv.y);
+      float dialM = smoothstep(gRad + 1.5, gRad - 0.6, gr) * semiMask;
       float3 dialCol = mix(surfaceCol.rgb * 0.72, deepCol.rgb * 1.1, clamp(gr / max(gRad, 1.0), 0.0, 1.0));
       col = mix(col, dialCol, dialM * 0.85);
 
       // Brass arc scale & redline overload arc.
       float dArc = abs(gr - gRad * 0.82);
-      if (dArc < 2.2 && ga <= -0.18 && ga >= -2.96) {
-        float isRed = step(-0.82, ga);
+      float angFade = smoothstep(-2.98, -2.90, ga) * smoothstep(-0.16, -0.24, ga);
+      if (dArc < 2.6 && angFade > 0.005) {
+        float isRed = smoothstep(-0.86, -0.78, ga);
         float3 arcC = mix(accentCol.rgb, dangerCol.rgb, isRed);
-        col = mix(col, arcC, smoothstep(2.0, 0.5, dArc) * 0.85);
+        col = mix(col, arcC, smoothstep(2.3, 0.45, dArc) * angFade * 0.88);
       }
 
-      // Dial outer brass rim.
-      if (abs(gr - gRad) < 1.3 && gv.y <= 1.5) {
-        col = mix(col, accentCol.rgb, 0.85);
-      }
+      // Smoothly anti-aliased outer brass gauge rim + lower baseline chord.
+      float rimM = smoothstep(2.1, 0.55, abs(gr - gRad)) * smoothstep(2.0, -0.3, gv.y);
+      float baseBar = smoothstep(1.3, 0.3, abs(gv.y - 0.5)) * smoothstep(gRad + 1.2, gRad - 0.4, abs(gv.x));
+      col = mix(col, accentCol.rgb, max(rimM * 0.88, baseBar * 0.72));
 
       // Live acoustic pressure needle driven by stereo RMS + overload.
       float needleNorm = clamp(rmsVal * 0.88 + overVal * 0.25, 0.0, 1.0);
       float needleAng = mix(-2.86, -0.28, needleNorm);
       float2 tip = gCtr + float2(cos(needleAng), sin(needleAng)) * (gRad * 0.86);
       float dNeedle = segDist(p, gCtr, tip);
-      float nMask = smoothstep(1.5, 0.35, dNeedle);
+      float nMask = smoothstep(1.6, 0.35, dNeedle);
       col = mix(col, overVal > 0.35 ? dangerCol.rgb : float3(0.98, 0.94, 0.84), nMask);
 
       // Brass needle pivot hub.

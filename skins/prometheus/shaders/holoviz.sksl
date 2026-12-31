@@ -63,39 +63,68 @@ half4 main(float2 p) {
   float ellR = length(ellRel);
 
   // 4 concentric holographic elliptical orbital rings.
+  float ringCoreGain = orreryOn > 0.5 ? 0.72 : 0.52;
+  float ringHaloSpan = orreryOn > 0.5 ? 3.8 : 4.2;
   for (int r = 0; r < 4; r++) {
     float fr = float(r);
     float ringR = radScale * (0.34 + fr * 0.22);
     float dRing = abs(ellR - ringR);
-    float ringCore = smoothstep(1.35, 0.28, dRing);
-    float ringHalo = smoothstep(5.0, 0.6, dRing) * 0.16;
+    float ringCore = smoothstep(1.25, 0.25, dRing);
+    float ringHalo = smoothstep(ringHaloSpan, 0.55, dRing) * 0.14;
     float3 rTint = mix(accentCol.rgb, accent2Col.rgb, fr * 0.28);
-    col += rTint * (ringCore * 0.55 + ringHalo);
+    col += rTint * (ringCore * ringCoreGain + ringHalo);
+  }
+
+  // Additional inclined orbital planes when the Prometheus Star-Map Orrery is active.
+  if (orreryOn > 0.5) {
+    // Plane A tilted +21 deg (cos=0.9336, sin=0.3584), Plane B tilted -23 deg (cos=0.9205, sin=-0.3907).
+    float2 rotA = float2(cRel.x * 0.9336 - cRel.y * 0.3584, cRel.x * 0.3584 + cRel.y * 0.9336);
+    float dIncA = abs(length(float2(rotA.x, rotA.y * 1.72)) - radScale * 0.78);
+    col += accent2Col.rgb * (smoothstep(1.35, 0.28, dIncA) * 0.78 + smoothstep(3.8, 0.5, dIncA) * 0.16);
+
+    float2 rotB = float2(cRel.x * 0.9205 + cRel.y * 0.3907, -cRel.x * 0.3907 + cRel.y * 0.9205);
+    float dIncB = abs(length(float2(rotB.x, rotB.y * 1.72)) - radScale * 0.56);
+    col += mix(accentCol.rgb, accent2Col.rgb, 0.45) * (smoothstep(1.35, 0.28, dIncB) * 0.74 + smoothstep(3.8, 0.5, dIncB) * 0.15);
   }
 
   // Central holographic star core (pulses softly with bass_beat).
   float starDist = length(cRel);
-  float starRad = 4.2 + bBeat * 2.4;
-  col += accentCol.rgb * (smoothstep(starRad * 3.8, 0.5, starDist) * 0.38);
-  col += float3(0.92, 0.98, 1.0) * smoothstep(starRad, 0.6, starDist) * 0.90;
+  float starRad = (orreryOn > 0.5 ? 5.0 : 4.2) + bBeat * 2.4;
+  col += accentCol.rgb * (smoothstep(starRad * 3.2, 0.5, starDist) * 0.34);
+  col += float3(0.94, 0.99, 1.0) * smoothstep(starRad, 0.6, starDist) * 0.94;
 
   if (orreryOn > 0.5) {
-    // Easter Egg: Prometheus Rotating Star-Map Orrery — 12 luminous planets orbiting along concentric rings energized by chroma[0..11].
+    // Easter Egg: Prometheus Rotating Star-Map Orrery — 12 distinct luminous planetary nodes orbiting along equatorial & inclined elliptical rings energized by chroma[0..11].
     for (int k = 0; k < 12; k++) {
       float fk = float(k);
       float cVal = clamp(chromaTex.eval(float2(fk + 0.5, 0.5)).r, 0.0, 1.0);
       float band = mod(fk, 4.0);
-      float orbR = radScale * (0.34 + band * 0.22);
       float speed = (0.48 - band * 0.085) * (mod(fk, 2.0) < 0.5 ? 1.0 : -0.82);
       float theta = animT * speed + fk * 0.5235987 + band * 0.9;
-      float2 pOrb = ctr + float2(cos(theta) * orbR, sin(theta) * (orbR / squashY));
+      float2 pOrb = ctr;
+      if (band > 0.5 && band < 1.5) {
+        // Rides inclined Plane B (-23 deg, r = 0.56 * radScale).
+        float orbB = radScale * 0.56;
+        float2 locB = float2(cos(theta) * orbB, sin(theta) * (orbB / 1.72));
+        pOrb = ctr + float2(locB.x * 0.9205 - locB.y * 0.3907, locB.x * 0.3907 + locB.y * 0.9205);
+      } else if (band > 2.5) {
+        // Rides inclined Plane A (+21 deg, r = 0.78 * radScale).
+        float orbA = radScale * 0.78;
+        float2 locA = float2(cos(theta) * orbA, sin(theta) * (orbA / 1.72));
+        pOrb = ctr + float2(locA.x * 0.9336 + locA.y * 0.3584, -locA.x * 0.3584 + locA.y * 0.9336);
+      } else {
+        // Rides equatorial rings 0 and 2.
+        float orbR = radScale * (0.34 + band * 0.22);
+        pOrb = ctr + float2(cos(theta) * orbR, sin(theta) * (orbR / squashY));
+      }
       float dPlan = length(p - pOrb);
-      float pRad = 2.0 + cVal * 4.4;
-      float pCore = smoothstep(pRad + 0.7, pRad * 0.25, dPlan);
-      float pHalo = smoothstep(pRad * 3.8 + 3.0, 0.5, dPlan) * (0.24 + cVal * 0.52);
-      float3 pCol = mix(accentCol.rgb, accent2Col.rgb, mod(fk * 0.29, 1.0));
-      col += pCol * (pCore * 0.92 + pHalo);
-      col += float3(0.95, 0.99, 1.0) * smoothstep(pRad * 0.62, 0.0, dPlan) * (0.45 + cVal * 0.50);
+      float pRad = 2.6 + cVal * 4.0;
+      float pCore = smoothstep(pRad + 0.65, pRad * 0.22, dPlan);
+      float pRing = smoothstep(1.15, 0.25, abs(dPlan - (pRad + 2.4))) * 0.68;
+      float pHalo = smoothstep(pRad * 2.8 + 2.4, 0.5, dPlan) * (0.26 + cVal * 0.44);
+      float3 pCol = mix(accentCol.rgb, accent2Col.rgb, mod(fk * 0.37, 1.0));
+      col += pCol * (pCore * 0.98 + pRing + pHalo);
+      col += float3(0.96, 0.99, 1.0) * smoothstep(pRad * 0.68, 0.0, dPlan) * (0.64 + cVal * 0.36);
     }
   } else {
     // Polar 12-pitch star-map harmonic nodes positioned along the outer orbital ring.
@@ -134,17 +163,17 @@ half4 main(float2 p) {
 
     if (iy <= barH && lvl > 0.015) {
       float segMask = mod(iy, 4.0) < 2.6 ? 1.0 : 0.32;
-      float stem = smoothstep(barHalfW + 0.8, barHalfW * 0.35, dxC) * segMask;
-      float glowB = smoothstep(barHalfW + 3.2, 0.0, dxC) * 0.20;
+      float stem = smoothstep(barHalfW + 0.7, barHalfW * 0.35, dxC) * segMask;
+      float glowB = smoothstep(barHalfW + 2.4, 0.0, dxC) * 0.14;
       float fracH = clamp(iy / max(specMaxH, 1.0), 0.0, 1.0);
       float3 bCol = mix(accentCol.rgb, accent2Col.rgb, fracH * 0.72);
-      col += bCol * (stem * 0.78 + glowB);
+      col += bCol * (stem * 0.80 + glowB);
     }
 
     if (pk > 0.025) {
       float dyP = iy - pkH;
       float dPk = sqrt(dxC * dxC + dyP * dyP);
-      col += accent2Col.rgb * (smoothstep(2.2, 0.5, dPk) * 0.90 + smoothstep(5.0, 0.8, dPk) * 0.28);
+      col += accent2Col.rgb * (smoothstep(2.0, 0.45, dPk) * 0.92 + smoothstep(3.8, 0.6, dPk) * 0.22);
     }
   }
 
@@ -157,32 +186,32 @@ half4 main(float2 p) {
     float i1 = min(i0 + 1.0, 63.0);
     float i2 = min(i0 + 2.0, 63.0);
     float waveMidY = h * 0.56;
-    float amp = h * 0.19;
+    float amp = h * 0.18;
     float2 q = float2(ix, p.y);
 
     float lM = clamp(waveL.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
     float l0 = clamp(waveL.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
     float l1 = clamp(waveL.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
     float l2 = clamp(waveL.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
-    float2 lPtM = float2(iM * segW, waveMidY - lM * amp);
-    float2 lPt0 = float2(i0 * segW, waveMidY - l0 * amp);
-    float2 lPt1 = float2(i1 * segW, waveMidY - l1 * amp);
-    float2 lPt2 = float2(i2 * segW, waveMidY - l2 * amp);
+    float2 lPtM = float2(iM * segW, waveMidY - 2.5 - lM * amp);
+    float2 lPt0 = float2(i0 * segW, waveMidY - 2.5 - l0 * amp);
+    float2 lPt1 = float2(i1 * segW, waveMidY - 2.5 - l1 * amp);
+    float2 lPt2 = float2(i2 * segW, waveMidY - 2.5 - l2 * amp);
     float dL = min(segDist(q, lPt0, lPt1), min(segDist(q, lPtM, lPt0), segDist(q, lPt1, lPt2)));
 
     float rM = clamp(waveR.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
     float r0 = clamp(waveR.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
     float r1 = clamp(waveR.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
     float r2 = clamp(waveR.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
-    float2 rPtM = float2(iM * segW, waveMidY + 4.0 - rM * amp);
-    float2 rPt0 = float2(i0 * segW, waveMidY + 4.0 - r0 * amp);
-    float2 rPt1 = float2(i1 * segW, waveMidY + 4.0 - r1 * amp);
-    float2 rPt2 = float2(i2 * segW, waveMidY + 4.0 - r2 * amp);
+    float2 rPtM = float2(iM * segW, waveMidY + 4.5 - rM * amp);
+    float2 rPt0 = float2(i0 * segW, waveMidY + 4.5 - r0 * amp);
+    float2 rPt1 = float2(i1 * segW, waveMidY + 4.5 - r1 * amp);
+    float2 rPt2 = float2(i2 * segW, waveMidY + 4.5 - r2 * amp);
     float dR = min(segDist(q, rPt0, rPt1), min(segDist(q, rPtM, rPt0), segDist(q, rPt1, rPt2)));
 
-    col += accent2Col.rgb * (smoothstep(1.8, 0.35, dR) * 0.78 + smoothstep(6.0, 0.8, dR) * 0.28);
-    col += accentCol.rgb * (smoothstep(1.9, 0.38, dL) * 0.94 + smoothstep(6.8, 0.8, dL) * 0.34);
-    col += float3(0.92, 0.98, 1.0) * smoothstep(0.9, 0.0, min(dL, dR)) * 0.52;
+    col += accent2Col.rgb * (smoothstep(1.45, 0.30, dR) * 0.80 + smoothstep(4.4, 0.65, dR) * 0.19);
+    col += accentCol.rgb * (smoothstep(1.55, 0.32, dL) * 0.94 + smoothstep(5.0, 0.65, dL) * 0.23);
+    col += float3(0.94, 0.99, 1.0) * smoothstep(0.75, 0.0, min(dL, dR)) * 0.58;
   }
 
   // Optical perimeter border & glowing angular corner brackets.

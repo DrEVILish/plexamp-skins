@@ -196,12 +196,12 @@
       ]
     },
     "depSoftKey": {
-      "with": { "text": "KEY", "active": "0.0" },
+      "with": { "text": "KEY", "active": "0.0", "w": 32, "padX": 7 },
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "style": { "minWidth": 30, "height": 28, "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
-      "styleTv": { "minWidth": 42, "height": 30, "paddingHorizontal": 7 },
+      "style": { "minWidth": "$w", "height": 28, "paddingHorizontal": "$padX", "alignItems": "center", "justifyContent": "center" },
+      "styleTv": { "minWidth": "=$w + 10", "height": 30, "paddingHorizontal": "=$padX + 2" },
       "children": [
         {
           "type": "shader",
@@ -242,7 +242,7 @@
           "children": [
             {
               "type": "box",
-              "style": { "minWidth": 48, "paddingHorizontal": 6, "paddingVertical": 5, "alignItems": "center", "justifyContent": "center", "flexShrink": 0 },
+              "style": { "minWidth": 54, "paddingHorizontal": 8, "paddingVertical": 5, "alignItems": "center", "justifyContent": "center", "flexShrink": 0 },
               "children": [
                 {
                   "type": "shader",
@@ -252,7 +252,7 @@
                 },
                 { "type": "text", "text": "TRK", "font": "fonts/barlowcondensed-medium.ttf", "case": "upper", "size": 9, "lineHeight": 10, "tracking": 0.8, "color": "=mutedInk", "lines": 1 },
                 { "type": "text", "text": "{queuePosition}", "when": "=queuePosition > 0", "font": "fonts/sharetechmono-regular.ttf", "size": 15, "lineHeight": 17, "color": "=accentCol", "lines": 1 },
-                { "type": "text", "text": "01", "when": "=queuePosition <= 0", "font": "fonts/sharetechmono-regular.ttf", "size": 15, "lineHeight": 17, "color": "=accentCol", "lines": 1 }
+                { "type": "text", "text": "LIVE", "when": "=queuePosition <= 0", "font": "fonts/sharetechmono-regular.ttf", "size": 13, "lineHeight": 17, "color": "=accentCol", "lines": 1 }
               ]
             },
             {
@@ -265,8 +265,8 @@
                   "uniforms": { "cardCol": "=cardCol", "borderCol": "=borderCol", "accentCol": "=accentCol", "dotCol": "=textInk", "isFlipDot": "=isFlipDot", "lit": 0, "active": 0, "down": 0 },
                   "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
                 },
-                { "type": "text", "text": "{title}", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 21, "lineHeight": 25, "tracking": 0.8, "color": "=textInk", "lines": 1, "scroll": "once", "style": { "flex": 1, "minWidth": 0 } },
-                { "type": "rating", "color": "=accentCol", "track": "=borderCol", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
+                { "type": "text", "text": "{title}", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 21, "lineHeight": 25, "tracking": 0.8, "color": "=textInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+                { "type": "rating", "when": "=rating >= 0 && !tv", "color": "=accentCol", "track": "=borderCol", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
               ]
             }
           ]
@@ -282,7 +282,8 @@
               "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
             },
             { "type": "text", "text": "{artist}", "font": "fonts/barlowcondensed-medium.ttf", "case": "upper", "size": 15, "lineHeight": 19, "tracking": 0.9, "color": "=accentCol", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
-            { "type": "text", "text": "{albumYear}", "font": "fonts/sharetechmono-regular.ttf", "case": "upper", "size": 11, "lineHeight": 15, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "maxWidth": "46%", "flexShrink": 1 } }
+            { "type": "text", "text": "{albumYear}", "font": "fonts/sharetechmono-regular.ttf", "case": "upper", "size": 11, "lineHeight": 15, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "maxWidth": "46%", "flexShrink": 1 } },
+            { "type": "rating", "when": "=rating >= 0 && tv", "color": "=accentCol", "track": "=borderCol", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
           ]
         }
       ]
@@ -434,7 +435,7 @@
             { "use": "depDualBtn", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 30, "h": 28, "size": 13, "active": "=casting ? 1.0 : 0.0" } },
             { "use": "depBtn", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 30, "h": 28, "size": 13, "active": "=rooms > 1 ? 1.0 : 0.0" } },
             { "use": "depBtn", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Departures Schedule", "w": 30, "h": 28, "size": 13 } },
-            { "use": "depSoftKey", "action": "menu", "with": { "text": "MENU", "label": "Menu" } }
+            { "use": "depSoftKey", "action": "menu", "with": { "text": "MENU", "label": "Menu", "w": 54, "padX": 10 } }
           ]
         }
       ]

@@ -50,6 +50,7 @@
       "stroke": "$bdr",
       "strokeWidth": 1,
       "radius": 0,
+      "disabled": { "opacity": 0.74 },
       "hovered": { "fill": "=fnYellow", "stroke": "#ffffffff" },
       "style": { "minWidth": "$w", "height": "$h", "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center", "flexShrink": 0 },
       "styleTv": { "minWidth": 36, "height": 30 },
@@ -84,6 +85,7 @@
       "stroke": "$bdr",
       "strokeWidth": 1,
       "radius": 0,
+      "disabled": { "opacity": 0.74 },
       "hovered": { "fill": "=fnYellow", "stroke": "#ffffffff" },
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center", "flexShrink": 0 },
       "styleTv": { "width": 34, "height": 30 },
@@ -116,6 +118,7 @@
       "stroke": "$bdr",
       "strokeWidth": 1,
       "radius": 0,
+      "disabled": { "opacity": 0.74 },
       "hovered": { "fill": "=fnYellow", "stroke": "#ffffffff" },
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center", "flexShrink": 0 },
       "styleTv": { "width": 34, "height": 30 },
@@ -194,7 +197,8 @@
       "radius": 0,
       "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 6, "paddingVertical": 3, "gap": 6 },
       "children": [
-        { "type": "text", "text": "POS {=queuePosition > 0 ? queuePosition : 1}/{=queueLength > 0 ? queueLength : 1}", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=amberCol", "lines": 1, "style": { "flexShrink": 0 } },
+        { "type": "text", "when": "=queuePosition > 0 && queueLength > 1", "text": "POS {queuePosition}/{queueLength}", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=amberCol", "lines": 1, "style": { "flexShrink": 0 } },
+        { "type": "text", "when": "=queuePosition <= 0 || queueLength <= 1", "text": "LIVE FEED", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=amberCol", "lines": 1, "style": { "flexShrink": 0 } },
         { "type": "text", "text": "{format}", "when": ["landscape", "=quality > 0 || bitrate > 0"], "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=dataWhite", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
         { "type": "text", "text": "{codec}", "when": ["portrait", "=quality > 0 || bitrate > 0"], "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=dataWhite", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
         { "type": "text", "text": "{=deskCode}", "when": "=quality == 0 && bitrate == 0", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=dataCyan", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
@@ -338,7 +342,7 @@
           "children": [
             { "type": "text", "text": "ELAP {time}", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=dataWhite", "lines": 1 },
             { "type": "text", "text": "SESSION TIMELINE", "font": "fonts/sharetechmono-regular.ttf", "size": 10, "lineHeight": 14, "color": "=mutedInk", "lines": 1 },
-            { "type": "text", "text": "REM {end}", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=amberCol", "align": "right", "lines": 1 }
+            { "type": "text", "text": "DUR {end}", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=amberCol", "align": "right", "lines": 1 }
           ]
         }
       ]
@@ -662,7 +666,8 @@
             "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 8, "paddingVertical": 4 },
             "children": [
               { "type": "text", "text": "ORDER BOOK // QUEUE", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "#ffffffff", "lines": 1 },
-              { "type": "text", "text": "[{=queuePosition > 0 ? queuePosition : 1}/{=queueLength > 0 ? queueLength : 1}]  DUR", "font": "fonts/sharetechmono-regular.ttf", "size": 10, "lineHeight": 14, "color": "#fff0d0b0", "lines": 1 }
+              { "type": "text", "when": "=queuePosition > 0 && queueLength > 1", "text": "[{queuePosition}/{queueLength}]  DUR", "font": "fonts/sharetechmono-regular.ttf", "size": 10, "lineHeight": 14, "color": "#fff0d0b0", "lines": 1 },
+              { "type": "text", "when": "=queuePosition <= 0 || queueLength <= 1", "text": "LIVE FEED  DUR", "font": "fonts/sharetechmono-regular.ttf", "size": 10, "lineHeight": 14, "color": "#fff0d0b0", "lines": 1 }
             ]
           },
           {

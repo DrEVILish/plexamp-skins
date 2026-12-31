@@ -46,6 +46,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": { "opacity": 0.72 },
       "style": { "minWidth": "$w", "height": "$h", "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
@@ -79,6 +80,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": { "opacity": 0.72 },
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
@@ -113,6 +115,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": { "opacity": 0.72 },
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
         {

@@ -171,7 +171,7 @@ half4 main(float2 p) {
     float s1 = clamp(scope.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
     float s2 = clamp(scope.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
 
-    float amp = scopeH * 0.44;
+    float amp = scopeH * 0.317;
     float2 q = float2(ix, p.y);
     float2 ptM = float2(iM * segW, scopeMid - sM * amp);
     float2 pt0 = float2(i0 * segW, scopeMid - s0 * amp);

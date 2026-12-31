@@ -454,36 +454,129 @@
           "style": {
             "flexDirection": "row",
             "alignItems": "center",
-            "justifyContent": "space-between",
-            "paddingHorizontal": 6
+            "paddingLeft": 8
           },
           "children": [
             {
-              "type": "text",
-              "text": "IEC PPM  -40",
-              "font": "fonts/sharetechmono-regular.ttf",
-              "size": 9,
-              "lineHeight": 11,
-              "color": "=mutedInk",
-              "lines": 1
+              "type": "box",
+              "style": {
+                "flex": 1,
+                "minWidth": 0,
+                "flexDirection": "row",
+                "alignItems": "center"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "text": "-48",
+                  "font": "fonts/sharetechmono-regular.ttf",
+                  "size": 9,
+                  "lineHeight": 11,
+                  "color": "=mutedInk",
+                  "lines": 1,
+                  "style": {
+                    "flex": 17
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "-24",
+                  "font": "fonts/sharetechmono-regular.ttf",
+                  "size": 9,
+                  "lineHeight": 11,
+                  "color": "=mutedInk",
+                  "align": "center",
+                  "lines": 1,
+                  "style": {
+                    "flex": 26
+                  }
+                },
+                {
+                  "type": "box",
+                  "style": {
+                    "flex": 6
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "-12",
+                  "font": "fonts/sharetechmono-regular.ttf",
+                  "size": 9,
+                  "lineHeight": 11,
+                  "color": "=mutedInk",
+                  "align": "center",
+                  "lines": 1,
+                  "style": {
+                    "flex": 14
+                  }
+                },
+                {
+                  "type": "box",
+                  "style": {
+                    "flex": 1
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "-6",
+                  "font": "fonts/sharetechmono-regular.ttf",
+                  "size": 9,
+                  "lineHeight": 11,
+                  "color": "=mutedInk",
+                  "align": "center",
+                  "lines": 1,
+                  "style": {
+                    "flex": 12
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "0dB",
+                  "font": "fonts/sharetechmono-regular.ttf",
+                  "size": 9,
+                  "lineHeight": 11,
+                  "color": "=accentCol",
+                  "align": "center",
+                  "lines": 1,
+                  "style": {
+                    "flex": 12
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "+3",
+                  "font": "fonts/sharetechmono-regular.ttf",
+                  "size": 9,
+                  "lineHeight": 11,
+                  "color": "=ovrOut > 0.45 ? onAirCol : mutedInk",
+                  "align": "center",
+                  "lines": 1,
+                  "style": {
+                    "flex": 12
+                  }
+                }
+              ]
             },
             {
-              "type": "text",
-              "text": "-24        -12        -6",
-              "font": "fonts/sharetechmono-regular.ttf",
-              "size": 9,
-              "lineHeight": 11,
-              "color": "=mutedInk",
-              "lines": 1
-            },
-            {
-              "type": "text",
-              "text": "0dB  CLIP",
-              "font": "fonts/sharetechmono-regular.ttf",
-              "size": 9,
-              "lineHeight": 11,
-              "color": "=ovrOut > 0.45 ? onAirCol : accentCol",
-              "lines": 1
+              "type": "box",
+              "style": {
+                "width": 27,
+                "paddingLeft": 3,
+                "alignItems": "center",
+                "flexShrink": 0
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "text": "CLIP",
+                  "font": "fonts/sharetechmono-regular.ttf",
+                  "size": 8,
+                  "lineHeight": 11,
+                  "color": "=ovrOut > 0.45 ? onAirCol : mutedInk",
+                  "align": "center",
+                  "lines": 1
+                }
+              ]
             }
           ]
         }
@@ -635,7 +728,18 @@
             },
             {
               "type": "text",
-              "text": "{albumYear}[ · CUE {=queuePosition > 0 ? queuePosition : 1}/{queueLength}]",
+              "when": "=queuePosition > 0 && queueLength > 1",
+              "text": "{albumYear}[ · CUE {queuePosition}/{queueLength}]",
+              "font": "fonts/sharetechmono-regular.ttf",
+              "size": 10,
+              "lineHeight": 13,
+              "color": "=mutedInk",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "=queuePosition <= 0 || queueLength <= 1",
+              "text": "{albumYear}",
               "font": "fonts/sharetechmono-regular.ttf",
               "size": 10,
               "lineHeight": 13,
@@ -1689,7 +1793,8 @@
               },
               {
                 "type": "text",
-                "text": "[{=queuePosition > 0 ? queuePosition : 1}/{=queueLength > 0 ? queueLength : 1}]",
+                "when": "=queuePosition > 0 && queueLength > 1",
+                "text": "[{queuePosition}/{queueLength}]",
                 "font": "fonts/sharetechmono-regular.ttf",
                 "size": 10,
                 "lineHeight": 14,

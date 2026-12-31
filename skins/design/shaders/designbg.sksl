@@ -117,14 +117,14 @@ half4 main(float2 p) {
     col *= (1.0 - vig * 0.22);
   }
 
-  // Easter Egg: Swiss Print Registration Marks (crop marks + crosshairs safely inset from TV overscan & x=0)
+  // Easter Egg: Swiss Print Registration Marks (crop marks + CMYK dots safely inside 16pt inner margin)
   if (gridOn > 0.5) {
-    float inset = isTv > 0.5 ? 54.0 : 20.0;
-    float cropLen = 10.0;
-    float cropGap = 4.0;
+    float inset = isTv > 0.5 ? 54.0 : 16.0;
+    float cropLen = 8.0;
+    float cropGap = 3.0;
     float3 regInk = mix(isLight > 0.5 ? borderCol.rgb : float3(0.92, 0.92, 0.90), clamp(chromaCol.rgb, 0.25, 1.0), 0.52);
 
-    // 4 Corner trim crop-marks
+    // 4 Corner trim crop-marks safely inside viewport & clear of cards
     float m = 0.0;
     // Top-left
     m = max(m, smoothstep(1.0, 0.25, sdSeg(p, float2(inset - cropGap - cropLen, inset), float2(inset - cropGap, inset))));
@@ -139,24 +139,26 @@ half4 main(float2 p) {
     m = max(m, smoothstep(1.0, 0.25, sdSeg(p, float2(w - inset + cropGap, h - inset), float2(w - inset + cropGap + cropLen, h - inset))));
     m = max(m, smoothstep(1.0, 0.25, sdSeg(p, float2(w - inset, h - inset + cropGap), float2(w - inset, h - inset + cropGap + cropLen))));
 
-    // Registration target crosshairs at left-mid & right-mid (safely inset)
-    m = max(m, regMark(p, float2(inset, h * 0.5), 4.5));
-    m = max(m, regMark(p, float2(w - inset, h * 0.5), 4.5));
+    // Registration target crosshairs centered in left & right safe margins (clear of cards & edges)
+    float regX = isTv > 0.5 ? 32.0 : 8.0;
+    float regR = isTv > 0.5 ? 4.5 : 3.0;
+    m = max(m, regMark(p, float2(regX, h * 0.5), regR));
+    m = max(m, regMark(p, float2(w - regX, h * 0.5), regR));
 
     col = mix(col, regInk, m * 0.58);
 
-    // Subtle CMYK print calibration pips centered along bottom safe margin
-    float pipY = h - inset * 0.5;
+    // Subtle CMYK print calibration pips centered cleanly inside bottom safe margin (clear of bottom card & edge)
+    float pipY = isTv > 0.5 ? (h - 28.0) : (h - 12.0);
     float midX = w * 0.5;
     if (abs(p.y - pipY) < 4.5 && abs(p.x - midX) < 34.0) {
       float dC = length(p - float2(midX - 18.0, pipY)) - 2.3;
       float dM = length(p - float2(midX - 6.0, pipY)) - 2.3;
       float dY = length(p - float2(midX + 6.0, pipY)) - 2.3;
       float dK = length(p - float2(midX + 18.0, pipY)) - 2.3;
-      col = mix(col, float3(0.00, 0.66, 0.91), smoothstep(0.8, -0.3, dC) * 0.72);
-      col = mix(col, float3(0.90, 0.00, 0.49), smoothstep(0.8, -0.3, dM) * 0.72);
-      col = mix(col, float3(1.00, 0.87, 0.00), smoothstep(0.8, -0.3, dY) * 0.72);
-      col = mix(col, isLight > 0.5 ? float3(0.10, 0.10, 0.10) : float3(0.92, 0.92, 0.92), smoothstep(0.8, -0.3, dK) * 0.72);
+      col = mix(col, float3(0.00, 0.66, 0.91), smoothstep(0.8, -0.3, dC) * 0.78);
+      col = mix(col, float3(0.90, 0.00, 0.49), smoothstep(0.8, -0.3, dM) * 0.78);
+      col = mix(col, float3(1.00, 0.87, 0.00), smoothstep(0.8, -0.3, dY) * 0.78);
+      col = mix(col, isLight > 0.5 ? float3(0.10, 0.10, 0.10) : float3(0.92, 0.92, 0.92), smoothstep(0.8, -0.3, dK) * 0.78);
     }
   }
 

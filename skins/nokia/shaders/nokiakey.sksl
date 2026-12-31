@@ -44,13 +44,17 @@ half4 main(float2 p) {
   }
 
   // Kind 0 (3x4 oval numeric key) & Kind 2 (compact softkey):
-  // Subtle Nokia 3310 smiley-curve tilt on outer keypad columns!
-  float ang = kind < 0.5 ? (tilt * 0.10) : 0.0;
+  // Subtle Nokia 3310 smiley-curve tilt on outer keypad columns, inset cleanly so corners never shear!
+  float maxAng = min(0.055, max(ctr.y - 8.5, 1.0) / max(ctr.x, 1.0));
+  float ang = kind < 0.5 ? (tilt * maxAng) : 0.0;
   float ca = cos(ang);
   float sa = sin(ang);
   float2 rPt = float2(rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca);
-  float2 boxB = ctr - float2(2.2, 2.0);
-  float rad = min(boxB.y, 11.0);
+  float bx = max(ctr.x - 2.2 - sin(maxAng) * ctr.y, 6.0);
+  float yMargin = kind < 0.5 ? (sin(maxAng) * max(bx - 5.5, 0.0) + 2.2) : 2.0;
+  float by = max(ctr.y - yMargin, 5.5);
+  float2 boxB = float2(bx, by);
+  float rad = min(by, 10.5);
 
   float d = sdRoundBox(rPt - float2(0.0, down > 0.5 ? 0.8 : -0.4), boxB, rad);
   float a = smoothstep(0.9, -0.5, d);

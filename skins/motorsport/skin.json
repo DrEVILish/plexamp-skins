@@ -9,6 +9,7 @@
   "focusRing": false,
   "landscape": "root",
   "queueFade": 20,
+  "queueBackdrop": "continue",
   "settings": [
     {
       "key": "team",
@@ -47,6 +48,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": { "opacity": 0.72 },
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
@@ -87,6 +89,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": { "opacity": 0.72 },
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
@@ -168,6 +171,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": { "opacity": 0.72 },
       "style": { "minWidth": "$w", "height": 28, "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
@@ -378,19 +382,27 @@
               "lines": 1,
               "style": { "flex": 1, "minWidth": 0 }
             },
-            { "type": "rating", "color": "=sectorYellow", "track": "=lineCol", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
+            { "type": "rating", "when": "=rating >= 0 && !tv", "color": "=sectorYellow", "track": "=lineCol", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
           ]
         },
         {
-          "type": "text",
-          "text": "{artist}",
-          "font": "fonts/barlowcondensed-semibold.ttf",
-          "case": "upper",
-          "size": 15,
-          "lineHeight": 19,
-          "tracking": 0.7,
-          "color": "=accentText",
-          "lines": 1
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+          "children": [
+            {
+              "type": "text",
+              "text": "{artist}",
+              "font": "fonts/barlowcondensed-semibold.ttf",
+              "case": "upper",
+              "size": 15,
+              "lineHeight": 19,
+              "tracking": 0.7,
+              "color": "=accentText",
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            },
+            { "type": "rating", "when": "=rating >= 0 && tv", "color": "=sectorYellow", "track": "=lineCol", "size": 8, "gap": 2, "style": { "flexShrink": 0 } }
+          ]
         },
         {
           "type": "text",
@@ -795,7 +807,7 @@
   },
   "below": {
     "type": "box",
-    "fill": "=bgCol",
+    "fill": "=beside ? #00000000 : bgCol",
     "style": { "paddingHorizontal": 12, "paddingTop": 10, "paddingBottom": 20, "gap": 8 },
     "styleBeside": { "flex": 1, "paddingHorizontal": 12, "paddingTop": 10, "paddingBottom": 16 },
     "children": [

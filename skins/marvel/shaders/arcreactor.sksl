@@ -52,14 +52,18 @@ half4 main(float2 p) {
   // Center polar coordinates.
   float2 center = float2(w, h) * 0.5;
   float2 rel = p - center;
-  float rad = min(w, h) * 0.455;
+  float minDim = min(w, h);
+  bool compact = minDim < 170.0;
+  float rad = minDim * 0.455;
   float dist = length(rel);
   float rn = dist / max(rad, 1.0);
 
-  // Fine polar reticle background inside viewport.
-  float gx = abs(mod(rel.x + 14.0, 28.0) - 14.0);
-  float gy = abs(mod(rel.y + 14.0, 28.0) - 14.0);
-  col += vizAccCol.rgb * max(smoothstep(0.75, 0.2, gx), smoothstep(0.75, 0.2, gy)) * 0.035;
+  // Fine polar reticle background inside viewport (suppressed on compact TV sizes to prevent moiré).
+  if (!compact) {
+    float gx = abs(mod(rel.x + 14.0, 28.0) - 14.0);
+    float gy = abs(mod(rel.y + 14.0, 28.0) - 14.0);
+    col += vizAccCol.rgb * max(smoothstep(0.75, 0.2, gx), smoothstep(0.75, 0.2, gy)) * 0.035;
+  }
 
   // Angles in [0, 2*PI).
   float rawAng = atan(rel.y, rel.x);
@@ -72,14 +76,19 @@ half4 main(float2 p) {
   col += mix(vizAccCol.rgb, vizAcc2Col.rgb, 0.55) * coreGlow;
 
   // 1) Outer rotating HUD azimuth ticks (r = 0.94..1.02).
-  if (rn > 0.92 && rn < 1.04) {
-    float tickStep = 6.2831853 / 48.0;
-    float tickPhase = mod(spinSlow, tickStep) / tickStep;
-    float tickBar = smoothstep(0.18, 0.08, abs(tickPhase - 0.5));
+  if (rn > 0.91 && rn < 1.04) {
     float majorStep = 6.2831853 / 12.0;
     float majorPhase = mod(spinSlow, majorStep) / majorStep;
-    float majorBar = smoothstep(0.10, 0.04, abs(majorPhase - 0.5));
-    float ringBand = smoothstep(0.92, 0.94, rn) * smoothstep(1.03, 0.99, rn);
+    float majorBar = compact
+      ? smoothstep(0.16, 0.05, abs(majorPhase - 0.5))
+      : smoothstep(0.10, 0.04, abs(majorPhase - 0.5));
+    float tickBar = 0.0;
+    if (!compact) {
+      float tickStep = 6.2831853 / 48.0;
+      float tickPhase = mod(spinSlow, tickStep) / tickStep;
+      tickBar = smoothstep(0.18, 0.08, abs(tickPhase - 0.5));
+    }
+    float ringBand = smoothstep(0.915, 0.94, rn) * smoothstep(1.035, 0.99, rn);
     float tickVal = max(tickBar * 0.45, majorBar * 0.95) * ringBand;
     col += mix(vizAccCol.rgb, vizCoreCol.rgb, majorBar) * tickVal * (0.45 + 0.35 * tBeat);
   }
@@ -92,36 +101,40 @@ half4 main(float2 p) {
     float bIdx = clamp(floor(sPos), 0.0, 23.0);
     float sFrac = fract(sPos);
 
-    // Clean angular gap between holographic spectrum wedges.
-    float gap = smoothstep(0.08, 0.16, sFrac) * smoothstep(0.92, 0.84, sFrac);
+    // Clean angular gap between holographic spectrum wedges (wider AA on compact TV sizes).
+    float gap = compact
+      ? smoothstep(0.10, 0.22, sFrac) * smoothstep(0.90, 0.78, sFrac)
+      : smoothstep(0.08, 0.16, sFrac) * smoothstep(0.92, 0.84, sFrac);
     float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
     float barBase = 0.62;
     float barMax = 0.92;
-    float barTop = barBase + (barMax - barBase) * max(lvl, 0.07);
+    float barTop = barBase + (barMax - barBase) * max(lvl, 0.08);
 
-    // Segmented holographic radial ticks inside each spectrum wedge.
-    float segR = step(mod((rn - barBase) * 34.0, 1.0), 0.72);
+    // Bold solid bars on compact TV sizes; segmented holographic radial ticks on larger viewports.
+    float segR = compact ? 1.0 : step(mod((rn - barBase) * 34.0, 1.0), 0.72);
     if (rn >= barBase && rn <= barMax && gap > 0.01) {
       if (rn <= barTop) {
         float hNorm = clamp((rn - barBase) / max(barMax - barBase, 0.01), 0.0, 1.0);
         float3 barCol = mix(vizAccCol.rgb, vizAcc2Col.rgb, hNorm * 0.72);
         barCol = mix(barCol, vizCoreCol.rgb, smoothstep(0.75, 1.0, hNorm) * 0.55);
-        float intensity = lvl > 0.02 ? (0.82 + 0.35 * hNorm) : 0.22;
+        float intensity = lvl > 0.02 ? (0.82 + 0.35 * hNorm) : 0.24;
         col += barCol * gap * (0.35 + 0.65 * segR) * intensity;
       } else {
         // Subtle unlit holographic track slot.
-        col += vizAccCol.rgb * gap * segR * 0.06;
+        col += vizAccCol.rgb * gap * segR * (compact ? 0.08 : 0.06);
       }
     }
     // Crisp luminous tip arc at the peak of each active band.
     if (lvl > 0.04) {
-      float tipMask = smoothstep(0.016, 0.004, abs(rn - barTop)) * gap;
+      float tipW = compact ? 0.026 : 0.016;
+      float tipMask = smoothstep(tipW, tipW * 0.25, abs(rn - barTop)) * gap;
       col += vizCoreCol.rgb * tipMask * 0.92;
     }
   }
 
   // Structural containment ring between spectrum and palladium core (r = 0.585).
-  float ringMid = smoothstep(0.016, 0.004, abs(rn - 0.585));
+  float ringMidW = compact ? 0.026 : 0.016;
+  float ringMid = smoothstep(ringMidW, ringMidW * 0.25, abs(rn - 0.585));
   col += mix(vizAccCol.rgb, vizCoreCol.rgb, 0.35) * ringMid * (0.55 + mBeat * 0.35);
 
   // 3) Precision 12-segment radial Palladium / Vibranium / Cerebro core driven by chroma[0..11] (r = 0.35..0.55).
@@ -132,27 +145,33 @@ half4 main(float2 p) {
     float cPos = cAngle / cStep;
     float cIdx = clamp(floor(cPos), 0.0, 11.0);
     float cFrac = fract(cPos);
-
-    // Metallic coil divider ribs between the 12 palladium segments.
-    float coilMask = smoothstep(0.11, 0.19, cFrac) * smoothstep(0.89, 0.81, cFrac);
-    float radMask = smoothstep(0.345, 0.365, rn) * smoothstep(0.555, 0.535, rn);
     float cLvl = clamp(chromaBuf.eval(float2(cIdx + 0.5, 0.5)).r, 0.0, 1.0);
 
-    // Beveled inner core intensity.
-    float coilGlow = 0.24 + cLvl * 0.88 + bBeat * 0.18;
+    float radMask = compact
+      ? smoothstep(0.34, 0.38, rn) * smoothstep(0.56, 0.52, rn)
+      : smoothstep(0.345, 0.365, rn) * smoothstep(0.555, 0.535, rn);
+    float coilMask = compact
+      ? 1.0
+      : smoothstep(0.11, 0.19, cFrac) * smoothstep(0.89, 0.81, cFrac);
+
+    // Beveled inner core intensity (clean single luminous ring on compact TV sizes).
+    float coilGlow = 0.28 + cLvl * 0.84 + bBeat * 0.18;
     float3 coilCol = mix(vizAcc2Col.rgb, vizCoreCol.rgb, clamp(cLvl * 0.72 + (1.0 - abs(rn - 0.45) * 6.0) * 0.25, 0.0, 1.0));
     if (isCerebro > 0.5) {
       coilCol = mix(vizAccCol.rgb, vizCoreCol.rgb, clamp(cLvl * 0.78, 0.0, 1.0));
     }
     col += coilCol * coilMask * radMask * coilGlow * 0.85;
 
-    // Fine coil housing rim lines.
-    float ribLine = (1.0 - coilMask) * radMask;
-    col = mix(col, vizBgCol.rgb * 0.55 + borderCol.rgb * 0.22, ribLine * 0.65);
+    // Fine coil housing rim lines on larger viewports only.
+    if (!compact) {
+      float ribLine = (1.0 - coilMask) * radMask;
+      col = mix(col, vizBgCol.rgb * 0.55 + borderCol.rgb * 0.22, ribLine * 0.65);
+    }
   }
 
   // Inner aperture housing ring (r = 0.335).
-  float innerRing = smoothstep(0.018, 0.005, abs(rn - 0.335));
+  float innerRingW = compact ? 0.028 : 0.018;
+  float innerRing = smoothstep(innerRingW, innerRingW * 0.28, abs(rn - 0.335));
   col += mix(vizAcc2Col.rgb, vizCoreCol.rgb, 0.55) * innerRing * (0.72 + bBeat * 0.35);
 
   // 4) Live inner 2D segDist stereo waveform (waveL / waveR) inside central reactor aperture (rn < 0.325).
@@ -160,9 +179,11 @@ half4 main(float2 p) {
   if (dist <= apRad + 4.0) {
     float apMask = smoothstep(apRad + 1.5, apRad - 1.5, dist);
 
-    // Subtle oscilloscope reticle crosshairs inside aperture.
-    float apGrid = max(smoothstep(0.8, 0.2, abs(rel.y)), smoothstep(0.8, 0.2, abs(rel.x))) * 0.14;
-    col += vizAcc2Col.rgb * apGrid * apMask;
+    // Subtle oscilloscope reticle crosshairs inside aperture (skipped on compact TV sizes).
+    if (!compact) {
+      float apGrid = max(smoothstep(0.8, 0.2, abs(rel.y)), smoothstep(0.8, 0.2, abs(rel.x))) * 0.14;
+      col += vizAcc2Col.rgb * apGrid * apMask;
+    }
 
     float iw = max(apRad * 1.92, 16.0);
     float ix = rel.x + iw * 0.5;
@@ -173,7 +194,7 @@ half4 main(float2 p) {
       float iM = max(i0 - 1.0, 0.0);
       float i1 = min(i0 + 1.0, 63.0);
       float i2 = min(i0 + 2.0, 63.0);
-      float amp = apRad * 0.62;
+      float amp = apRad * (compact ? 0.56 : 0.62);
       float2 q = float2(ix, rel.y);
 
       float lM = clamp(waveL.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
@@ -186,20 +207,26 @@ half4 main(float2 p) {
       float2 lPt2 = float2(i2 * segW, -l2 * amp);
       float distL = min(segDist(q, lPt0, lPt1), min(segDist(q, lPtM, lPt0), segDist(q, lPt1, lPt2)));
 
-      float rM = clamp(waveR.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
-      float r0 = clamp(waveR.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
-      float r1 = clamp(waveR.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
-      float r2 = clamp(waveR.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
-      float2 rPtM = float2(iM * segW, -rM * amp);
-      float2 rPt0 = float2(i0 * segW, -r0 * amp);
-      float2 rPt1 = float2(i1 * segW, -r1 * amp);
-      float2 rPt2 = float2(i2 * segW, -r2 * amp);
-      float distR = min(segDist(q, rPt0, rPt1), min(segDist(q, rPtM, rPt0), segDist(q, rPt1, rPt2)));
-
       float traceGain = isActive > 0.5 ? 1.0 : 0.45;
-      col += vizAccCol.rgb * (smoothstep(1.9, 0.4, distR) * 0.85 + smoothstep(5.0, 0.8, distR) * 0.22) * apMask * traceGain;
+      float minDist = distL;
+
+      // Secondary channel R trace on full viewports (single crisp core trace on compact TV sizes).
+      if (!compact) {
+        float rM = clamp(waveR.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+        float r0 = clamp(waveR.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+        float r1 = clamp(waveR.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+        float r2 = clamp(waveR.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+        float2 rPtM = float2(iM * segW, -rM * amp);
+        float2 rPt0 = float2(i0 * segW, -r0 * amp);
+        float2 rPt1 = float2(i1 * segW, -r1 * amp);
+        float2 rPt2 = float2(i2 * segW, -r2 * amp);
+        float distR = min(segDist(q, rPt0, rPt1), min(segDist(q, rPtM, rPt0), segDist(q, rPt1, rPt2)));
+        col += vizAccCol.rgb * (smoothstep(1.9, 0.4, distR) * 0.85 + smoothstep(5.0, 0.8, distR) * 0.22) * apMask * traceGain;
+        minDist = min(distL, distR);
+      }
+
       col += vizAcc2Col.rgb * (smoothstep(2.0, 0.4, distL) * 0.95 + smoothstep(5.0, 0.8, distL) * 0.25) * apMask * traceGain;
-      col += vizCoreCol.rgb * smoothstep(0.95, 0.0, min(distL, distR)) * 0.65 * apMask * traceGain;
+      col += vizCoreCol.rgb * smoothstep(0.95, 0.0, minDist) * 0.65 * apMask * traceGain;
     }
   }
 

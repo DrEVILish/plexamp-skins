@@ -56,12 +56,15 @@ half4 main(float2 p) {
   float chev2 = smoothstep(1.0, 0.2, abs((p.y - h * 0.62) - ax * 0.18));
   col += vizAcc2Col.rgb * max(chev1, chev2) * 0.09;
 
-  // 1) Easter Egg: Gotham Bat-Signal Volumetric Searchlight Beacon sweeping behind sonar.
+  // 1) Easter Egg: Gotham Bat-Signal Volumetric Searchlight Beacon sweeping above sonar.
+  float waveTop = beacon > 0.5 ? h * 0.25 : h * 0.12;
+  float waveBot = beacon > 0.5 ? h * 0.52 : h * 0.50;
+
   if (beacon > 0.5) {
     // Sweeps softly when playing (animT advances only when playing && !lowBat), holds poised when paused.
-    float sweepTilt = sin(animT * 0.65) * 0.26;
-    float2 origin = float2(w * 0.5, h * 1.04);
-    float2 beamTarget = float2(w * (0.5 + sweepTilt), h * 0.23);
+    float sweepTilt = sin(animT * 0.65) * 0.18;
+    float2 origin = float2(w * 0.5, h * 1.06);
+    float2 beamTarget = float2(w * (0.5 + sweepTilt), h * 0.145);
     float2 dir = normalize(beamTarget - origin);
     float2 perp = float2(-dir.y, dir.x);
     float2 relB = p - origin;
@@ -70,34 +73,60 @@ half4 main(float2 p) {
 
     if (along > 0.0) {
       float maxAlong = max(length(beamTarget - origin), 1.0);
-      float tBeam = clamp(along / maxAlong, 0.0, 1.35);
-      float halfWidth = mix(w * 0.025, min(w, h) * 0.24, tBeam);
+      float tBeam = clamp(along / maxAlong, 0.0, 1.32);
+      float halfWidth = mix(w * 0.022, min(w, h) * 0.23, tBeam);
       float coneEdge = smoothstep(halfWidth * 1.25, halfWidth * 0.25, abs(across));
-      float coneFade = smoothstep(0.0, 0.15, tBeam) * smoothstep(1.32, 0.85, tBeam);
-      float flareBoost = 0.26 + bBeat * 0.42;
-      col += mix(vizAccCol.rgb, vizCoreCol.rgb, 0.35) * coneEdge * coneFade * flareBoost;
+      float coneFade = smoothstep(0.0, 0.15, tBeam) * smoothstep(1.30, 0.85, tBeam);
+      // Soften spotlight cone behind the waveform trace (~35% softer) for crisp echo separation.
+      float inWaveBand = smoothstep(waveTop - 8.0, waveTop + 8.0, p.y) * smoothstep(waveBot + 8.0, waveBot - 8.0, p.y);
+      float traceDim = mix(1.0, 0.58, inWaveBand);
+      float flareBoost = (0.17 + bBeat * 0.27) * traceDim;
+      col += mix(vizAccCol.rgb, vizCoreCol.rgb, 0.30) * coneEdge * coneFade * flareBoost;
     }
 
-    // Elliptical Bat-Signal cloud projection disc at beamTarget.
-    float2 dSpot = (p - beamTarget) / float2(min(w, h) * 0.23, min(w, h) * 0.145);
+    // Elliptical Bat-Signal cloud projection disc positioned cleanly in upper-center spotlight above waveform.
+    float spotRx = min(w, h) * 0.245;
+    float spotRy = min(w, h) * 0.112;
+    float2 dSpot = (p - beamTarget) / float2(spotRx, spotRy);
     float spotR = length(dSpot);
-    float spotDisc = smoothstep(1.08, 0.82, spotR);
-    float spotHalo = exp(-(spotR * spotR) * 1.8) * 0.35;
+    float spotDisc = smoothstep(1.06, 0.88, spotR);
+    float haloDim = p.y > waveTop - 4.0 ? 0.55 : 1.0;
+    float spotHalo = exp(-(spotR * spotR) * 2.4) * 0.22 * haloDim;
 
-    // Stylized angular bat-wing silhouette inside the spotlight projection.
+    // Iconic Bat-Signal silhouette: sharp pointed ears, U-dipped shoulders, sweeping wings, 3 scalloped trailing arches & tail.
     float sx = abs(dSpot.x);
     float sy = dSpot.y;
-    float wingSpan = smoothstep(0.84, 0.74, sx);
-    float topArch = smoothstep(0.24 - sx * 0.32, 0.16 - sx * 0.32, -sy);
-    float earMask = smoothstep(0.18, 0.10, abs(sx - 0.10)) * smoothstep(-0.14, -0.34, sy) * smoothstep(-0.56, -0.34, sy);
-    float botScallop = 0.34 - 0.18 * cos(clamp(sx * 4.8, 0.0, 3.14159)) - sx * 0.22;
-    float botCut = smoothstep(botScallop + 0.08, botScallop - 0.04, sy);
-    float bodyCut = smoothstep(0.22, 0.12, sx) * smoothstep(0.46, 0.34, abs(sy));
-    float batShape = clamp(max(wingSpan * topArch * botCut, max(earMask, bodyCut * 0.9)), 0.0, 1.0);
+    float topY = 0.0;
+    if (sx < 0.165) {
+      float earTip = max(1.0 - abs(sx - 0.105) / 0.060, 0.0);
+      topY = -0.22 - earTip * 0.30;
+    } else if (sx < 0.44) {
+      float tNeck = (sx - 0.165) / 0.275;
+      topY = mix(-0.22, -0.36, tNeck) + sin(tNeck * 3.14159265) * 0.22;
+    } else {
+      float tOuter = clamp((sx - 0.44) / 0.42, 0.0, 1.0);
+      topY = -0.36 + 0.34 * tOuter * tOuter;
+    }
 
-    float spotGain = 0.34 + bBeat * 0.52;
-    float3 beaconCol = mix(vizAccCol.rgb, vizCoreCol.rgb, 0.32 + bBeat * 0.25);
-    col += beaconCol * (spotDisc * (1.0 - batShape * 0.82) * spotGain + spotHalo * spotGain);
+    float botY = 0.0;
+    if (sx < 0.24) {
+      float u1 = sx / 0.24;
+      botY = mix(0.44, 0.30, u1) - sin(u1 * 3.14159265) * 0.18;
+    } else if (sx < 0.52) {
+      float u2 = (sx - 0.24) / 0.28;
+      botY = mix(0.30, 0.20, u2) - sin(u2 * 3.14159265) * 0.17;
+    } else {
+      float u3 = clamp((sx - 0.52) / 0.34, 0.0, 1.0);
+      botY = mix(0.20, -0.02, u3) - sin(u3 * 3.14159265) * 0.10;
+    }
+
+    float batShape = smoothstep(-0.042, 0.042, sy - topY)
+      * smoothstep(-0.042, 0.042, botY - sy)
+      * smoothstep(-0.032, 0.032, 0.86 - sx);
+
+    float spotGain = 0.38 + bBeat * 0.42;
+    float3 beaconCol = mix(vizAccCol.rgb, vizCoreCol.rgb, 0.30 + bBeat * 0.22);
+    col += beaconCol * (spotDisc * (1.0 - batShape * 0.94) * spotGain + spotHalo * spotGain);
   }
 
   // 2) Sweeping angular sonar radar beam (vertical sweep across viewport).
@@ -111,8 +140,6 @@ half4 main(float2 p) {
 
   // 3) Upper Bay: Razor-sharp 2D segDist Sonar Echo Waveform (waveL / waveR).
   float padX = 12.0;
-  float waveTop = h * 0.12;
-  float waveBot = h * 0.50;
   float iw = max(w - padX * 2.0, 20.0);
   float ix = p.x - padX;
 

@@ -39,6 +39,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": { "opacity": 0.78 },
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
@@ -66,6 +67,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": { "opacity": 0.78 },
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
@@ -192,8 +194,9 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": { "opacity": 0.78 },
       "style": { "flex": 1, "minWidth": 0, "height": 34, "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 4, "paddingHorizontal": 4 },
-      "styleTv": { "height": 26 },
+      "styleTv": { "height": 28 },
       "children": [
         {
           "type": "shader",
@@ -223,7 +226,7 @@
       "role": "button",
       "label": "$label",
       "style": { "flex": 1, "minWidth": 0, "height": 34, "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 4, "paddingHorizontal": 4 },
-      "styleTv": { "height": 26 },
+      "styleTv": { "height": 28 },
       "children": [
         {
           "type": "shader",

@@ -50,6 +50,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": { "opacity": 0.72 },
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
@@ -85,6 +86,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": { "opacity": 0.72 },
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
@@ -215,7 +217,7 @@
     },
     "itunesLcdPill": {
       "type": "box",
-      "style": { "width": "100%", "paddingHorizontal": 12, "paddingTop": 8, "paddingBottom": 15, "gap": 2 },
+      "style": { "width": "100%", "paddingHorizontal": 12, "paddingTop": 8, "paddingBottom": 32, "gap": 2 },
       "children": [
         {
           "type": "shader",
@@ -238,10 +240,17 @@
           "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
           "children": [
             { "type": "text", "text": "{title}", "font": "fonts/notosans-bold.ttf", "size": 18, "lineHeight": 23, "color": "=lcdInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
-            { "type": "rating", "color": "=accentText", "track": "#66556055", "size": 10, "gap": 2, "style": { "flexShrink": 0 } }
+            { "type": "rating", "when": "=rating >= 0 && !tv", "color": "=accentText", "track": "#66556055", "size": 10, "gap": 2, "style": { "flexShrink": 0 } }
           ]
         },
-        { "type": "text", "text": "{artist}", "font": "fonts/notosans-semibold.ttf", "size": 13, "lineHeight": 18, "color": "=lcdInk", "lines": 1 },
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+          "children": [
+            { "type": "text", "text": "{artist}", "font": "fonts/notosans-semibold.ttf", "size": 13, "lineHeight": 18, "color": "=lcdInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "rating", "when": "=rating >= 0 && tv", "color": "=accentText", "track": "#66556055", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
+          ]
+        },
         {
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },

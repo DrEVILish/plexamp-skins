@@ -9,6 +9,7 @@
   "focusRing": false,
   "landscape": "root",
   "queueFade": 20,
+  "queueBackdrop": "continue",
   "settings": [
     {
       "key": "hero",
@@ -162,6 +163,9 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": {
+        "opacity": 0.68
+      },
       "style": {
         "width": "$w",
         "height": "$h",
@@ -220,6 +224,9 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": {
+        "opacity": 0.68
+      },
       "style": {
         "width": "$w",
         "height": "$h",
@@ -289,6 +296,9 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": {
+        "opacity": 0.68
+      },
       "style": {
         "minWidth": "$w",
         "height": "$h",
@@ -1065,7 +1075,7 @@
         {
           "type": "shader",
           "shader": "arcreactor",
-          "density": 1,
+          "density": 2,
           "data": {
             "bars": "specB",
             "chromaBuf": "chromaS",
@@ -2146,7 +2156,7 @@
   },
   "below": {
     "type": "box",
-    "fill": "=bgBot",
+    "fill": "=beside ? #00000000 : bgBot",
     "style": {
       "paddingHorizontal": 12,
       "paddingTop": 10,

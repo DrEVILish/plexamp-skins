@@ -74,28 +74,29 @@ half4 main(float2 p) {
   // Crisp faint LCD horizontal micro-line texture.
   col -= mod(floor(p.y), 2.0) * 0.012;
 
-  // Live 16-band Aqua LCD Equalizer nestled subtly in the lower-right band so track text stays crisp!
-  float eqL = w * 0.54;
-  float eqR = w - 10.0;
+  // Dedicated non-overlapping 16-band Aqua LCD Equalizer strip cleanly below text/timer and above progress groove.
+  float eqL = 12.0;
+  float eqR = max(w - 12.0, eqL + 16.0);
   float eqBot = h - 13.0;
-  float eqTop = 10.0;
-  if (p.x >= eqL && p.x <= eqR && p.y >= eqTop && p.y <= eqBot) {
+  float eqTop = h - 27.0;
+  if (h >= 54.0 && p.x >= eqL && p.x <= eqR && p.y >= eqTop && p.y <= eqBot) {
     float eqW = max(eqR - eqL, 1.0);
     float eqH = max(eqBot - eqTop, 1.0);
     float cellW = eqW / 16.0;
     float lx = p.x - eqL;
     float idx = clamp(floor(lx / cellW), 0.0, 15.0);
     float fx = fract(lx / cellW);
-    float inCol = smoothstep(0.10, 0.20, fx) * smoothstep(0.90, 0.80, fx);
+    float inCol = smoothstep(0.08, 0.18, fx) * smoothstep(0.92, 0.82, fx);
     float barY = (eqBot - p.y) / eqH;
-    float seg = step(0.22, fract(barY * 8.0));
-    float bH = clamp(bars.eval(float2(idx + 0.5, 0.5)).r, 0.0, 0.96);
-    float pH = clamp(peaks.eval(float2(idx + 0.5, 0.5)).r, 0.0, 0.98);
+    float seg = step(0.24, fract(barY * 5.0));
+    float bH = clamp(bars.eval(float2(idx + 0.5, 0.5)).r, 0.0, 0.98);
+    float pH = clamp(peaks.eval(float2(idx + 0.5, 0.5)).r, 0.0, 0.99);
+    col = mix(col, eqCol, inCol * seg * 0.07);
     if (bH > 0.01 && barY <= bH) {
-      col = mix(col, eqCol, inCol * (0.14 + 0.14 * seg));
+      col = mix(col, eqCol, inCol * (0.28 + 0.30 * seg));
     }
-    if (pH > 0.025 && abs(barY - pH) < 0.06) {
-      col = mix(col, eqPeak, inCol * 0.34);
+    if (pH > 0.025 && abs(barY - pH) < 0.14) {
+      col = mix(col, eqPeak, inCol * 0.72);
     }
   }
 
@@ -122,9 +123,11 @@ half4 main(float2 p) {
     col = mix(col, cTint, edgeMask * ripple * shimmer * 0.55);
   }
 
-  // Recessed 1px bezel (dark top/left, bright white bottom lip).
-  if (d > -1.3) {
-    col = q.y < 0.0 ? rimTop : rimBot;
+  // Smooth 360-degree recessed LCD bezel (shaded top bevel wrapping smoothly into bright bottom lip).
+  float rimMask = smoothstep(-1.8, -0.8, d);
+  if (rimMask > 0.001) {
+    float3 rimCol = mix(rimTop, rimBot, smoothstep(0.15, 0.95, uv.y));
+    col = mix(col, rimCol, rimMask);
   }
 
   col = clamp(col, 0.0, 1.0);

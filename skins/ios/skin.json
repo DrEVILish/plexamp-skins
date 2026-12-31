@@ -214,11 +214,18 @@
           "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
           "children": [
             { "type": "text", "text": "{title}", "font": "fonts/notosans-bold.ttf", "size": 20, "lineHeight": 25, "color": "=bodyInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
-            { "type": "rating", "color": "=accent", "track": "=era == 1 || era == 3 ? #44000000 : #55ffffff", "size": 10, "gap": 2, "style": { "flexShrink": 0 } }
+            { "type": "rating", "when": "=rating >= 0 && !tv", "color": "=accent", "track": "=era == 1 || era == 3 ? #44000000 : #55ffffff", "size": 10, "gap": 2, "style": { "flexShrink": 0 } }
           ]
         },
         { "type": "text", "text": "{artist}", "font": "fonts/notosans-semibold.ttf", "size": 14, "lineHeight": 19, "color": "=bodyMuted", "lines": 1 },
-        { "type": "text", "text": "{albumYear}[ · Track {queuePosition} of {queueLength}]", "font": "fonts/notosans-regular.ttf", "size": 12, "lineHeight": 16, "color": "=bodyMuted", "lines": 1 },
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+          "children": [
+            { "type": "text", "text": "{albumYear}[ · Track {queuePosition} of {queueLength}]", "font": "fonts/notosans-regular.ttf", "size": 12, "lineHeight": 16, "color": "=bodyMuted", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "rating", "when": "=rating >= 0 && tv", "color": "=accent", "track": "=era == 1 || era == 3 ? #44000000 : #55ffffff", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
+          ]
+        },
         { "type": "text", "text": "{format}[ · {quality}]", "when": ["portrait", "=quality > 0 || bitrate > 0"], "font": "fonts/notosans-semibold.ttf", "size": 10, "lineHeight": 14, "color": "=bodyMuted", "lines": 1 }
       ]
     },
@@ -418,7 +425,7 @@
               {
                 "type": "box",
                 "when": "=!lyricsOn && !vizOn",
-                "style": { "height": "100%", "maxHeight": 200, "maxWidth": "44%", "aspectRatio": 1, "flexShrink": 0, "padding": 6, "alignItems": "center", "justifyContent": "center" },
+                "style": { "width": 188, "height": 188, "aspectRatio": 1, "flexShrink": 0, "padding": 4, "alignItems": "center", "justifyContent": "center" },
                 "children": [
                   {
                     "type": "shader",
@@ -431,13 +438,13 @@
                     },
                     "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
                   },
-                  { "type": "art", "radius": "=era < 0.5 ? 2 : (era < 2.5 ? 10 : 14)", "contain": true, "containAlign": "center", "style": { "width": "100%", "height": "100%", "aspectRatio": 1 } }
+                  { "type": "art", "radius": "=era < 0.5 ? 2 : (era < 2.5 ? 10 : 14)", "contain": true, "containAlign": "center", "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 } }
                 ]
               },
               {
                 "type": "box",
                 "when": "=!lyricsOn && vizOn",
-                "style": { "height": "100%", "maxHeight": 200, "maxWidth": "44%", "aspectRatio": 1, "flexShrink": 0 },
+                "style": { "width": 188, "height": 188, "aspectRatio": 1, "flexShrink": 0 },
                 "children": [ { "use": "iosVizStage" } ]
               },
               { "use": "iosLyricsPane", "with": { "sz": 19 } },
@@ -578,6 +585,7 @@
                   "transition": 0.14,
                   "style": { "flexDirection": "row", "alignItems": "center", "height": 50, "paddingHorizontal": 8, "gap": 8 },
                   "children": [
+                    { "type": "text", "text": "{=queuePosition > 0 ? queuePosition + item.rel : item.index + 1}.", "font": "fonts/notosans-semibold.ttf", "size": 11, "lineHeight": 16, "color": "=queueSubInk", "current": { "color": "=queueCurInk" }, "hovered": { "color": "=queueHovInk" }, "align": "right", "lines": 1, "style": { "width": 24, "flexShrink": 0 } },
                     { "type": "art", "image": "item", "radius": 6, "style": { "width": 34, "height": 34, "flexShrink": 0 } },
                     {
                       "type": "box",

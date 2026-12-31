@@ -53,6 +53,9 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": {
+        "opacity": 0.65
+      },
       "style": {
         "minWidth": "$w",
         "height": "$h",
@@ -108,6 +111,9 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": {
+        "opacity": 0.65
+      },
       "style": {
         "width": "$w",
         "height": "$h",
@@ -162,6 +168,9 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": {
+        "opacity": 0.65
+      },
       "style": {
         "width": "$w",
         "height": "$h",
@@ -1071,7 +1080,7 @@
                   "flex": 1,
                   "minHeight": 0,
                   "width": "100%",
-                  "paddingHorizontal": 8,
+                  "paddingHorizontal": 10,
                   "paddingVertical": 4,
                   "gap": 8,
                   "flexDirection": "row",
@@ -1114,6 +1123,7 @@
                     "style": {
                       "flex": 1,
                       "minWidth": 0,
+                      "paddingRight": 4,
                       "gap": 4,
                       "justifyContent": "center"
                     },
@@ -1125,8 +1135,7 @@
                         "size": 16,
                         "lineHeight": 21,
                         "color": "=lcdInk",
-                        "lines": 1,
-                        "scroll": "bounce"
+                        "lines": 1
                       },
                       {
                         "type": "text",
@@ -1189,7 +1198,6 @@
                         "lineHeight": 16,
                         "color": "=lcdInk",
                         "lines": 1,
-                        "scroll": "once",
                         "style": {
                           "flex": 1,
                           "minWidth": 0
@@ -1275,9 +1283,32 @@
             },
             "styleTv": {
               "flexDirection": "row",
-              "gap": 16
+              "gap": 20
             },
             "children": [
+              {
+                "type": "box",
+                "when": "tv",
+                "style": {
+                  "width": 40,
+                  "alignItems": "center",
+                  "justifyContent": "center"
+                },
+                "children": [
+                  {
+                    "use": "ipodIconBtn",
+                    "action": "shuffle",
+                    "with": {
+                      "glyph": "shuffle",
+                      "label": "Shuffle",
+                      "w": 36,
+                      "h": 28,
+                      "size": 14,
+                      "active": "=shuffled ? 1.0 : 0.0"
+                    }
+                  }
+                ]
+              },
               {
                 "use": "ipodClickWheel",
                 "with": {
@@ -1288,7 +1319,33 @@
                 }
               },
               {
-                "use": "ipodAuxCluster"
+                "type": "box",
+                "when": "tv",
+                "style": {
+                  "width": 40,
+                  "alignItems": "center",
+                  "justifyContent": "center"
+                },
+                "children": [
+                  {
+                    "use": "ipodDualBtn",
+                    "action": "repeat",
+                    "with": {
+                      "glyph": "repeat",
+                      "glyphOn": "repeat-one",
+                      "cond": "repeat == 1",
+                      "label": "Repeat",
+                      "w": 36,
+                      "h": 28,
+                      "size": 14,
+                      "active": "=repeat > 0 ? 1.0 : 0.0"
+                    }
+                  }
+                ]
+              },
+              {
+                "use": "ipodAuxCluster",
+                "when": "!tv"
               }
             ]
           }
@@ -1401,6 +1458,7 @@
                         "style": {
                           "flex": 1,
                           "minWidth": 0,
+                          "paddingRight": 4,
                           "gap": 5,
                           "justifyContent": "center"
                         },
@@ -1412,8 +1470,7 @@
                             "size": 19,
                             "lineHeight": 24,
                             "color": "=lcdInk",
-                            "lines": 1,
-                            "scroll": "bounce"
+                            "lines": 1
                           },
                           {
                             "type": "text",
@@ -1476,7 +1533,6 @@
                             "lineHeight": 17,
                             "color": "=lcdInk",
                             "lines": 1,
-                            "scroll": "once",
                             "style": {
                               "flex": 1,
                               "minWidth": 0

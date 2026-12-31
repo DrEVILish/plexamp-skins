@@ -125,7 +125,7 @@ half4 main(float2 p) {
     // Center Hub / Easter Egg: "The Center of the Maze" (Westworld Labyrinth Maze).
     if (distR <= rInner + 2.0) {
       if (mazeOn > 0.5) {
-        // 4 concentric labyrinth rings illuminating progressively inward/outward with trackProg + bass_beat glow.
+        // 4 concentric labyrinth rings clearly visible and illuminating progressively with trackProg + bass_beat glow.
         float mazeGlow = 0.0;
         float mazeEtch = 0.0;
         for (int k = 0; k < 4; k++) {
@@ -138,38 +138,42 @@ half4 main(float2 p) {
           // Second opposite portal on inner rings.
           float gate2 = mod(angN + fk * 0.41 + 0.58, 1.0);
           float isOpen2 = smoothstep(0.04, 0.07, gate2) * smoothstep(0.96, 0.93, gate2);
-          float wallMask = smoothstep(1.35, 0.35, dRing) * isOpen * isOpen2;
+          float wallMask = smoothstep(1.65, 0.45, dRing) * isOpen * isOpen2;
 
           // Radial corridor wall bridges between rings.
           float nextR = rInner * (0.26 + (fk + 1.0) * 0.19);
           float bridgeAng = abs(mod(angN + fk * 0.31 + 0.25, 0.5) - 0.25);
-          float bridgeMask = smoothstep(0.018, 0.004, bridgeAng)
+          float bridgeMask = smoothstep(0.020, 0.005, bridgeAng)
             * smoothstep(ringR - 0.5, ringR + 0.5, distR)
             * smoothstep(nextR + 0.5, nextR - 0.5, distR)
             * step(fk, 2.5);
 
-          float seg = max(wallMask, bridgeMask * 0.85);
+          float seg = max(wallMask, bridgeMask * 0.88);
           float ringThreshold = (3.0 - fk) * 0.24;
-          float litRing = smoothstep(ringThreshold, ringThreshold + 0.18, trackProg);
-          mazeEtch = max(mazeEtch, seg * 0.42);
-          mazeGlow = max(mazeGlow, seg * litRing * (0.72 + bBeat * 0.28));
+          float litRing = 0.42 + 0.58 * smoothstep(ringThreshold, ringThreshold + 0.18, trackProg);
+          mazeEtch = max(mazeEtch, seg * 0.58);
+          mazeGlow = max(mazeGlow, seg * litRing * (0.86 + bBeat * 0.28));
         }
 
         // Iconic central maze figure / node at the heart of the labyrinth.
-        float headD = length(dVec - float2(0.0, -rInner * 0.07)) - rInner * 0.055;
-        float bodyD = segDist(dVec, float2(0.0, -rInner * 0.01), float2(0.0, rInner * 0.11)) - 1.2;
-        float armsD = segDist(dVec, float2(-rInner * 0.08, rInner * 0.02), float2(rInner * 0.08, rInner * 0.02)) - 1.0;
+        float headD = length(dVec - float2(0.0, -rInner * 0.07)) - rInner * 0.058;
+        float bodyD = segDist(dVec, float2(0.0, -rInner * 0.01), float2(0.0, rInner * 0.115)) - 1.3;
+        float armsD = segDist(dVec, float2(-rInner * 0.085, rInner * 0.02), float2(rInner * 0.085, rInner * 0.02)) - 1.1;
         float figD = min(headD, min(bodyD, armsD));
-        float figMask = smoothstep(0.9, -0.3, figD);
-        float centerLit = 0.40 + trackProg * 0.60 + bBeat * 0.30;
+        float figMask = smoothstep(0.95, -0.3, figD);
+        float centerLit = 0.55 + trackProg * 0.45 + bBeat * 0.30;
 
-        float3 mazeCol = mix(accentCol.rgb, accent2Col.rgb, 0.38 + bBeat * 0.32);
+        // Soft luminous labyrinth aura inside center chamber.
+        float hubAura = exp(-(distR / max(rInner, 1.0)) * 2.2) * (0.14 + bBeat * 0.08);
+        float3 mazeCol = mix(accentCol.rgb, accent2Col.rgb, 0.44 + bBeat * 0.30);
         if (isLight > 0.5) {
-          col = mix(col, borderCol.rgb, mazeEtch * 0.72);
+          col = mix(col, mazeCol, hubAura * 0.7);
+          col = mix(col, borderCol.rgb, mazeEtch * 0.78);
           col = mix(col, mazeCol, clamp(mazeGlow + figMask * centerLit, 0.0, 1.0));
         } else {
-          col = mix(col, borderCol.rgb * 1.35, mazeEtch);
-          col += mazeCol * (mazeGlow * 0.92 + figMask * centerLit * 0.85);
+          col += mazeCol * hubAura;
+          col = mix(col, borderCol.rgb * 1.45, mazeEtch);
+          col += mazeCol * (mazeGlow * 1.05 + figMask * centerLit * 0.95);
         }
       } else {
         // Clean biometric diagnostic reticle core when maze egg is off.

@@ -48,6 +48,9 @@ half4 main(float2 p) {
   float rad = min(w, h) * 0.44;
   float dist = length(rel);
   float rn = dist / max(rad, 1.0);
+  // Soft resolution-adaptive SDF anti-aliasing width in normalized radial units.
+  float aa = max(1.25 / min(w, h), 0.004);
+  float rAA = aa / 0.44;
 
   // Angle in [0, 2*PI) rotated smoothly when playing.
   float rawAng = atan(rel.y, rel.x);
@@ -57,10 +60,10 @@ half4 main(float2 p) {
 
   // 1) Outer Identity Disc luminous blade ring (r = 0.85..0.94).
   float outerDist = abs(rn - 0.89);
-  float outerCore = smoothstep(0.045, 0.012, outerDist);
-  float outerHalo = smoothstep(0.16, 0.02, outerDist) * (0.34 + 0.20 * bBeat);
+  float outerCore = smoothstep(0.045 + rAA, max(0.012 - rAA * 0.3, 0.0), outerDist);
+  float outerHalo = smoothstep(0.16 + rAA, 0.02, outerDist) * (0.34 + 0.20 * bBeat);
   col += accentCol.rgb * (outerCore * 0.88 + outerHalo);
-  col += coreCol.rgb * smoothstep(0.018, 0.002, outerDist) * 0.72;
+  col += coreCol.rgb * smoothstep(0.018 + rAA, 0.0, outerDist) * 0.72;
 
   // Outer 24-band polar radial spectrum[] luminous ring (r = 0.56..0.85).
   float segAng = 6.2831853 / 24.0;
@@ -68,31 +71,29 @@ half4 main(float2 p) {
   float bandLocal = fract(spinAng / segAng);
   float bandVal = clamp(bars.eval(float2(bandIdx + 0.5, 0.5)).r, 0.0, 1.0);
 
-  if (rn >= 0.54 && rn <= 0.855) {
-    float gapMask = smoothstep(0.07, 0.14, bandLocal) * smoothstep(0.93, 0.86, bandLocal);
+  float specBandMask = smoothstep(0.54 - rAA, 0.54 + rAA, rn) * smoothstep(0.855 + rAA, 0.855 - rAA, rn);
+  if (specBandMask > 0.001) {
+    float gapMask = smoothstep(0.06, 0.15, bandLocal) * smoothstep(0.94, 0.85, bandLocal) * specBandMask;
     float innerR = 0.56;
     float maxSpan = 0.275;
     float fillR = innerR + (0.04 + bandVal * maxSpan);
-    if (rn <= fillR) {
-      float radialU = clamp((rn - innerR) / max(maxSpan, 0.01), 0.0, 1.0);
-      float3 segCol = mix(accentCol.rgb, coreCol.rgb, radialU * 0.65);
-      float intensity = (0.35 + 0.65 * bandVal) * gapMask;
-      col += segCol * intensity * 0.92;
-      // White-hot tip on active spectrum ring edge.
-      if (abs(rn - fillR) < 0.022 && bandVal > 0.06) {
-        col += coreCol.rgb * gapMask * 0.65;
-      }
-    } else {
-      // Dim unlit circuit track slot so the 24-band geometry stays crisp when paused.
-      col += hairlineCol.rgb * gapMask * 0.28;
-    }
+    float fillMask = smoothstep(fillR + rAA, fillR - rAA, rn);
+    float radialU = clamp((rn - innerR) / max(maxSpan, 0.01), 0.0, 1.0);
+    float3 segCol = mix(accentCol.rgb, coreCol.rgb, radialU * 0.65);
+    float intensity = (0.35 + 0.65 * bandVal) * gapMask;
+    col += segCol * intensity * 0.92 * fillMask;
+    // White-hot tip on active spectrum ring edge.
+    float tipMask = smoothstep(0.022 + rAA, max(0.005, rAA * 0.25), abs(rn - fillR)) * (bandVal > 0.06 ? 1.0 : 0.0);
+    col += coreCol.rgb * gapMask * tipMask * 0.65;
+    // Dim unlit circuit track slot so the 24-band geometry stays crisp when paused.
+    col += hairlineCol.rgb * gapMask * (1.0 - fillMask) * 0.28;
   }
 
   // 2) Inner rotating circuit bevel ring with 36 precision tick notches (r = 0.50..0.54).
   float midRingD = abs(rn - 0.52);
-  float midRing = smoothstep(0.024, 0.006, midRingD);
+  float midRing = smoothstep(0.024 + rAA, max(0.006 - rAA * 0.25, 0.0), midRingD);
   float tickPhase = fract(counterAng / (6.2831853 / 36.0));
-  float tickMask = smoothstep(0.32, 0.50, tickPhase) * smoothstep(0.88, 0.68, tickPhase);
+  float tickMask = smoothstep(0.30, 0.50, tickPhase) * smoothstep(0.90, 0.68, tickPhase);
   col += mix(hairlineCol.rgb, accentCol.rgb, 0.6 + 0.4 * tickMask) * midRing * 0.85;
 
   // 3) 12-segment harmonic chroma[] data ring (r = 0.30..0.46).
@@ -101,30 +102,30 @@ half4 main(float2 p) {
   float chrLocal = fract(counterAng / chrSeg);
   float chrVal = clamp(chromaBuf.eval(float2(chrIdx + 0.5, 0.5)).r, 0.0, 1.0);
 
-  if (rn >= 0.30 && rn <= 0.46) {
-    float cGap = smoothstep(0.08, 0.16, chrLocal) * smoothstep(0.92, 0.84, chrLocal);
+  float chrBandMask = smoothstep(0.30 - rAA, 0.30 + rAA, rn) * smoothstep(0.46 + rAA, 0.46 - rAA, rn);
+  if (chrBandMask > 0.001) {
+    float cGap = smoothstep(0.07, 0.17, chrLocal) * smoothstep(0.93, 0.83, chrLocal) * chrBandMask;
     float cReach = 0.31 + chrVal * 0.145;
-    if (rn <= cReach) {
-      float3 cCol = mix(accentCol.rgb, coreCol.rgb, chrVal * 0.55);
-      col += cCol * cGap * (0.28 + 0.68 * chrVal);
-    } else {
-      col += hairlineCol.rgb * cGap * 0.22;
-    }
+    float cFill = smoothstep(cReach + rAA, cReach - rAA, rn);
+    float3 cCol = mix(accentCol.rgb, coreCol.rgb, chrVal * 0.55);
+    col += cCol * cGap * (0.28 + 0.68 * chrVal) * cFill;
+    col += hairlineCol.rgb * cGap * (1.0 - cFill) * 0.22;
   }
 
   // 4) Precision center energy core & inner aperture ring (r = 0.0..0.24).
   float coreRingD = abs(rn - 0.24);
-  col += accentCol.rgb * smoothstep(0.022, 0.005, coreRingD) * (0.85 + 0.15 * tBeat);
-  col += coreCol.rgb * smoothstep(0.009, 0.002, coreRingD) * 0.55;
+  col += accentCol.rgb * smoothstep(0.022 + rAA, max(0.005 - rAA * 0.2, 0.0), coreRingD) * (0.85 + 0.15 * tBeat);
+  col += coreCol.rgb * smoothstep(0.009 + rAA * 0.8, 0.0, coreRingD) * 0.55;
 
   // Soft center ambient core glow pulsing gently with real beat energy.
   float centerGlow = exp(-(rn * rn) * 32.0) * (0.14 + 0.26 * bBeat + 0.14 * tBeat + 0.08 * isActive);
   col += mix(accentCol.rgb, coreCol.rgb, 0.45) * centerGlow;
 
   // Crosshair precision axis ticks inside the core.
-  if (rn < 0.21 && rn > 0.08) {
-    float axisLine = max(smoothstep(1.1, 0.3, abs(rel.x)), smoothstep(1.1, 0.3, abs(rel.y)));
-    col += hairlineCol.rgb * axisLine * 0.65;
+  float crossMask = smoothstep(0.08 - rAA, 0.08 + rAA, rn) * smoothstep(0.21 + rAA, 0.21 - rAA, rn);
+  if (crossMask > 0.001) {
+    float axisLine = max(smoothstep(1.2, 0.25, abs(rel.x)), smoothstep(1.2, 0.25, abs(rel.y)));
+    col += hairlineCol.rgb * axisLine * crossMask * 0.65;
   }
 
   // 5) Easter Egg: Light-Cycle De-Rez Pulse (beat-triggered geometric flares + dual light-cycle trails).

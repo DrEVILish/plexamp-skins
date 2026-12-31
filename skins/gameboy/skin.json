@@ -40,7 +40,7 @@
       "default": false
     }
   ],
-  "program": "// Game Boy — molded DMG-01/Pocket/Light handheld console, 4-shade dot-matrix LCD, Cross D-Pad, magenta A/B, slanted SELECT/START, Falling Blocks LCD\nstate bool lowBat;\nstate float animT = 0.0;\nstate int lcdView = 0;\nstate float specB[16];\nstate float waveBuf[64];\nstate bool vizHot;\nstate float beatHold = 0.0;\n\nout color shellHi, shellLo, grooveCol, slotCol, lensCol, lensHi, stripeA, stripeB;\nout color gb0, gb1, gb2, gb3, dpadCol, dpadEdge, dpadInk;\nout color abCol, abEdge, abInk, pillCol, pillEdge, shellInk, shellMuted, focusCol;\nout float activeMode, meterL, meterR, beatGlow;\nout string lcdBadge, modeLabel;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.btnBP || e.node == nodes.btnBL || e.node == nodes.lcdModeP || e.node == nodes.lcdModeL) {\n        lcdView = lcdView >= 2 ? 0 : lcdView + 1;\n        skin.haptic(\"select\");\n    }\n}\n\nvoid main() {\n    // 0: DMG-01 Classic (warm grey shell, magenta A/B, 4-shade olive LCD)\n    shellHi = #dad7cc;\n    shellLo = #c2beb2;\n    grooveCol = #938f82;\n    slotCol = #3d3b35;\n    lensCol = #585c66;\n    lensHi = #6c707a;\n    stripeA = #8b1e4c;\n    stripeB = #243478;\n    gb0 = #cadc9f;\n    gb1 = #8bac0f;\n    gb2 = #306230;\n    gb3 = #0f380f;\n    dpadCol = #23262b;\n    dpadEdge = #0f1114;\n    dpadInk = #e8eaee;\n    abCol = #8b1e4c;\n    abEdge = #4b0d28;\n    abInk = #ffffff;\n    pillCol = #5b5f6a;\n    pillEdge = #32353c;\n    shellInk = #202854;\n    shellMuted = #3d4354;\n    focusCol = #1f6fd1;\n\n    if (model > 0.5 && model < 1.5) {\n        // 1: Game Boy Pocket (silver-grey shell, crisp monochrome silver-olive LCD)\n        shellHi = #d2d6da;\n        shellLo = #b4b9bf;\n        grooveCol = #828890;\n        slotCol = #34383e;\n        lensCol = #30343a;\n        lensHi = #434850;\n        stripeA = #8c2438;\n        stripeB = #304c74;\n        gb0 = #d6dad2;\n        gb1 = #9ba196;\n        gb2 = #4a5046;\n        gb3 = #181c16;\n        dpadCol = #1d2024;\n        dpadEdge = #0b0d0f;\n        dpadInk = #f0f2f5;\n        abCol = #252930;\n        abEdge = #0e1014;\n        abInk = #ffffff;\n        pillCol = #4d525b;\n        pillEdge = #282b31;\n        shellInk = #1b1f26;\n        shellMuted = #3d434d;\n        focusCol = #1f6fd1;\n    } else if (model > 1.5) {\n        // 2: Game Boy Light Amber (metallic champagne shell, warm backlit amber LCD)\n        shellHi = #d9cba5;\n        shellLo = #bba97d;\n        grooveCol = #867650;\n        slotCol = #3a301e;\n        lensCol = #382f22;\n        lensHi = #4d4130;\n        stripeA = #9c3c18;\n        stripeB = #2b4468;\n        gb0 = #f5c858;\n        gb1 = #d49828;\n        gb2 = #634410;\n        gb3 = #221504;\n        dpadCol = #221a12;\n        dpadEdge = #0e0a06;\n        dpadInk = #f6edd8;\n        abCol = #2e2318;\n        abEdge = #140e09;\n        abInk = #fff5d8;\n        pillCol = #584b38;\n        pillEdge = #2e261c;\n        shellInk = #2b2112;\n        shellMuted = #4f402a;\n        focusCol = #1d64c8;\n    }\n\n    // Resolve LCD view: tetrisMode setting promotes default stage to Falling Blocks LCD.\n    if (lcdView == 1) {\n        activeMode = 1.0;\n    } else if (lcdView == 2 || (tetrisMode > 0.5 && lcdView == 0)) {\n        activeMode = 2.0;\n    } else {\n        activeMode = 0.0;\n    }\n\n    if (lyricsOn) {\n        lcdBadge = \"LYRICS\";\n        modeLabel = \"LYR\";\n    } else if (activeMode >= 1.5) {\n        lcdBadge = \"BLOCKS\";\n        modeLabel = \"BLK\";\n    } else if (activeMode >= 0.5) {\n        lcdBadge = \"CHIPTUNE\";\n        modeLabel = \"WAV\";\n    } else {\n        lcdBadge = \"DMG-01\";\n        modeLabel = \"ART\";\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool lcdActive = playing && !lowBat && !lyricsOn;\n    bool scopeActive = lcdActive && activeMode >= 0.5 && activeMode < 1.5;\n    bool blocksActive = lcdActive && activeMode >= 1.5;\n    if (blocksActive) {\n        animT = mod(animT + dt, 628.3185);\n    }\n\n    float rawL = lcdActive ? clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = lcdActive ? clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.86);\n    meterR = skin.decay(rawR, 0.86);\n\n    if (lcdActive || vizHot) {\n        bool anyHot = false;\n        float tBeat = (lcdActive && bass_beat) ? 1.0 : 0.0;\n        beatHold = lcdActive ? max(tBeat, beatHold * 0.85) : beatHold * 0.76;\n        if (beatHold < 0.006) { beatHold = 0.0; }\n        if (beatHold > 0.0) { anyHot = true; }\n\n        for (int i = 0; i < 16; i++) {\n            float rawS = 0.0;\n            if (lcdActive) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                rawS = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n            }\n            float bVal = lcdActive ? max(rawS, specB[i] * 0.84) : specB[i] * 0.78;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            if (bVal > 0.0) { anyHot = true; }\n        }\n        for (int j = 0; j < 64; j++) {\n            float wVal = 0.0;\n            if (scopeActive) {\n                int wi = j * 9;\n                wVal = clamp((waveL[wi] + waveR[wi]) * 0.68, -0.95, 0.95);\n            } else {\n                wVal = waveBuf[j] * 0.72;\n                if (abs(wVal) < 0.006) { wVal = 0.0; }\n            }\n            waveBuf[j] = wVal;\n            if (wVal != 0.0) { anyHot = true; }\n        }\n        vizHot = anyHot;\n    }\n    beatGlow = beatHold;\n}\n",
+  "program": "// Game Boy — molded DMG-01/Pocket/Light handheld console, 4-shade dot-matrix LCD, Cross D-Pad, magenta A/B, slanted SELECT/START, Falling Blocks LCD\nstate bool lowBat;\nstate float animT = 0.0;\nstate int lcdView = 0;\nstate float specB[16];\nstate float waveBuf[64];\nstate bool vizHot;\nstate float beatHold = 0.0;\n\nout color shellHi, shellLo, grooveCol, slotCol, lensCol, lensHi, stripeA, stripeB;\nout color gb0, gb1, gb2, gb3, dpadCol, dpadEdge, dpadInk;\nout color abCol, abEdge, abInk, pillCol, pillEdge, shellInk, shellMuted, focusCol;\nout float activeMode, meterL, meterR, beatGlow;\nout string lcdBadge, modeLabel;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.btnBP || e.node == nodes.btnBL || e.node == nodes.lcdModeP || e.node == nodes.lcdModeL || e.node == nodes.selBtnP || e.node == nodes.selBtnL) {\n        lcdView = lcdView >= 2 ? 0 : lcdView + 1;\n        skin.haptic(\"select\");\n    }\n}\n\nvoid main() {\n    // 0: DMG-01 Classic (warm grey shell, magenta A/B, 4-shade olive LCD)\n    shellHi = #dad7cc;\n    shellLo = #c2beb2;\n    grooveCol = #938f82;\n    slotCol = #3d3b35;\n    lensCol = #585c66;\n    lensHi = #6c707a;\n    stripeA = #8b1e4c;\n    stripeB = #243478;\n    gb0 = #cadc9f;\n    gb1 = #8bac0f;\n    gb2 = #306230;\n    gb3 = #0f380f;\n    dpadCol = #23262b;\n    dpadEdge = #0f1114;\n    dpadInk = #e8eaee;\n    abCol = #8b1e4c;\n    abEdge = #4b0d28;\n    abInk = #ffffff;\n    pillCol = #5b5f6a;\n    pillEdge = #32353c;\n    shellInk = #202854;\n    shellMuted = #3d4354;\n    focusCol = #1f6fd1;\n\n    if (model > 0.5 && model < 1.5) {\n        // 1: Game Boy Pocket (silver-grey shell, crisp monochrome silver-olive LCD)\n        shellHi = #d2d6da;\n        shellLo = #b4b9bf;\n        grooveCol = #828890;\n        slotCol = #34383e;\n        lensCol = #30343a;\n        lensHi = #434850;\n        stripeA = #8c2438;\n        stripeB = #304c74;\n        gb0 = #d6dad2;\n        gb1 = #9ba196;\n        gb2 = #4a5046;\n        gb3 = #181c16;\n        dpadCol = #1d2024;\n        dpadEdge = #0b0d0f;\n        dpadInk = #f0f2f5;\n        abCol = #252930;\n        abEdge = #0e1014;\n        abInk = #ffffff;\n        pillCol = #4d525b;\n        pillEdge = #282b31;\n        shellInk = #1b1f26;\n        shellMuted = #3d434d;\n        focusCol = #1f6fd1;\n    } else if (model > 1.5) {\n        // 2: Game Boy Light Amber (metallic champagne shell, warm backlit amber LCD)\n        shellHi = #d9cba5;\n        shellLo = #bba97d;\n        grooveCol = #867650;\n        slotCol = #3a301e;\n        lensCol = #382f22;\n        lensHi = #4d4130;\n        stripeA = #9c3c18;\n        stripeB = #2b4468;\n        gb0 = #f5c858;\n        gb1 = #d49828;\n        gb2 = #634410;\n        gb3 = #221504;\n        dpadCol = #221a12;\n        dpadEdge = #0e0a06;\n        dpadInk = #f6edd8;\n        abCol = #2e2318;\n        abEdge = #140e09;\n        abInk = #fff5d8;\n        pillCol = #584b38;\n        pillEdge = #2e261c;\n        shellInk = #2b2112;\n        shellMuted = #4f402a;\n        focusCol = #1d64c8;\n    }\n\n    // Resolve LCD view: tetrisMode setting promotes default stage to Falling Blocks LCD.\n    if (lcdView == 1) {\n        activeMode = 1.0;\n    } else if (lcdView == 2 || (tetrisMode > 0.5 && lcdView == 0)) {\n        activeMode = 2.0;\n    } else {\n        activeMode = 0.0;\n    }\n\n    if (lyricsOn) {\n        lcdBadge = \"LYRICS\";\n        modeLabel = \"LYR\";\n    } else if (activeMode >= 1.5) {\n        lcdBadge = \"BLOCKS\";\n        modeLabel = \"BLK\";\n    } else if (activeMode >= 0.5) {\n        lcdBadge = \"CHIPTUNE\";\n        modeLabel = \"WAV\";\n    } else {\n        lcdBadge = \"DMG-01\";\n        modeLabel = \"ART\";\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool lcdActive = playing && !lowBat && !lyricsOn;\n    bool scopeActive = lcdActive && activeMode >= 0.5 && activeMode < 1.5;\n    bool blocksActive = lcdActive && activeMode >= 1.5;\n    if (blocksActive) {\n        animT = mod(animT + dt, 628.3185);\n    }\n\n    float rawL = lcdActive ? clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = lcdActive ? clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.86);\n    meterR = skin.decay(rawR, 0.86);\n\n    if (lcdActive || vizHot) {\n        bool anyHot = false;\n        float tBeat = (lcdActive && bass_beat) ? 1.0 : 0.0;\n        beatHold = lcdActive ? max(tBeat, beatHold * 0.85) : beatHold * 0.76;\n        if (beatHold < 0.006) { beatHold = 0.0; }\n        if (beatHold > 0.0) { anyHot = true; }\n\n        for (int i = 0; i < 16; i++) {\n            float rawS = 0.0;\n            if (lcdActive) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                rawS = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n            }\n            float bVal = lcdActive ? max(rawS, specB[i] * 0.84) : specB[i] * 0.78;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            if (bVal > 0.0) { anyHot = true; }\n        }\n        for (int j = 0; j < 64; j++) {\n            float wVal = 0.0;\n            if (scopeActive) {\n                int wi = j * 9;\n                wVal = clamp((waveL[wi] + waveR[wi]) * 0.68, -0.95, 0.95);\n            } else {\n                wVal = waveBuf[j] * 0.72;\n                if (abs(wVal) < 0.006) { wVal = 0.0; }\n            }\n            waveBuf[j] = wVal;\n            if (wVal != 0.0) { anyHot = true; }\n        }\n        vizHot = anyHot;\n    }\n    beatGlow = beatHold;\n}\n",
   "parts": {
     "gbUtilText": {
       "with": {
@@ -52,6 +52,9 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": {
+        "opacity": 0.72
+      },
       "style": {
         "minWidth": "$w",
         "height": "$h",
@@ -103,6 +106,9 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": {
+        "opacity": 0.72
+      },
       "style": {
         "width": "$w",
         "height": "$h",
@@ -155,6 +161,9 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": {
+        "opacity": 0.72
+      },
       "style": {
         "width": "$w",
         "height": "$h",
@@ -535,6 +544,9 @@
               "type": "button",
               "action": "shuffle",
               "label": "Shuffle",
+              "disabled": {
+                "opacity": 1.0
+              },
               "style": {
                 "width": "$arm",
                 "height": "$arm",
@@ -567,6 +579,9 @@
                   "type": "icon",
                   "icon": "shuffle",
                   "color": "=dpadInk",
+                  "disabled": {
+                    "opacity": 0.62
+                  },
                   "style": {
                     "width": 14,
                     "height": 14
@@ -588,6 +603,9 @@
               "type": "button",
               "action": "prev",
               "label": "Previous track",
+              "disabled": {
+                "opacity": 1.0
+              },
               "style": {
                 "width": "$arm",
                 "height": "$arm",
@@ -620,6 +638,9 @@
                   "type": "icon",
                   "icon": "previous",
                   "color": "=dpadInk",
+                  "disabled": {
+                    "opacity": 0.62
+                  },
                   "style": {
                     "width": 14,
                     "height": 14
@@ -654,6 +675,9 @@
               "type": "button",
               "action": "next",
               "label": "Next track",
+              "disabled": {
+                "opacity": 1.0
+              },
               "style": {
                 "width": "$arm",
                 "height": "$arm",
@@ -686,6 +710,9 @@
                   "type": "icon",
                   "icon": "next",
                   "color": "=dpadInk",
+                  "disabled": {
+                    "opacity": 0.62
+                  },
                   "style": {
                     "width": 14,
                     "height": 14
@@ -706,6 +733,9 @@
               "type": "button",
               "action": "repeat",
               "label": "Repeat",
+              "disabled": {
+                "opacity": 1.0
+              },
               "style": {
                 "width": "$arm",
                 "height": "$arm",
@@ -739,6 +769,9 @@
                   "icon": "repeat",
                   "when": "=repeat != 1",
                   "color": "=dpadInk",
+                  "disabled": {
+                    "opacity": 0.62
+                  },
                   "style": {
                     "width": 14,
                     "height": 14
@@ -749,6 +782,9 @@
                   "icon": "repeat-one",
                   "when": "=repeat == 1",
                   "color": "=dpadInk",
+                  "disabled": {
+                    "opacity": 0.62
+                  },
                   "style": {
                     "width": 14,
                     "height": 14
@@ -915,7 +951,12 @@
       ]
     },
     "gbSelectStart": {
+      "with": {
+        "selAs": "selBtnP",
+        "rowAs": "selStartP"
+      },
       "type": "box",
+      "as": "$rowAs",
       "style": {
         "flexDirection": "row",
         "alignItems": "center",
@@ -927,16 +968,17 @@
           "type": "box",
           "style": {
             "alignItems": "center",
-            "gap": 2
+            "gap": 1
           },
           "children": [
             {
-              "type": "button",
-              "action": "lyrics",
-              "label": "Select: toggle lyrics",
+              "type": "box",
+              "as": "$selAs",
+              "role": "button",
+              "label": "Select: cycle LCD display mode",
               "style": {
-                "width": 54,
-                "height": 26,
+                "width": 58,
+                "height": 36,
                 "alignItems": "center",
                 "justifyContent": "center"
               },
@@ -950,8 +992,8 @@
                     "accentCol": "=abCol",
                     "focusCol": "=focusCol",
                     "kind": 2,
-                    "down": "=pressed ? 1.0 : 0.0",
-                    "active": "=lyricsOn ? 1.0 : 0.0",
+                    "down": 0,
+                    "active": "=activeMode >= 0.5 ? 1.0 : 0.0",
                     "focused": "=hovered ? 1.0 : 0.0"
                   },
                   "style": {
@@ -979,7 +1021,7 @@
           "type": "box",
           "style": {
             "alignItems": "center",
-            "gap": 2
+            "gap": 1
           },
           "children": [
             {
@@ -987,8 +1029,8 @@
               "action": "menu",
               "label": "Start: open player menu",
               "style": {
-                "width": 54,
-                "height": 26,
+                "width": 58,
+                "height": 36,
                 "alignItems": "center",
                 "justifyContent": "center"
               },
@@ -1125,7 +1167,9 @@
           "shellLo": "=shellLo",
           "grooveCol": "=grooveCol",
           "slotCol": "=slotCol",
-          "isLandscape": "=width > height ? 1.0 : 0.0"
+          "isLandscape": "=width > height ? 1.0 : 0.0",
+          "isBeside": "=beside ? 1.0 : 0.0",
+          "spY": "=width > height ? 0.0 : nodes.selStartP.center.y"
         },
         "style": {
           "position": "absolute",
@@ -1282,8 +1326,7 @@
                                 "size": 12,
                                 "lineHeight": 18,
                                 "color": "=gb3",
-                                "lines": 1,
-                                "scroll": "bounce"
+                                "lines": 1
                               },
                               {
                                 "type": "text",
@@ -1372,7 +1415,6 @@
                             "lineHeight": 15,
                             "color": "=gb3",
                             "lines": 1,
-                            "scroll": "once",
                             "style": {
                               "flex": 1,
                               "minWidth": 0
@@ -1485,7 +1527,11 @@
                 ]
               },
               {
-                "use": "gbSelectStart"
+                "use": "gbSelectStart",
+                "with": {
+                  "selAs": "selBtnP",
+                  "rowAs": "selStartP"
+                }
               },
               {
                 "use": "gbVolBar"
@@ -1635,8 +1681,7 @@
                                     "size": 13,
                                     "lineHeight": 20,
                                     "color": "=gb3",
-                                    "lines": 1,
-                                    "scroll": "bounce"
+                                    "lines": 1
                                   },
                                   {
                                     "type": "text",
@@ -1724,7 +1769,6 @@
                                 "lineHeight": 16,
                                 "color": "=gb3",
                                 "lines": 1,
-                                "scroll": "once",
                                 "style": {
                                   "flex": 1,
                                   "minWidth": 0
@@ -1838,7 +1882,11 @@
                     ]
                   },
                   {
-                    "use": "gbSelectStart"
+                    "use": "gbSelectStart",
+                    "with": {
+                      "selAs": "selBtnL",
+                      "rowAs": "selStartL"
+                    }
                   },
                   {
                     "use": "gbVolBar"

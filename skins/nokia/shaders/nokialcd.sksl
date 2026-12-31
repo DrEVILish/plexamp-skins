@@ -59,7 +59,7 @@ half4 main(float2 p) {
 
       // Authentic Nokia 3310 side signal-strength bars (left, driven by levelL) & battery/R-level bars (right)!
       float barTop = y0 + 26.0;
-      float barBot = y1 - 24.0;
+      float barBot = y1 - 38.0;
       float barSpan = max(barBot - barTop, 24.0);
       if (p.y >= barTop && p.y <= barBot) {
         float rowCount = 6.0;

@@ -104,13 +104,13 @@ half4 main(float2 p) {
         if (sx < 2.0 || sx > sideW - 2.0 || sy < 2.0 || sy > nextH - 2.0) {
           col = gb3.rgb;
         } else {
-          float nCell = min((sideW - 10.0) / 4.0, (nextH - 10.0) / 3.0);
-          float nx0 = (sideW - nCell * 4.0) * 0.5;
+          float nCell = min((sideW - 10.0) / 3.0, (nextH - 10.0) / 2.5);
+          float nx0 = (sideW - nCell * 3.0) * 0.5;
           float ny0 = (nextH - nCell * 2.0) * 0.5;
           float nc = floor((sx - nx0) / max(nCell, 1.0));
           float nr = floor((sy - ny0) / max(nCell, 1.0));
           float2 nluv = float2((sx - nx0 - nc * nCell) / max(nCell, 1.0), (sy - ny0 - nr * nCell) / max(nCell, 1.0));
-          bool inNext = (nr == 0.0 && nc >= 0.0 && nc <= 3.0) || (nr == 1.0 && nc == 1.0);
+          bool inNext = (nr == 0.0 && nc >= 0.0 && nc <= 2.0) || (nr == 1.0 && nc == 1.0);
           if (inNext && sx >= nx0 && sy >= ny0) {
             col = drawBlockTile(nluv, 1.0, gb0.rgb, gb1.rgb, gb2.rgb, gb3.rgb);
           }

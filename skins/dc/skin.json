@@ -9,6 +9,7 @@
   "focusRing": false,
   "landscape": "root",
   "queueFade": 20,
+  "queueBackdrop": "continue",
   "settings": [
     {
       "key": "hero",
@@ -98,6 +99,9 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": {
+        "opacity": 0.68
+      },
       "style": {
         "width": "$w",
         "height": "$h",
@@ -156,6 +160,9 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": {
+        "opacity": 0.68
+      },
       "style": {
         "width": "$w",
         "height": "$h",
@@ -225,6 +232,9 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": {
+        "opacity": 0.68
+      },
       "style": {
         "minWidth": "$w",
         "height": "$h",
@@ -838,6 +848,7 @@
                   "tracking": 0.4,
                   "color": "=coreCol",
                   "lines": 1,
+                  "scroll": "once",
                   "style": {
                     "flex": 1,
                     "minWidth": 0
@@ -845,6 +856,7 @@
                 },
                 {
                   "type": "rating",
+                  "when": "=!tv && rating >= 0",
                   "color": "=accentCol",
                   "track": "=borderCol",
                   "size": 8,
@@ -856,15 +868,41 @@
               ]
             },
             {
-              "type": "text",
-              "text": "{artist}",
-              "font": "fonts/barlowcondensed-semibold.ttf",
-              "case": "upper",
-              "size": 14,
-              "lineHeight": 18,
-              "tracking": 0.7,
-              "color": "=accentCol",
-              "lines": 1
+              "type": "box",
+              "style": {
+                "flexDirection": "row",
+                "alignItems": "center",
+                "justifyContent": "space-between",
+                "gap": 6
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "text": "{artist}",
+                  "font": "fonts/barlowcondensed-semibold.ttf",
+                  "case": "upper",
+                  "size": 14,
+                  "lineHeight": 18,
+                  "tracking": 0.7,
+                  "color": "=accentCol",
+                  "lines": 1,
+                  "style": {
+                    "flex": 1,
+                    "minWidth": 0
+                  }
+                },
+                {
+                  "type": "rating",
+                  "when": "=tv && rating >= 0",
+                  "color": "=accentCol",
+                  "track": "=borderCol",
+                  "size": 8,
+                  "gap": 2,
+                  "style": {
+                    "flexShrink": 0
+                  }
+                }
+              ]
             },
             {
               "type": "text",
@@ -1796,7 +1834,7 @@
   },
   "below": {
     "type": "box",
-    "fill": "=bgBot",
+    "fill": "=beside ? #00000000 : bgBot",
     "style": {
       "paddingHorizontal": 12,
       "paddingTop": 10,

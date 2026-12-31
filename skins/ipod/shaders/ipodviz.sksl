@@ -128,17 +128,6 @@ half4 main(float2 p) {
         }
         col = mix(col, padCol, aPad);
       }
-
-      // Bottom audio energy pulse bar synced to stereo RMS level.
-      float meterY = gh - 2.0;
-      if (gy > meterY - 1.5 && gy < gh) {
-        float uM = clamp(gx / gw, 0.0, 1.0);
-        float lvlM = uM < 0.5 ? clamp(meterL, 0.0, 1.0) : clamp(meterR, 0.0, 1.0);
-        float distC = abs(uM - 0.5) * 2.0;
-        if (distC <= lvlM) {
-          col = mix(col, accentCol.rgb, 0.75);
-        }
-      }
     }
 
     col = clamp(col, 0.0, 1.0);

@@ -35,8 +35,13 @@ half4 main(float2 p) {
   float2 dv = float2((uv.x - ctr.x) * aspect, uv.y - ctr.y);
   float r = length(dv);
   float ang = atan(dv.y, dv.x);
-  float cBin = clamp(floor(fract((ang + 3.14159) / 6.28318) * 12.0), 0.0, 11.0);
-  float cVal = clamp(chroma.eval(float2(cBin + 0.5, 0.5)).r, 0.0, 1.0);
+  float cPos = fract((ang + 3.14159265) / 6.28318531) * 12.0;
+  float bin0 = clamp(floor(cPos), 0.0, 11.0);
+  float bin1 = mod(bin0 + 1.0, 12.0);
+  float cFrac = smoothstep(0.0, 1.0, fract(cPos));
+  float cV0 = clamp(chroma.eval(float2(bin0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float cV1 = clamp(chroma.eval(float2(bin1 + 0.5, 0.5)).r, 0.0, 1.0);
+  float cVal = mix(cV0, cV1, cFrac);
 
   // Concentric neon sonic pulse rings modulated by real chroma & bass
   float ringFreq = 16.0 + 6.0 * midLvl;

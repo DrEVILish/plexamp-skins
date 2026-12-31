@@ -55,7 +55,7 @@
               ]
             },
             { "type": "text", "text": "{=svcName}", "when": "=page888 < 0.5", "font": "fonts/bedstead.otf", "case": "upper", "size": 14, "lineHeight": 18, "color": "=cCyan", "lines": 1, "style": { "flexShrink": 1, "minWidth": 0 } },
-            { "type": "text", "text": "P888 SUBTITLES", "when": "=page888 > 0.5", "font": "fonts/bedstead.otf", "case": "upper", "size": 14, "lineHeight": 18, "color": "=cYellow", "lines": 1, "style": { "flexShrink": 1, "minWidth": 0 } }
+            { "type": "text", "text": "SUBTITLES", "when": "=page888 > 0.5", "font": "fonts/bedstead.otf", "case": "upper", "size": 14, "lineHeight": 18, "color": "=cYellow", "lines": 1, "style": { "flexShrink": 1, "minWidth": 0 } }
           ]
         },
         {
@@ -241,10 +241,11 @@
       "fill": "=hovered ? cCyan : (($active) > 0.5 ? bandCol : deepCol)",
       "stroke": "=hovered ? cWhite : (($active) > 0.5 ? cYellow : borderCol)",
       "strokeWidth": 1,
+      "disabled": { "opacity": 0.78 },
       "style": { "minWidth": 32, "height": 26, "paddingHorizontal": 4, "alignItems": "center", "justifyContent": "center" },
       "styleTv": { "minWidth": 42, "height": 30, "paddingHorizontal": 6 },
       "children": [
-        { "type": "text", "text": "$text", "font": "fonts/bedstead.otf", "case": "upper", "size": 11, "lineHeight": 14, "color": "=hovered ? darkInk : (($active) > 0.5 ? cYellow : ($ink))", "lines": 1 }
+        { "type": "text", "text": "$text", "font": "fonts/bedstead.otf", "case": "upper", "size": 11, "lineHeight": 14, "color": "=hovered ? darkInk : (($active) > 0.5 ? cYellow : ($ink))", "disabled": { "color": "#a8a8d0" }, "lines": 1 }
       ]
     },
     "ttUtilBar": {

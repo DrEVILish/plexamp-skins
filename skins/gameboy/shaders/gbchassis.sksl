@@ -4,6 +4,8 @@ uniform float4 shellLo;
 uniform float4 grooveCol;
 uniform float4 slotCol;
 uniform float isLandscape;
+uniform float isBeside;
+uniform float spY;
 
 float hash21(float2 pt) {
   return fract(sin(pt.x * 127.1 + pt.y * 311.7) * 43758.5453);
@@ -32,22 +34,25 @@ half4 main(float2 p) {
     }
   }
 
-  // Iconic bottom-right diagonal 6-slot speaker louver grille!
-  float2 spOrigin = isLandscape > 0.5 ? float2(w - 58.0, h - 38.0) : float2(w - 64.0, h - 42.0);
-  float2 spRel = p - spOrigin;
-  // Rotate -32 degrees for authentic angled DMG speaker louvers.
-  float ca = 0.848;
-  float sa = 0.530;
-  float2 rot = float2(spRel.x * ca - spRel.y * sa, spRel.x * sa + spRel.y * ca);
-  if (rot.x >= -28.0 && rot.x <= 28.0 && rot.y >= -18.0 && rot.y <= 18.0) {
-    float slotIdx = floor((rot.x + 27.0) / 9.0);
-    float localX = (rot.x + 27.0) - slotIdx * 9.0 - 4.5;
-    if (slotIdx >= 0.0 && slotIdx < 6.0) {
-      float pillD = length(float2(localX, max(abs(rot.y) - 11.0, 0.0)));
-      if (pillD < 2.2) {
-        col = slotCol.rgb;
-      } else if (pillD < 3.1 && rot.y > 0.0) {
-        col = mix(shellHi.rgb, float3(1.0), 0.32);
+  // Iconic bottom-right diagonal 6-slot speaker louver grille (suppressed in beside mode so it never pokes behind queue).
+  if (isBeside < 0.5) {
+    float portraitY = spY > 10.0 ? spY : (h - 86.0);
+    float2 spOrigin = isLandscape > 0.5 ? float2(w - 46.0, h - 30.0) : float2(w - 40.0, portraitY);
+    float2 spRel = p - spOrigin;
+    // Rotate -32 degrees for authentic angled DMG speaker louvers.
+    float ca = 0.848;
+    float sa = 0.530;
+    float2 rot = float2(spRel.x * ca - spRel.y * sa, spRel.x * sa + spRel.y * ca);
+    if (rot.x >= -23.0 && rot.x <= 23.0 && rot.y >= -14.0 && rot.y <= 14.0) {
+      float slotIdx = floor((rot.x + 22.5) / 7.5);
+      float localX = (rot.x + 22.5) - slotIdx * 7.5 - 3.75;
+      if (slotIdx >= 0.0 && slotIdx < 6.0) {
+        float pillD = length(float2(localX, max(abs(rot.y) - 8.5, 0.0)));
+        if (pillD < 1.8) {
+          col = slotCol.rgb;
+        } else if (pillD < 2.6 && rot.y > 0.0) {
+          col = mix(shellHi.rgb, float3(1.0), 0.32);
+        }
       }
     }
   }

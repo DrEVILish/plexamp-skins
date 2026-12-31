@@ -9,6 +9,7 @@
   "focusRing": false,
   "landscape": "root",
   "queueFade": 20,
+  "queueBackdrop": "continue",
   "settings": [
     {
       "key": "phosphor",
@@ -58,6 +59,9 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": {
+        "opacity": 0.72
+      },
       "style": {
         "width": "$w",
         "height": "$h",
@@ -113,6 +117,9 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": {
+        "opacity": 0.72
+      },
       "style": {
         "width": "$w",
         "height": "$h",
@@ -179,6 +186,9 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": {
+        "opacity": 0.72
+      },
       "style": {
         "minWidth": "$w",
         "height": "$h",
@@ -630,10 +640,9 @@
     "transportDeck": {
       "type": "box",
       "style": {
-        "flexDirection": "row",
+        "width": "100%",
         "alignItems": "center",
-        "justifyContent": "center",
-        "gap": 8
+        "gap": 6
       },
       "children": [
         {
@@ -641,6 +650,7 @@
           "style": {
             "flexDirection": "row",
             "alignItems": "center",
+            "justifyContent": "center",
             "gap": 4
           },
           "children": [
@@ -699,10 +709,37 @@
           "type": "box",
           "when": "=!tv && volumeControl < 2",
           "style": {
+            "flexDirection": "row",
             "alignItems": "center",
-            "gap": 1
+            "justifyContent": "center",
+            "gap": 10
           },
           "children": [
+            {
+              "use": "tekDualKey",
+              "action": "mute",
+              "with": {
+                "glyph": "volume-high",
+                "glyphOn": "volume-mute",
+                "cond": "muted",
+                "label": "Mute",
+                "w": 32,
+                "h": 28,
+                "size": 14,
+                "active": "=muted ? 1.0 : 0.0",
+                "iconCol": "=muted ? dangerCol : iconDim"
+              }
+            },
+            {
+              "type": "text",
+              "text": "GAIN",
+              "font": "fonts/sharetechmono-regular.ttf",
+              "size": 10,
+              "lineHeight": 14,
+              "tracking": 0.6,
+              "color": "=mutedInk",
+              "lines": 1
+            },
             {
               "type": "dial",
               "motion": "ring",
@@ -711,8 +748,8 @@
               "haptic": "tick",
               "label": "Volume rotary knob",
               "style": {
-                "width": 44,
-                "height": 44
+                "width": 40,
+                "height": 40
               },
               "children": [
                 {
@@ -740,10 +777,13 @@
               "type": "text",
               "text": "{=volume|percent}",
               "font": "fonts/sharetechmono-regular.ttf",
-              "size": 9,
-              "lineHeight": 12,
+              "size": 11,
+              "lineHeight": 14,
               "color": "=beamCol",
-              "lines": 1
+              "lines": 1,
+              "style": {
+                "minWidth": 34
+              }
             }
           ]
         }
@@ -1387,7 +1427,7 @@
   },
   "below": {
     "type": "box",
-    "fill": "=chassisBot",
+    "fill": "=beside ? #00000000 : chassisBot",
     "style": {
       "paddingHorizontal": 12,
       "paddingTop": 10,

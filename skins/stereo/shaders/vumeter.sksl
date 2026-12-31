@@ -31,9 +31,10 @@ void drawSingleVU(float2 lp, float2 sz, float lvl, float pk, float ov, float isR
   float dBox = sdRoundBox(rel, hs - float2(1.5), 4.0);
   if (dBox > 1.0) { return; }
 
-  // Outer machined bezel frame
+  // Outer machined bezel frame (smooth vertical brushed-metal gradient)
   if (dBox > -1.8) {
-    float topShade = rel.y < 0.0 ? 0.55 : 1.15;
+    float vGrad = clamp((rel.y + hs.y) / max(sz.y, 1.0), 0.0, 1.0);
+    float topShade = mix(0.62, 1.12, smoothstep(0.0, 1.0, vGrad));
     col = bezelCol.rgb * topShade;
     return;
   }

@@ -9,6 +9,7 @@
   "focusRing": false,
   "landscape": "root",
   "queueFade": 20,
+  "queueBackdrop": "continue",
   "settings": [
     {
       "key": "chamber",
@@ -46,6 +47,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": { "opacity": 0.74 },
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
@@ -88,6 +90,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": { "opacity": 0.74 },
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
@@ -173,6 +176,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": { "opacity": 0.74 },
       "style": { "minWidth": "$w", "height": 28, "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
@@ -233,7 +237,21 @@
                 },
                 {
                   "type": "text",
-                  "text": "CHAMBER {=queuePosition > 0 ? queuePosition : 1} // AUDIO TEST",
+                  "when": "=queuePosition > 0",
+                  "text": "CHAMBER {queuePosition} // AUDIO TEST",
+                  "font": "fonts/archivo-bold.ttf",
+                  "case": "upper",
+                  "size": 12,
+                  "lineHeight": 16,
+                  "tracking": 0.6,
+                  "color": "=textInk",
+                  "lines": 1,
+                  "style": { "flexShrink": 0 }
+                },
+                {
+                  "type": "text",
+                  "when": "=queuePosition <= 0",
+                  "text": "CHAMBER 00 // AUDIO TEST",
                   "font": "fonts/archivo-bold.ttf",
                   "case": "upper",
                   "size": 12,
@@ -380,7 +398,7 @@
               "lines": 1,
               "style": { "flex": 1, "minWidth": 0 }
             },
-            { "type": "rating", "color": "=blueCol", "track": "=lineCol", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
+            { "type": "rating", "when": "=!tv && rating >= 0", "color": "=blueCol", "track": "=lineCol", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
           ]
         },
         {
@@ -393,13 +411,21 @@
           "lines": 1
         },
         {
-          "type": "text",
-          "text": "{albumYear}[ · {format}]",
-          "font": "fonts/notosans-regular.ttf",
-          "size": 11,
-          "lineHeight": 15,
-          "color": "=mutedInk",
-          "lines": 1
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+          "children": [
+            {
+              "type": "text",
+              "text": "{albumYear}[ · {format}]",
+              "font": "fonts/notosans-regular.ttf",
+              "size": 11,
+              "lineHeight": 15,
+              "color": "=mutedInk",
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            },
+            { "type": "rating", "when": "=tv && rating >= 0", "color": "=blueCol", "track": "=lineCol", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
+          ]
         }
       ]
     },
@@ -450,7 +476,20 @@
             },
             {
               "type": "text",
-              "text": "TEST {=queuePosition > 0 ? queuePosition : 1}[/{queueLength}]",
+              "when": "=queuePosition > 0",
+              "text": "TEST {queuePosition}[/{queueLength}]",
+              "font": "fonts/notosans-semibold.ttf",
+              "case": "upper",
+              "size": 10,
+              "lineHeight": 14,
+              "tracking": 0.6,
+              "color": "=mutedInk",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "=queuePosition <= 0",
+              "text": "AUDIO TEST",
               "font": "fonts/notosans-semibold.ttf",
               "case": "upper",
               "size": 10,
@@ -790,7 +829,7 @@
   },
   "below": {
     "type": "box",
-    "fill": "=bgCol",
+    "fill": "=beside ? #00000000 : bgCol",
     "style": { "paddingHorizontal": 12, "paddingTop": 10, "paddingBottom": 20, "gap": 8 },
     "styleBeside": { "flex": 1, "paddingHorizontal": 12, "paddingTop": 10, "paddingBottom": 16 },
     "children": [

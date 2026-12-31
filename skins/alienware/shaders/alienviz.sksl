@@ -11,6 +11,13 @@ uniform shader peaks;  // 20x1 specP
 uniform shader waveL;  // 64x1 waveBufL
 uniform shader waveR;  // 64x1 waveBufR
 
+float sdChamferBox(float2 pt, float2 b, float c) {
+  float2 q = abs(pt) - b;
+  float dBox = max(q.x, q.y);
+  float dDiag = ((abs(pt.x) + abs(pt.y)) - (b.x + b.y - c)) * 0.70710678;
+  return max(dBox, dDiag);
+}
+
 float segDist(float2 q, float2 a, float2 b) {
   float2 pa = q - a;
   float2 ba = b - a;
@@ -22,6 +29,14 @@ float segDist(float2 q, float2 a, float2 b) {
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
+  float2 hs = float2(w, h) * 0.5;
+  float2 rel = p - hs;
+  float cham = clamp(min(w, h) * 0.075, 8.0, 16.0);
+  float dClip = sdChamferBox(rel, hs - float2(0.5), cham);
+  float aClip = smoothstep(0.7, -0.7, dClip);
+  if (aClip <= 0.001) {
+    return half4(0.0);
+  }
   float2 uv = p / float2(w, h);
 
   // Deep stealth OLED chamber background.
@@ -150,6 +165,7 @@ half4 main(float2 p) {
     }
   }
 
+  float a = clamp(aClip, 0.0, 1.0);
   col = clamp(col, 0.0, 1.0);
-  return half4(half3(col), 1.0);
+  return half4(half3(col) * half(a), half(a));
 }

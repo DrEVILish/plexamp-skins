@@ -49,17 +49,29 @@ half4 main(float2 p) {
     float rTop = midY + gapH * 0.5;
     float rBot = rTop + trackH;
 
-    // Center IEC dB calibration scale tick marks (-40, -24, -12, -6, -3, 0 dB).
-    if (abs(p.y - midY) < 1.6 && p.x >= barStart && p.x <= barEnd) {
+    // Center IEC dB calibration scale tick marks (-48, -24, -12, -6, 0dB @ 82%, +3).
+    if (abs(p.y - midY) < 1.8 && p.x >= barStart && p.x <= barEnd) {
       float u = (p.x - barStart) / barW;
-      float tickStep = 1.0 / 14.0;
-      float tFrac = abs(mod(u + tickStep * 0.5, tickStep) - tickStep * 0.5);
-      if (tFrac < 0.006) {
-        col = mix(col, edgeCol.rgb * 1.45, 0.85);
+      float dMajor = min(
+        min(abs(u - 0.04), abs(u - 0.30)),
+        min(abs(u - 0.56), abs(u - 0.70))
+      );
+      float dMinor = min(
+        min(abs(u - 0.17), abs(u - 0.43)),
+        min(abs(u - 0.63), abs(u - 0.76))
+      );
+      if (dMajor < 0.0065) {
+        col = mix(col, edgeCol.rgb * 1.55, 0.90);
+      } else if (dMinor < 0.0045 && abs(p.y - midY) < 1.1) {
+        col = mix(col, edgeCol.rgb * 1.20, 0.55);
       }
-      // 0 dB unity calibration mark at 82% width.
-      if (abs(u - 0.82) < 0.007) {
+      // 0 dB unity calibration mark at 82% orange/red threshold.
+      if (abs(u - 0.82) < 0.008) {
         col = accentCol.rgb;
+      }
+      // +3 dB headroom tick at 94%.
+      if (abs(u - 0.94) < 0.0065) {
+        col = onAirCol.rgb;
       }
     }
 
@@ -78,7 +90,7 @@ half4 main(float2 p) {
         float val = inL ? clamp(lvlL, 0.0, 1.0) : clamp(lvlR, 0.0, 1.0);
         float pk = inL ? clamp(pkL, 0.0, 1.0) : clamp(pkR, 0.0, 1.0);
 
-        float3 ledC = normS > 0.84 ? onAirCol.rgb : (normS > 0.62 ? ledYellow.rgb : ledGreen.rgb);
+        float3 ledC = normS >= 0.82 ? onAirCol.rgb : (normS > 0.62 ? ledYellow.rgb : ledGreen.rgb);
         float pkIdx = clamp(floor(pk * segs), 0.0, segs - 1.0);
         bool isLit = normS <= val && val > 0.012;
         bool isPeak = pk > 0.035 && abs(sIdx - pkIdx) < 0.5;

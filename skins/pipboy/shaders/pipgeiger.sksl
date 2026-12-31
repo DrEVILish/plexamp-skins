@@ -23,49 +23,75 @@ half4 main(float2 p) {
 
   float3 col = bgCol.rgb;
 
-  // Curved Vault-Tec RADS arc gauge centered below the bottom edge so the dial sweeps cleanly across the strip.
-  float2 pivot = float2(w * 0.5, h * 1.48);
-  float radOuter = min(w * 0.44, h * 1.32);
-  float radInner = radOuter * 0.68;
+  // Wide curved Vault-Tec RADS arc gauge fitted across the full gauge bay width via chord-sagitta circle math.
+  float cx = (w - 18.0) * 0.5;
+  float halfW = max((w - 38.0) * 0.5, 26.0);
+  float yTop = 4.5;
+  float sag = clamp(h * 0.48, 8.0, halfW * 0.55);
+  float radOuter = (halfW * halfW + sag * sag) / max(2.0 * sag, 1.0);
+  float bandH = clamp(h * 0.36, 8.0, 13.0);
+  float radInner = max(radOuter - bandH, 4.0);
+  float2 pivot = float2(cx, yTop + radOuter);
 
   float2 rel = p - pivot;
   float dist = length(rel);
   // Angle in [-PI/2 .. +PI/2] where 0 is straight up (rel.y < 0).
   float ang = atan(rel.x, -rel.y);
-  float maxSpan = 0.88; // ~50 deg each side
+  float maxSpan = atan(halfW, max(radOuter - sag, 1.0));
 
-  if (abs(ang) <= maxSpan + 0.06) {
-    float normA = clamp((ang + maxSpan) / (2.0 * maxSpan), 0.0, 1.0);
+  if (abs(ang) <= maxSpan + 0.04) {
+    float normA = clamp((ang + maxSpan) / max(2.0 * maxSpan, 0.001), 0.0, 1.0);
     bool inHazard = normA > 0.72;
     float3 arcCol = inHazard ? dangerCol.rgb : accentCol.rgb;
 
-    // Outer calibrated arc rule.
-    float dArc = abs(dist - radOuter);
-    if (abs(ang) <= maxSpan) {
-      float arcLine = smoothstep(1.6, 0.4, dArc);
-      col = mix(col, arcCol, arcLine * 0.85);
+    // Subtle illuminated fill band up to current RADS level inside the calibrated arc.
+    if (abs(ang) <= maxSpan && dist >= radInner && dist <= radOuter) {
+      float bandMask = smoothstep(radInner - 0.8, radInner + 0.8, dist) * smoothstep(radOuter + 0.8, radOuter - 0.8, dist);
+      float litFill = smoothstep(v + 0.015, v - 0.015, normA);
+      col = mix(col, arcCol, bandMask * (inHazard ? 0.14 : 0.06));
+      col += arcCol * (bandMask * litFill * 0.24);
     }
 
-    // 13 calibrated Geiger tick marks along the curved arc.
-    if (dist >= radInner && dist <= radOuter && abs(ang) <= maxSpan + 0.015) {
+    // Outer & inner calibrated arc rules.
+    float dArcOuter = abs(dist - radOuter);
+    float dArcInner = abs(dist - radInner);
+    if (abs(ang) <= maxSpan) {
+      float outerLine = smoothstep(1.6, 0.4, dArcOuter);
+      float innerLine = smoothstep(1.2, 0.35, dArcInner);
+      col = mix(col, arcCol, outerLine * 0.90);
+      col = mix(col, inHazard ? dangerCol.rgb : borderCol.rgb, innerLine * 0.55);
+    }
+
+    // 13 major + 12 minor calibrated Geiger tick marks along the full curved arc (pixel-space crisp width).
+    if (dist >= radInner - 1.0 && dist <= radOuter + 0.6 && abs(ang) <= maxSpan + 0.012) {
       float tickStep = (2.0 * maxSpan) / 12.0;
       float tMod = abs(mod(ang + maxSpan + tickStep * 0.5, tickStep) - tickStep * 0.5);
-      float tickMask = smoothstep(0.018, 0.005, tMod);
+      float tickPx = tMod * dist;
+      float tickMask = smoothstep(1.7, 0.45, tickPx);
       float isLit = normA <= v ? 1.0 : 0.0;
       float3 tickCol = inHazard ? dangerCol.rgb : (isLit > 0.5 ? brightCol.rgb : borderCol.rgb);
-      col = mix(col, tickCol, tickMask * (isLit > 0.5 ? 0.95 : 0.55));
+      col = mix(col, tickCol, tickMask * (isLit > 0.5 ? 0.96 : 0.68));
+
+      // Minor half-ticks in the upper half of the arc band.
+      if (dist >= radInner + bandH * 0.42) {
+        float subStep = tickStep * 0.5;
+        float sMod = abs(mod(ang + maxSpan + subStep * 0.5, subStep) - subStep * 0.5);
+        float subMask = smoothstep(1.1, 0.3, sMod * dist) * (1.0 - tickMask);
+        col = mix(col, tickCol, subMask * (isLit > 0.5 ? 0.62 : 0.35));
+      }
     }
   }
 
   // Sweeping mechanical Geiger needle pivoting from pivot toward current RADS level.
   float needleAng = mix(-maxSpan, maxSpan, v);
-  float2 tip = pivot + float2(sin(needleAng), -cos(needleAng)) * (radOuter - 1.5);
-  float2 basePt = pivot + float2(sin(needleAng), -cos(needleAng)) * (radInner * 0.52);
+  float2 dir = float2(sin(needleAng), -cos(needleAng));
+  float2 tip = pivot + dir * (radOuter - 0.8);
+  float2 basePt = pivot + dir * max(radInner - 8.0, 2.0);
   float dNeedle = segDist(p, basePt, tip);
-  float nCore = smoothstep(1.8, 0.4, dNeedle);
-  float nGlow = smoothstep(5.0, 0.8, dNeedle) * 0.35;
+  float nCore = smoothstep(2.0, 0.45, dNeedle);
+  float nGlow = smoothstep(5.5, 0.8, dNeedle) * 0.38;
   float3 nCol = (v > 0.72 || hotLamp > 0.5) ? dangerCol.rgb : brightCol.rgb;
-  col += nCol * (nCore * 0.95 + nGlow);
+  col += nCol * (nCore * 0.96 + nGlow);
 
   // Subtle overload hazard lamp on far right of gauge.
   float2 lampC = float2(w - 11.0, h * 0.5);
