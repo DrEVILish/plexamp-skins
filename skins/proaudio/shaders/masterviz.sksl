@@ -105,12 +105,13 @@ half4 main(float2 p) {
         col = mix(col, accent2Col.rgb, diagLine * 0.24);
       }
 
+      float scopeLim = rad * 1.08 + 6.0;
       if (isActive < 0.5) {
         // Paused calibration center reticle spot (zero redraws).
         float dSpot = length(dp);
         col += accentCol.rgb * (smoothstep(3.8, 0.7, dSpot) * 0.92 + smoothstep(10.0, 1.2, dSpot) * 0.34);
-      } else {
-        // Plot 27 connected 45-deg rotated Mid/Side phosphor trace segments using 2D segDist.
+      } else if (abs(dp.x) <= scopeLim && abs(dp.y) <= scopeLim) {
+        // Plot 20 connected 45-deg rotated Mid/Side phosphor trace segments using 2D segDist (bounded to inner square scope).
         float minD = 999.0;
         float glowAccum = 0.0;
 
@@ -120,8 +121,8 @@ half4 main(float2 p) {
         float mid0 = (l0 + r0) * 0.70710678;
         float2 prevPt = c + float2(side0 * rad, -mid0 * rad);
 
-        for (int k = 1; k < 28; k++) {
-          float idx = floor(float(k) * 2.3) + 0.5;
+        for (int k = 1; k <= 20; k++) {
+          float idx = floor(float(k) * 3.15) + 0.5;
           float lk = clamp(waveL.eval(float2(idx, 0.5)).r, -0.95, 0.95);
           float rk = clamp(waveR.eval(float2(idx, 0.5)).r, -0.95, 0.95);
           float sideK = (lk - rk) * 0.70710678;
@@ -130,7 +131,7 @@ half4 main(float2 p) {
 
           float dSeg = segDist(p, prevPt, curPt);
           minD = min(minD, dSeg);
-          glowAccum += smoothstep(6.0, 0.7, dSeg) * 0.11;
+          glowAccum += smoothstep(6.0, 0.7, dSeg) * 0.14;
           prevPt = curPt;
         }
 

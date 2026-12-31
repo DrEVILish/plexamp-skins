@@ -33,6 +33,11 @@ float3 starBase(int idx) {
 
 // Render one AA constellation filament plus a traveling magicka comet pulse.
 float3 drawFilament(float2 qPt, float2 a, float2 b, float tAnim, float phase, float energy, float beatBoost, float3 lineTint, float3 cometTint) {
+  float2 lo = min(a, b) - 0.15;
+  float2 hi = max(a, b) + 0.15;
+  if (qPt.x < lo.x || qPt.x > hi.x || qPt.y < lo.y || qPt.y > hi.y) {
+    return float3(0.0);
+  }
   float2 pa = qPt - a;
   float2 ba = b - a;
   float denom = max(dot(ba, ba), 0.00001);
@@ -130,66 +135,7 @@ half4 main(float2 p) {
   float scopeRibbon = exp(-dScope * 55.0) * (0.12 + 0.35 * abs(waveVal) + 0.18 * mBeat);
   col += mix(attrCol.rgb, magickaCol.rgb, 0.5) * scopeRibbon;
 
-  // 3. Animated 3D-Projected 12-Star Skyrim Constellation.
-  float yaw = sin(animT * 0.34) * 0.56 + cos(animT * 0.17) * 0.18;
-  float pitch = sin(animT * 0.25) * 0.26 + cos(animT * 0.13) * 0.08;
-  float cy = cos(yaw);
-  float sy = sin(yaw);
-  float cp = cos(pitch);
-  float sp = sin(pitch);
-
-  float2 pts[12];
-  float invZs[12];
-  float cVals[12];
-
-  for (int i = 0; i < 12; i++) {
-    float fi = float(i);
-    float cVal = clamp(chroma.eval(float2(fi + 0.5, 0.5)).r, 0.0, 1.0);
-    float bIdx = min(fi * 1.3 + 0.5, 15.5);
-    float bVal = clamp(bars.eval(float2(bIdx, 0.5)).r, 0.0, 1.0);
-    cVals[i] = clamp(cVal * 0.8 + bVal * 0.35, 0.0, 1.0);
-
-    float ph = fi * 1.73;
-    float3 bPt = starBase(i);
-    float3 orb = float3(
-      sin(animT * 0.65 + ph) * 0.024,
-      cos(animT * 0.52 + ph * 1.3) * 0.020,
-      sin(animT * 0.44 + ph * 0.9) * 0.028
-    );
-    float radBoost = 1.0 + cVal * 0.17 + bVal * 0.08 + bBeat * 0.05;
-    float3 q3 = bPt * radBoost + orb;
-
-    // 3D yaw + pitch camera sway.
-    float3 r1 = float3(q3.x * cy + q3.z * sy, q3.y, -q3.x * sy + q3.z * cy);
-    float3 r2 = float3(r1.x, r1.y * cp - r1.z * sp, r1.y * sp + r1.z * cp);
-    float invZ = 1.0 / (2.35 - r2.z * 0.5);
-    pts[i] = r2.xy * invZ * fitScale;
-    invZs[i] = invZ;
-  }
-
-  // 4. Crisp AA constellation filaments + traveling magicka energy comets.
-  float3 fTint = mix(attrCol.rgb, float3(0.95, 0.98, 1.0), 0.38);
-  float3 cTint = mix(magickaCol.rgb, goldCol.rgb, 0.40 + 0.35 * mBeat);
-  float segBeat = max(mBeat, bBeat * 0.75);
-
-  col += drawFilament(pA, pts[0],  pts[1],  animT, 0.00, (cVals[0]  + cVals[1])  * 0.5, segBeat, fTint, cTint);
-  col += drawFilament(pA, pts[0],  pts[2],  animT, 0.13, (cVals[0]  + cVals[2])  * 0.5, segBeat, fTint, cTint);
-  col += drawFilament(pA, pts[1],  pts[3],  animT, 0.27, (cVals[1]  + cVals[3])  * 0.5, segBeat, fTint, cTint);
-  col += drawFilament(pA, pts[1],  pts[4],  animT, 0.39, (cVals[1]  + cVals[4])  * 0.5, segBeat, fTint, cTint);
-  col += drawFilament(pA, pts[2],  pts[5],  animT, 0.51, (cVals[2]  + cVals[5])  * 0.5, segBeat, fTint, cTint);
-  col += drawFilament(pA, pts[2],  pts[6],  animT, 0.64, (cVals[2]  + cVals[6])  * 0.5, segBeat, fTint, cTint);
-  col += drawFilament(pA, pts[4],  pts[5],  animT, 0.77, (cVals[4]  + cVals[5])  * 0.5, segBeat, fTint, cTint);
-  col += drawFilament(pA, pts[3],  pts[7],  animT, 0.88, (cVals[3]  + cVals[7])  * 0.5, segBeat, fTint, cTint);
-  col += drawFilament(pA, pts[4],  pts[8],  animT, 0.19, (cVals[4]  + cVals[8])  * 0.5, segBeat, fTint, cTint);
-  col += drawFilament(pA, pts[5],  pts[8],  animT, 0.33, (cVals[5]  + cVals[8])  * 0.5, segBeat, fTint, cTint);
-  col += drawFilament(pA, pts[6],  pts[9],  animT, 0.47, (cVals[6]  + cVals[9])  * 0.5, segBeat, fTint, cTint);
-  col += drawFilament(pA, pts[7],  pts[8],  animT, 0.61, (cVals[7]  + cVals[8])  * 0.5, segBeat, fTint, cTint);
-  col += drawFilament(pA, pts[8],  pts[9],  animT, 0.74, (cVals[8]  + cVals[9])  * 0.5, segBeat, fTint, cTint);
-  col += drawFilament(pA, pts[7],  pts[10], animT, 0.83, (cVals[7]  + cVals[10]) * 0.5, segBeat, fTint, cTint);
-  col += drawFilament(pA, pts[9],  pts[11], animT, 0.92, (cVals[9]  + cVals[11]) * 0.5, segBeat, fTint, cTint);
-  col += drawFilament(pA, pts[10], pts[11], animT, 0.07, (cVals[10] + cVals[11]) * 0.5, segBeat, fTint, cTint);
-
-  // 5. Beat-triggered diagonal Sovngarde shooting star / meteor streak.
+  // 3. Beat-triggered diagonal Sovngarde shooting star / meteor streak.
   float meteorLife = max(tBeat, bBeat * 0.82);
   if (meteorLife > 0.02) {
     float mSeed = floor(animT * 0.85);
@@ -199,37 +145,108 @@ half4 main(float2 p) {
     float travel = (1.0 - meteorLife) * 0.82;
     float2 mHead = mStart + mDir * travel;
     float2 mTail = mHead - mDir * (0.16 + 0.12 * meteorLife);
-    float2 pm = pA - mTail;
-    float2 bm = mHead - mTail;
-    float mt = clamp(dot(pm, bm) / max(dot(bm, bm), 0.00001), 0.0, 1.0);
-    float md = length(pm - bm * mt);
-    float streak = smoothstep(0.0052, 0.0008, md) * mt * mt * meteorLife;
-    float headGlow = exp(-length(pA - mHead) * 58.0) * meteorLife;
-    col += mix(float3(0.88, 0.95, 1.0), goldCol.rgb, 0.38) * (streak * 1.15 + headGlow * 1.25);
+    float2 mLo = min(mTail, mHead) - 0.14;
+    float2 mHi = max(mTail, mHead) + 0.14;
+    if (pA.x >= mLo.x && pA.x <= mHi.x && pA.y >= mLo.y && pA.y <= mHi.y) {
+      float2 pm = pA - mTail;
+      float2 bm = mHead - mTail;
+      float mt = clamp(dot(pm, bm) / max(dot(bm, bm), 0.00001), 0.0, 1.0);
+      float md = length(pm - bm * mt);
+      float streak = smoothstep(0.0052, 0.0008, md) * mt * mt * meteorLife;
+      float headGlow = exp(-length(pA - mHead) * 58.0) * meteorLife;
+      col += mix(float3(0.88, 0.95, 1.0), goldCol.rgb, 0.38) * (streak * 1.15 + headGlow * 1.25);
+    }
   }
 
-  // 6. 12 Perk Stars with perspective depth scaling, 4-point diffraction spikes & gold progress unlock.
-  float pr = clamp(progress, 0.0, 1.0);
-  for (int i = 0; i < 12; i++) {
-    float2 sPt = pts[i];
-    float depthScale = clamp(invZs[i] * 2.35, 0.72, 1.35);
-    float cEnergy = cVals[i];
-    float dStar = length(pA - sPt);
-    float thresh = float(i) / 11.2;
-    float unlocked = smoothstep(thresh - 0.04, thresh + 0.04, pr);
+  // 4. Animated 3D-Projected 12-Star Skyrim Constellation + Filaments + Perk Stars
+  // Fast outer bounding-box & radial guard: skip all 12-star projection, 16 filaments, and 12 star loops far outside constellation.
+  float constR = 0.36 * fitScale + 0.32;
+  if (abs(pA.x) < constR && abs(pA.y) < constR && dot(pA, pA) < constR * constR) {
+    float yaw = sin(animT * 0.34) * 0.56 + cos(animT * 0.17) * 0.18;
+    float pitch = sin(animT * 0.25) * 0.26 + cos(animT * 0.13) * 0.08;
+    float cy = cos(yaw);
+    float sy = sin(yaw);
+    float cp = cos(pitch);
+    float sp = sin(pitch);
 
-    float flare = (0.016 + 0.008 * unlocked + 0.011 * cEnergy + 0.005 * bBeat) * depthScale;
-    float core = smoothstep(flare * 0.68, flare * 0.12, dStar);
-    float halo = exp(-dStar / max(flare, 0.006) * 1.35) * (0.34 + 0.42 * unlocked + 0.55 * cEnergy);
+    float2 pts[12];
+    float invZs[12];
+    float cVals[12];
 
-    // Crisp 4-point diffraction spikes blooming on pitch-class activity & unlocked perks.
-    float2 dp = abs(pA - sPt);
-    float spikeStr = (0.28 + 0.52 * unlocked + 0.75 * cEnergy + 0.25 * tBeat) * depthScale;
-    float spike = (exp(-dp.x * 165.0) * exp(-dp.y * 22.0) + exp(-dp.y * 165.0) * exp(-dp.x * 22.0)) * spikeStr;
+    for (int i = 0; i < 12; i++) {
+      float fi = float(i);
+      float cVal = clamp(chroma.eval(float2(fi + 0.5, 0.5)).r, 0.0, 1.0);
+      float bIdx = min(fi * 1.3 + 0.5, 15.5);
+      float bVal = clamp(bars.eval(float2(bIdx, 0.5)).r, 0.0, 1.0);
+      cVals[i] = clamp(cVal * 0.8 + bVal * 0.35, 0.0, 1.0);
 
-    float3 starTint = mix(attrCol.rgb, goldCol.rgb, unlocked * 0.72);
-    starTint = mix(starTint, float3(1.0, 0.98, 0.92), cEnergy * 0.35);
-    col += starTint * (halo + spike * 0.72) + float3(1.0) * core;
+      float ph = fi * 1.73;
+      float3 bPt = starBase(i);
+      float3 orb = float3(
+        sin(animT * 0.65 + ph) * 0.024,
+        cos(animT * 0.52 + ph * 1.3) * 0.020,
+        sin(animT * 0.44 + ph * 0.9) * 0.028
+      );
+      float radBoost = 1.0 + cVal * 0.17 + bVal * 0.08 + bBeat * 0.05;
+      float3 q3 = bPt * radBoost + orb;
+
+      // 3D yaw + pitch camera sway.
+      float3 r1 = float3(q3.x * cy + q3.z * sy, q3.y, -q3.x * sy + q3.z * cy);
+      float3 r2 = float3(r1.x, r1.y * cp - r1.z * sp, r1.y * sp + r1.z * cp);
+      float invZ = 1.0 / (2.35 - r2.z * 0.5);
+      pts[i] = r2.xy * invZ * fitScale;
+      invZs[i] = invZ;
+    }
+
+    // 5. Crisp AA constellation filaments + traveling magicka energy comets.
+    float3 fTint = mix(attrCol.rgb, float3(0.95, 0.98, 1.0), 0.38);
+    float3 cTint = mix(magickaCol.rgb, goldCol.rgb, 0.40 + 0.35 * mBeat);
+    float segBeat = max(mBeat, bBeat * 0.75);
+
+    col += drawFilament(pA, pts[0],  pts[1],  animT, 0.00, (cVals[0]  + cVals[1])  * 0.5, segBeat, fTint, cTint);
+    col += drawFilament(pA, pts[0],  pts[2],  animT, 0.13, (cVals[0]  + cVals[2])  * 0.5, segBeat, fTint, cTint);
+    col += drawFilament(pA, pts[1],  pts[3],  animT, 0.27, (cVals[1]  + cVals[3])  * 0.5, segBeat, fTint, cTint);
+    col += drawFilament(pA, pts[1],  pts[4],  animT, 0.39, (cVals[1]  + cVals[4])  * 0.5, segBeat, fTint, cTint);
+    col += drawFilament(pA, pts[2],  pts[5],  animT, 0.51, (cVals[2]  + cVals[5])  * 0.5, segBeat, fTint, cTint);
+    col += drawFilament(pA, pts[2],  pts[6],  animT, 0.64, (cVals[2]  + cVals[6])  * 0.5, segBeat, fTint, cTint);
+    col += drawFilament(pA, pts[4],  pts[5],  animT, 0.77, (cVals[4]  + cVals[5])  * 0.5, segBeat, fTint, cTint);
+    col += drawFilament(pA, pts[3],  pts[7],  animT, 0.88, (cVals[3]  + cVals[7])  * 0.5, segBeat, fTint, cTint);
+    col += drawFilament(pA, pts[4],  pts[8],  animT, 0.19, (cVals[4]  + cVals[8])  * 0.5, segBeat, fTint, cTint);
+    col += drawFilament(pA, pts[5],  pts[8],  animT, 0.33, (cVals[5]  + cVals[8])  * 0.5, segBeat, fTint, cTint);
+    col += drawFilament(pA, pts[6],  pts[9],  animT, 0.47, (cVals[6]  + cVals[9])  * 0.5, segBeat, fTint, cTint);
+    col += drawFilament(pA, pts[7],  pts[8],  animT, 0.61, (cVals[7]  + cVals[8])  * 0.5, segBeat, fTint, cTint);
+    col += drawFilament(pA, pts[8],  pts[9],  animT, 0.74, (cVals[8]  + cVals[9])  * 0.5, segBeat, fTint, cTint);
+    col += drawFilament(pA, pts[7],  pts[10], animT, 0.83, (cVals[7]  + cVals[10]) * 0.5, segBeat, fTint, cTint);
+    col += drawFilament(pA, pts[9],  pts[11], animT, 0.92, (cVals[9]  + cVals[11]) * 0.5, segBeat, fTint, cTint);
+    col += drawFilament(pA, pts[10], pts[11], animT, 0.07, (cVals[10] + cVals[11]) * 0.5, segBeat, fTint, cTint);
+
+    // 6. 12 Perk Stars with perspective depth scaling, 4-point diffraction spikes & gold progress unlock.
+    float pr = clamp(progress, 0.0, 1.0);
+    for (int i = 0; i < 12; i++) {
+      float2 dp = abs(pA - pts[i]);
+      if (dp.x < 0.34 && dp.y < 0.34) {
+        float depthScale = clamp(invZs[i] * 2.35, 0.72, 1.35);
+        float cEnergy = cVals[i];
+        float dStar = length(dp);
+        float thresh = float(i) / 11.2;
+        float unlocked = smoothstep(thresh - 0.04, thresh + 0.04, pr);
+
+        float flare = (0.016 + 0.008 * unlocked + 0.011 * cEnergy + 0.005 * bBeat) * depthScale;
+        float core = smoothstep(flare * 0.68, flare * 0.12, dStar);
+        float halo = exp(-dStar / max(flare, 0.006) * 1.35) * (0.34 + 0.42 * unlocked + 0.55 * cEnergy);
+
+        // Crisp 4-point diffraction spikes blooming on pitch-class activity & unlocked perks.
+        float spike = 0.0;
+        if (dp.x < 0.055 || dp.y < 0.055) {
+          float spikeStr = (0.28 + 0.52 * unlocked + 0.75 * cEnergy + 0.25 * tBeat) * depthScale;
+          spike = (exp(-dp.x * 165.0) * exp(-dp.y * 22.0) + exp(-dp.y * 165.0) * exp(-dp.x * 22.0)) * spikeStr;
+        }
+
+        float3 starTint = mix(attrCol.rgb, goldCol.rgb, unlocked * 0.72);
+        starTint = mix(starTint, float3(1.0, 0.98, 0.92), cEnergy * 0.35);
+        col += starTint * (halo + spike * 0.72) + float3(1.0) * core;
+      }
+    }
   }
 
   // Subtle dark smoke vignette (safe x * x) + crisp 1px silver frame inside viewport.

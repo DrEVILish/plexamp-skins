@@ -196,29 +196,34 @@ half4 main(float2 p) {
         screen += beamCol.rgb * (smoothstep(4.0, 0.8, dSpot) * 0.95 + smoothstep(12.0, 1.2, dSpot) * 0.38);
         screen += float3(0.9, 1.0, 0.95) * smoothstep(1.8, 0.0, dSpot) * 0.7;
       } else {
-        // Plot 23 connected Lissajous phosphor vector segments across the stereo field.
-        float minD = 999.0;
-        float glowAccum = 0.0;
-        float px0 = clamp(waveL.eval(float2(0.5, 0.5)).r, -0.95, 0.95);
-        float py0 = clamp(waveR.eval(float2(0.5, 0.5)).r, -0.95, 0.95);
-        float2 prevPt = c + float2(px0 * rad, -py0 * rad);
+        // Skip segment loop cleanly outside inner CRT graticule bounds.
+        float bound = rad * 0.95 + 8.0;
+        float2 dC = abs(sp - c);
+        if (dC.x <= bound && dC.y <= bound) {
+          // Plot 20 crisp AA Lissajous phosphor vector segments across the stereo field.
+          float minD = 999.0;
+          float glowAccum = 0.0;
+          float px0 = clamp(waveL.eval(float2(0.5, 0.5)).r, -0.95, 0.95);
+          float py0 = clamp(waveR.eval(float2(0.5, 0.5)).r, -0.95, 0.95);
+          float2 prevPt = c + float2(px0 * rad, -py0 * rad);
 
-        for (int k = 1; k < 24; k++) {
-          float idx = floor(float(k) * 2.7) + 0.5;
-          float sx = clamp(waveL.eval(float2(idx, 0.5)).r, -0.95, 0.95);
-          float sy = clamp(waveR.eval(float2(idx, 0.5)).r, -0.95, 0.95);
-          float2 curPt = c + float2(sx * rad, -sy * rad);
-          float sdSeg = segDist(sp, prevPt, curPt);
-          minD = min(minD, sdSeg);
-          // Accumulate subtle phosphor persistence glow along intersecting Lissajous loops.
-          glowAccum += smoothstep(6.5, 0.8, sdSeg) * 0.11;
-          prevPt = curPt;
+          for (int k = 1; k < 20; k++) {
+            float idx = floor(float(k) * 3.31) + 0.5;
+            float sx = clamp(waveL.eval(float2(idx, 0.5)).r, -0.95, 0.95);
+            float sy = clamp(waveR.eval(float2(idx, 0.5)).r, -0.95, 0.95);
+            float2 curPt = c + float2(sx * rad, -sy * rad);
+            float sdSeg = segDist(sp, prevPt, curPt);
+            minD = min(minD, sdSeg);
+            // Accumulate subtle phosphor persistence glow along intersecting Lissajous loops.
+            glowAccum += smoothstep(6.5, 0.8, sdSeg) * 0.12;
+            prevPt = curPt;
+          }
+
+          float core = smoothstep(2.0, 0.4, minD);
+          float halo = clamp(glowAccum, 0.0, 0.78);
+          screen += mix(beamCol.rgb, beam2Col.rgb, clamp(halo * 0.55, 0.0, 0.45)) * (core * 0.95 + halo);
+          screen += float3(0.88, 1.0, 0.94) * smoothstep(1.0, 0.0, minD) * 0.60;
         }
-
-        float core = smoothstep(2.0, 0.4, minD);
-        float halo = clamp(glowAccum, 0.0, 0.78);
-        screen += mix(beamCol.rgb, beam2Col.rgb, clamp(halo * 0.55, 0.0, 0.45)) * (core * 0.95 + halo);
-        screen += float3(0.88, 1.0, 0.94) * smoothstep(1.0, 0.0, minD) * 0.60;
       }
     }
 

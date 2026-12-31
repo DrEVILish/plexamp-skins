@@ -58,85 +58,87 @@ half4 main(float2 p) {
   col = mix(col, borderCol.rgb, tMark * 0.36);
 
   // --- SECTION 1: Glowing Elliptical Orbital Star-Map Bands (+ Prometheus Orrery Easter Egg) ---
-  float squashY = 1.65;
-  float2 ellRel = float2(cRel.x, cRel.y * squashY);
-  float ellR = length(ellRel);
+  if (abs(uv.y - 0.44) <= 0.38) {
+    float squashY = 1.65;
+    float2 ellRel = float2(cRel.x, cRel.y * squashY);
+    float ellR = length(ellRel);
 
-  // 4 concentric holographic elliptical orbital rings.
-  float ringCoreGain = orreryOn > 0.5 ? 0.72 : 0.52;
-  float ringHaloSpan = orreryOn > 0.5 ? 3.8 : 4.2;
-  for (int r = 0; r < 4; r++) {
-    float fr = float(r);
-    float ringR = radScale * (0.34 + fr * 0.22);
-    float dRing = abs(ellR - ringR);
-    float ringCore = smoothstep(1.25, 0.25, dRing);
-    float ringHalo = smoothstep(ringHaloSpan, 0.55, dRing) * 0.14;
-    float3 rTint = mix(accentCol.rgb, accent2Col.rgb, fr * 0.28);
-    col += rTint * (ringCore * ringCoreGain + ringHalo);
-  }
-
-  // Additional inclined orbital planes when the Prometheus Star-Map Orrery is active.
-  if (orreryOn > 0.5) {
-    // Plane A tilted +21 deg (cos=0.9336, sin=0.3584), Plane B tilted -23 deg (cos=0.9205, sin=-0.3907).
-    float2 rotA = float2(cRel.x * 0.9336 - cRel.y * 0.3584, cRel.x * 0.3584 + cRel.y * 0.9336);
-    float dIncA = abs(length(float2(rotA.x, rotA.y * 1.72)) - radScale * 0.78);
-    col += accent2Col.rgb * (smoothstep(1.35, 0.28, dIncA) * 0.78 + smoothstep(3.8, 0.5, dIncA) * 0.16);
-
-    float2 rotB = float2(cRel.x * 0.9205 + cRel.y * 0.3907, -cRel.x * 0.3907 + cRel.y * 0.9205);
-    float dIncB = abs(length(float2(rotB.x, rotB.y * 1.72)) - radScale * 0.56);
-    col += mix(accentCol.rgb, accent2Col.rgb, 0.45) * (smoothstep(1.35, 0.28, dIncB) * 0.74 + smoothstep(3.8, 0.5, dIncB) * 0.15);
-  }
-
-  // Central holographic star core (pulses softly with bass_beat).
-  float starDist = length(cRel);
-  float starRad = (orreryOn > 0.5 ? 5.0 : 4.2) + bBeat * 2.4;
-  col += accentCol.rgb * (smoothstep(starRad * 3.2, 0.5, starDist) * 0.34);
-  col += float3(0.94, 0.99, 1.0) * smoothstep(starRad, 0.6, starDist) * 0.94;
-
-  if (orreryOn > 0.5) {
-    // Easter Egg: Prometheus Rotating Star-Map Orrery — 12 distinct luminous planetary nodes orbiting along equatorial & inclined elliptical rings energized by chroma[0..11].
-    for (int k = 0; k < 12; k++) {
-      float fk = float(k);
-      float cVal = clamp(chromaTex.eval(float2(fk + 0.5, 0.5)).r, 0.0, 1.0);
-      float band = mod(fk, 4.0);
-      float speed = (0.48 - band * 0.085) * (mod(fk, 2.0) < 0.5 ? 1.0 : -0.82);
-      float theta = animT * speed + fk * 0.5235987 + band * 0.9;
-      float2 pOrb = ctr;
-      if (band > 0.5 && band < 1.5) {
-        // Rides inclined Plane B (-23 deg, r = 0.56 * radScale).
-        float orbB = radScale * 0.56;
-        float2 locB = float2(cos(theta) * orbB, sin(theta) * (orbB / 1.72));
-        pOrb = ctr + float2(locB.x * 0.9205 - locB.y * 0.3907, locB.x * 0.3907 + locB.y * 0.9205);
-      } else if (band > 2.5) {
-        // Rides inclined Plane A (+21 deg, r = 0.78 * radScale).
-        float orbA = radScale * 0.78;
-        float2 locA = float2(cos(theta) * orbA, sin(theta) * (orbA / 1.72));
-        pOrb = ctr + float2(locA.x * 0.9336 + locA.y * 0.3584, -locA.x * 0.3584 + locA.y * 0.9336);
-      } else {
-        // Rides equatorial rings 0 and 2.
-        float orbR = radScale * (0.34 + band * 0.22);
-        pOrb = ctr + float2(cos(theta) * orbR, sin(theta) * (orbR / squashY));
-      }
-      float dPlan = length(p - pOrb);
-      float pRad = 2.6 + cVal * 4.0;
-      float pCore = smoothstep(pRad + 0.65, pRad * 0.22, dPlan);
-      float pRing = smoothstep(1.15, 0.25, abs(dPlan - (pRad + 2.4))) * 0.68;
-      float pHalo = smoothstep(pRad * 2.8 + 2.4, 0.5, dPlan) * (0.26 + cVal * 0.44);
-      float3 pCol = mix(accentCol.rgb, accent2Col.rgb, mod(fk * 0.37, 1.0));
-      col += pCol * (pCore * 0.98 + pRing + pHalo);
-      col += float3(0.96, 0.99, 1.0) * smoothstep(pRad * 0.68, 0.0, dPlan) * (0.64 + cVal * 0.36);
+    // 4 concentric holographic elliptical orbital rings.
+    float ringCoreGain = orreryOn > 0.5 ? 0.72 : 0.52;
+    float ringHaloSpan = orreryOn > 0.5 ? 3.8 : 4.2;
+    for (int r = 0; r < 4; r++) {
+      float fr = float(r);
+      float ringR = radScale * (0.34 + fr * 0.22);
+      float dRing = abs(ellR - ringR);
+      float ringCore = smoothstep(1.25, 0.25, dRing);
+      float ringHalo = smoothstep(ringHaloSpan, 0.55, dRing) * 0.14;
+      float3 rTint = mix(accentCol.rgb, accent2Col.rgb, fr * 0.28);
+      col += rTint * (ringCore * ringCoreGain + ringHalo);
     }
-  } else {
-    // Polar 12-pitch star-map harmonic nodes positioned along the outer orbital ring.
-    for (int k = 0; k < 12; k++) {
-      float fk = float(k);
-      float cVal = clamp(chromaTex.eval(float2(fk + 0.5, 0.5)).r, 0.0, 1.0);
-      float theta = fk * 0.5235987 + animT * 0.14;
-      float orbR = radScale * (0.78 + cVal * 0.18);
-      float2 nodePt = ctr + float2(cos(theta) * orbR, sin(theta) * (orbR / squashY));
-      float dNode = length(p - nodePt);
-      float nRad = 1.6 + cVal * 2.8;
-      col += mix(accentCol.rgb, accent2Col.rgb, cVal * 0.7) * (smoothstep(nRad + 0.8, 0.2, dNode) * 0.85 + smoothstep(nRad * 3.2, 0.5, dNode) * 0.24);
+
+    // Additional inclined orbital planes when the Prometheus Star-Map Orrery is active.
+    if (orreryOn > 0.5) {
+      // Plane A tilted +21 deg (cos=0.9336, sin=0.3584), Plane B tilted -23 deg (cos=0.9205, sin=-0.3907).
+      float2 rotA = float2(cRel.x * 0.9336 - cRel.y * 0.3584, cRel.x * 0.3584 + cRel.y * 0.9336);
+      float dIncA = abs(length(float2(rotA.x, rotA.y * 1.72)) - radScale * 0.78);
+      col += accent2Col.rgb * (smoothstep(1.35, 0.28, dIncA) * 0.78 + smoothstep(3.8, 0.5, dIncA) * 0.16);
+
+      float2 rotB = float2(cRel.x * 0.9205 + cRel.y * 0.3907, -cRel.x * 0.3907 + cRel.y * 0.9205);
+      float dIncB = abs(length(float2(rotB.x, rotB.y * 1.72)) - radScale * 0.56);
+      col += mix(accentCol.rgb, accent2Col.rgb, 0.45) * (smoothstep(1.35, 0.28, dIncB) * 0.74 + smoothstep(3.8, 0.5, dIncB) * 0.15);
+    }
+
+    // Central holographic star core (pulses softly with bass_beat).
+    float starDist = length(cRel);
+    float starRad = (orreryOn > 0.5 ? 5.0 : 4.2) + bBeat * 2.4;
+    col += accentCol.rgb * (smoothstep(starRad * 3.2, 0.5, starDist) * 0.34);
+    col += float3(0.94, 0.99, 1.0) * smoothstep(starRad, 0.6, starDist) * 0.94;
+
+    if (orreryOn > 0.5) {
+      // Easter Egg: Prometheus Rotating Star-Map Orrery — 12 distinct luminous planetary nodes orbiting along equatorial & inclined elliptical rings energized by chroma[0..11].
+      for (int k = 0; k < 12; k++) {
+        float fk = float(k);
+        float cVal = clamp(chromaTex.eval(float2(fk + 0.5, 0.5)).r, 0.0, 1.0);
+        float band = mod(fk, 4.0);
+        float speed = (0.48 - band * 0.085) * (mod(fk, 2.0) < 0.5 ? 1.0 : -0.82);
+        float theta = animT * speed + fk * 0.5235987 + band * 0.9;
+        float2 pOrb = ctr;
+        if (band > 0.5 && band < 1.5) {
+          // Rides inclined Plane B (-23 deg, r = 0.56 * radScale).
+          float orbB = radScale * 0.56;
+          float2 locB = float2(cos(theta) * orbB, sin(theta) * (orbB / 1.72));
+          pOrb = ctr + float2(locB.x * 0.9205 - locB.y * 0.3907, locB.x * 0.3907 + locB.y * 0.9205);
+        } else if (band > 2.5) {
+          // Rides inclined Plane A (+21 deg, r = 0.78 * radScale).
+          float orbA = radScale * 0.78;
+          float2 locA = float2(cos(theta) * orbA, sin(theta) * (orbA / 1.72));
+          pOrb = ctr + float2(locA.x * 0.9336 + locA.y * 0.3584, -locA.x * 0.3584 + locA.y * 0.9336);
+        } else {
+          // Rides equatorial rings 0 and 2.
+          float orbR = radScale * (0.34 + band * 0.22);
+          pOrb = ctr + float2(cos(theta) * orbR, sin(theta) * (orbR / squashY));
+        }
+        float dPlan = length(p - pOrb);
+        float pRad = 2.6 + cVal * 4.0;
+        float pCore = smoothstep(pRad + 0.65, pRad * 0.22, dPlan);
+        float pRing = smoothstep(1.15, 0.25, abs(dPlan - (pRad + 2.4))) * 0.68;
+        float pHalo = smoothstep(pRad * 2.8 + 2.4, 0.5, dPlan) * (0.26 + cVal * 0.44);
+        float3 pCol = mix(accentCol.rgb, accent2Col.rgb, mod(fk * 0.37, 1.0));
+        col += pCol * (pCore * 0.98 + pRing + pHalo);
+        col += float3(0.96, 0.99, 1.0) * smoothstep(pRad * 0.68, 0.0, dPlan) * (0.64 + cVal * 0.36);
+      }
+    } else {
+      // Polar 12-pitch star-map harmonic nodes positioned along the outer orbital ring.
+      for (int k = 0; k < 12; k++) {
+        float fk = float(k);
+        float cVal = clamp(chromaTex.eval(float2(fk + 0.5, 0.5)).r, 0.0, 1.0);
+        float theta = fk * 0.5235987 + animT * 0.14;
+        float orbR = radScale * (0.78 + cVal * 0.18);
+        float2 nodePt = ctr + float2(cos(theta) * orbR, sin(theta) * (orbR / squashY));
+        float dNode = length(p - nodePt);
+        float nRad = 1.6 + cVal * 2.8;
+        col += mix(accentCol.rgb, accent2Col.rgb, cVal * 0.7) * (smoothstep(nRad + 0.8, 0.2, dNode) * 0.85 + smoothstep(nRad * 3.2, 0.5, dNode) * 0.24);
+      }
     }
   }
 

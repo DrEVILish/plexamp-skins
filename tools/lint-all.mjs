@@ -53,6 +53,9 @@ function staticChecks(skin, shaderFiles) {
     if (!node || typeof node !== 'object') return;
     if (typeof node.use === 'string') usedParts.add(node.use);
     if (typeof node.shader === 'string') usedShaders.add(node.shader);
+    if (node.disabled && typeof node.disabled === 'object' && !Array.isArray(node.disabled)) {
+      issues.push({ severity: 'error', topic: 'hygiene', code: 'hygiene.disabled-block', path: `${nodePath}.disabled`, message: '"disabled" is an expression variable (=disabled ? ...), not a JSON state block' });
+    }
     for (const ck of COLOR_KEYS) {
       if (typeof node[ck] === 'string' && node[ck].toLowerCase() === '#ffffff00') {
         issues.push({ severity: 'error', topic: 'hygiene', code: 'hygiene.rgba-hex', path: `${nodePath}.${ck}`, message: 'use "#00000000" instead of "#ffffff00" (Caldera uses #aarrggbb, so #ffffff00 renders opaque yellow)' });
@@ -87,8 +90,9 @@ function staticChecks(skin, shaderFiles) {
     if (!usedShaders.has(name)) {
       issues.push({ severity: 'warn', topic: 'hygiene', code: 'hygiene.unused-shader', path: `shaders/${name}.sksl`, message: `shader "${name}" is never referenced` });
     }
-    const decls = [...src.matchAll(/uniform\s+\w+\s+(\w+)\s*;/g)].map(m => m[1]);
-    const body = src.replace(/uniform\s+\w+\s+\w+\s*;/g, '');
+    const stripped = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*/g, '');
+    const decls = [...stripped.matchAll(/uniform\s+\w+\s+(\w+)(?:\s*\[\s*\d+\s*\])?\s*;/g)].map(m => m[1]);
+    const body = stripped.replace(/uniform\s+\w+\s+\w+(?:\s*\[\s*\d+\s*\])?\s*;/g, '');
     for (const u of decls) {
       if (!new RegExp(`\\b${u}\\b`).test(body)) {
         issues.push({ severity: 'warn', topic: 'hygiene', code: 'hygiene.unused-uniform', path: `shaders/${name}.sksl`, message: `uniform "${u}" is declared but never used` });
@@ -116,9 +120,14 @@ async function loadEngine() {
   const stamp = path.join(cache, 'REVISION');
 
   const fetchChecked = async url => {
-    const resp = await fetch(url);
+    const resp = await fetch(url, { signal: AbortSignal.timeout(15000) });
     if (!resp.ok) throw new Error(`${url}: ${resp.status}`);
     return resp;
+  };
+  const writeAtomic = (dest, data) => {
+    const tmp = `${dest}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, data);
+    fs.renameSync(tmp, dest);
   };
 
   let revision = null;
@@ -132,13 +141,13 @@ async function loadEngine() {
   if (stale || !fs.existsSync(wasmGlue) || !fs.existsSync(wasmBin)) {
     for (const name of ['canvaskit.js', 'canvaskit.wasm']) {
       const bytes = Buffer.from(await (await fetchChecked(`${SITE}/engine/${name}`)).arrayBuffer());
-      fs.writeFileSync(path.join(cache, name === 'canvaskit.js' ? 'canvaskit.cjs' : name), bytes);
+      writeAtomic(path.join(cache, name === 'canvaskit.js' ? 'canvaskit.cjs' : name), bytes);
     }
-    if (revision) fs.writeFileSync(stamp, revision);
+    if (revision) writeAtomic(stamp, revision);
   }
   if (stale || !fs.existsSync(iconsFile)) {
     try {
-      fs.writeFileSync(iconsFile, await (await fetchChecked(`${SITE}/docs/icons.json`)).text());
+      writeAtomic(iconsFile, await (await fetchChecked(`${SITE}/docs/icons.json`)).text());
     } catch (e) {
       if (!fs.existsSync(iconsFile)) throw e;
     }
@@ -191,9 +200,12 @@ for (const dir of dirs) {
   let variantsChecked = 0;
   if (!compileError) {
     for (const setting of (skin.settings ?? [])) {
-      if (setting.type !== 'enum') continue;
-      for (const opt of (setting.options ?? [])) {
-        if (opt.value === setting.default) continue;
+      const choices = setting.type === 'enum'
+        ? (setting.options ?? []).filter(opt => opt.value !== setting.default).map(opt => ({ value: opt.value, label: opt.label }))
+        : setting.type === 'bool'
+          ? [{ value: !setting.default, label: String(!setting.default) }]
+          : [];
+      for (const opt of choices) {
         variantsChecked += 1;
         const clone = structuredClone(skin);
         for (const st of clone.settings) if (st.key === setting.key) st.default = opt.value;

@@ -33,14 +33,14 @@
       "default": false
     }
   ],
-  "program": "// TRON: Legacy — Circular Identity Disc Polar HUD & Light-Cycle Grid\nstate bool lowBat;\nstate bool discOn = true;\nstate bool discHot;\nstate float animT;\nstate float bBeat, tBeat;\nstate float specB[24];\nstate float chromaS[12];\n\nout color bgTop, bgBot, surfaceCol, surface2Col, hairlineCol, accentCol, coreCol, rivalCol;\nout color textInk, mutedInk, iconDim, curRowBg, hoverRowBg, curStroke;\nout float derezz, discActive;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.discBtnP || e.node == nodes.discBtnL || e.node == nodes.discStageP || e.node == nodes.discStageB || e.node == nodes.discStageL) {\n        discOn = !discOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Legacy Cyan (#6fc3df / #00f0ff on #040a10)\n    bgTop = #ff040a10;\n    bgBot = #ff010409;\n    surfaceCol = #eb08121c;\n    surface2Col = #ff0c1824;\n    hairlineCol = #ff1e6a80;\n    accentCol = #ff6cecfa;\n    coreCol = #ffe8fdff;\n    rivalCol = #ffff8c1a;\n    textInk = #ffd8faff;\n    mutedInk = #ff78cfe0;\n    iconDim = #ff9ae4f2;\n    curRowBg = #ff2b1706;\n    hoverRowBg = #ff102b38;\n    curStroke = #ffff8c1a;\n\n    if (grid > 0.5 && grid < 1.5) {\n        // 1: CLU Amber (#ff9e1b)\n        bgTop = #ff0c0702;\n        bgBot = #ff060301;\n        surfaceCol = #eb160d04;\n        surface2Col = #ff201408;\n        hairlineCol = #ff855214;\n        accentCol = #ffff9e1b;\n        coreCol = #fffff3db;\n        rivalCol = #ff6cecfa;\n        textInk = #ffffedd6;\n        mutedInk = #ffe0ad68;\n        iconDim = #fff0c78b;\n        curRowBg = #ff0a242e;\n        hoverRowBg = #ff331e08;\n        curStroke = #ff6cecfa;\n    } else if (grid > 1.5 && grid < 2.5) {\n        // 2: Rinzler Red (#ff2a3c)\n        bgTop = #ff0d0305;\n        bgBot = #ff060102;\n        surfaceCol = #eb18060a;\n        surface2Col = #ff240b10;\n        hairlineCol = #ff8a202b;\n        accentCol = #ffff2a3c;\n        coreCol = #ffffedf0;\n        rivalCol = #ff00f0ff;\n        textInk = #ffffe0e4;\n        mutedInk = #ffe88e98;\n        iconDim = #fff2aeb6;\n        curRowBg = #ff08252e;\n        hoverRowBg = #ff380d14;\n        curStroke = #ff00f0ff;\n    } else if (grid > 2.5) {\n        // 3: Flynn Iso White (#e6f4ff)\n        bgTop = #ff05080d;\n        bgBot = #ff020408;\n        surfaceCol = #eb0b111a;\n        surface2Col = #ff131c28;\n        hairlineCol = #ff56708a;\n        accentCol = #ffe6f4ff;\n        coreCol = #ffffffff;\n        rivalCol = #ff6cecfa;\n        textInk = #fff2f8ff;\n        mutedInk = #ffa8c2db;\n        iconDim = #ffc4d8eb;\n        curRowBg = #ff0c2633;\n        hoverRowBg = #ff1c2b3d;\n        curStroke = #ff6cecfa;\n    }\n\n    derezz = derezzBeat > 0.5 ? 1.0 : 0.0;\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool discVisible = discOn && !lyricsOn;\n    bool live = playing && !lowBat && discVisible;\n    if (live) {\n        animT = mod(animT + dt, 628.3185);\n    }\n\n    if (live || discHot) {\n        bool anyHot = false;\n        for (int i = 0; i < 24; i++) {\n            float raw = 0.0;\n            if (live) {\n                int bA = i * 2;\n                int bB = bA + 1;\n                int bC = min(bA + 2, 63);\n                float s = (spectrum[bA] + spectrum[bB] + spectrum[bC]) * 0.3333;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n            }\n            float bVal = live ? max(raw, specB[i] * 0.84) : specB[i] * 0.76;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            if (bVal > 0.0) { anyHot = true; }\n        }\n        for (int c = 0; c < 12; c++) {\n            float rawC = live ? clamp(sqrt(max(chroma[c], 0.0)) * 1.12, 0.0, 1.0) : 0.0;\n            float cVal = live ? max(rawC, chromaS[c] * 0.86) : chromaS[c] * 0.76;\n            if (cVal < 0.006) { cVal = 0.0; }\n            chromaS[c] = cVal;\n            if (cVal > 0.0) { anyHot = true; }\n        }\n        float nextB = live ? (bass_beat ? 1.0 : bBeat * 0.84) : bBeat * 0.76;\n        float nextT = live ? (treb_beat ? 1.0 : tBeat * 0.84) : tBeat * 0.76;\n        if (nextB < 0.006) { nextB = 0.0; }\n        if (nextT < 0.006) { nextT = 0.0; }\n        bBeat = nextB;\n        tBeat = nextT;\n        if (bBeat > 0.0 || tBeat > 0.0) { anyHot = true; }\n        discHot = anyHot;\n    }\n    discActive = (live || discHot) ? 1.0 : 0.0;\n}\n",
+  "program": "// TRON: Legacy — Circular Identity Disc Polar HUD & Light-Cycle Grid\nstate bool lowBat;\nstate bool discOn = true;\nstate bool discHot;\nstate float fAcc;\nstate float animT;\nstate float bBeat, tBeat;\nstate float specB[24];\nstate float chromaS[12];\n\nout color bgTop, bgBot, surfaceCol, surface2Col, hairlineCol, accentCol, coreCol, rivalCol;\nout color textInk, mutedInk, iconDim, curRowBg, hoverRowBg, curStroke;\nout float derezz, discActive;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.discBtnP || e.node == nodes.discBtnL || e.node == nodes.discStageP || e.node == nodes.discStageB || e.node == nodes.discStageL) {\n        discOn = !discOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Legacy Cyan (#6fc3df / #00f0ff on #040a10)\n    bgTop = #ff040a10;\n    bgBot = #ff010409;\n    surfaceCol = #eb08121c;\n    surface2Col = #ff0c1824;\n    hairlineCol = #ff1e6a80;\n    accentCol = #ff6cecfa;\n    coreCol = #ffe8fdff;\n    rivalCol = #ffff8c1a;\n    textInk = #ffd8faff;\n    mutedInk = #ff78cfe0;\n    iconDim = #ff9ae4f2;\n    curRowBg = #ff2b1706;\n    hoverRowBg = #ff102b38;\n    curStroke = #ffff8c1a;\n\n    if (grid > 0.5 && grid < 1.5) {\n        // 1: CLU Amber (#ff9e1b)\n        bgTop = #ff0c0702;\n        bgBot = #ff060301;\n        surfaceCol = #eb160d04;\n        surface2Col = #ff201408;\n        hairlineCol = #ff855214;\n        accentCol = #ffff9e1b;\n        coreCol = #fffff3db;\n        rivalCol = #ff6cecfa;\n        textInk = #ffffedd6;\n        mutedInk = #ffe0ad68;\n        iconDim = #fff0c78b;\n        curRowBg = #ff0a242e;\n        hoverRowBg = #ff331e08;\n        curStroke = #ff6cecfa;\n    } else if (grid > 1.5 && grid < 2.5) {\n        // 2: Rinzler Red (#ff2a3c)\n        bgTop = #ff0d0305;\n        bgBot = #ff060102;\n        surfaceCol = #eb18060a;\n        surface2Col = #ff240b10;\n        hairlineCol = #ff8a202b;\n        accentCol = #ffff2a3c;\n        coreCol = #ffffedf0;\n        rivalCol = #ff00f0ff;\n        textInk = #ffffe0e4;\n        mutedInk = #ffe88e98;\n        iconDim = #fff2aeb6;\n        curRowBg = #ff08252e;\n        hoverRowBg = #ff380d14;\n        curStroke = #ff00f0ff;\n    } else if (grid > 2.5) {\n        // 3: Flynn Iso White (#e6f4ff)\n        bgTop = #ff05080d;\n        bgBot = #ff020408;\n        surfaceCol = #eb0b111a;\n        surface2Col = #ff131c28;\n        hairlineCol = #ff56708a;\n        accentCol = #ffe6f4ff;\n        coreCol = #ffffffff;\n        rivalCol = #ff6cecfa;\n        textInk = #fff2f8ff;\n        mutedInk = #ffa8c2db;\n        iconDim = #ffc4d8eb;\n        curRowBg = #ff0c2633;\n        hoverRowBg = #ff1c2b3d;\n        curStroke = #ff6cecfa;\n    }\n\n    derezz = derezzBeat > 0.5 ? 1.0 : 0.0;\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool discVisible = discOn && !lyricsOn;\n    bool live = playing && !lowBat && discVisible;\n\n    bool tick30 = false;\n    float stepDt = dt;\n    if (live) {\n        fAcc = fAcc + dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            tick30 = true;\n        }\n    } else {\n        fAcc = 0.032;\n    }\n    bool doStep = live ? tick30 : true;\n\n    if (doStep && live) {\n        animT = mod(animT + stepDt, 628.3185);\n    }\n\n    if (doStep && (live || discHot)) {\n        bool anyHot = false;\n        for (int i = 0; i < 24; i++) {\n            float raw = 0.0;\n            if (live) {\n                int bA = i * 2;\n                int bB = bA + 1;\n                int bC = min(bA + 2, 63);\n                float s = (spectrum[bA] + spectrum[bB] + spectrum[bC]) * 0.3333;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n            }\n            float bVal = live ? max(raw, specB[i] * 0.71) : specB[i] * 0.58;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            if (bVal > 0.0) { anyHot = true; }\n        }\n        for (int c = 0; c < 12; c++) {\n            float rawC = live ? clamp(sqrt(max(chroma[c], 0.0)) * 1.12, 0.0, 1.0) : 0.0;\n            float cVal = live ? max(rawC, chromaS[c] * 0.74) : chromaS[c] * 0.58;\n            if (cVal < 0.006) { cVal = 0.0; }\n            chromaS[c] = cVal;\n            if (cVal > 0.0) { anyHot = true; }\n        }\n        float nextB = live ? (bass_beat ? 1.0 : bBeat * 0.71) : bBeat * 0.58;\n        float nextT = live ? (treb_beat ? 1.0 : tBeat * 0.71) : tBeat * 0.58;\n        if (nextB < 0.006) { nextB = 0.0; }\n        if (nextT < 0.006) { nextT = 0.0; }\n        bBeat = nextB;\n        tBeat = nextT;\n        if (bBeat > 0.0 || tBeat > 0.0) { anyHot = true; }\n        discHot = anyHot;\n    }\n    discActive = (live || discHot) ? 1.0 : 0.0;\n}\n",
   "parts": {
     "tronIconKey": {
       "with": { "glyph": "next", "w": 38, "h": 34, "size": 15, "active": "0.0", "iconCol": "=iconDim" },
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "disabled": { "opacity": 0.72 },
+      "opacity": "=disabled ? 0.72 : 1.0",
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
@@ -72,7 +72,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "disabled": { "opacity": 0.72 },
+      "opacity": "=disabled ? 0.72 : 1.0",
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
@@ -113,7 +113,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "disabled": { "opacity": 0.72 },
+      "opacity": "=disabled ? 0.72 : 1.0",
       "style": { "minWidth": "$w", "height": "$h", "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
@@ -261,6 +261,7 @@
               "use": "tronIconKey",
               "action": "close",
               "when": "!tv",
+              "opacity": 1,
               "with": { "glyph": "chevron-down", "label": "Close player", "w": 28, "h": 24, "size": 13 }
             }
           ]
@@ -290,12 +291,12 @@
         {
           "type": "shader",
           "shader": "trondisc",
-          "density": 2,
+          "density": 1.5,
           "data": { "bars": "specB", "chromaBuf": "chromaS" },
           "uniforms": {
             "animT": "=animT",
-            "bBeat": "=bBeat",
-            "tBeat": "=tBeat",
+            "bBeat": "=floor(bBeat * 32.0) / 32.0",
+            "tBeat": "=floor(tBeat * 32.0) / 32.0",
             "derezz": "=derezz",
             "isActive": "=discActive",
             "surfaceCol": "=surfaceCol",

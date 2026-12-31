@@ -27,7 +27,8 @@ half4 main(float2 p) {
 
   // Gentle mid-band darkening + corner vignette for crisp metadata contrast.
   float midShade = 1.0 - 0.16 * smoothstep(0.28, 0.62, uv.y) * smoothstep(0.95, 0.68, uv.y);
-  float vig = 1.0 - 0.34 * pow(length(uv - 0.5) * 1.25, 2.0);
+  float vd = length(uv - 0.5) * 1.25;
+  float vig = 1.0 - 0.34 * vd * vd;
   col = col * midShade * vig;
   col = clamp(col, 0.0, 1.0);
   return half4(half3(col), 1.0);

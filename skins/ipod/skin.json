@@ -40,7 +40,7 @@
       "default": false
     }
   ],
-  "program": "// iPod Classic — anodized aluminum & piano-black faceplate, glossy aqua LCD, circular Click Wheel dial, sonic EQ & Brick mini-game\nstate bool lowBat;\nstate float animT = 0.0;\nstate int lcdView = 0;\nstate float specB[16];\nstate float peakB[16];\nstate bool vizHot;\nstate float beatHold = 0.0;\n\nout color bodyCol, plateHi, plateLo, rimCol, bezelCol, lcdBg, lcdBorder;\nout color headerHi, headerLo, headerInk, lcdInk, lcdMuted;\nout color accentCol, accentHi, onAccent, trackBg;\nout color wheelHi, wheelLo, wheelRim, wheelInk, centerHi, centerLo, centerInk;\nout color btnHi, btnLo, btnBorder, btnInk, bodyInk, bodyMuted;\nout color rowCurBg, rowCurInk, rowCurSub, focusCol;\nout float isDark, activeMode, meterL, meterR, beatGlow;\nout string lcdHeaderTitle, stageBadge;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.wheelCenterP || e.node == nodes.wheelCenterPTv || e.node == nodes.wheelCenterL || e.node == nodes.wheelCenterLTv || e.node == nodes.lcdStageBtnP || e.node == nodes.lcdStageBtnL) {\n        lcdView = lcdView >= 2 ? 0 : lcdView + 1;\n        skin.haptic(\"select\");\n    }\n}\n\nvoid main() {\n    // 0: Classic Silver (anodized aluminum + white Click Wheel + aqua blue)\n    bodyCol = #e4e7eb;\n    plateHi = #f5f7f9;\n    plateLo = #d5dbe2;\n    rimCol = #8d95a0;\n    bezelCol = #1c2026;\n    lcdBg = #f7f8f9;\n    lcdBorder = #8a94a0;\n    headerHi = #408cff;\n    headerLo = #1d4ed8;\n    headerInk = #ffffff;\n    lcdInk = #181b18;\n    lcdMuted = #4a525c;\n    accentCol = #2563eb;\n    accentHi = #60a5fa;\n    onAccent = #ffffff;\n    trackBg = #d8dee6;\n    wheelHi = #ffffff;\n    wheelLo = #e7ebef;\n    wheelRim = #9ba3ae;\n    wheelInk = #333b45;\n    centerHi = #eaedf1;\n    centerLo = #cdd4dc;\n    centerInk = #181b18;\n    btnHi = #ffffff;\n    btnLo = #e0e5eb;\n    btnBorder = #98a1ac;\n    btnInk = #181b18;\n    bodyInk = #181b18;\n    bodyMuted = #464e57;\n    rowCurBg = #2563eb;\n    rowCurInk = #ffffff;\n    rowCurSub = #dbeafe;\n    focusCol = #1d4ed8;\n    isDark = 0.0;\n\n    if (model > 0.5 && model < 1.5) {\n        // 1: Classic Black (matte obsidian + slate Click Wheel + electric blue)\n        bodyCol = #121418;\n        plateHi = #1e2229;\n        plateLo = #0d0f13;\n        rimCol = #3c424f;\n        bezelCol = #07090c;\n        lcdBg = #11161f;\n        lcdBorder = #384459;\n        headerHi = #3b9eff;\n        headerLo = #1d64c8;\n        headerInk = #ffffff;\n        lcdInk = #edf3fc;\n        lcdMuted = #9cb0c9;\n        accentCol = #3b9eff;\n        accentHi = #7ec0ff;\n        onAccent = #0b111a;\n        trackBg = #202a38;\n        wheelHi = #2c313b;\n        wheelLo = #1c2028;\n        wheelRim = #4e5665;\n        wheelInk = #e2e8f0;\n        centerHi = #1c2027;\n        centerLo = #101218;\n        centerInk = #edf3fc;\n        btnHi = #2c313b;\n        btnLo = #1c2028;\n        btnBorder = #4e5665;\n        btnInk = #f0f2f5;\n        bodyInk = #f0f2f5;\n        bodyMuted = #a4aebc;\n        rowCurBg = #1f74d8;\n        rowCurInk = #ffffff;\n        rowCurSub = #dbeafe;\n        focusCol = #60b4ff;\n        isDark = 1.0;\n    } else if (model > 1.5) {\n        // 2: U2 Special Edition (gloss black + iconic crimson red Click Wheel)\n        bodyCol = #0e0e11;\n        plateHi = #1a1a20;\n        plateLo = #0a0a0d;\n        rimCol = #3c3c46;\n        bezelCol = #060608;\n        lcdBg = #141214;\n        lcdBorder = #54363a;\n        headerHi = #e12d39;\n        headerLo = #9b131c;\n        headerInk = #ffffff;\n        lcdInk = #f4f2f5;\n        lcdMuted = #b8aeb4;\n        accentCol = #e12d39;\n        accentHi = #ff7a82;\n        onAccent = #ffffff;\n        trackBg = #2a2024;\n        wheelHi = #dc2626;\n        wheelLo = #a81515;\n        wheelRim = #5e1818;\n        wheelInk = #ffffff;\n        centerHi = #1c1c22;\n        centerLo = #0e0e11;\n        centerInk = #f4f2f5;\n        btnHi = #27272f;\n        btnLo = #18181e;\n        btnBorder = #52525c;\n        btnInk = #f4f2f5;\n        bodyInk = #f4f2f5;\n        bodyMuted = #b0b0ba;\n        rowCurBg = #c81e28;\n        rowCurInk = #ffffff;\n        rowCurSub = #fee2e2;\n        focusCol = #ff6b72;\n        isDark = 1.0;\n    }\n\n    // Resolve active LCD view: brickMode setting promotes default view to Brick Mini-Game.\n    if (lcdView == 1) {\n        activeMode = 1.0;\n    } else if (lcdView == 2 || (brickMode > 0.5 && lcdView == 0)) {\n        activeMode = 2.0;\n    } else {\n        activeMode = 0.0;\n    }\n\n    if (lyricsOn) {\n        lcdHeaderTitle = \"Lyrics\";\n        stageBadge = \"LYR\";\n    } else if (activeMode >= 1.5) {\n        lcdHeaderTitle = \"Brick\";\n        stageBadge = \"BRK\";\n    } else if (activeMode >= 0.5) {\n        lcdHeaderTitle = \"Sonic EQ\";\n        stageBadge = \"EQ\";\n    } else {\n        lcdHeaderTitle = \"Now Playing\";\n        stageBadge = \"ART\";\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool vizOn = playing && !lowBat && !lyricsOn && activeMode >= 0.5;\n    if (vizOn) {\n        animT = mod(animT + dt, 628.3185);\n    }\n\n    float rawL = vizOn ? clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = vizOn ? clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.86);\n    meterR = skin.decay(rawR, 0.86);\n\n    if (vizOn || vizHot) {\n        bool anyHot = false;\n        float targetBeat = (vizOn && bass_beat) ? 1.0 : 0.0;\n        beatHold = vizOn ? max(targetBeat, beatHold * 0.86) : beatHold * 0.78;\n        if (beatHold < 0.006) { beatHold = 0.0; }\n        if (beatHold > 0.0) { anyHot = true; }\n\n        for (int i = 0; i < 16; i++) {\n            float rawS = 0.0;\n            float rawP = 0.0;\n            if (vizOn) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                float pk = max(max(peaks[base], peaks[base + 1]), max(peaks[base + 2], peaks[base + 3]));\n                rawS = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n                rawP = clamp(sqrt(max(pk, 0.0)) * 1.15, 0.0, 1.0);\n            }\n            float bVal = vizOn ? max(rawS, specB[i] * 0.84) : specB[i] * 0.78;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            float pVal = vizOn ? max(rawP, peakB[i] * 0.92) : peakB[i] * 0.80;\n            if (pVal < 0.006) { pVal = 0.0; }\n            peakB[i] = pVal;\n            if (bVal > 0.0 || pVal > 0.0) { anyHot = true; }\n        }\n        vizHot = anyHot;\n    }\n    beatGlow = beatHold;\n}\n",
+  "program": "// iPod Classic — anodized aluminum & piano-black faceplate, glossy aqua LCD, circular Click Wheel dial, sonic EQ & Brick mini-game\nstate bool lowBat;\nstate float fAcc;\nstate float animT = 0.0;\nstate int lcdView = 0;\nstate float specB[16];\nstate float peakB[16];\nstate bool vizHot;\nstate float beatHold = 0.0;\nstate float mL = 0.0;\nstate float mR = 0.0;\n\nout color bodyCol, plateHi, plateLo, rimCol, bezelCol, lcdBg, lcdBorder;\nout color headerHi, headerLo, headerInk, lcdInk, lcdMuted;\nout color accentCol, accentHi, onAccent, trackBg;\nout color wheelHi, wheelLo, wheelRim, wheelInk, centerHi, centerLo, centerInk;\nout color btnHi, btnLo, btnBorder, btnInk, bodyInk, bodyMuted;\nout color rowCurBg, rowCurInk, rowCurSub, focusCol;\nout float isDark, activeMode, meterL, meterR, beatGlow;\nout string lcdHeaderTitle, stageBadge;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.wheelCenterP || e.node == nodes.wheelCenterPTv || e.node == nodes.wheelCenterL || e.node == nodes.wheelCenterLTv || e.node == nodes.lcdStageBtnP || e.node == nodes.lcdStageBtnL) {\n        lcdView = lcdView >= 2 ? 0 : lcdView + 1;\n        skin.haptic(\"select\");\n    }\n}\n\nvoid main() {\n    // 0: Classic Silver (anodized aluminum + white Click Wheel + aqua blue)\n    bodyCol = #e4e7eb;\n    plateHi = #f5f7f9;\n    plateLo = #d5dbe2;\n    rimCol = #8d95a0;\n    bezelCol = #1c2026;\n    lcdBg = #f7f8f9;\n    lcdBorder = #8a94a0;\n    headerHi = #408cff;\n    headerLo = #1d4ed8;\n    headerInk = #ffffff;\n    lcdInk = #181b18;\n    lcdMuted = #4a525c;\n    accentCol = #2563eb;\n    accentHi = #60a5fa;\n    onAccent = #ffffff;\n    trackBg = #d8dee6;\n    wheelHi = #ffffff;\n    wheelLo = #e7ebef;\n    wheelRim = #9ba3ae;\n    wheelInk = #333b45;\n    centerHi = #eaedf1;\n    centerLo = #cdd4dc;\n    centerInk = #181b18;\n    btnHi = #ffffff;\n    btnLo = #e0e5eb;\n    btnBorder = #98a1ac;\n    btnInk = #181b18;\n    bodyInk = #181b18;\n    bodyMuted = #464e57;\n    rowCurBg = #2563eb;\n    rowCurInk = #ffffff;\n    rowCurSub = #dbeafe;\n    focusCol = #1d4ed8;\n    isDark = 0.0;\n\n    if (model > 0.5 && model < 1.5) {\n        // 1: Classic Black (matte obsidian + slate Click Wheel + electric blue)\n        bodyCol = #121418;\n        plateHi = #1e2229;\n        plateLo = #0d0f13;\n        rimCol = #3c424f;\n        bezelCol = #07090c;\n        lcdBg = #11161f;\n        lcdBorder = #384459;\n        headerHi = #3b9eff;\n        headerLo = #1d64c8;\n        headerInk = #ffffff;\n        lcdInk = #edf3fc;\n        lcdMuted = #9cb0c9;\n        accentCol = #3b9eff;\n        accentHi = #7ec0ff;\n        onAccent = #0b111a;\n        trackBg = #202a38;\n        wheelHi = #2c313b;\n        wheelLo = #1c2028;\n        wheelRim = #4e5665;\n        wheelInk = #e2e8f0;\n        centerHi = #1c2027;\n        centerLo = #101218;\n        centerInk = #edf3fc;\n        btnHi = #2c313b;\n        btnLo = #1c2028;\n        btnBorder = #4e5665;\n        btnInk = #f0f2f5;\n        bodyInk = #f0f2f5;\n        bodyMuted = #a4aebc;\n        rowCurBg = #1f74d8;\n        rowCurInk = #ffffff;\n        rowCurSub = #dbeafe;\n        focusCol = #60b4ff;\n        isDark = 1.0;\n    } else if (model > 1.5) {\n        // 2: U2 Special Edition (gloss black + iconic crimson red Click Wheel)\n        bodyCol = #0e0e11;\n        plateHi = #1a1a20;\n        plateLo = #0a0a0d;\n        rimCol = #3c3c46;\n        bezelCol = #060608;\n        lcdBg = #141214;\n        lcdBorder = #54363a;\n        headerHi = #e12d39;\n        headerLo = #9b131c;\n        headerInk = #ffffff;\n        lcdInk = #f4f2f5;\n        lcdMuted = #b8aeb4;\n        accentCol = #e12d39;\n        accentHi = #ff7a82;\n        onAccent = #ffffff;\n        trackBg = #2a2024;\n        wheelHi = #dc2626;\n        wheelLo = #a81515;\n        wheelRim = #5e1818;\n        wheelInk = #ffffff;\n        centerHi = #1c1c22;\n        centerLo = #0e0e11;\n        centerInk = #f4f2f5;\n        btnHi = #27272f;\n        btnLo = #18181e;\n        btnBorder = #52525c;\n        btnInk = #f4f2f5;\n        bodyInk = #f4f2f5;\n        bodyMuted = #b0b0ba;\n        rowCurBg = #c81e28;\n        rowCurInk = #ffffff;\n        rowCurSub = #fee2e2;\n        focusCol = #ff6b72;\n        isDark = 1.0;\n    }\n\n    // Resolve active LCD view: brickMode setting promotes default view to Brick Mini-Game.\n    if (lcdView == 1) {\n        activeMode = 1.0;\n    } else if (lcdView == 2 || (brickMode > 0.5 && lcdView == 0)) {\n        activeMode = 2.0;\n    } else {\n        activeMode = 0.0;\n    }\n\n    if (lyricsOn) {\n        lcdHeaderTitle = \"Lyrics\";\n        stageBadge = \"LYR\";\n    } else if (activeMode >= 1.5) {\n        lcdHeaderTitle = \"Brick\";\n        stageBadge = \"BRK\";\n    } else if (activeMode >= 0.5) {\n        lcdHeaderTitle = \"Sonic EQ\";\n        stageBadge = \"EQ\";\n    } else {\n        lcdHeaderTitle = \"Now Playing\";\n        stageBadge = \"ART\";\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool vizOn = playing && !lowBat && !lyricsOn && activeMode >= 0.5;\n    if (vizOn) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            float stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            animT = mod(animT + stepDt, 628.3185);\n            bool anyHot = false;\n            float rawL = clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0);\n            float rawR = clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0);\n            mL = max(rawL, mL * 0.74);\n            if (mL < 0.006) { mL = 0.0; } else { anyHot = true; }\n            mR = max(rawR, mR * 0.74);\n            if (mR < 0.006) { mR = 0.0; } else { anyHot = true; }\n            float targetBeat = bass_beat ? 1.0 : 0.0;\n            beatHold = max(targetBeat, beatHold * 0.74);\n            if (beatHold < 0.006) { beatHold = 0.0; } else { anyHot = true; }\n            for (int i = 0; i < 16; i++) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                float pk = max(max(peaks[base], peaks[base + 1]), max(peaks[base + 2], peaks[base + 3]));\n                float rawS = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n                float rawP = clamp(sqrt(max(pk, 0.0)) * 1.15, 0.0, 1.0);\n                float bVal = max(rawS, specB[i] * 0.71);\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(rawP, peakB[i] * 0.85);\n                if (pVal < 0.006) { pVal = 0.0; }\n                peakB[i] = pVal;\n                if (bVal > 0.0 || pVal > 0.0) { anyHot = true; }\n            }\n            vizHot = anyHot;\n        }\n    } else {\n        fAcc = 0.032;\n        if (vizHot) {\n            bool anyHot = false;\n            mL = mL * 0.64;\n            if (mL < 0.006) { mL = 0.0; } else { anyHot = true; }\n            mR = mR * 0.64;\n            if (mR < 0.006) { mR = 0.0; } else { anyHot = true; }\n            beatHold = beatHold * 0.64;\n            if (beatHold < 0.006) { beatHold = 0.0; } else { anyHot = true; }\n            for (int i = 0; i < 16; i++) {\n                float bVal = specB[i] * 0.64;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = peakB[i] * 0.67;\n                if (pVal < 0.006) { pVal = 0.0; }\n                peakB[i] = pVal;\n                if (bVal > 0.0 || pVal > 0.0) { anyHot = true; }\n            }\n            vizHot = anyHot;\n        }\n    }\n    meterL = floor(mL * 32.0) / 32.0;\n    meterR = floor(mR * 32.0) / 32.0;\n    beatGlow = floor(beatHold * 32.0) / 32.0;\n}\n",
   "parts": {
     "ipodPillBtn": {
       "with": {
@@ -53,9 +53,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "disabled": {
-        "opacity": 0.65
-      },
+      "opacity": "=disabled ? 0.72 : 1.0",
       "style": {
         "minWidth": "$w",
         "height": "$h",
@@ -111,9 +109,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "disabled": {
-        "opacity": 0.65
-      },
+      "opacity": "=disabled ? 0.72 : 1.0",
       "style": {
         "width": "$w",
         "height": "$h",
@@ -168,9 +164,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "disabled": {
-        "opacity": 0.65
-      },
+      "opacity": "=disabled ? 0.72 : 1.0",
       "style": {
         "width": "$w",
         "height": "$h",
@@ -340,6 +334,7 @@
               "use": "ipodIconBtn",
               "action": "close",
               "when": "!tv",
+              "opacity": 1,
               "with": {
                 "glyph": "chevron-down",
                 "label": "Close player",
@@ -421,8 +416,8 @@
           "children": [
             {
               "type": "text",
-              "text": "{=queuePosition > 0 ? queuePosition : 1} of {queueLength}",
-              "when": "=queueLength > 0",
+              "text": "{queuePosition} of {queueLength}",
+              "when": "=queuePosition > 0 && queueLength > 1",
               "font": "fonts/notosans-semibold.ttf",
               "size": 11,
               "lineHeight": 15,
@@ -1002,6 +997,7 @@
         "shader": "ipodbody",
         "bleed": true,
         "fixed": true,
+        "density": 1,
         "uniforms": {
           "plateHi": "=plateHi",
           "plateLo": "=plateLo",
@@ -1220,6 +1216,7 @@
                   {
                     "type": "shader",
                     "shader": "ipodviz",
+                    "density": 1,
                     "data": {
                       "bars": "specB",
                       "peaksBuf": "peakB"
@@ -1555,6 +1552,7 @@
                       {
                         "type": "shader",
                         "shader": "ipodviz",
+                        "density": 1,
                         "data": {
                           "bars": "specB",
                           "peaksBuf": "peakB"
@@ -1788,8 +1786,8 @@
           },
           {
             "type": "text",
-            "text": "{=queuePosition > 0 ? queuePosition : 1} of {queueLength}",
-            "when": "=queueLength > 0",
+            "text": "{queuePosition} of {queueLength}",
+            "when": "=queuePosition > 0 && queueLength > 1",
             "font": "fonts/notosans-semibold.ttf",
             "size": 11,
             "lineHeight": 15,

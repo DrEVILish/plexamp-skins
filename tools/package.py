@@ -7,6 +7,7 @@ import json
 import os
 import pathlib
 import re
+import struct
 import wave
 import zipfile
 
@@ -63,6 +64,30 @@ def collect_asset_refs(value: object, assets: set[str]) -> None:
                 collect_asset_refs(child, assets)
 
 
+def validate_font(path: pathlib.Path, label: str) -> None:
+    data = path.read_bytes()
+    if len(data) > MAX_FONT_BYTES:
+        raise ValueError(f"{label}: font {path.name} exceeds 1 MB limit ({len(data)} B)")
+    if len(data) < 12 or data[:4] not in (b"\x00\x01\x00\x00", b"OTTO", b"true"):
+        raise ValueError(f"{label}: font {path.name} is not a valid TTF/OTF file")
+    num_tables = struct.unpack(">H", data[4:6])[0]
+    for i in range(num_tables):
+        off = 12 + i * 16
+        if off + 4 <= len(data) and data[off : off + 4] == b"fvar":
+            raise ValueError(f"{label}: font {path.name} is a variable font (fvar); Caldera requires static fonts")
+
+
+def minify_sksl(src: str) -> str:
+    """Strip comments and redundant whitespace from SkSL for smaller, faster-parsing bundles."""
+    src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
+    lines = []
+    for line in src.splitlines():
+        line = re.sub(r"//.*", "", line).strip()
+        if line:
+            lines.append(re.sub(r"\s+", " ", line))
+    return "\n".join(lines) + "\n"
+
+
 def validate_wav(path: pathlib.Path, label: str) -> None:
     try:
         with wave.open(str(path), "rb") as wf:
@@ -117,8 +142,7 @@ def validate_skin(skin_dir: pathlib.Path, seen_names: dict[str, str]) -> tuple[d
                 validate_wav(item, slug)
             elif sub == "fonts":
                 if ext in FONT_EXTS:
-                    if item.stat().st_size > MAX_FONT_BYTES:
-                        raise ValueError(f"{slug}: font {rel} exceeds 1 MB limit ({item.stat().st_size} B)")
+                    validate_font(item, slug)
                 elif ext != ".txt":
                     raise ValueError(f"{slug}: unsupported font file {rel}")
             files[str(rel)] = item
@@ -144,6 +168,11 @@ def validate_skin(skin_dir: pathlib.Path, seen_names: dict[str, str]) -> tuple[d
         if aref not in files:
             raise ValueError(f"{slug}: referenced asset {aref!r} missing from bundle")
 
+    for rel in sorted(files):
+        if rel.startswith("fonts/") and pathlib.PurePosixPath(rel).suffix.lower() in FONT_EXTS:
+            if rel not in asset_refs:
+                raise ValueError(f"{slug}: unreferenced font {rel!r} in fonts/ (delete dead font)")
+
     return data, files
 
 
@@ -167,27 +196,33 @@ def package_skin(skin_dir: pathlib.Path, data: dict, files: dict[str, pathlib.Pa
     slug = skin_dir.name
     skin_json_path = skin_dir / "skin.json"
 
-    # Inline shaders/*.sksl where not already defined inline in skin.json.
+    # Inline minified shaders/*.sksl where not already defined inline in skin.json.
     inlined = dict(data)
-    shaders = dict(data.get("shaders") or {})
+    shaders = {k: minify_sksl(v) for k, v in (data.get("shaders") or {}).items()}
     for rel, path in sorted(files.items()):
         if rel.startswith("shaders/"):
             name = pathlib.PurePosixPath(rel).stem
             if name not in shaders:
-                shaders[name] = path.read_text(encoding="utf-8")
+                shaders[name] = minify_sksl(path.read_text(encoding="utf-8"))
     if shaders:
         inlined["shaders"] = shaders
 
     DIST_DIR.mkdir(parents=True, exist_ok=True)
     out_json = DIST_DIR / f"{slug}.json"
-    out_json.write_text(json.dumps(inlined, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp_json = DIST_DIR / f"{slug}.json.tmp"
+    tmp_json.write_text(json.dumps(inlined, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp_json, out_json)
 
+    compact_skin = json.dumps(data, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     out_zip = DIST_DIR / f"{slug}.plexampskin"
     tmp_zip = DIST_DIR / f"{slug}.plexampskin.tmp"
-    with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        zf.write(skin_json_path, arcname="skin.json")
+    with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+        zf.writestr("skin.json", compact_skin)
         for rel, path in sorted(files.items()):
-            zf.write(path, arcname=rel)
+            if rel.startswith("shaders/"):
+                zf.writestr(rel, minify_sksl(path.read_text(encoding="utf-8")).encode("utf-8"))
+            else:
+                zf.write(path, arcname=rel)
         preview = skin_dir / "preview.png"
         if preview.is_file():
             zf.write(preview, arcname="preview.png")
