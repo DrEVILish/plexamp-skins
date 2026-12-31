@@ -1,0 +1,111 @@
+uniform shader image;
+uniform float2 resolution;
+uniform float rawArt;
+uniform float4 bgCol;
+uniform float4 accentCol;
+uniform float4 alertCol;
+uniform float4 okCol;
+uniform float sync400;
+
+// Distance to flat-top hexagonal honeycomb edges in pixel space.
+float hexEdgeDist(float2 pt, float scale) {
+  float2 s = float2(1.7320508, 1.0) * scale;
+  float2 h = s * 0.5;
+  float2 a = mod(pt, s) - h;
+  float2 b = mod(pt - h, s) - h;
+  float2 gv = (a.x * a.x + a.y * a.y) < (b.x * b.x + b.y * b.y) ? a : b;
+  float2 av = abs(gv);
+  float d = max(av.x * 0.8660254 + av.y * 0.5, av.y);
+  return abs(scale * 0.5 - d);
+}
+
+half4 main(float2 p) {
+  if (rawArt > 0.5) {
+    return image.eval(p);
+  }
+
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float minDim = min(w, h);
+  float2 uv = clamp(p / float2(w, h), 0.0, 1.0);
+
+  half4 src = image.eval(p);
+  float a = clamp(float(src.a), 0.0, 1.0);
+  if (a < 0.01) {
+    return half4(0.0);
+  }
+
+  // Subtle horizontal CRT phosphor beam bloom via clamped neighbor taps.
+  float2 pL = clamp(p - float2(1.25, 0.0), float2(0.5), float2(w - 0.5, h - 0.5));
+  float2 pR = clamp(p + float2(1.25, 0.0), float2(0.5), float2(w - 0.5, h - 0.5));
+  half4 sL = image.eval(pL);
+  half4 sR = image.eval(pR);
+
+  float3 rgb = clamp(float3(src.rgb) / max(a, 0.001), 0.0, 1.0);
+  float3 rgbL = clamp(float3(sL.rgb) / max(float(sL.a), 0.001), 0.0, 1.0);
+  float3 rgbR = clamp(float3(sR.rgb) / max(float(sR.a), 0.001), 0.0, 1.0);
+
+  float lumaC = dot(rgb, float3(0.2126, 0.7152, 0.0722));
+  float lumaB = (dot(rgbL, float3(0.2126, 0.7152, 0.0722)) + dot(rgbR, float3(0.2126, 0.7152, 0.0722))) * 0.5;
+  float luma = mix(lumaC, max(lumaC, lumaB), 0.28);
+
+  // Punchy Eva tactical CRT contrast curve (zero pow() calls).
+  float tone = clamp((luma - 0.46) * 1.24 + 0.50, 0.0, 1.0);
+  float3 midTint = mix(accentCol.rgb, alertCol.rgb, sync400 * 0.32);
+  float3 hiTint = sync400 > 0.5
+    ? mix(alertCol.rgb, float3(1.0, 0.94, 0.84), 0.52)
+    : mix(mix(accentCol.rgb, okCol.rgb, 0.16), float3(1.0, 0.96, 0.88), 0.56);
+  float3 shadowCol = mix(bgCol.rgb, midTint, 0.09);
+
+  float3 graded = tone < 0.56
+    ? mix(shadowCol, midTint, tone / 0.56)
+    : mix(midTint, hiTint, (tone - 0.56) / 0.44);
+
+  // Blend 20% original cover chroma so artwork stays instantly recognizable under MAGI optics.
+  float3 col = mix(graded, rgb * (0.45 + 0.55 * midTint + 0.25), 0.20);
+
+  // MAGI hexagonal honeycomb CRT overlay (stronger toward perimeter, delicate in center).
+  float2 cDist = (uv - 0.5) * 2.0;
+  float r2 = clamp(dot(cDist, cDist), 0.0, 2.0);
+  float hd = hexEdgeDist(p + float2(7.0, 5.0), clamp(minDim * 0.085, 14.0, 24.0));
+  float hexLine = smoothstep(1.15, 0.25, hd);
+  float3 hexCol = mix(okCol.rgb, alertCol.rgb, sync400 * 0.78);
+  col += hexCol * hexLine * mix(0.06, 0.20, clamp(r2 * 0.65, 0.0, 1.0));
+
+  // Fine CRT horizontal scanlines + subtle vertical aperture mask.
+  float scan = mod(p.y, 3.0) < 1.0 ? 0.79 : 1.0;
+  float maskV = mod(p.x, 3.0) < 1.0 ? 0.95 : 1.0;
+  col *= scan * maskV;
+
+  // CRT glass edge vignette.
+  float vig = clamp(1.0 - r2 * 0.15, 0.72, 1.0);
+  col *= vig;
+
+  // Optical targeting corner L-brackets + top-center MAGI rangefinder ticks.
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  float3 hudCol = sync400 > 0.5 ? alertCol.rgb : okCol.rgb;
+  if (edge < 1.1) {
+    col = mix(col, mix(accentCol.rgb, alertCol.rgb, sync400 * 0.65), 0.72);
+  } else {
+    float inset = clamp(minDim * 0.045, 6.0, 11.0);
+    float arm = clamp(minDim * 0.075, 9.0, 16.0);
+    float lx = min(p.x, w - p.x) - inset;
+    float ly = min(p.y, h - p.y) - inset;
+    bool inBracket = (lx >= 0.0 && lx < 1.4 && ly >= 0.0 && ly < arm) ||
+                     (ly >= 0.0 && ly < 1.4 && lx >= 0.0 && lx < arm);
+    if (inBracket) {
+      col = mix(col, hudCol, 0.85);
+    }
+  }
+
+  // Top-center optical rangefinder vernier ticks.
+  float cx = abs(p.x - w * 0.5);
+  if (p.y >= 3.0 && p.y <= 8.0 && cx < minDim * 0.18) {
+    float tick = smoothstep(0.9, 0.2, abs(mod(cx + 4.0, 8.0) - 4.0));
+    float tall = cx < 1.2 ? 1.0 : step(p.y, 6.0);
+    col = mix(col, accentCol.rgb, tick * tall * 0.76);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col * a), half(a));
+}

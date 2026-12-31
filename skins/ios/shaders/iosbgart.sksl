@@ -1,0 +1,133 @@
+uniform float2 resolution;
+uniform float era;      // 0=iOS 6, 1=Flat Light, 2=Flat Dark, 3=Liquid Glass Light, 4=Liquid Glass Dark
+uniform float topBandH;
+uniform float botBandY;
+uniform shader image;
+
+// Live atmospheric blurred cover-art backdrop adapting across all 5 iOS eras
+// (dark woven-linen metallic in iOS 6, airy/OLED tinted haze in Flat Light/Dark, lush translucent Liquid Glass color bloom).
+half4 main(float2 p) {
+  float2 res = max(resolution, float2(1.0));
+  float tH = clamp(topBandH, 1.0, res.y);
+  float bY = clamp(botBandY, tH, res.y + 4.0);
+  float2 uv = p / res;
+
+  // In iOS 6 Skeuomorphic, leave the glossy steel-blue UINavigationBar & portrait split black UITabBar untouched.
+  if (era < 0.5 && (p.y < tH || p.y >= bY)) {
+    return half4(0.0);
+  }
+
+  float2 lo = float2(0.5);
+  float2 hi = max(res - float2(0.5), lo);
+
+  // 13-tap smooth atmospheric Apple Music Gaussian-disc blur (silky bloom with zero stepped edges).
+  float r1 = max(min(res.x, res.y) * 0.018, 5.0);
+  float r2 = r1 * 2.1;
+  float r3 = r1 * 3.4;
+  half4 c0 = image.eval(clamp(p, lo, hi));
+  half4 c1 = image.eval(clamp(p + float2( r1,  0.0), lo, hi));
+  half4 c2 = image.eval(clamp(p + float2(-r1,  0.0), lo, hi));
+  half4 c3 = image.eval(clamp(p + float2( 0.0,  r1), lo, hi));
+  half4 c4 = image.eval(clamp(p + float2( 0.0, -r1), lo, hi));
+  half4 c5 = image.eval(clamp(p + float2( r2,  r2), lo, hi));
+  half4 c6 = image.eval(clamp(p + float2(-r2,  r2), lo, hi));
+  half4 c7 = image.eval(clamp(p + float2( r2, -r2), lo, hi));
+  half4 c8 = image.eval(clamp(p + float2(-r2, -r2), lo, hi));
+  half4 c9 = image.eval(clamp(p + float2( r3,  0.0), lo, hi));
+  half4 c10 = image.eval(clamp(p + float2(-r3,  0.0), lo, hi));
+  half4 c11 = image.eval(clamp(p + float2( 0.0,  r3), lo, hi));
+  half4 c12 = image.eval(clamp(p + float2( 0.0, -r3), lo, hi));
+  float4 samp = float4(c0) * 0.16
+              + (float4(c1) + float4(c2) + float4(c3) + float4(c4)) * 0.10
+              + (float4(c5) + float4(c6) + float4(c7) + float4(c8)) * 0.07
+              + (float4(c9) + float4(c10) + float4(c11) + float4(c12)) * 0.04;
+
+  float a = clamp(samp.a, 0.0, 1.0);
+  if (a <= 0.002) { return half4(0.0); }
+
+  float3 raw = clamp(samp.rgb / max(a, 0.001), 0.0, 1.0);
+  float luma = dot(raw, float3(0.299, 0.587, 0.114));
+
+  // Era 0: iOS 6 Skeuomorphic — rich dark-brushed linen/metallic framing infused with moody blurred album art.
+  if (era < 0.5) {
+    float3 toned = mix(raw, float3(luma), 0.34);
+    toned = (toned / (float3(1.0) + toned * 1.45)) * 0.92;
+    float3 slate = float3(0.16, 0.185, 0.225);
+    float3 col = mix(slate, toned * float3(0.88, 0.93, 1.0), 0.44);
+    // Subtle iOS 6 woven linen grain.
+    float wH = mod(floor(p.y), 3.0) < 1.0 ? 0.015 : -0.010;
+    float wV = mod(floor(p.x), 2.0) < 1.0 ? -0.013 : 0.009;
+    col += wH + wV;
+    float2 q = (uv - float2(0.42, 0.46)) * float2(1.18, 1.08);
+    col *= clamp(1.04 - 0.36 * dot(q, q), 0.44, 1.04);
+    // Gentle right-side readability polish in landscape.
+    if (res.x > res.y * 0.96) {
+      col = mix(col, float3(0.10, 0.12, 0.155), smoothstep(0.36, 0.86, uv.x) * 0.32);
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(a), half(a));
+  }
+
+  // Era 1: iOS Flat Light — airy frosted #f8f8fa canvas with clean subtle cover-tinted haze.
+  if (era < 1.5) {
+    float3 pastel = mix(float3(luma), raw, 0.82);
+    pastel = mix(float3(0.968, 0.968, 0.978), pastel, 0.22);
+    float3 col = max(pastel, float3(0.84, 0.84, 0.87));
+    if (p.y < tH) {
+      col = mix(col, float3(0.985, 0.985, 0.992), 0.62);
+      if (p.y > tH - 1.0) { col = mix(col, float3(0.78, 0.78, 0.82), 0.55); }
+    } else if (p.y >= bY) {
+      col = mix(col, float3(0.980, 0.980, 0.988), 0.62);
+      if (p.y - bY < 1.0) { col = mix(col, float3(0.78, 0.78, 0.82), 0.55); }
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(a), half(a));
+  }
+
+  // Era 2: iOS Flat Dark — AMOLED deep charcoal infused with soft moody cover-art haze.
+  if (era < 2.5) {
+    float3 rich = mix(float3(luma), raw, 1.12);
+    rich = (rich / (float3(1.0) + rich * 1.35)) * 0.98;
+    float3 base = float3(0.048, 0.048, 0.060);
+    float3 col = mix(base, rich * 0.54 + base * 0.46, 0.58);
+    float2 dv = (uv - float2(0.42, 0.44)) * float2(1.18, 1.22);
+    col *= clamp(1.0 - 0.34 * dot(dv, dv), 0.42, 1.0);
+    if (p.y < tH) {
+      col = mix(col, float3(0.07, 0.07, 0.09), 0.46);
+    } else if (p.y >= bY) {
+      col = mix(col, float3(0.06, 0.06, 0.08), 0.50);
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(a), half(a));
+  }
+
+  // Era 3: Liquid Glass Light — lush translucent Apple Music Liquid Glass luminous color-bloom!
+  if (era < 3.5) {
+    float3 vivid = clamp(mix(float3(luma), raw, 1.28), 0.0, 1.0);
+    float3 skyBase = mix(float3(0.86, 0.91, 0.97), float3(0.93, 0.96, 0.99), smoothstep(0.0, 1.0, uv.y));
+    float3 col = mix(skyBase, mix(float3(0.96, 0.97, 0.99), vivid, 0.52), 0.62);
+    // Refractive translucent skylight glass caustic arc.
+    float arc = abs(uv.y - (0.38 + 0.14 * sin(uv.x * 3.14159)));
+    col = mix(col, float3(1.0), smoothstep(0.18, 0.0, arc) * 0.28);
+    // Keep luminosity airy so dark #16161a typography remains effortlessly crisp on dark covers.
+    col = max(col, float3(0.75, 0.78, 0.84));
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(a), half(a));
+  }
+
+  // Era 4: Liquid Glass Dark — lush translucent midnight Apple Music Liquid Glass color-bloom!
+  float3 bloom = clamp(mix(float3(luma), raw, 1.32), 0.0, 1.0);
+  bloom = (bloom / (float3(1.0) + bloom * 1.15)) * 1.08;
+  float3 nightBase = mix(float3(0.045, 0.068, 0.135), float3(0.024, 0.036, 0.078), uv.y);
+  float3 col = mix(nightBase, bloom * 0.62 + nightBase * 0.38, 0.68);
+  // Sweeping midnight caustic glass refraction ribbon.
+  float arcD = abs(uv.y - (0.44 + 0.13 * cos(uv.x * 3.14159)));
+  col += mix(float3(0.32, 0.68, 1.0), bloom, 0.45) * smoothstep(0.16, 0.0, arcD) * 0.15;
+  float2 ndv = (uv - float2(0.42, 0.44)) * float2(1.16, 1.24);
+  col *= clamp(1.0 - 0.32 * dot(ndv, ndv), 0.44, 1.0);
+  if (res.x > res.y * 0.96) {
+    col = mix(col, float3(0.035, 0.052, 0.102), smoothstep(0.38, 0.92, uv.x) * 0.30);
+  }
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

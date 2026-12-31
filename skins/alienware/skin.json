@@ -8,6 +8,7 @@
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
+  "landscapeAt": 0.96,
   "queueFade": 20,
   "queueBackdrop": "continue",
   "settings": [
@@ -29,6 +30,14 @@
       ]
     },
     {
+      "key": "squareArt",
+      "type": "bool",
+      "label": "Square Cover Art",
+      "description": "Display album artwork in a standard square frame instead of the 45-degree chamfered AlienFX octagonal armor viewport.",
+      "group": "Appearance",
+      "default": false
+    },
+    {
       "key": "alienFxCycle",
       "type": "bool",
       "label": "AlienFX Chroma Spectrum Breathing",
@@ -37,7 +46,7 @@
       "default": false
     }
   ],
-  "program": "// Alienware AlienFX — Sculpted Angular Gaming Rig, Backlit AlienFX Vents, 20-Band Slanted Vent Spectrum & 2D segDist Cyber-Wave\nstate bool lowBat;\nstate float fAcc;\nstate float animT = 0.0;\nstate bool vizOn = false;\nstate bool fxHot;\nstate bool vizHot;\nstate float eL = 0.0;\nstate float eR = 0.0;\nstate float bPulse = 0.0;\nstate float tPulse = 0.0;\nstate float chromaX = 1.0;\nstate float chromaY = 0.0;\nstate float chromaMix = 0.0;\nstate float specB[20];\nstate float specP[20];\nstate float waveBufL[64];\nstate float waveBufR[64];\n\nout color chassisTop, chassisBot, panelBg, keyBg, glassCol, armorLine;\nout color fxCol, fxCol2, liveFxCol, liveFxCol2;\nout color textInk, mutedInk, iconDim, accentText;\nout color onGlassInk, onGlassMuted, onGlassAccent;\nout color curRowBg, hoverRowBg;\nout float isLight, energyOutL, energyOutR, energyMid, bassOut, trebOut, vizActive;\nout string rigTag, statusCaption;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.fxBtnP || e.node == nodes.fxBtnL || e.node == nodes.bayTapP || e.node == nodes.bayTapLA || e.node == nodes.bayTapLV || e.node == nodes.bayTapB) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Classic Green (#39ff14 iconic Alienware neon green + obsidian armor)\n    chassisTop = #ff12171b;\n    chassisBot = #ff090c0f;\n    panelBg = #ff141a20;\n    keyBg = #ff1a222a;\n    glassCol = #ff05080a;\n    armorLine = #ff2d4238;\n    fxCol = #ff39ff14;\n    fxCol2 = #ff00e5a0;\n    textInk = #ffeff7f2;\n    mutedInk = #ff9cb5a4;\n    iconDim = #ffb8d0c0;\n    accentText = #ff4eff2b;\n    onGlassInk = #fff0faf3;\n    onGlassMuted = #ff9bb8a4;\n    onGlassAccent = #ff4eff2b;\n    curRowBg = #ff122918;\n    hoverRowBg = #ff17331f;\n    isLight = 0.0;\n    rigTag = \"ALIENFX // XENO\";\n\n    if (chassis > 0.5 && chassis < 1.5) {\n        // 1: Darkstar (#00c8ff electric cyan + gunmetal armor)\n        chassisTop = #ff181c24;\n        chassisBot = #ff0c0f14;\n        panelBg = #ff171c25;\n        keyBg = #ff202733;\n        glassCol = #ff06090e;\n        armorLine = #ff354b66;\n        fxCol = #ff00c8ff;\n        fxCol2 = #ff4d94ff;\n        textInk = #ffeef5fc;\n        mutedInk = #ff9cb4cc;\n        iconDim = #ffb8cde2;\n        accentText = #ff38d4ff;\n        onGlassInk = #ffeef5fc;\n        onGlassMuted = #ff98b2cc;\n        onGlassAccent = #ff38d4ff;\n        curRowBg = #ff102438;\n        hoverRowBg = #ff152f47;\n        rigTag = \"ALIENFX // DARKSTAR\";\n    } else if (chassis > 1.5 && chassis < 2.5) {\n        // 2: Invader (#ff2a2a predator crimson + stealth carbon armor)\n        chassisTop = #ff1b1619;\n        chassisBot = #ff0d0a0c;\n        panelBg = #ff1c161a;\n        keyBg = #ff261e23;\n        glassCol = #ff080507;\n        armorLine = #ff593136;\n        fxCol = #ffff2a2a;\n        fxCol2 = #ffff7a3d;\n        textInk = #fff9eff0;\n        mutedInk = #ffc7a3a6;\n        iconDim = #ffdbb8bc;\n        accentText = #ffff5c5c;\n        onGlassInk = #fff9eff0;\n        onGlassMuted = #ffc4a0a4;\n        onGlassAccent = #ffff5c5c;\n        curRowBg = #ff331215;\n        hoverRowBg = #ff40181c;\n        rigTag = \"ALIENFX // INVADER\";\n    } else if (chassis > 2.5 && chassis < 3.5) {\n        // 3: ALX Amber (#ffaa00 thermal amber + brushed titanium-slate)\n        chassisTop = #ff1e1b17;\n        chassisBot = #ff100e0b;\n        panelBg = #ff1f1c16;\n        keyBg = #ff2b261e;\n        glassCol = #ff0a0805;\n        armorLine = #ff5e4d2e;\n        fxCol = #ffffaa00;\n        fxCol2 = #ffffd64d;\n        textInk = #fffaf4e8;\n        mutedInk = #ffc9b694;\n        iconDim = #ffdccab0;\n        accentText = #ffffba33;\n        onGlassInk = #fffaf4e8;\n        onGlassMuted = #ffc7b491;\n        onGlassAccent = #ffffba33;\n        curRowBg = #ff33240d;\n        hoverRowBg = #ff402e12;\n        rigTag = \"ALIENFX // ALX\";\n    } else if (chassis > 3.5 && chassis < 4.5) {\n        // 4: AlienMorph (#c026d3 plasma magenta + #00f5d4 hyper-teal)\n        chassisTop = #ff171122;\n        chassisBot = #ff0b0812;\n        panelBg = #ff181224;\n        keyBg = #ff221a33;\n        glassCol = #ff07050c;\n        armorLine = #ff4e326b;\n        fxCol = #ffc026d3;\n        fxCol2 = #ff00f5d4;\n        textInk = #fff6eefa;\n        mutedInk = #ffbba5cc;\n        iconDim = #ffd0bfe0;\n        accentText = #ffea78ff;\n        onGlassInk = #fff6eefa;\n        onGlassMuted = #ffb8a2ca;\n        onGlassAccent = #ff28f7db;\n        curRowBg = #ff2c1438;\n        hoverRowBg = #ff381b47;\n        rigTag = \"ALIENFX // MORPH\";\n    } else if (chassis > 4.5 && chassis < 5.5) {\n        // 5: Area-51 (#7fff00 chartreuse + #00e5ff reactor cyan)\n        chassisTop = #ff121a16;\n        chassisBot = #ff090e0b;\n        panelBg = #ff131c18;\n        keyBg = #ff1c2822;\n        glassCol = #ff050a08;\n        armorLine = #ff315442;\n        fxCol = #ff7fff00;\n        fxCol2 = #ff00e5ff;\n        textInk = #fff0faee;\n        mutedInk = #ffa2bfab;\n        iconDim = #ffbdd6c5;\n        accentText = #ff99ff33;\n        onGlassInk = #fff0faee;\n        onGlassMuted = #ff9ebba7;\n        onGlassAccent = #ff38ebff;\n        curRowBg = #ff162e18;\n        hoverRowBg = #ff1d3b20;\n        rigTag = \"ALIENFX // AREA-51\";\n    } else if (chassis > 5.5 && chassis < 6.5) {\n        // 6: Aurora Dark (#00e1ff ice cyan + #a855f7 ultraviolet)\n        chassisTop = #ff121626;\n        chassisBot = #ff090b14;\n        panelBg = #ff131829;\n        keyBg = #ff1c233b;\n        glassCol = #ff060810;\n        armorLine = #ff344470;\n        fxCol = #ff00e1ff;\n        fxCol2 = #ffa855f7;\n        textInk = #ffeef4ff;\n        mutedInk = #ffa0b2d4;\n        iconDim = #ffbccbe6;\n        accentText = #ff42e8ff;\n        onGlassInk = #ffeef4ff;\n        onGlassMuted = #ff9cb0d4;\n        onGlassAccent = #ff42e8ff;\n        curRowBg = #ff152240;\n        hoverRowBg = #ff1c2d52;\n        rigTag = \"ALIENFX // AURORA\";\n    } else if (chassis > 6.5) {\n        // 7: Aurora Light (#eef2f6 lunar white armor + dark charcoal ink + #0088cc ice cyan)\n        chassisTop = #fff4f7fa;\n        chassisBot = #ffe4ebf2;\n        panelBg = #ffe1e8f0;\n        keyBg = #ffd5dfe9;\n        glassCol = #ff0d141d;\n        armorLine = #ff8fa0b2;\n        fxCol = #ff0088cc;\n        fxCol2 = #ff00b4e6;\n        textInk = #ff12161c;\n        mutedInk = #ff3d4a57;\n        iconDim = #ff2d3a47;\n        accentText = #ff005b8a;\n        onGlassInk = #fff0f7ff;\n        onGlassMuted = #ff99bad4;\n        onGlassAccent = #ff3cd0ff;\n        curRowBg = #ffcce0f0;\n        hoverRowBg = #ffbdd6eb;\n        isLight = 1.0;\n        rigTag = \"ALIENFX // LUNAR\";\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool live = playing && !lowBat;\n    bool showViz = vizOn && !lyricsOn;\n    bool liveViz = live && showViz;\n    bool liveFx = live && alienFxCycle > 0.5;\n    bool anyLive = liveFx || liveViz;\n\n    bool doStep = false;\n    float stepDt = dt;\n    if (anyLive) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n    }\n\n    if (anyLive && doStep) {\n        animT = mod(animT + stepDt, 628.3185);\n    }\n\n    // Live stereo energy for AlienFX vents + Chroma harmonic spectrum breathing Easter Egg.\n    // When alienFxCycle <= 0.5 (default), hold eL/eR at 0.0 so full-screen alienchassis stays 100% static.\n    if (alienFxCycle <= 0.5) {\n        eL = 0.0;\n        eR = 0.0;\n    }\n    if ((liveFx && doStep) || (!liveFx && fxHot)) {\n        bool anyFx = false;\n        if (liveFx) {\n            float rL = clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0);\n            float rR = clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0);\n            eL = rL > eL ? mix(eL, rL, 0.70) : eL * 0.72;\n            eR = rR > eR ? mix(eR, rR, 0.70) : eR * 0.72;\n            if (eL < 0.006) { eL = 0.0; } else { anyFx = true; }\n            if (eR < 0.006) { eR = 0.0; } else { anyFx = true; }\n\n            // Dominant harmonic pitch-class circular mean from live chroma[0..11].\n            float sx = 0.0;\n            float sy = 0.0;\n            float wSum = 0.0;\n            for (int c = 0; c < 12; c++) {\n                float cw = max(chroma[c], 0.0);\n                float ang = float(c) * 0.52359878;\n                sx += cos(ang) * cw;\n                sy += sin(ang) * cw;\n                wSum += cw;\n            }\n            if (wSum > 0.05) {\n                chromaX = mix(chromaX, sx / wSum, 0.26);\n                chromaY = mix(chromaY, sy / wSum, 0.26);\n            }\n            chromaMix = min(chromaMix + stepDt * 2.4, 1.0);\n            anyFx = true;\n        } else {\n            if (alienFxCycle > 0.5) {\n                eL = eL * 0.72;\n                eR = eR * 0.72;\n                if (eL < 0.006) { eL = 0.0; } else { anyFx = true; }\n                if (eR < 0.006) { eR = 0.0; } else { anyFx = true; }\n            }\n            chromaMix = chromaMix * 0.67;\n            if (chromaMix < 0.006) { chromaMix = 0.0; } else { anyFx = true; }\n        }\n        fxHot = anyFx;\n    }\n\n    if (chromaMix > 0.001) {\n        float hueAng = atan(chromaY, chromaX);\n        float normH = mod(hueAng / 6.2831853 + 1.0, 1.0);\n        color c1 = skin.hsv(normH, isLight > 0.5 ? 0.82 : 0.90, isLight > 0.5 ? 0.78 : 1.0);\n        color c2 = skin.hsv(mod(normH + 0.16, 1.0), isLight > 0.5 ? 0.80 : 0.88, isLight > 0.5 ? 0.82 : 1.0);\n        liveFxCol = skin.mixc(fxCol, c1, chromaMix);\n        liveFxCol2 = skin.mixc(fxCol2, c2, chromaMix);\n    } else {\n        liveFxCol = fxCol;\n        liveFxCol2 = fxCol2;\n    }\n\n    energyOutL = floor(eL * 32.0) / 32.0;\n    energyOutR = floor(eR * 32.0) / 32.0;\n    energyMid = floor((eL + eR) * 16.0) / 32.0;\n    statusCaption = alienFxCycle > 0.5 ? \"CHROMA FX ACTIVE\" : \"COMMAND CENTER\";\n\n    // 20-Band Slanted Vent Spectrum + Peak Hold + 64-Sample Stereo Cyber-Wave.\n    if ((liveViz && doStep) || (!liveViz && vizHot)) {\n        bool anyV = false;\n        float pkFall = stepDt * 0.48;\n        float rBass = (liveViz && bass_beat) ? 1.0 : 0.0;\n        float rTreb = (liveViz && treb_beat) ? 1.0 : 0.0;\n        bPulse = max(rBass, bPulse * (liveViz ? 0.71 : 0.74));\n        tPulse = max(rTreb, tPulse * (liveViz ? 0.71 : 0.74));\n        if (bPulse < 0.006) { bPulse = 0.0; } else { anyV = true; }\n        if (tPulse < 0.006) { tPulse = 0.0; } else { anyV = true; }\n\n        for (int i = 0; i < 20; i++) {\n            float raw = 0.0;\n            float rawPk = 0.0;\n            if (liveViz) {\n                int b0 = i * 3;\n                int b1 = min(b0 + 1, 63);\n                int b2 = min(b0 + 2, 63);\n                float s = (spectrum[b0] + spectrum[b1] + spectrum[b2]) * 0.3333;\n                float pMax = max(peaks[b0], max(peaks[b1], peaks[b2]));\n                raw = clamp(sqrt(max(s, 0.0)) * 1.16, 0.0, 1.0);\n                rawPk = clamp(sqrt(max(pMax, 0.0)) * 1.16, 0.0, 1.0);\n            }\n            float bVal = liveViz ? max(raw, specB[i] * 0.67) : specB[i] * 0.76;\n            float pVal = liveViz ? max(max(rawPk, bVal), specP[i] - pkFall) : specP[i] * 0.80;\n            if (bVal < 0.006) { bVal = 0.0; }\n            if (pVal < 0.006) { pVal = 0.0; }\n            specB[i] = bVal;\n            specP[i] = pVal;\n            if (bVal > 0.0 || pVal > 0.0) { anyV = true; }\n        }\n        for (int j = 0; j < 64; j++) {\n            float wL = 0.0;\n            float wR = 0.0;\n            if (liveViz) {\n                int wi = j * 9;\n                wL = clamp(waveL[wi] * 0.94, -0.95, 0.95);\n                wR = clamp(waveR[wi] * 0.94, -0.95, 0.95);\n            } else {\n                wL = waveBufL[j] * 0.72;\n                wR = waveBufR[j] * 0.72;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n            }\n            waveBufL[j] = wL;\n            waveBufR[j] = wR;\n            if (wL != 0.0 || wR != 0.0) { anyV = true; }\n        }\n        vizHot = anyV;\n    }\n    bassOut = floor(bPulse * 32.0) / 32.0;\n    trebOut = floor(tPulse * 32.0) / 32.0;\n    vizActive = (liveViz || vizHot) ? 1.0 : 0.0;\n}\n",
+  "program": "// Alienware AlienFX — Faceted 45-deg Octagonal Armor Rig, Flanking Live Stereo AlienFX Exhaust Louvers, Command Center Telemetry, seekprint[] Chevron Seekbar & 20-Band Slanted Vent Visualizer\nstate bool lowBat;\nstate float fAcc;\nstate bool vizOn = false;\nstate bool ventHot;\nstate bool fxHot;\nstate bool vizHot;\nstate float eL = 0.0;\nstate float eR = 0.0;\nstate float bPulse = 0.0;\nstate float tPulse = 0.0;\nstate float chromaX = 1.0;\nstate float chromaY = 0.0;\nstate float chromaMix = 0.0;\nstate float specB[20];\nstate float specP[20];\nstate float waveBufL[64];\nstate float waveBufR[64];\n\nout color chassisTop, chassisBot, panelBg, keyBg, glassCol, armorLine;\nout color fxCol, fxCol2, liveFxCol, liveFxCol2, linkChip;\nout color textInk, mutedInk, iconDim, accentText;\nout color onGlassInk, onGlassMuted, onGlassAccent;\nout color curRowBg, hoverRowBg;\nout float isLight, energyOutL, energyOutR, bassOut, trebOut, vizActive;\nout string rigTag, statusCaption;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.fxBtnP || e.node == nodes.fxBtnL || e.node == nodes.bayTapP || e.node == nodes.bayTapPA || e.node == nodes.bayTapBA || e.node == nodes.bayTapLA || e.node == nodes.bayTapLV || e.node == nodes.bayTapB) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Classic Green (#39ff14 iconic Alienware neon green + obsidian armor)\n    chassisTop = #ff12171b;\n    chassisBot = #ff090c0f;\n    panelBg = #ff141a20;\n    keyBg = #ff1a222a;\n    glassCol = #ff05080a;\n    armorLine = #ff2d4238;\n    fxCol = #ff39ff14;\n    fxCol2 = #ff00e5a0;\n    textInk = #ffeff7f2;\n    mutedInk = #ff9cb5a4;\n    iconDim = #ffb8d0c0;\n    accentText = #ff4eff2b;\n    onGlassInk = #fff0faf3;\n    onGlassMuted = #ff9bb8a4;\n    onGlassAccent = #ff4eff2b;\n    curRowBg = #ff122918;\n    hoverRowBg = #ff17331f;\n    isLight = 0.0;\n    rigTag = \"ALIENFX // XENO\";\n\n    if (chassis > 0.5 && chassis < 1.5) {\n        // 1: Darkstar (#00c8ff electric cyan + gunmetal armor)\n        chassisTop = #ff181c24;\n        chassisBot = #ff0c0f14;\n        panelBg = #ff171c25;\n        keyBg = #ff202733;\n        glassCol = #ff06090e;\n        armorLine = #ff354b66;\n        fxCol = #ff00c8ff;\n        fxCol2 = #ff4d94ff;\n        textInk = #ffeef5fc;\n        mutedInk = #ff9cb4cc;\n        iconDim = #ffb8cde2;\n        accentText = #ff38d4ff;\n        onGlassInk = #ffeef5fc;\n        onGlassMuted = #ff98b2cc;\n        onGlassAccent = #ff38d4ff;\n        curRowBg = #ff102438;\n        hoverRowBg = #ff152f47;\n        rigTag = \"ALIENFX // DARKSTAR\";\n    } else if (chassis > 1.5 && chassis < 2.5) {\n        // 2: Invader (#ff2a2a predator crimson + stealth carbon armor)\n        chassisTop = #ff1b1619;\n        chassisBot = #ff0d0a0c;\n        panelBg = #ff1c161a;\n        keyBg = #ff261e23;\n        glassCol = #ff080507;\n        armorLine = #ff593136;\n        fxCol = #ffff2a2a;\n        fxCol2 = #ffff7a3d;\n        textInk = #fff9eff0;\n        mutedInk = #ffc7a3a6;\n        iconDim = #ffdbb8bc;\n        accentText = #ffff5c5c;\n        onGlassInk = #fff9eff0;\n        onGlassMuted = #ffc4a0a4;\n        onGlassAccent = #ffff5c5c;\n        curRowBg = #ff331215;\n        hoverRowBg = #ff40181c;\n        rigTag = \"ALIENFX // INVADER\";\n    } else if (chassis > 2.5 && chassis < 3.5) {\n        // 3: ALX Amber (#ffaa00 thermal amber + brushed titanium-slate)\n        chassisTop = #ff1e1b17;\n        chassisBot = #ff100e0b;\n        panelBg = #ff1f1c16;\n        keyBg = #ff2b261e;\n        glassCol = #ff0a0805;\n        armorLine = #ff5e4d2e;\n        fxCol = #ffffaa00;\n        fxCol2 = #ffffd64d;\n        textInk = #fffaf4e8;\n        mutedInk = #ffc9b694;\n        iconDim = #ffdccab0;\n        accentText = #ffffba33;\n        onGlassInk = #fffaf4e8;\n        onGlassMuted = #ffc7b491;\n        onGlassAccent = #ffffba33;\n        curRowBg = #ff33240d;\n        hoverRowBg = #ff402e12;\n        rigTag = \"ALIENFX // ALX\";\n    } else if (chassis > 3.5 && chassis < 4.5) {\n        // 4: AlienMorph (#c026d3 plasma magenta + #00f5d4 hyper-teal)\n        chassisTop = #ff171122;\n        chassisBot = #ff0b0812;\n        panelBg = #ff181224;\n        keyBg = #ff221a33;\n        glassCol = #ff07050c;\n        armorLine = #ff4e326b;\n        fxCol = #ffc026d3;\n        fxCol2 = #ff00f5d4;\n        textInk = #fff6eefa;\n        mutedInk = #ffbba5cc;\n        iconDim = #ffd0bfe0;\n        accentText = #ffea78ff;\n        onGlassInk = #fff6eefa;\n        onGlassMuted = #ffb8a2ca;\n        onGlassAccent = #ff28f7db;\n        curRowBg = #ff2c1438;\n        hoverRowBg = #ff381b47;\n        rigTag = \"ALIENFX // MORPH\";\n    } else if (chassis > 4.5 && chassis < 5.5) {\n        // 5: Area-51 (#7fff00 chartreuse + #00e5ff reactor cyan)\n        chassisTop = #ff121a16;\n        chassisBot = #ff090e0b;\n        panelBg = #ff131c18;\n        keyBg = #ff1c2822;\n        glassCol = #ff050a08;\n        armorLine = #ff315442;\n        fxCol = #ff7fff00;\n        fxCol2 = #ff00e5ff;\n        textInk = #fff0faee;\n        mutedInk = #ffa2bfab;\n        iconDim = #ffbdd6c5;\n        accentText = #ff99ff33;\n        onGlassInk = #fff0faee;\n        onGlassMuted = #ff9ebba7;\n        onGlassAccent = #ff38ebff;\n        curRowBg = #ff162e18;\n        hoverRowBg = #ff1d3b20;\n        rigTag = \"ALIENFX // AREA-51\";\n    } else if (chassis > 5.5 && chassis < 6.5) {\n        // 6: Aurora Dark (#00e1ff ice cyan + #a855f7 ultraviolet)\n        chassisTop = #ff121626;\n        chassisBot = #ff090b14;\n        panelBg = #ff131829;\n        keyBg = #ff1c233b;\n        glassCol = #ff060810;\n        armorLine = #ff344470;\n        fxCol = #ff00e1ff;\n        fxCol2 = #ffa855f7;\n        textInk = #ffeef4ff;\n        mutedInk = #ffa0b2d4;\n        iconDim = #ffbccbe6;\n        accentText = #ff42e8ff;\n        onGlassInk = #ffeef4ff;\n        onGlassMuted = #ff9cb0d4;\n        onGlassAccent = #ff42e8ff;\n        curRowBg = #ff152240;\n        hoverRowBg = #ff1c2d52;\n        rigTag = \"ALIENFX // AURORA\";\n    } else if (chassis > 6.5) {\n        // 7: Aurora Light (#eef2f6 lunar white armor + dark charcoal ink + #0088cc ice cyan)\n        chassisTop = #fff4f7fa;\n        chassisBot = #ffe4ebf2;\n        panelBg = #ffe1e8f0;\n        keyBg = #ffd5dfe9;\n        glassCol = #ff0d141d;\n        armorLine = #ff8fa0b2;\n        fxCol = #ff0088cc;\n        fxCol2 = #ff00b4e6;\n        textInk = #ff12161c;\n        mutedInk = #ff3d4a57;\n        iconDim = #ff2d3a47;\n        accentText = #ff005b8a;\n        onGlassInk = #fff0f7ff;\n        onGlassMuted = #ff99bad4;\n        onGlassAccent = #ff3cd0ff;\n        curRowBg = #ffcce0f0;\n        hoverRowBg = #ffbdd6eb;\n        isLight = 1.0;\n        rigTag = \"ALIENFX // LUNAR\";\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool live = playing && !lowBat;\n    bool showViz = vizOn && !lyricsOn;\n    bool liveVent = live && !lyricsOn;\n    bool liveViz = live && showViz;\n    bool liveFx = live && alienFxCycle > 0.5;\n    bool anyLive = liveVent || liveFx || liveViz;\n\n    bool tick30 = false;\n    float stepDt = dt;\n    if (anyLive) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            tick30 = true;\n        }\n    } else {\n        fAcc = 0.032;\n    }\n    bool doStep = anyLive ? tick30 : (ventHot || fxHot || vizHot);\n\n    // Live stereo energy for flanking diagonal AlienFX exhaust louvers (decays cleanly to 0 when paused).\n    if (doStep && (liveVent || ventHot)) {\n        bool anyE = false;\n        if (liveVent) {\n            float rL = clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0);\n            float rR = clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0);\n            eL = rL > eL ? mix(eL, rL, 0.72) : eL * 0.74;\n            eR = rR > eR ? mix(eR, rR, 0.72) : eR * 0.74;\n        } else {\n            eL = eL * 0.64;\n            eR = eR * 0.64;\n        }\n        if (eL < 0.006) { eL = 0.0; } else { anyE = true; }\n        if (eR < 0.006) { eR = 0.0; } else { anyE = true; }\n        ventHot = anyE;\n    }\n\n    // Chroma harmonic spectrum breathing Easter Egg.\n    if (doStep && (liveFx || fxHot)) {\n        bool anyFx = false;\n        if (liveFx) {\n            float sx = 0.0;\n            float sy = 0.0;\n            float wSum = 0.0;\n            for (int c = 0; c < 12; c++) {\n                float cw = max(chroma[c], 0.0);\n                float ang = float(c) * 0.52359878;\n                sx += cos(ang) * cw;\n                sy += sin(ang) * cw;\n                wSum += cw;\n            }\n            if (wSum > 0.05) {\n                chromaX = mix(chromaX, sx / wSum, 0.26);\n                chromaY = mix(chromaY, sy / wSum, 0.26);\n            }\n            chromaMix = min(chromaMix + stepDt * 2.4, 1.0);\n            anyFx = true;\n        } else {\n            chromaMix = chromaMix * 0.64;\n            if (chromaMix < 0.006) { chromaMix = 0.0; } else { anyFx = true; }\n        }\n        fxHot = anyFx;\n    }\n\n    if (chromaMix > 0.001) {\n        float hueAng = atan(chromaY, chromaX);\n        float normH = mod(hueAng / 6.2831853 + 1.0, 1.0);\n        color c1 = skin.hsv(normH, isLight > 0.5 ? 0.82 : 0.90, isLight > 0.5 ? 0.78 : 1.0);\n        color c2 = skin.hsv(mod(normH + 0.16, 1.0), isLight > 0.5 ? 0.80 : 0.88, isLight > 0.5 ? 0.82 : 1.0);\n        liveFxCol = skin.mixc(fxCol, c1, chromaMix);\n        liveFxCol2 = skin.mixc(fxCol2, c2, chromaMix);\n    } else {\n        liveFxCol = fxCol;\n        liveFxCol2 = fxCol2;\n    }\n    linkChip = skin.alpha(liveFxCol, isLight > 0.5 ? 0.18 : 0.26);\n\n    energyOutL = floor(eL * 32.0) / 32.0;\n    energyOutR = floor(eR * 32.0) / 32.0;\n    statusCaption = alienFxCycle > 0.5 ? \"CHROMA FX ACTIVE\" : \"COMMAND CENTER\";\n\n    // 20-Band Slanted Vent Spectrum + Peak Hold + 64-Sample Stereo Cyber-Wave.\n    if (doStep && (liveViz || vizHot)) {\n        bool anyV = false;\n        float pkFall = stepDt * 0.48;\n        float rBass = (liveViz && bass_beat) ? 1.0 : 0.0;\n        float rTreb = (liveViz && treb_beat) ? 1.0 : 0.0;\n        bPulse = max(rBass, bPulse * (liveViz ? 0.71 : 0.64));\n        tPulse = max(rTreb, tPulse * (liveViz ? 0.71 : 0.64));\n        if (bPulse < 0.006) { bPulse = 0.0; } else { anyV = true; }\n        if (tPulse < 0.006) { tPulse = 0.0; } else { anyV = true; }\n\n        for (int i = 0; i < 20; i++) {\n            float raw = 0.0;\n            float rawPk = 0.0;\n            if (liveViz) {\n                int b0 = i * 3;\n                int b1 = min(b0 + 1, 63);\n                int b2 = min(b0 + 2, 63);\n                float s = (spectrum[b0] + spectrum[b1] + spectrum[b2]) * 0.3333;\n                float pMax = max(peaks[b0], max(peaks[b1], peaks[b2]));\n                raw = clamp(sqrt(max(s, 0.0)) * 1.16, 0.0, 1.0);\n                rawPk = clamp(sqrt(max(pMax, 0.0)) * 1.16, 0.0, 1.0);\n            }\n            float bVal = liveViz ? max(raw, specB[i] * 0.67) : specB[i] * 0.62;\n            float pVal = liveViz ? max(max(rawPk, bVal), specP[i] - pkFall) : specP[i] * 0.68;\n            if (bVal < 0.006) { bVal = 0.0; }\n            if (pVal < 0.006) { pVal = 0.0; }\n            specB[i] = bVal;\n            specP[i] = pVal;\n            if (bVal > 0.0 || pVal > 0.0) { anyV = true; }\n        }\n        for (int j = 0; j < 64; j++) {\n            float wL = 0.0;\n            float wR = 0.0;\n            if (liveViz) {\n                int wi = j * 9;\n                wL = clamp(waveL[wi] * 0.94, -0.95, 0.95);\n                wR = clamp(waveR[wi] * 0.94, -0.95, 0.95);\n            } else {\n                wL = waveBufL[j] * 0.58;\n                wR = waveBufR[j] * 0.58;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n            }\n            waveBufL[j] = wL;\n            waveBufR[j] = wR;\n            if (wL != 0.0 || wR != 0.0) { anyV = true; }\n        }\n        vizHot = anyV;\n    }\n    bassOut = floor(bPulse * 32.0) / 32.0;\n    trebOut = floor(tPulse * 32.0) / 32.0;\n    vizActive = (liveViz || vizHot) ? 1.0 : 0.0;\n}\n",
   "parts": {
     "fxIconKey": {
       "with": {
@@ -52,7 +61,8 @@
       "action": "$action",
       "label": "$label",
       "opacity": "=disabled ? 0.72 : 1.0",
-      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center", "flexShrink": 0 },
+      "styleTv": { "minWidth": 36, "minHeight": 34 },
       "children": [
         {
           "type": "shader",
@@ -94,7 +104,8 @@
       "action": "$action",
       "label": "$label",
       "opacity": "=disabled ? 0.72 : 1.0",
-      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center", "flexShrink": 0 },
+      "styleTv": { "minWidth": 36, "minHeight": 34 },
       "children": [
         {
           "type": "shader",
@@ -136,7 +147,8 @@
       "action": "$action",
       "label": "$label",
       "opacity": "=disabled ? 0.72 : 1.0",
-      "style": { "minWidth": "$w", "height": "$h", "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
+      "style": { "minWidth": "$w", "height": "$h", "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center", "flexShrink": 0 },
+      "styleTv": { "minWidth": 38, "height": 34, "paddingHorizontal": 7 },
       "children": [
         {
           "type": "shader",
@@ -173,7 +185,8 @@
       "action": "toggle",
       "buffering": "spinner",
       "label": "Play or pause",
-      "style": { "width": 56, "height": 38, "alignItems": "center", "justifyContent": "center" },
+      "style": { "width": 56, "height": 38, "alignItems": "center", "justifyContent": "center", "flexShrink": 0 },
+      "styleTv": { "width": 64, "height": 42 },
       "children": [
         {
           "type": "shader",
@@ -272,6 +285,31 @@
         }
       ]
     },
+    "fxArmorArt": {
+      "with": { "tapId": "bayTapPA" },
+      "type": "box",
+      "as": "$tapId",
+      "role": "button",
+      "label": "Toggle AlienFX spectrum visualizer",
+      "style": { "width": "100%", "height": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "art",
+          "shader": "alienart",
+          "contain": true,
+          "containAlign": "center",
+          "uniforms": {
+            "squareArt": "=squareArt",
+            "isLight": "=isLight",
+            "panelCol": "=panelBg",
+            "armorLine": "=armorLine",
+            "fxCol": "=liveFxCol",
+            "fxCol2": "=liveFxCol2"
+          },
+          "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 }
+        }
+      ]
+    },
     "fxDisplayBay": {
       "with": { "tapId": "bayTapP" },
       "type": "box",
@@ -289,23 +327,13 @@
             "armorLine": "=armorLine",
             "fxCol": "=liveFxCol",
             "fxCol2": "=liveFxCol2",
-            "lit": "=hovered ? 1.0 : 0.0",
-            "energy": "=energyMid"
+            "lit": "=hovered ? 1.0 : 0.0"
           },
           "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
         },
         {
-          "type": "art",
-          "when": "=!vizOn",
-          "contain": true,
-          "containAlign": "center",
-          "radius": 3,
-          "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1 }
-        },
-        {
           "type": "shader",
           "shader": "alienviz",
-          "when": "=vizOn",
           "density": 1,
           "data": { "bars": "specB", "peaks": "specP", "waveL": "waveBufL", "waveR": "waveBufR" },
           "uniforms": {
@@ -342,7 +370,7 @@
         },
         {
           "type": "box",
-          "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+          "style": { "flex": 1, "minWidth": 0, "gap": 2 },
           "children": [
             {
               "type": "box",
@@ -350,10 +378,23 @@
               "children": [
                 {
                   "type": "text",
+                  "when": "!tv",
                   "text": "{title}",
+                  "links": { "chip": "=linkChip", "radius": 2, "pad": 2, "hoverColor": "=onGlassAccent" },
                   "font": "fonts/chakrapetch-bold.ttf",
                   "size": 16,
                   "lineHeight": 20,
+                  "color": "=onGlassInk",
+                  "lines": 1,
+                  "style": { "flex": 1, "minWidth": 0 }
+                },
+                {
+                  "type": "text",
+                  "when": "tv",
+                  "text": "{title}",
+                  "font": "fonts/chakrapetch-bold.ttf",
+                  "size": 17,
+                  "lineHeight": 21,
                   "color": "=onGlassInk",
                   "lines": 1,
                   "scroll": "once",
@@ -364,7 +405,9 @@
             },
             {
               "type": "text",
+              "when": "!tv",
               "text": "{artist}",
+              "links": { "chip": "=linkChip", "radius": 2, "pad": 2, "hoverColor": "=onGlassInk" },
               "font": "fonts/chakrapetch-semibold.ttf",
               "size": 13,
               "lineHeight": 17,
@@ -373,7 +416,50 @@
             },
             {
               "type": "text",
-              "text": "{albumYear}[ · TRK {queuePosition}/{queueLength}]",
+              "when": "tv",
+              "text": "{artist}",
+              "font": "fonts/chakrapetch-semibold.ttf",
+              "size": 14,
+              "lineHeight": 18,
+              "color": "=onGlassAccent",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "=!tv && queuePosition > 0 && queueLength > 1",
+              "text": "{albumYear} · TRK {queuePosition}/{queueLength}",
+              "links": { "chip": "=linkChip", "radius": 2, "pad": 2, "hoverColor": "=onGlassAccent" },
+              "font": "fonts/chakrapetch-semibold.ttf",
+              "size": 11,
+              "lineHeight": 14,
+              "color": "=onGlassMuted",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "=tv && queuePosition > 0 && queueLength > 1",
+              "text": "{albumYear} · TRK {queuePosition}/{queueLength}",
+              "font": "fonts/chakrapetch-semibold.ttf",
+              "size": 11,
+              "lineHeight": 14,
+              "color": "=onGlassMuted",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "=!tv && (queuePosition <= 0 || queueLength <= 1)",
+              "text": "{albumYear}",
+              "links": { "chip": "=linkChip", "radius": 2, "pad": 2, "hoverColor": "=onGlassAccent" },
+              "font": "fonts/chakrapetch-semibold.ttf",
+              "size": 11,
+              "lineHeight": 14,
+              "color": "=onGlassMuted",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "=tv && (queuePosition <= 0 || queueLength <= 1)",
+              "text": "{albumYear}",
               "font": "fonts/chakrapetch-semibold.ttf",
               "size": 11,
               "lineHeight": 14,
@@ -384,19 +470,62 @@
         }
       ]
     },
+    "fxTelemetryCard": {
+      "type": "box",
+      "style": { "padding": 10, "gap": 7 },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "alienframe",
+          "uniforms": {
+            "glassCol": "=glassCol",
+            "panelCol": "=panelBg",
+            "armorLine": "=armorLine",
+            "fxCol": "=liveFxCol",
+            "fxCol2": "=liveFxCol2",
+            "lit": 0.0
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 6, "paddingHorizontal": 2 },
+          "children": [
+            { "type": "text", "text": "TELEMETRY // CORE", "font": "fonts/michroma-regular.ttf", "case": "upper", "size": 8, "lineHeight": 12, "tracking": 0.8, "color": "=onGlassAccent", "lines": 1 },
+            { "type": "text", "text": "{=statusCaption}", "font": "fonts/chakrapetch-bold.ttf", "case": "upper", "size": 10, "lineHeight": 12, "tracking": 0.5, "color": "=onGlassMuted", "lines": 1 }
+          ]
+        },
+        { "type": "box", "fill": "=armorLine", "style": { "height": 1 } },
+        { "use": "fxReadout" },
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8, "paddingHorizontal": 2 },
+          "children": [
+            { "type": "text", "text": "SIGNAL // {format}", "when": "=quality > 0 || bitrate > 0", "font": "fonts/chakrapetch-semibold.ttf", "case": "upper", "size": 10, "lineHeight": 13, "color": "=onGlassMuted", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "text": "SIGNAL // DIRECT LINK", "when": "=quality == 0 && bitrate == 0", "font": "fonts/chakrapetch-semibold.ttf", "case": "upper", "size": 10, "lineHeight": 13, "color": "=onGlassMuted", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "text": "FX // {=vizOn ? \"SPECTRUM\" : \"ARMOR\"}", "font": "fonts/chakrapetch-bold.ttf", "case": "upper", "size": 10, "lineHeight": 13, "color": "=onGlassAccent", "lines": 1, "style": { "flexShrink": 0 } }
+          ]
+        }
+      ]
+    },
     "fxSeekStrip": {
+      "with": { "seekId": "fxSeekP" },
       "type": "box",
       "style": { "gap": 3 },
       "children": [
         {
           "type": "box",
-          "style": { "height": 22 },
+          "style": { "height": 26 },
+          "styleTv": { "height": 28 },
           "children": [
             {
               "type": "shader",
               "shader": "alienseek",
+              "density": 1,
+              "data": { "print": "seekprint" },
               "uniforms": {
                 "val": "=floor(progress * 400.0) / 400.0",
+                "focused": "=nodes.$seekId.hovered ? 1.0 : 0.0",
                 "glassCol": "=glassCol",
                 "armorLine": "=armorLine",
                 "fxCol": "=liveFxCol",
@@ -406,6 +535,7 @@
             },
             {
               "type": "seek",
+              "as": "$seekId",
               "focusRing": true,
               "color": "#00000000",
               "track": "#00000000",
@@ -451,7 +581,7 @@
               "children": [
                 {
                   "type": "shader",
-                  "shader": "alienseek",
+                  "shader": "alienvol",
                   "uniforms": {
                     "val": "=muted ? 0.0 : floor(volume * 100.0) / 100.0",
                     "glassCol": "=glassCol",
@@ -488,7 +618,8 @@
               "as": "$fxId",
               "role": "button",
               "label": "Toggle AlienFX spectrum visualizer",
-              "style": { "minWidth": 34, "height": 28, "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
+              "style": { "minWidth": 34, "height": 28, "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center", "flexShrink": 0 },
+              "styleTv": { "minWidth": 42, "height": 34, "paddingHorizontal": 7 },
               "children": [
                 {
                   "type": "shader",
@@ -553,13 +684,11 @@
         "uniforms": {
           "isTv": "=tv ? 1.0 : 0.0",
           "isLight": "=isLight",
-          "energyL": "=energyOutL",
-          "energyR": "=energyOutR",
           "chassisTop": "=chassisTop",
           "chassisBot": "=chassisBot",
           "armorLine": "=armorLine",
-          "fxCol": "=liveFxCol",
-          "fxCol2": "=liveFxCol2"
+          "fxCol": "=fxCol",
+          "fxCol2": "=fxCol2"
         },
         "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
       },
@@ -568,8 +697,7 @@
         "type": "box",
         "safe": "both",
         "style": { "flex": 1, "paddingHorizontal": 10, "paddingTop": 14, "paddingBottom": 8, "gap": 7 },
-        "styleTv": { "paddingTop": 10 },
-        "styleBeside": { "paddingHorizontal": 10, "paddingTop": 10, "paddingBottom": 8, "gap": 7 },
+        "styleTv": { "paddingHorizontal": 20, "paddingTop": 12, "paddingBottom": 12, "gap": 7 },
         "children": [
           { "use": "fxHeader" },
           {
@@ -581,7 +709,8 @@
                 "type": "box",
                 "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
                 "children": [
-                  { "use": "fxDisplayBay", "when": "=!lyricsOn", "with": { "tapId": "bayTapP" } },
+                  { "use": "fxArmorArt", "when": "=!lyricsOn && !vizOn", "with": { "tapId": "bayTapPA" } },
+                  { "use": "fxDisplayBay", "when": "=!lyricsOn && vizOn", "with": { "tapId": "bayTapP" } },
                   {
                     "type": "box",
                     "when": "=lyricsOn",
@@ -596,8 +725,7 @@
                           "armorLine": "=armorLine",
                           "fxCol": "=liveFxCol",
                           "fxCol2": "=liveFxCol2",
-                          "lit": 0.0,
-                          "energy": "=energyMid"
+                          "lit": 0.0
                         },
                         "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
                       },
@@ -617,14 +745,8 @@
               {
                 "type": "box",
                 "when": "=!lyricsOn",
-                "fill": "=glassCol",
-                "stroke": "=liveFxCol",
-                "strokeWidth": 1.5,
-                "radius": 4,
-                "style": { "width": 176, "height": 176, "padding": 4, "flexShrink": 0 },
-                "children": [
-                  { "type": "art", "contain": true, "containAlign": "center", "radius": 2, "style": { "flex": 1, "aspectRatio": 1 } }
-                ]
+                "style": { "width": 176, "height": 176, "flexShrink": 0 },
+                "children": [ { "use": "fxArmorArt", "with": { "tapId": "bayTapBA" } } ]
               },
               {
                 "type": "box",
@@ -648,8 +770,7 @@
                           "armorLine": "=armorLine",
                           "fxCol": "=liveFxCol",
                           "fxCol2": "=liveFxCol2",
-                          "lit": "=hovered ? 1.0 : 0.0",
-                          "energy": "=energyMid"
+                          "lit": "=hovered ? 1.0 : 0.0"
                         },
                         "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
                       },
@@ -688,8 +809,7 @@
                       "armorLine": "=armorLine",
                       "fxCol": "=liveFxCol",
                       "fxCol2": "=liveFxCol2",
-                      "lit": 0.0,
-                      "energy": "=energyMid"
+                      "lit": 0.0
                     },
                     "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
                   },
@@ -698,7 +818,7 @@
               }
             ]
           },
-          { "use": "fxSeekStrip" },
+          { "use": "fxSeekStrip", "with": { "seekId": "fxSeekP" } },
           { "use": "fxTransport" },
           { "use": "fxToolbar", "with": { "fxId": "fxBtnP" } }
         ]
@@ -707,30 +827,69 @@
         "when": "landscape",
         "type": "box",
         "safe": "both",
-        "style": { "flex": 1, "paddingHorizontal": 16, "paddingTop": 12, "paddingBottom": 8, "gap": 8 },
-        "styleTv": { "paddingTop": 10 },
+        "style": { "flex": 1, "paddingHorizontal": 14, "paddingTop": 10, "paddingBottom": 8, "gap": 8 },
+        "styleTv": { "paddingHorizontal": 24, "paddingTop": 12, "paddingBottom": 12, "gap": 8 },
         "children": [
           { "use": "fxHeader" },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 14 },
+            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "stretch", "gap": 12 },
             "children": [
               {
                 "type": "box",
-                "when": "=!lyricsOn && !vizOn",
-                "style": { "height": "100%", "maxWidth": "44%", "aspectRatio": 1, "flexShrink": 1 },
-                "children": [ { "use": "fxDisplayBay", "with": { "tapId": "bayTapLA" } } ]
-              },
-              {
-                "type": "box",
-                "when": "=!lyricsOn && vizOn",
-                "style": { "flex": 1, "height": "100%", "minWidth": 200 },
-                "children": [ { "use": "fxDisplayBay", "with": { "tapId": "bayTapLV" } } ]
+                "when": "=!lyricsOn",
+                "style": { "flex": 47, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 6 },
+                "children": [
+                  {
+                    "type": "shader",
+                    "shader": "alienvent",
+                    "density": 1,
+                    "uniforms": {
+                      "side": -1.0,
+                      "energy": "=energyOutL",
+                      "isLight": "=isLight",
+                      "panelCol": "=panelBg",
+                      "glassCol": "=glassCol",
+                      "armorLine": "=armorLine",
+                      "fxCol": "=liveFxCol",
+                      "fxCol2": "=liveFxCol2"
+                    },
+                    "style": { "width": 20, "height": "84%", "maxHeight": 290, "flexShrink": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "when": "=!vizOn",
+                    "style": { "flex": 1, "height": "100%", "minWidth": 0, "alignItems": "center", "justifyContent": "center" },
+                    "children": [ { "use": "fxArmorArt", "with": { "tapId": "bayTapLA" } } ]
+                  },
+                  {
+                    "type": "box",
+                    "when": "=vizOn",
+                    "style": { "flex": 1, "height": "100%", "minWidth": 0 },
+                    "children": [ { "use": "fxDisplayBay", "with": { "tapId": "bayTapLV" } } ]
+                  },
+                  {
+                    "type": "shader",
+                    "shader": "alienvent",
+                    "density": 1,
+                    "uniforms": {
+                      "side": 1.0,
+                      "energy": "=energyOutR",
+                      "isLight": "=isLight",
+                      "panelCol": "=panelBg",
+                      "glassCol": "=glassCol",
+                      "armorLine": "=armorLine",
+                      "fxCol": "=liveFxCol",
+                      "fxCol2": "=liveFxCol2"
+                    },
+                    "style": { "width": 20, "height": "84%", "maxHeight": 290, "flexShrink": 0 }
+                  }
+                ]
               },
               {
                 "type": "box",
                 "when": "=lyricsOn",
-                "style": { "flex": 1.1, "height": "100%", "padding": 12 },
+                "style": { "flex": 47, "height": "100%", "padding": 12 },
                 "children": [
                   {
                     "type": "shader",
@@ -741,8 +900,7 @@
                       "armorLine": "=armorLine",
                       "fxCol": "=liveFxCol",
                       "fxCol2": "=liveFxCol2",
-                      "lit": 0.0,
-                      "energy": "=energyMid"
+                      "lit": 0.0
                     },
                     "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
                   },
@@ -751,10 +909,10 @@
               },
               {
                 "type": "box",
-                "style": { "flex": 1.05, "minWidth": 0, "gap": 9, "justifyContent": "center" },
+                "style": { "flex": 53, "minWidth": 0, "gap": 9, "justifyContent": "center" },
                 "children": [
-                  { "use": "fxReadout" },
-                  { "use": "fxSeekStrip" },
+                  { "use": "fxTelemetryCard" },
+                  { "use": "fxSeekStrip", "with": { "seekId": "fxSeekL" } },
                   { "use": "fxTransport" }
                 ]
               }

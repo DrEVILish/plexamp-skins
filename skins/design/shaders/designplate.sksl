@@ -1,0 +1,148 @@
+uniform float2 resolution;
+uniform float styleKind;   // 0=Tonal, 1=Neobrutalism, 2=Editorial/Minimal, 3=Tokie, 4=Baize, 5=Haight
+uniform float isLight;
+uniform float cardRad;
+uniform float lit;         // hovered / TV D-pad focus
+uniform float4 cardCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float sdSeg(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.0001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+// Crisp Swiss exhibition corner crop / registration marks framing the museum artwork plate.
+float swissCrops(float2 p, float w, float h, float inset, float arm) {
+  float m = 0.0;
+  // Top-left corner crop
+  m = max(m, smoothstep(1.0, 0.2, sdSeg(p, float2(inset, inset), float2(inset + arm, inset))));
+  m = max(m, smoothstep(1.0, 0.2, sdSeg(p, float2(inset, inset), float2(inset, inset + arm))));
+  // Top-right corner crop
+  m = max(m, smoothstep(1.0, 0.2, sdSeg(p, float2(w - inset - arm, inset), float2(w - inset, inset))));
+  m = max(m, smoothstep(1.0, 0.2, sdSeg(p, float2(w - inset, inset), float2(w - inset, inset + arm))));
+  // Bottom-left corner crop
+  m = max(m, smoothstep(1.0, 0.2, sdSeg(p, float2(inset, h - inset), float2(inset + arm, h - inset))));
+  m = max(m, smoothstep(1.0, 0.2, sdSeg(p, float2(inset, h - inset - arm), float2(inset, h - inset))));
+  // Bottom-right corner crop
+  m = max(m, smoothstep(1.0, 0.2, sdSeg(p, float2(w - inset - arm, h - inset), float2(w - inset, h - inset))));
+  m = max(m, smoothstep(1.0, 0.2, sdSeg(p, float2(w - inset, h - inset - arm), float2(w - inset, h - inset))));
+  return m;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+
+  if (styleKind > 0.5 && styleKind < 1.5) {
+    // 1: Neobrutalism — museum plate with crisp 2.5px border, 5px hard zero-blur offset shadow & registration brackets
+    float shOff = 5.0;
+    float bw = max(w - shOff, 4.0);
+    float bh = max(h - shOff, 4.0);
+    float r = clamp(cardRad, 0.0, 4.0);
+
+    float dShadow = sdRoundBox(p - float2(bw * 0.5 + shOff, bh * 0.5 + shOff), float2(bw * 0.5, bh * 0.5), r);
+    float aShadow = smoothstep(0.6, -0.4, dShadow);
+    float dCard = sdRoundBox(p - float2(bw * 0.5, bh * 0.5), float2(bw * 0.5, bh * 0.5), r);
+    float aCard = smoothstep(0.6, -0.4, dCard);
+
+    float3 col = float3(0.0);
+    float a = 0.0;
+    if (aShadow > 0.01) {
+      col = borderCol.rgb;
+      a = aShadow;
+    }
+    if (aCard > 0.01) {
+      float3 face = cardCol.rgb;
+      float crops = swissCrops(p, bw, bh, 6.5, 9.0);
+      face = mix(face, lit > 0.5 ? accentCol.rgb : borderCol.rgb, crops * 0.80);
+      float edgeW = lit > 0.5 ? 2.8 : 2.2;
+      float rim = smoothstep(-edgeW - 0.5, -edgeW + 0.4, dCard);
+      face = mix(face, lit > 0.5 ? accentCol.rgb : borderCol.rgb, rim);
+      col = mix(col, face, aCard);
+      a = max(a, aCard);
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(a), half(a));
+  }
+
+  float2 halfSz = float2(w * 0.5, h * 0.5);
+  float2 rel = p - halfSz;
+  float r = clamp(cardRad, 0.0, min(halfSz.x, halfSz.y));
+  float dBox = sdRoundBox(rel, halfSz - float2(0.5), r);
+  float a = smoothstep(0.7, -0.4, dBox);
+  if (a <= 0.005) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float3 col = cardCol.rgb;
+
+  // Inner gallery double-mat hairline framing + Swiss exhibition corner crop marks.
+  float matInset = styleKind > 1.5 && styleKind < 2.5 ? 6.5 : 7.5;
+  float crops = swissCrops(p, w, h, matInset, 9.5);
+  float3 cropInk = lit > 0.5 ? accentCol.rgb : mix(borderCol.rgb, accentCol.rgb, styleKind > 2.5 ? 0.52 : 0.34);
+
+  if (styleKind < 0.5) {
+    // 0: Catppuccin / Material You — warm translucent pastel exhibition plate
+    float topHl = smoothstep(3.0, 0.5, p.y) * (isLight > 0.5 ? 0.08 : 0.06);
+    col += float3(topHl);
+    col = mix(col, cropInk, crops * 0.65);
+    float edgeW = lit > 0.5 ? 1.8 : 1.0;
+    float rim = smoothstep(-edgeW - 0.6, -edgeW + 0.4, dBox);
+    col = mix(col, lit > 0.5 ? accentCol.rgb : borderCol.rgb, rim * (lit > 0.5 ? 0.95 : 0.72));
+  } else if (styleKind < 2.5) {
+    // 2: Editorial / Swiss / Minimal — archival double-mat museum frame with Swiss print registration marks
+    float dMat = sdRoundBox(rel, halfSz - float2(4.5), max(r - 2.0, 0.0));
+    float matLine = smoothstep(0.85, 0.15, abs(dMat));
+    col = mix(col, borderCol.rgb, matLine * 0.24);
+    col = mix(col, cropInk, crops * 0.84);
+    // Top editorial accent registration hairline
+    if (p.y < 2.2 && p.x > 16.0 && p.x < min(w * 0.28, 64.0)) {
+      col = mix(col, accentCol.rgb, 0.85);
+    }
+    float edgeW = lit > 0.5 ? 1.8 : 1.0;
+    float rim = smoothstep(-edgeW - 0.5, -edgeW + 0.4, dBox);
+    col = mix(col, lit > 0.5 ? accentCol.rgb : borderCol.rgb, rim);
+  } else if (styleKind < 3.5) {
+    // 3: Tokie Atelier — leather gallery plate with stitched gilt border & corner marks
+    float dInlay = sdRoundBox(rel, halfSz - float2(5.0), max(r - 3.0, 1.0));
+    float gilt = smoothstep(0.95, 0.25, abs(dInlay));
+    float stitchDash = step(0.35, fract((p.x + p.y) / 7.0));
+    col = mix(col, accentCol.rgb, gilt * (0.28 + 0.24 * stitchDash));
+    col = mix(col, accentCol.rgb, crops * 0.72);
+    float edgeW = lit > 0.5 ? 1.8 : 1.1;
+    float rim = smoothstep(-edgeW - 0.5, -edgeW + 0.4, dBox);
+    col = mix(col, lit > 0.5 ? accent2.rgb : borderCol.rgb, rim);
+  } else if (styleKind < 4.5) {
+    // 4: Baize — billiard felt gallery frame with brushed brass inlay & corner registration marks
+    float dInlay = sdRoundBox(rel, halfSz - float2(4.5), max(r - 2.5, 1.0));
+    float brassLine = smoothstep(0.95, 0.2, abs(dInlay));
+    float sheen = 0.82 + 0.18 * sin(p.x * 0.05 + p.y * 0.03);
+    col = mix(col, accentCol.rgb * sheen, brassLine * 0.52);
+    col = mix(col, accentCol.rgb, crops * 0.76);
+    float edgeW = lit > 0.5 ? 2.0 : 1.2;
+    float rim = smoothstep(-edgeW - 0.5, -edgeW + 0.4, dBox);
+    col = mix(col, lit > 0.5 ? accentCol.rgb : mix(borderCol.rgb, accentCol.rgb, 0.35), rim);
+  } else {
+    // 5: Haight — Fillmore gallery poster double contour + registration corners
+    float dInlay = sdRoundBox(rel, halfSz - float2(4.5), max(r - 3.0, 2.0));
+    float contour = smoothstep(1.1, 0.25, abs(dInlay));
+    col = mix(col, accent2.rgb, contour * 0.35);
+    col = mix(col, accent2.rgb, crops * 0.76);
+    float edgeW = lit > 0.5 ? 2.0 : 1.4;
+    float rim = smoothstep(-edgeW - 0.5, -edgeW + 0.4, dBox);
+    col = mix(col, lit > 0.5 ? accent2.rgb : borderCol.rgb, rim);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

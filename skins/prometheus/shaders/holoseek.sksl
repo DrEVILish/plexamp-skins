@@ -1,0 +1,120 @@
+uniform float2 resolution;
+uniform float val;
+uniform float focused;
+uniform float4 deepCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform shader print; // 64x1 seekprint[] loudness profile
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float midY = h * 0.5;
+  float padX = 6.0;
+  float trackW = max(w - padX * 2.0, 12.0);
+  float tx = p.x - padX;
+  float v = clamp(val, 0.0, 1.0);
+  float fillX = v * trackW;
+
+  float3 col = deepCol.rgb;
+  float a = 0.0;
+
+  // Floating translucent optical datum axis.
+  if (tx >= 0.0 && tx <= trackW) {
+    float dy = abs(p.y - midY);
+    if (dy < 0.85) {
+      col = mix(borderCol.rgb, accentCol.rgb, tx <= fillX ? 0.65 : 0.15);
+      a = max(a, smoothstep(0.85, 0.2, dy) * 0.72);
+    }
+
+    // Optical waveform envelope sculpted by seekprint[].
+    float u = clamp(tx / trackW, 0.0, 1.0);
+    float du = 1.0 / trackW;
+    float maxAmp = max(h * 0.42, 3.0);
+    float loud = mix(0.14, 1.0, samplePrint(u));
+    float loudPrev = mix(0.14, 1.0, samplePrint(u - du));
+    float loudNext = mix(0.14, 1.0, samplePrint(u + du));
+    float envH = loud * maxAmp;
+
+    float slope = (loudNext - loudPrev) * 0.5 * maxAmp;
+    float dWave = abs(dy - envH) / sqrt(1.0 + slope * slope);
+
+    // Fine optical vertical bar slices (48 cells across width).
+    float cellW = max(trackW / 48.0, 3.0);
+    float cellLoc = mod(tx, cellW);
+    float inBar = smoothstep(0.35, 0.9, cellLoc) * smoothstep(cellW - 0.35, cellW - 0.9, cellLoc);
+    bool played = tx <= fillX;
+    float headDist = abs(tx - fillX);
+
+    if (dy <= envH) {
+      if (played) {
+        float3 cellC = mix(accentCol.rgb, accent2Col.rgb, clamp(u * 0.65, 0.0, 1.0));
+        float nearHead = exp(-headDist * 0.09) * 0.45;
+        cellC = mix(cellC, float3(0.95, 0.99, 1.0), nearHead * 0.45);
+        float barA = (0.28 + inBar * 0.56) * smoothstep(envH + 0.8, envH - 0.6, dy);
+        col = mix(col, cellC, barA);
+        a = max(a, barA);
+      } else {
+        float barA = (0.14 + inBar * 0.28) * smoothstep(envH + 0.8, envH - 0.6, dy);
+        col = mix(col, borderCol.rgb, barA);
+        a = max(a, barA);
+      }
+    }
+
+    // Crisp luminous holographic contour trace along envelope crest.
+    if (dWave < 1.35) {
+      float lineA = smoothstep(1.35, 0.25, dWave);
+      float3 lineC = played ? mix(accentCol.rgb, accent2Col.rgb, 0.5) : borderCol.rgb;
+      col = mix(col, lineC, lineA * (played ? 0.95 : 0.62));
+      a = max(a, lineA * (played ? 0.92 : 0.55));
+    }
+  }
+
+  // Luminous holographic optical scanhead diamond & vertical beam.
+  float headX = padX + fillX;
+  float dxH = abs(p.x - headX);
+  float dyH = abs(p.y - midY);
+  if (dxH <= 6.0) {
+    float3 hCol = focused > 0.5 ? accent2Col.rgb : accentCol.rgb;
+    float halo = smoothstep(6.0, 0.8, dxH) * smoothstep(h * 0.5, 1.0, dyH) * 0.34;
+    if (halo > 0.01) {
+      col = mix(col, hCol, halo);
+      a = max(a, halo);
+    }
+    float beam = smoothstep(1.5, 0.4, dxH) * smoothstep(h * 0.48, h * 0.36, dyH);
+    if (beam > 0.01) {
+      col = mix(col, float3(0.95, 0.99, 1.0), beam * 0.85);
+      a = max(a, beam * 0.96);
+    }
+    // Center diamond reticle on the scanhead.
+    float dDia = dxH + dyH;
+    if (dDia < 4.5) {
+      float diaM = smoothstep(4.5, 2.8, dDia);
+      col = mix(col, hCol, diaM);
+      a = max(a, diaM);
+    }
+  }
+
+  // Crisp optical corner brackets when hovered or TV focused.
+  if (focused > 0.5) {
+    float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+    if (edge < 1.35) {
+      col = accentCol.rgb;
+      a = max(a, 0.92);
+    }
+  }
+
+  a = clamp(a, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col * a), half(a));
+}

@@ -8,6 +8,7 @@
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
+  "landscapeAt": 0.96,
   "queueFade": 20,
   "queueBackdrop": "continue",
   "settings": [
@@ -18,19 +19,17 @@
       "group": "Appearance",
       "default": 0,
       "options": [
-        {
-          "value": 0,
-          "label": "LEGO Classic"
-        },
-        {
-          "value": 1,
-          "label": "Barbie Malibu"
-        },
-        {
-          "value": 2,
-          "label": "Hot Wheels Track"
-        }
+        { "value": 0, "label": "LEGO Classic" },
+        { "value": 1, "label": "Barbie Malibu" },
+        { "value": 2, "label": "Hot Wheels Track" }
       ]
+    },
+    {
+      "key": "rawArt",
+      "type": "bool",
+      "label": "Original Cover Art",
+      "group": "Appearance",
+      "default": false
     },
     {
       "key": "turboStuds",
@@ -39,29 +38,21 @@
       "description": "Animates rainbow chroma LEGO baseplate studs, beat-synced Barbie starlight sparkles, or Hot Wheels blue-to-orange nitro boost flares driven by live chroma and bass.",
       "group": "Easter Eggs",
       "default": false
+    },
+    {
+      "key": "uiSounds",
+      "type": "bool",
+      "label": "UI Sound Effects",
+      "group": "Audio",
+      "default": false
     }
   ],
-  "program": "// Toy Box — Tactile LEGO Classic molded baseplate, Barbie Malibu glossy candy-pink pearl, and Hot Wheels Midnight Track hardware with real sonic Playroom Visualizer.\nstate bool lowBat;\nstate bool vizOn;\nstate bool vizHot;\nstate bool waveHot;\nstate bool chromaHot;\nstate float fAcc;\nstate float animT = 0.0;\nstate float sBass = 0.0;\nstate float specB[16];\nstate float peakB[16];\nstate float chromaB[12];\nstate float waveLBuf[64];\nstate float waveRBuf[64];\n\nout color bgCol, cardCol, barCol, barInk, btnCol, btnHoverCol, borderCol, trackCol;\nout color textInk, mutedInk, accentCol, accent2, accent3, accentText, onAccent, rowCurBg;\nout float cardRad, btnRad, borderW, bassOut, bgAnimT, bgBass;\nout string brandBadge, modeBadge;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.toyVizP || e.node == nodes.toyVizL || e.node == nodes.toyArtP || e.node == nodes.toyArtL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: LEGO Classic (#ffd500 yellow baseplate, #d01012 brick red, #0055bf brick blue, #00852b green)\n    bgCol = #ffd500;\n    cardCol = #ffffff;\n    barCol = #0055bf;\n    barInk = #ffffff;\n    btnCol = #ffffff;\n    btnHoverCol = #f5f0d0;\n    borderCol = #1b1b1b;\n    trackCol = #d4d8dc;\n    textInk = #1b1b1b;\n    mutedInk = #474747;\n    accentCol = #d01012;\n    accent2 = #0055bf;\n    accent3 = #00852b;\n    accentText = #a80c0e;\n    onAccent = #ffffff;\n    rowCurBg = #fff3b0;\n    cardRad = 4.0;\n    btnRad = 4.0;\n    borderW = 2.5;\n    brandBadge = \"LEGO CLASSIC\";\n\n    if (brand > 0.5 && brand < 1.5) {\n        // 1: Barbie Malibu (#e0218a glossy Barbie pink, #ff85c0 candy pink, #fff0f7 pearl, #ffbe0b Malibu gold)\n        bgCol = #fff0f7;\n        cardCol = #ffffff;\n        barCol = #cc0077;\n        barInk = #ffffff;\n        btnCol = #ffe3f1;\n        btnHoverCol = #ffc9e4;\n        borderCol = #e0218a;\n        trackCol = #f5c2dc;\n        textInk = #6d0e46;\n        mutedInk = #8e2e62;\n        accentCol = #cc0077;\n        accent2 = #ff85c0;\n        accent3 = #ffbe0b;\n        accentText = #a30f62;\n        onAccent = #ffffff;\n        rowCurBg = #ffd6ea;\n        cardRad = 18.0;\n        btnRad = 999.0;\n        borderW = 1.5;\n        brandBadge = \"BARBIE MALIBU\";\n    } else if (brand >= 1.5) {\n        // 2: Hot Wheels Track (#0d1424 midnight garage, #ff6600 racing orange, #00a2ff electric blue, #ffd400 flame yellow)\n        bgCol = #0d1424;\n        cardCol = #141f38;\n        barCol = #102a6b;\n        barInk = #ffffff;\n        btnCol = #1c2c4f;\n        btnHoverCol = #283f70;\n        borderCol = #ff6600;\n        trackCol = #2a3e6b;\n        textInk = #ffffff;\n        mutedInk = #c2d4f8;\n        accentCol = #ff6600;\n        accent2 = #00a2ff;\n        accent3 = #ffd400;\n        accentText = #ffd400;\n        onAccent = #140800;\n        rowCurBg = #1e3768;\n        cardRad = 6.0;\n        btnRad = 6.0;\n        borderW = 2.0;\n        brandBadge = \"HOT WHEELS\";\n    }\n\n    if (lyricsOn) { modeBadge = \"LYRICS\"; }\n    else if (vizOn) {\n        if (brand < 0.5) { modeBadge = \"BRICK EQ\"; }\n        else if (brand < 1.5) { modeBadge = \"POP WAVE\"; }\n        else { modeBadge = \"NITRO EQ\"; }\n    } else { modeBadge = \"DECK\"; }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat;\n    bool eqActive = activeAnim && !lyricsOn;\n    bool scopeActive = activeAnim && vizOn && !lyricsOn;\n    bool turboActive = activeAnim && turboStuds > 0.5;\n    bool anyLive = eqActive || turboActive;\n\n    bool doStep = false;\n    float stepDt = dt;\n    if (anyLive) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n    }\n\n    if (turboActive && doStep) {\n        animT = mod(animT + stepDt, 628.3185);\n    }\n\n    if ((anyLive && doStep) || (!anyLive && vizHot)) {\n        bool anyV = false;\n        float fall = stepDt * 0.45;\n        for (int i = 0; i < 16; i++) {\n            float raw = 0.0;\n            float rawPk = 0.0;\n            if (eqActive) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                float pMax = max(max(peaks[base], peaks[base + 1]), max(peaks[base + 2], peaks[base + 3]));\n                raw = clamp(sqrt(max(s, 0.0)) * 1.14, 0.0, 1.0);\n                rawPk = clamp(sqrt(max(pMax, 0.0)) * 1.14, 0.0, 1.0);\n            }\n            float bVal = eqActive ? max(raw, specB[i] * 0.71) : specB[i] * 0.76;\n            float pVal = eqActive ? max(max(rawPk, bVal), peakB[i] - fall) : peakB[i] * 0.78;\n            if (bVal < 0.006) { bVal = 0.0; }\n            if (pVal < 0.006) { pVal = 0.0; }\n            specB[i] = bVal;\n            peakB[i] = pVal;\n            if (bVal > 0.0 || pVal > 0.0) { anyV = true; }\n        }\n        float rBass = anyLive ? clamp((bass_beat ? 0.95 : 0.0) + clamp(levelL + levelR, 0.0, 1.0) * 0.42, 0.0, 1.0) : 0.0;\n        sBass = max(rBass, sBass * 0.74);\n        if (sBass < 0.006) { sBass = 0.0; }\n        if (sBass > 0.0) { anyV = true; }\n        vizHot = anyV;\n    }\n\n    if ((turboActive && doStep) || (!turboActive && chromaHot)) {\n        bool anyC = false;\n        for (int c = 0; c < 12; c++) {\n            float cRaw = turboActive ? clamp(chroma[c] * 1.15, 0.0, 1.0) : 0.0;\n            float cVal = turboActive ? max(cRaw, chromaB[c] * 0.74) : chromaB[c] * 0.76;\n            if (cVal < 0.006) { cVal = 0.0; }\n            chromaB[c] = cVal;\n            if (cVal > 0.0) { anyC = true; }\n        }\n        chromaHot = anyC;\n    }\n\n    if ((scopeActive && doStep) || (!scopeActive && waveHot)) {\n        bool anyW = false;\n        for (int j = 0; j < 64; j++) {\n            float wL = 0.0;\n            float wR = 0.0;\n            if (scopeActive) {\n                int wi = j * 9;\n                wL = clamp(waveL[wi] * 0.88, -0.95, 0.95);\n                wR = clamp(waveR[wi] * 0.88, -0.95, 0.95);\n            } else {\n                wL = waveLBuf[j] * 0.72;\n                wR = waveRBuf[j] * 0.72;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n            }\n            waveLBuf[j] = wL;\n            waveRBuf[j] = wR;\n            if (wL != 0.0 || wR != 0.0) { anyW = true; }\n        }\n        waveHot = anyW;\n    }\n\n    bassOut = floor(sBass * 32.0) / 32.0;\n    if (turboStuds > 0.5) {\n        bgAnimT = floor(animT * 20.0) / 20.0;\n        bgBass = bassOut;\n    } else {\n        bgAnimT = 0.0;\n        bgBass = 0.0;\n    }\n}\n",
+  "program": "// Toy Box — Brand-Adaptive LEGO Classic 3D Stud Mosaic, Barbie Malibu Pearlescent Gloss & Hot Wheels Track Console\nstate bool lowBat;\nstate bool vizOn;\nstate bool vizHot;\nstate bool waveHot;\nstate bool chromaHot;\nstate float fAcc;\nstate float animT = 0.0;\nstate float sBass = 0.0;\nstate float specB[16];\nstate float peakB[16];\nstate float chromaB[12];\nstate float waveLBuf[64];\nstate float waveRBuf[64];\n\nout color bgCol, cardCol, barCol, barInk, btnCol, btnHoverCol, borderCol, trackCol;\nout color textInk, mutedInk, accentCol, accent2, accent3, accentText, onAccent, rowCurBg, linkChip;\nout float cardRad, btnRad, borderW, bassOut, bgAnimT, bgBass;\nout string brandBadge, modeBadge, artBadge;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.toyVizP || e.node == nodes.toyVizL || e.node == nodes.toyArtP || e.node == nodes.toyArtL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: LEGO Classic (#ffffd500 yellow baseplate, #ffd01012 brick red, #ff0055bf brick blue, #ff00852b green)\n    bgCol = #ffffd500;\n    cardCol = #ffffffff;\n    barCol = #ff0055bf;\n    barInk = #ffffffff;\n    btnCol = #ffffffff;\n    btnHoverCol = #fff5f0d0;\n    borderCol = #ff1b1b1b;\n    trackCol = #ffd4d8dc;\n    textInk = #ff1b1b1b;\n    mutedInk = #ff474747;\n    accentCol = #ffd01012;\n    accent2 = #ff0055bf;\n    accent3 = #ff00852b;\n    accentText = #ffa80c0e;\n    onAccent = #ffffffff;\n    rowCurBg = #fffff3b0;\n    cardRad = 4.0;\n    btnRad = 4.0;\n    borderW = 2.5;\n    brandBadge = \"LEGO CLASSIC\";\n    artBadge = rawArt > 0.5 ? \"ORIGINAL COVER\" : \"3D STUD MOSAIC\";\n\n    if (brand > 0.5 && brand < 1.5) {\n        // 1: Barbie Malibu (#ffe0218a glossy Barbie pink, #ffff85c0 candy pink, #fffff0f7 pearl, #ffffbe0b Malibu gold)\n        bgCol = #fffff0f7;\n        cardCol = #ffffffff;\n        barCol = #ffcc0077;\n        barInk = #ffffffff;\n        btnCol = #ffffe3f1;\n        btnHoverCol = #ffffc9e4;\n        borderCol = #ffe0218a;\n        trackCol = #fff5c2dc;\n        textInk = #ff6d0e46;\n        mutedInk = #ff8e2e62;\n        accentCol = #ffcc0077;\n        accent2 = #ffff85c0;\n        accent3 = #ffffbe0b;\n        accentText = #ffa30f62;\n        onAccent = #ffffffff;\n        rowCurBg = #ffffd6ea;\n        cardRad = 18.0;\n        btnRad = 999.0;\n        borderW = 1.5;\n        brandBadge = \"BARBIE MALIBU\";\n        artBadge = rawArt > 0.5 ? \"ORIGINAL COVER\" : \"PEARL GLOSS EDITION\";\n    } else if (brand >= 1.5) {\n        // 2: Hot Wheels Track (#ff0d1424 midnight garage, #ffff6600 racing orange, #ff00a2ff electric blue, #ffffd400 flame yellow)\n        bgCol = #ff0d1424;\n        cardCol = #ff141f38;\n        barCol = #ff102a6b;\n        barInk = #ffffffff;\n        btnCol = #ff1c2c4f;\n        btnHoverCol = #ff283f70;\n        borderCol = #ffff6600;\n        trackCol = #ff2a3e6b;\n        textInk = #ffffffff;\n        mutedInk = #ffc2d4f8;\n        accentCol = #ffff6600;\n        accent2 = #ff00a2ff;\n        accent3 = #ffffd400;\n        accentText = #ffffd400;\n        onAccent = #ff140800;\n        rowCurBg = #ff1e3768;\n        cardRad = 6.0;\n        btnRad = 6.0;\n        borderW = 2.0;\n        brandBadge = \"HOT WHEELS\";\n        artBadge = rawArt > 0.5 ? \"ORIGINAL COVER\" : \"RACING VISOR OPTICS\";\n    }\n\n    linkChip = skin.alpha(accentCol, brand >= 1.5 ? 0.28 : 0.16);\n\n    if (lyricsOn) { modeBadge = \"LYRICS\"; }\n    else if (vizOn) {\n        if (brand < 0.5) { modeBadge = \"BRICK EQ\"; }\n        else if (brand < 1.5) { modeBadge = \"POP WAVE\"; }\n        else { modeBadge = \"NITRO EQ\"; }\n    } else { modeBadge = \"CONSOLE\"; }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat;\n    bool eqActive = activeAnim && !lyricsOn;\n    bool scopeActive = activeAnim && vizOn && !lyricsOn;\n    bool turboActive = activeAnim && turboStuds > 0.5;\n    bool anyLive = eqActive || turboActive;\n\n    bool doStep = false;\n    float stepDt = dt;\n    if (anyLive) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n    }\n\n    if (anyLive && doStep) {\n        animT = mod(animT + stepDt, 628.3185);\n    }\n\n    if ((anyLive && doStep) || (!anyLive && vizHot)) {\n        bool anyV = false;\n        float fall = stepDt * 0.45;\n        for (int i = 0; i < 16; i++) {\n            float raw = 0.0;\n            float rawPk = 0.0;\n            if (eqActive) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                float pMax = max(max(peaks[base], peaks[base + 1]), max(peaks[base + 2], peaks[base + 3]));\n                raw = clamp(sqrt(max(s, 0.0)) * 1.14, 0.0, 1.0);\n                rawPk = clamp(sqrt(max(pMax, 0.0)) * 1.14, 0.0, 1.0);\n            }\n            float bVal = eqActive ? max(raw, specB[i] * 0.71) : specB[i] * 0.62;\n            float pVal = eqActive ? max(max(rawPk, bVal), peakB[i] - fall) : peakB[i] * 0.62;\n            if (bVal < 0.006) { bVal = 0.0; }\n            if (pVal < 0.006) { pVal = 0.0; }\n            specB[i] = bVal;\n            peakB[i] = pVal;\n            if (bVal > 0.0 || pVal > 0.0) { anyV = true; }\n        }\n        float rBass = anyLive ? clamp((bass_beat ? 0.95 : 0.0) + clamp(levelL + levelR, 0.0, 1.0) * 0.42, 0.0, 1.0) : 0.0;\n        sBass = max(rBass, sBass * (anyLive ? 0.74 : 0.62));\n        if (sBass < 0.006) { sBass = 0.0; }\n        if (sBass > 0.0) { anyV = true; }\n        vizHot = anyV;\n    }\n\n    if ((turboActive && doStep) || (!turboActive && chromaHot)) {\n        bool anyC = false;\n        for (int c = 0; c < 12; c++) {\n            float cRaw = turboActive ? clamp(chroma[c] * 1.15, 0.0, 1.0) : 0.0;\n            float cVal = turboActive ? max(cRaw, chromaB[c] * 0.74) : chromaB[c] * 0.62;\n            if (cVal < 0.006) { cVal = 0.0; }\n            chromaB[c] = cVal;\n            if (cVal > 0.0) { anyC = true; }\n        }\n        chromaHot = anyC;\n    }\n\n    if ((scopeActive && doStep) || (!scopeActive && waveHot)) {\n        bool anyW = false;\n        for (int j = 0; j < 64; j++) {\n            float wL = 0.0;\n            float wR = 0.0;\n            if (scopeActive) {\n                int wi = j * 9;\n                wL = clamp(waveL[wi] * 0.88, -0.95, 0.95);\n                wR = clamp(waveR[wi] * 0.88, -0.95, 0.95);\n            } else {\n                wL = waveLBuf[j] * 0.58;\n                wR = waveRBuf[j] * 0.58;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n            }\n            waveLBuf[j] = wL;\n            waveRBuf[j] = wR;\n            if (wL != 0.0 || wR != 0.0) { anyW = true; }\n        }\n        waveHot = anyW;\n    }\n\n    bassOut = floor(sBass * 32.0) / 32.0;\n    if (turboStuds > 0.5) {\n        bgAnimT = floor(animT * 20.0) / 20.0;\n        bgBass = bassOut;\n    } else {\n        bgAnimT = 0.0;\n        bgBass = 0.0;\n    }\n}\n",
   "parts": {
-    "toyIconBtn": {
-      "with": {
-        "glyph": "next",
-        "w": 36,
-        "h": 34,
-        "size": 15,
-        "kind": 0,
-        "active": "0.0",
-        "nudge": 0
-      },
-      "type": "button",
-      "action": "$action",
-      "label": "$label",
-      "style": {
-        "width": "$w",
-        "height": "$h",
-        "alignItems": "center",
-        "justifyContent": "center"
-      },
+    "toyIconBtnFace": {
+      "with": { "glyph": "next", "size": 15, "kind": 0, "active": "0.0", "nudge": 0 },
+      "type": "box",
+      "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0, "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
           "type": "shader",
@@ -78,46 +69,49 @@
             "accent3": "=accent3",
             "borderCol": "=borderCol"
           },
-          "style": {
-            "position": "absolute",
-            "left": 0,
-            "right": 0,
-            "top": 0,
-            "bottom": 0
-          }
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
         },
         {
           "type": "icon",
           "icon": "$glyph",
           "color": "=($active) > 0.5 ? onAccent : textInk",
           "translateX": "$nudge",
-          "style": {
-            "width": "$size",
-            "height": "$size"
-          }
+          "style": { "width": "$size", "height": "$size" }
         }
       ]
     },
-    "toyDualBtn": {
-      "with": {
-        "glyph": "cast-off",
-        "glyphOn": "cast-on",
-        "cond": "false",
-        "w": 34,
-        "h": 32,
-        "size": 14,
-        "kind": 0,
-        "active": "0.0"
-      },
-      "type": "button",
-      "action": "$action",
-      "label": "$label",
-      "style": {
-        "width": "$w",
-        "height": "$h",
-        "alignItems": "center",
-        "justifyContent": "center"
-      },
+    "toyIconBtn": {
+      "with": { "act": "next", "label": "Action", "glyph": "next", "w": 36, "h": 34, "size": 15, "kind": 0, "active": "0.0", "nudge": 0, "op": "1.0" },
+      "type": "box",
+      "style": { "flexShrink": 0 },
+      "children": [
+        {
+          "type": "button",
+          "when": "=uiSounds < 0.5",
+          "action": "$act",
+          "label": "$label",
+          "opacity": "$op",
+          "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+          "styleTv": { "minWidth": 34, "minHeight": 34 },
+          "children": [ { "use": "toyIconBtnFace", "with": { "glyph": "$glyph", "size": "$size", "kind": "$kind", "active": "$active", "nudge": "$nudge" } } ]
+        },
+        {
+          "type": "button",
+          "when": "=uiSounds > 0.5",
+          "action": "$act",
+          "label": "$label",
+          "sound": "sounds/bricksnap.wav",
+          "opacity": "$op",
+          "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+          "styleTv": { "minWidth": 34, "minHeight": 34 },
+          "children": [ { "use": "toyIconBtnFace", "with": { "glyph": "$glyph", "size": "$size", "kind": "$kind", "active": "$active", "nudge": "$nudge" } } ]
+        }
+      ]
+    },
+    "toyDualBtnFace": {
+      "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "false", "size": 14, "kind": 0, "active": "0.0" },
+      "type": "box",
+      "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0, "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
           "type": "shader",
@@ -134,53 +128,44 @@
             "accent3": "=accent3",
             "borderCol": "=borderCol"
           },
-          "style": {
-            "position": "absolute",
-            "left": 0,
-            "right": 0,
-            "top": 0,
-            "bottom": 0
-          }
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        { "type": "icon", "icon": "$glyph", "when": "=!($cond)", "color": "=($active) > 0.5 ? onAccent : textInk", "style": { "width": "$size", "height": "$size" } },
+        { "type": "icon", "icon": "$glyphOn", "when": "=$cond", "color": "=($active) > 0.5 ? onAccent : textInk", "style": { "width": "$size", "height": "$size" } }
+      ]
+    },
+    "toyDualBtn": {
+      "with": { "act": "repeat", "label": "Action", "glyph": "cast-off", "glyphOn": "cast-on", "cond": "false", "w": 34, "h": 32, "size": 14, "kind": 0, "active": "0.0", "op": "1.0" },
+      "type": "box",
+      "style": { "flexShrink": 0 },
+      "children": [
+        {
+          "type": "button",
+          "when": "=uiSounds < 0.5",
+          "action": "$act",
+          "label": "$label",
+          "opacity": "$op",
+          "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+          "styleTv": { "minWidth": 34, "minHeight": 34 },
+          "children": [ { "use": "toyDualBtnFace", "with": { "glyph": "$glyph", "glyphOn": "$glyphOn", "cond": "$cond", "size": "$size", "kind": "$kind", "active": "$active" } } ]
         },
         {
-          "type": "icon",
-          "icon": "$glyph",
-          "when": "=!($cond)",
-          "color": "=($active) > 0.5 ? onAccent : textInk",
-          "style": {
-            "width": "$size",
-            "height": "$size"
-          }
-        },
-        {
-          "type": "icon",
-          "icon": "$glyphOn",
-          "when": "=$cond",
-          "color": "=($active) > 0.5 ? onAccent : textInk",
-          "style": {
-            "width": "$size",
-            "height": "$size"
-          }
+          "type": "button",
+          "when": "=uiSounds > 0.5",
+          "action": "$act",
+          "label": "$label",
+          "sound": "sounds/bricksnap.wav",
+          "opacity": "$op",
+          "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+          "styleTv": { "minWidth": 34, "minHeight": 34 },
+          "children": [ { "use": "toyDualBtnFace", "with": { "glyph": "$glyph", "glyphOn": "$glyphOn", "cond": "$cond", "size": "$size", "kind": "$kind", "active": "$active" } } ]
         }
       ]
     },
-    "toyTextBtn": {
-      "with": {
-        "text": "Key",
-        "w": 34,
-        "h": 28,
-        "active": "0.0"
-      },
-      "type": "button",
-      "action": "$action",
-      "label": "$label",
-      "style": {
-        "minWidth": "$w",
-        "height": "$h",
-        "paddingHorizontal": 6,
-        "alignItems": "center",
-        "justifyContent": "center"
-      },
+    "toyTextBtnFace": {
+      "with": { "text": "Key", "active": "0.0" },
+      "type": "box",
+      "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0, "paddingHorizontal": 6, "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
           "type": "shader",
@@ -197,36 +182,42 @@
             "accent3": "=accent3",
             "borderCol": "=borderCol"
           },
-          "style": {
-            "position": "absolute",
-            "left": 0,
-            "right": 0,
-            "top": 0,
-            "bottom": 0
-          }
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        { "type": "text", "text": "$text", "font": "fonts/archivo-bold.ttf", "size": 10, "lineHeight": 13, "color": "=($active) > 0.5 ? onAccent : textInk", "lines": 1 }
+      ]
+    },
+    "toyTextBtn": {
+      "with": { "act": "lyrics", "label": "Action", "text": "Key", "w": 34, "h": 28, "active": "0.0", "op": "1.0" },
+      "type": "box",
+      "style": { "flexShrink": 0 },
+      "children": [
+        {
+          "type": "button",
+          "when": "=uiSounds < 0.5",
+          "action": "$act",
+          "label": "$label",
+          "opacity": "$op",
+          "style": { "minWidth": "$w", "height": "$h", "paddingHorizontal": 6, "alignItems": "center", "justifyContent": "center" },
+          "styleTv": { "minWidth": 42, "height": 34, "paddingHorizontal": 8 },
+          "children": [ { "use": "toyTextBtnFace", "with": { "text": "$text", "active": "$active" } } ]
         },
         {
-          "type": "text",
-          "text": "$text",
-          "font": "fonts/archivo-bold.ttf",
-          "size": 10,
-          "lineHeight": 13,
-          "color": "=($active) > 0.5 ? onAccent : textInk",
-          "lines": 1
+          "type": "button",
+          "when": "=uiSounds > 0.5",
+          "action": "$act",
+          "label": "$label",
+          "sound": "sounds/bricksnap.wav",
+          "opacity": "$op",
+          "style": { "minWidth": "$w", "height": "$h", "paddingHorizontal": 6, "alignItems": "center", "justifyContent": "center" },
+          "styleTv": { "minWidth": 42, "height": 34, "paddingHorizontal": 8 },
+          "children": [ { "use": "toyTextBtnFace", "with": { "text": "$text", "active": "$active" } } ]
         }
       ]
     },
-    "toyPlayBtn": {
-      "type": "button",
-      "action": "toggle",
-      "buffering": "spinner",
-      "label": "Play or pause",
-      "style": {
-        "width": 58,
-        "height": 46,
-        "alignItems": "center",
-        "justifyContent": "center"
-      },
+    "toyPlayBtnFace": {
+      "type": "box",
+      "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0, "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
           "type": "shader",
@@ -243,90 +234,75 @@
             "accent3": "=accent3",
             "borderCol": "=borderCol"
           },
-          "style": {
-            "position": "absolute",
-            "left": 0,
-            "right": 0,
-            "top": 0,
-            "bottom": 0
-          }
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        { "type": "icon", "icon": "pause", "color": "=onAccent", "opacity": "=playing || buffering ? 1.0 : 0.0", "style": { "position": "absolute", "width": 22, "height": 22 } },
+        { "type": "icon", "icon": "play", "color": "=onAccent", "opacity": "=playing || buffering ? 0.0 : 1.0", "translateX": 1.6, "style": { "position": "absolute", "width": 22, "height": 22 } }
+      ]
+    },
+    "toyPlayBtn": {
+      "type": "box",
+      "style": { "flexShrink": 0 },
+      "children": [
+        {
+          "type": "button",
+          "when": "=uiSounds < 0.5",
+          "action": "toggle",
+          "buffering": "spinner",
+          "label": "Play or pause",
+          "style": { "width": 58, "height": 46, "alignItems": "center", "justifyContent": "center" },
+          "styleTv": { "width": 64, "height": 48 },
+          "children": [ { "use": "toyPlayBtnFace" } ]
         },
         {
-          "type": "icon",
-          "icon": "pause",
-          "color": "=onAccent",
-          "opacity": "=playing || buffering ? 1.0 : 0.0",
-          "style": {
-            "position": "absolute",
-            "width": 22,
-            "height": 22
-          }
-        },
-        {
-          "type": "icon",
-          "icon": "play",
-          "color": "=onAccent",
-          "opacity": "=playing || buffering ? 0.0 : 1.0",
-          "translateX": 1.6,
-          "style": {
-            "position": "absolute",
-            "width": 22,
-            "height": 22
-          }
+          "type": "button",
+          "when": "=uiSounds > 0.5",
+          "action": "toggle",
+          "buffering": "spinner",
+          "label": "Play or pause",
+          "sound": "sounds/bricksnap.wav",
+          "style": { "width": 58, "height": 46, "alignItems": "center", "justifyContent": "center" },
+          "styleTv": { "width": 64, "height": 48 },
+          "children": [ { "use": "toyPlayBtnFace" } ]
         }
       ]
     },
-    "toyTopBar": {
-      "with": {
-        "vizId": "toyVizP"
+    "toyArtPlate": {
+      "type": "art",
+      "shader": "toyart",
+      "contain": true,
+      "containAlign": "center",
+      "uniforms": {
+        "brand": "=brand",
+        "rawArt": "=rawArt",
+        "accentCol": "=accentCol",
+        "accent2": "=accent2",
+        "accent3": "=accent3",
+        "borderCol": "=borderCol"
       },
+      "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1 }
+    },
+    "toyTopBar": {
+      "with": { "vizId": "toyVizP" },
       "type": "box",
       "fill": "=barCol",
       "stroke": "=borderCol",
       "strokeWidth": "=borderW",
       "radius": "=cardRad",
-      "style": {
-        "flexDirection": "row",
-        "alignItems": "center",
-        "justifyContent": "space-between",
-        "paddingHorizontal": 7,
-        "paddingVertical": 5,
-        "gap": 4
-      },
+      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 7, "paddingVertical": 5, "gap": 4 },
       "children": [
         {
           "type": "box",
-          "style": {
-            "flex": 1,
-            "minWidth": 0,
-            "flexDirection": "row",
-            "alignItems": "center",
-            "gap": 4
-          },
+          "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 4 },
           "children": [
-            {
-              "use": "toyIconBtn",
-              "action": "menu",
-              "with": {
-                "glyph": "menu",
-                "label": "Menu",
-                "w": 28,
-                "h": 28,
-                "size": 13
-              }
-            },
+            { "use": "toyIconBtn", "with": { "act": "menu", "glyph": "menu", "label": "Menu", "w": 28, "h": 28, "size": 13 } },
             {
               "type": "box",
               "as": "$vizId",
               "role": "button",
               "label": "Toggle Playroom Visualizer",
-              "style": {
-                "minWidth": 34,
-                "height": 28,
-                "paddingHorizontal": 6,
-                "alignItems": "center",
-                "justifyContent": "center"
-              },
+              "style": { "minWidth": 36, "height": 28, "paddingHorizontal": 6, "alignItems": "center", "justifyContent": "center" },
+              "styleTv": { "minWidth": 44, "height": 34, "paddingHorizontal": 8 },
               "children": [
                 {
                   "type": "shader",
@@ -343,83 +319,16 @@
                     "accent3": "=accent3",
                     "borderCol": "=borderCol"
                   },
-                  "style": {
-                    "position": "absolute",
-                    "left": 0,
-                    "right": 0,
-                    "top": 0,
-                    "bottom": 0
-                  }
+                  "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
                 },
-                {
-                  "type": "text",
-                  "text": "VIZ",
-                  "when": "=!vizOn || lyricsOn",
-                  "font": "fonts/archivo-bold.ttf",
-                  "size": 10,
-                  "lineHeight": 13,
-                  "color": "=textInk",
-                  "lines": 1
-                },
-                {
-                  "type": "text",
-                  "text": "ART",
-                  "when": "=vizOn && !lyricsOn",
-                  "font": "fonts/archivo-bold.ttf",
-                  "size": 10,
-                  "lineHeight": 13,
-                  "color": "=onAccent",
-                  "lines": 1
-                }
+                { "type": "text", "text": "VIZ", "when": "=!vizOn || lyricsOn", "font": "fonts/archivo-bold.ttf", "size": 10, "lineHeight": 13, "color": "=textInk", "lines": 1 },
+                { "type": "text", "text": "ART", "when": "=vizOn && !lyricsOn", "font": "fonts/archivo-bold.ttf", "size": 10, "lineHeight": 13, "color": "=onAccent", "lines": 1 }
               ]
             },
-            {
-              "use": "toyTextBtn",
-              "action": "lyrics",
-              "with": {
-                "text": "LYR",
-                "label": "Lyrics",
-                "w": 34,
-                "h": 28,
-                "active": "=lyricsOn ? 1.0 : 0.0"
-              }
-            },
-            {
-              "use": "toyTextBtn",
-              "action": "eq",
-              "with": {
-                "text": "EQ",
-                "label": "Equalizer",
-                "w": 28,
-                "h": 28,
-                "active": "=eq ? 1.0 : 0.0"
-              }
-            },
-            {
-              "use": "toyTextBtn",
-              "action": "dj",
-              "with": {
-                "text": "DJ",
-                "label": "Guest DJ",
-                "w": 28,
-                "h": 28,
-                "active": "=dj > 0.5 ? 1.0 : 0.0"
-              }
-            },
-            {
-              "use": "toyTextBtn",
-              "action": "signalPath",
-              "when": [
-                "landscape",
-                "=quality > 0"
-              ],
-              "with": {
-                "text": "PATH",
-                "label": "Signal path",
-                "w": 40,
-                "h": 28
-              }
-            }
+            { "use": "toyTextBtn", "with": { "act": "lyrics", "text": "LYR", "label": "Lyrics", "w": 34, "h": 28, "active": "=lyricsOn ? 1.0 : 0.0" } },
+            { "use": "toyTextBtn", "with": { "act": "eq", "text": "EQ", "label": "Equalizer", "w": 28, "h": 28, "active": "=eq ? 1.0 : 0.0" } },
+            { "use": "toyTextBtn", "with": { "act": "dj", "text": "DJ", "label": "Guest DJ", "w": 28, "h": 28, "active": "=dj > 0.5 ? 1.0 : 0.0" } },
+            { "use": "toyTextBtn", "when": ["landscape", "=quality > 0"], "with": { "act": "signalPath", "text": "PATH", "label": "Signal path", "w": 40, "h": 28 } }
           ]
         },
         {
@@ -432,84 +341,39 @@
           "tracking": 0.9,
           "color": "=barInk",
           "lines": 1,
-          "style": {
-            "marginHorizontal": 6,
-            "flexShrink": 1
-          }
+          "style": { "marginHorizontal": 6, "flexShrink": 1 }
         },
         {
           "type": "box",
-          "style": {
-            "flexDirection": "row",
-            "alignItems": "center",
-            "gap": 4,
-            "flexShrink": 0
-          },
+          "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "flexShrink": 0 },
           "children": [
-            {
-              "use": "toyDualBtn",
-              "action": "cast",
-              "when": "!tv",
-              "with": {
-                "glyph": "cast-off",
-                "glyphOn": "cast-on",
-                "cond": "casting",
-                "label": "Cast",
-                "w": 28,
-                "h": 28,
-                "size": 13,
-                "active": "=casting ? 1.0 : 0.0"
-              }
-            },
-            {
-              "use": "toyIconBtn",
-              "action": "speakers",
-              "when": "=!tv && mesh",
-              "with": {
-                "glyph": "speaker",
-                "label": "Speakers",
-                "w": 28,
-                "h": 28,
-                "size": 13,
-                "active": "=rooms > 1 ? 1.0 : 0.0"
-              }
-            },
-            {
-              "use": "toyIconBtn",
-              "action": "queue",
-              "when": "!tv",
-              "with": {
-                "glyph": "queue",
-                "label": "Queue",
-                "w": 28,
-                "h": 28,
-                "size": 13
-              }
-            },
-            {
-              "use": "toyIconBtn",
-              "action": "close",
-              "when": "!tv",
-              "with": {
-                "glyph": "chevron-down",
-                "label": "Close player",
-                "w": 28,
-                "h": 28,
-                "size": 13
-              }
-            }
+            { "use": "toyDualBtn", "when": "!tv", "with": { "act": "cast", "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 28, "h": 28, "size": 13, "active": "=casting ? 1.0 : 0.0" } },
+            { "use": "toyIconBtn", "when": "=!tv && mesh", "with": { "act": "speakers", "glyph": "speaker", "label": "Speakers", "w": 28, "h": 28, "size": 13, "active": "=rooms > 1 ? 1.0 : 0.0" } },
+            { "use": "toyIconBtn", "when": "!tv", "with": { "act": "queue", "glyph": "queue", "label": "Queue", "w": 28, "h": 28, "size": 13 } },
+            { "use": "toyIconBtn", "when": "!tv", "with": { "act": "close", "glyph": "chevron-down", "label": "Close player", "w": 28, "h": 28, "size": 13 } }
           ]
         }
       ]
     },
     "toyMetaBlock": {
       "type": "box",
-      "style": {
-        "gap": 2
-      },
+      "style": { "gap": 2 },
       "children": [
         {
           "type": "text",
+          "when": "!tv",
+          "text": "{title}",
+          "links": { "chip": "=linkChip", "radius": 4, "pad": 2, "hoverColor": "=accentText" },
+          "font": "fonts/archivo-bold.ttf",
+          "size": 19,
+          "lineHeight": 24,
+          "color": "=textInk",
+          "lines": 1,
+          "scroll": "once"
+        },
+        {
+          "type": "text",
+          "when": "tv",
           "text": "{title}",
           "font": "fonts/archivo-bold.ttf",
           "size": 19,
@@ -520,6 +384,18 @@
         },
         {
           "type": "text",
+          "when": "!tv",
+          "text": "{artist}[ · {albumYear}]",
+          "links": { "chip": "=linkChip", "radius": 4, "pad": 2, "hoverColor": "=accentText" },
+          "font": "fonts/notosans-regular.ttf",
+          "size": 13,
+          "lineHeight": 18,
+          "color": "=mutedInk",
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "when": "tv",
           "text": "{artist}[ · {albumYear}]",
           "font": "fonts/notosans-regular.ttf",
           "size": 13,
@@ -529,67 +405,12 @@
         },
         {
           "type": "box",
-          "style": {
-            "flexDirection": "row",
-            "alignItems": "center",
-            "justifyContent": "space-between",
-            "gap": 8,
-            "paddingTop": 2
-          },
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8, "paddingTop": 2 },
           "children": [
-            {
-              "type": "text",
-              "text": "{format}",
-              "when": "=quality > 0 || bitrate > 0",
-              "font": "fonts/notosans-bold.ttf",
-              "size": 10,
-              "lineHeight": 14,
-              "color": "=mutedInk",
-              "lines": 1,
-              "style": {
-                "flex": 1,
-                "minWidth": 0
-              }
-            },
-            {
-              "type": "text",
-              "text": "{=brandBadge}",
-              "when": "=quality == 0 && bitrate == 0",
-              "font": "fonts/archivo-bold.ttf",
-              "size": 10,
-              "lineHeight": 14,
-              "tracking": 0.6,
-              "color": "=mutedInk",
-              "lines": 1,
-              "style": {
-                "flex": 1,
-                "minWidth": 0
-              }
-            },
-            {
-              "type": "rating",
-              "color": "=accentCol",
-              "track": "=trackCol",
-              "size": 9,
-              "gap": 2,
-              "style": {
-                "flexShrink": 0
-              }
-            },
-            {
-              "type": "text",
-              "text": "{=modeBadge}",
-              "font": "fonts/archivo-bold.ttf",
-              "size": 10,
-              "lineHeight": 14,
-              "tracking": 0.6,
-              "color": "=accentText",
-              "align": "right",
-              "lines": 1,
-              "style": {
-                "flexShrink": 0
-              }
-            }
+            { "type": "text", "text": "{format}", "when": "=quality > 0 || bitrate > 0", "font": "fonts/notosans-bold.ttf", "size": 10, "lineHeight": 14, "color": "=mutedInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "text": "{=brandBadge}", "when": "=quality == 0 && bitrate == 0", "font": "fonts/archivo-bold.ttf", "size": 10, "lineHeight": 14, "tracking": 0.6, "color": "=mutedInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "rating", "color": "=accentCol", "track": "=trackCol", "size": 9, "gap": 2, "style": { "flexShrink": 0 } },
+            { "type": "text", "text": "{=modeBadge}", "font": "fonts/archivo-bold.ttf", "size": 10, "lineHeight": 14, "tracking": 0.6, "color": "=accentText", "align": "right", "lines": 1, "style": { "flexShrink": 0 } }
           ]
         }
       ]
@@ -599,12 +420,7 @@
       "shader": "toyviz",
       "when": "=!vizOn && !lyricsOn",
       "density": 1,
-      "data": {
-        "bars": "specB",
-        "pks": "peakB",
-        "scopeL": "waveLBuf",
-        "scopeR": "waveRBuf"
-      },
+      "data": { "bars": "specB", "pks": "peakB", "scopeL": "waveLBuf", "scopeR": "waveRBuf" },
       "uniforms": {
         "brand": "=brand",
         "compact": 1,
@@ -613,31 +429,26 @@
         "trackCol": "=trackCol",
         "accentCol": "=accentCol"
       },
-      "style": {
-        "width": "100%",
-        "height": 22
-      }
+      "style": { "width": "100%", "height": 22 }
     },
     "toySeekBlock": {
-      "with": {
-        "seekId": "toySeekP"
-      },
+      "with": { "seekId": "toySeekP" },
       "type": "box",
-      "style": {
-        "gap": 2
-      },
+      "style": { "gap": 2 },
       "children": [
         {
           "type": "box",
-          "style": {
-            "height": 22
-          },
+          "style": { "height": 26 },
+          "styleTv": { "height": 28 },
           "children": [
             {
               "type": "shader",
               "shader": "toyseek",
+              "density": 1,
+              "data": { "print": "seekprint" },
               "uniforms": {
                 "brand": "=brand",
+                "showPrint": 1.0,
                 "val": "=floor(progress * 400.0) / 400.0",
                 "lit": "=nodes.$seekId.hovered ? 1.0 : 0.0",
                 "trackCol": "=trackCol",
@@ -646,161 +457,51 @@
                 "accent3": "=accent3",
                 "borderCol": "=borderCol"
               },
-              "style": {
-                "position": "absolute",
-                "left": 0,
-                "right": 0,
-                "top": 0,
-                "bottom": 0
-              }
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
             },
-            {
-              "type": "seek",
-              "as": "$seekId",
-              "focusRing": true,
-              "color": "#00000000",
-              "track": "#00000000",
-              "style": {
-                "position": "absolute",
-                "left": 0,
-                "right": 0,
-                "top": 0,
-                "bottom": 0
-              }
-            }
+            { "type": "seek", "as": "$seekId", "focusRing": true, "color": "#00000000", "track": "#00000000", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } }
           ]
         },
         {
           "type": "box",
-          "style": {
-            "flexDirection": "row",
-            "justifyContent": "space-between",
-            "paddingHorizontal": 4
-          },
+          "style": { "flexDirection": "row", "justifyContent": "space-between", "paddingHorizontal": 4 },
           "children": [
-            {
-              "type": "text",
-              "text": "{time}",
-              "font": "fonts/notosans-bold.ttf",
-              "size": 11,
-              "lineHeight": 14,
-              "color": "=mutedInk",
-              "lines": 1
-            },
-            {
-              "type": "text",
-              "text": "{end}",
-              "font": "fonts/notosans-bold.ttf",
-              "size": 11,
-              "lineHeight": 14,
-              "color": "=mutedInk",
-              "align": "right",
-              "lines": 1
-            }
+            { "type": "text", "text": "{time}", "font": "fonts/notosans-bold.ttf", "size": 11, "lineHeight": 14, "color": "=mutedInk", "lines": 1 },
+            { "type": "text", "text": "{end}", "font": "fonts/notosans-bold.ttf", "size": 11, "lineHeight": 14, "color": "=mutedInk", "align": "right", "lines": 1 }
           ]
         }
       ]
     },
     "toyTransport": {
       "type": "box",
-      "style": {
-        "flexDirection": "row",
-        "alignItems": "center",
-        "justifyContent": "center",
-        "gap": 10
-      },
+      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 10 },
       "children": [
-        {
-          "use": "toyIconBtn",
-          "action": "shuffle",
-          "with": {
-            "glyph": "shuffle",
-            "label": "Shuffle",
-            "w": 36,
-            "h": 34,
-            "size": 15,
-            "active": "=shuffled ? 1.0 : 0.0"
-          }
-        },
-        {
-          "use": "toyIconBtn",
-          "action": "prev",
-          "with": {
-            "glyph": "previous",
-            "label": "Previous track",
-            "w": 44,
-            "h": 38,
-            "size": 17
-          }
-        },
-        {
-          "use": "toyPlayBtn"
-        },
-        {
-          "use": "toyIconBtn",
-          "action": "next",
-          "with": {
-            "glyph": "next",
-            "label": "Next track",
-            "w": 44,
-            "h": 38,
-            "size": 17
-          }
-        },
-        {
-          "use": "toyDualBtn",
-          "action": "repeat",
-          "with": {
-            "glyph": "repeat",
-            "glyphOn": "repeat-one",
-            "cond": "repeat == 1",
-            "label": "Repeat",
-            "w": 36,
-            "h": 34,
-            "size": 15,
-            "active": "=repeat > 0 ? 1.0 : 0.0"
-          }
-        }
+        { "use": "toyIconBtn", "with": { "act": "shuffle", "glyph": "shuffle", "label": "Shuffle", "w": 36, "h": 34, "size": 15, "active": "=shuffled ? 1.0 : 0.0", "op": "=disabled ? 0.72 : 1.0" } },
+        { "use": "toyIconBtn", "with": { "act": "prev", "glyph": "previous", "label": "Previous track", "w": 44, "h": 38, "size": 17, "op": "=disabled ? 0.72 : 1.0" } },
+        { "use": "toyPlayBtn" },
+        { "use": "toyIconBtn", "with": { "act": "next", "glyph": "next", "label": "Next track", "w": 44, "h": 38, "size": 17, "op": "=disabled ? 0.72 : 1.0" } },
+        { "use": "toyDualBtn", "with": { "act": "repeat", "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 36, "h": 34, "size": 15, "active": "=repeat > 0 ? 1.0 : 0.0", "op": "=disabled ? 0.72 : 1.0" } }
       ]
     },
     "toyVolumeStrip": {
-      "with": {
-        "volId": "toyVolP"
-      },
+      "with": { "volId": "toyVolP" },
       "type": "box",
       "when": "=!tv && volumeControl < 2",
-      "style": {
-        "flexDirection": "row",
-        "alignItems": "center",
-        "gap": 8
-      },
+      "style": { "flexDirection": "row", "alignItems": "center", "gap": 8 },
       "children": [
-        {
-          "use": "toyDualBtn",
-          "action": "mute",
-          "with": {
-            "glyph": "volume-high",
-            "glyphOn": "volume-mute",
-            "cond": "muted",
-            "label": "Mute",
-            "w": 32,
-            "h": 28,
-            "size": 14,
-            "active": "=muted ? 1.0 : 0.0"
-          }
-        },
+        { "use": "toyDualBtn", "with": { "act": "mute", "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 32, "h": 28, "size": 14, "active": "=muted ? 1.0 : 0.0" } },
         {
           "type": "box",
-          "style": {
-            "flex": 1,
-            "height": 20
-          },
+          "style": { "flex": 1, "height": 20 },
           "children": [
             {
               "type": "shader",
               "shader": "toyseek",
+              "density": 1,
+              "data": { "print": "seekprint" },
               "uniforms": {
                 "brand": "=brand",
+                "showPrint": 0.0,
                 "val": "=muted ? 0.0 : floor(volume * 100.0) / 100.0",
                 "lit": "=nodes.$volId.hovered ? 1.0 : 0.0",
                 "trackCol": "=trackCol",
@@ -809,55 +510,19 @@
                 "accent3": "=accent3",
                 "borderCol": "=borderCol"
               },
-              "style": {
-                "position": "absolute",
-                "left": 0,
-                "right": 0,
-                "top": 0,
-                "bottom": 0
-              }
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
             },
-            {
-              "type": "volume",
-              "as": "$volId",
-              "focusRing": true,
-              "color": "#00000000",
-              "track": "#00000000",
-              "style": {
-                "position": "absolute",
-                "left": 0,
-                "right": 0,
-                "top": 0,
-                "bottom": 0
-              }
-            }
+            { "type": "volume", "as": "$volId", "focusRing": true, "color": "#00000000", "track": "#00000000", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } }
           ]
         },
-        {
-          "type": "text",
-          "text": "{=volume|percent}",
-          "font": "fonts/notosans-bold.ttf",
-          "size": 11,
-          "lineHeight": 14,
-          "color": "=mutedInk",
-          "align": "right",
-          "lines": 1,
-          "style": {
-            "minWidth": 34
-          }
-        }
+        { "type": "text", "text": "{=volume|percent}", "font": "fonts/notosans-bold.ttf", "size": 11, "lineHeight": 14, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 34 } }
       ]
     },
     "toyFullViz": {
       "type": "shader",
       "shader": "toyviz",
       "density": 1,
-      "data": {
-        "bars": "specB",
-        "pks": "peakB",
-        "scopeL": "waveLBuf",
-        "scopeR": "waveRBuf"
-      },
+      "data": { "bars": "specB", "pks": "peakB", "scopeL": "waveLBuf", "scopeR": "waveRBuf" },
       "uniforms": {
         "brand": "=brand",
         "compact": 0,
@@ -866,20 +531,14 @@
         "trackCol": "=trackCol",
         "accentCol": "=accentCol"
       },
-      "style": {
-        "flex": 1,
-        "width": "100%",
-        "height": "100%"
-      }
+      "style": { "flex": 1, "width": "100%", "height": "100%" }
     }
   },
   "root": {
     "type": "box",
     "bleed": true,
     "fill": "=bgCol",
-    "style": {
-      "flex": 1
-    },
+    "style": { "flex": 1 },
     "children": [
       {
         "type": "shader",
@@ -887,9 +546,7 @@
         "bleed": true,
         "fixed": true,
         "density": 1,
-        "data": {
-          "chromaTex": "chromaB"
-        },
+        "data": { "chromaTex": "chromaB" },
         "uniforms": {
           "brand": "=brand",
           "turboOn": "=turboStuds > 0.5 ? 1.0 : 0.0",
@@ -897,51 +554,51 @@
           "bassLvl": "=bgBass",
           "bgCol": "=bgCol"
         },
-        "style": {
-          "position": "absolute",
-          "left": 0,
-          "right": 0,
-          "top": 0,
-          "bottom": 0
-        }
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+      },
+      {
+        "type": "particles",
+        "count": 28,
+        "shape": "square",
+        "bleed": true,
+        "fixed": true,
+        "when": "=playing && !lowBat && !lyricsOn && brand < 0.5",
+        "particle": "void item(int i, int n, out Particle p) {\n    float fi = float(i);\n    float h1 = fract(sin(fi * 127.1 + 17.3) * 43758.5453);\n    float h2 = fract(sin(fi * 269.5 + 43.1) * 43758.5453);\n    float h3 = fract(sin(fi * 419.2 + 79.7) * 43758.5453);\n    float fallY = 0.018 + 0.024 * h3;\n    float sway = sin(animT * (0.9 + h2 * 1.1) + fi * 2.1) * (0.016 + 0.014 * h1);\n    float y = fract(h2 + animT * fallY);\n    float x = fract(h1 + sway);\n    float fade = smoothstep(0.0, 0.10, y) * smoothstep(1.0, 0.88, y);\n    p.x = x;\n    p.y = y;\n    p.size = 3.2 + 2.4 * h3;\n    p.rotate = animT * (0.8 + 1.2 * h1) * (h3 > 0.5 ? 1.0 : -1.0) + fi;\n    p.alpha = (0.30 + 0.36 * h1) * fade;\n    color c = #ffd01012;\n    if (h3 > 0.74) { c = #ff0055bf; }\n    else if (h3 > 0.48) { c = #ff00852b; }\n    else if (h3 > 0.24) { c = #ffff6e00; }\n    p.color = c;\n}\n",
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+      },
+      {
+        "type": "particles",
+        "count": 28,
+        "shape": "path",
+        "d": "M 0 -1 L 0.28 -0.28 L 1 0 L 0.28 0.28 L 0 1 L -0.28 0.28 L -1 0 L -0.28 -0.28 Z",
+        "bleed": true,
+        "fixed": true,
+        "when": "=playing && !lowBat && !lyricsOn && brand >= 0.5 && brand < 1.5",
+        "particle": "void item(int i, int n, out Particle p) {\n    float fi = float(i);\n    float h1 = fract(sin(fi * 127.1 + 31.7) * 43758.5453);\n    float h2 = fract(sin(fi * 269.5 + 19.3) * 43758.5453);\n    float h3 = fract(sin(fi * 419.2 + 67.1) * 43758.5453);\n    float riseY = 0.012 + 0.018 * h3;\n    float sway = sin(animT * (0.7 + h1 * 0.9) + fi * 2.5) * 0.018;\n    float y = fract(h2 - animT * riseY);\n    float x = fract(h1 + sway);\n    float fade = smoothstep(0.0, 0.12, y) * smoothstep(1.0, 0.86, y);\n    float twinkle = 0.42 + 0.58 * (0.5 + 0.5 * sin(animT * (2.6 + h2 * 2.8) + fi * 3.7));\n    p.x = x;\n    p.y = y;\n    p.size = 3.2 + 3.4 * h3;\n    p.rotate = animT * 0.35 + fi * 0.6;\n    p.alpha = (0.34 + 0.46 * h1) * fade * twinkle;\n    color c = h3 > 0.65 ? #ffffbe0b : (h3 > 0.30 ? #ffe0218a : #ffff85c0);\n    p.color = c;\n}\n",
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+      },
+      {
+        "type": "particles",
+        "count": 28,
+        "shape": "circle",
+        "bleed": true,
+        "fixed": true,
+        "when": "=playing && !lowBat && !lyricsOn && brand >= 1.5",
+        "particle": "void item(int i, int n, out Particle p) {\n    float fi = float(i);\n    float h1 = fract(sin(fi * 127.1 + 53.3) * 43758.5453);\n    float h2 = fract(sin(fi * 269.5 + 89.7) * 43758.5453);\n    float h3 = fract(sin(fi * 419.2 + 13.1) * 43758.5453);\n    float speedX = 0.032 + 0.044 * h3;\n    float riseY = 0.024 + 0.034 * h1;\n    float x = fract(h1 + animT * speedX);\n    float y = fract(h2 - animT * riseY);\n    float fade = smoothstep(0.0, 0.10, y) * smoothstep(1.0, 0.85, y);\n    float flare = 0.62 + 0.38 * sin(animT * (3.2 + h2 * 3.0) + fi * 2.9);\n    p.x = x;\n    p.y = y;\n    p.size = 1.6 + 2.2 * h3;\n    p.alpha = (0.36 + 0.48 * h1) * fade * flare;\n    color c = h3 > 0.72 ? #ff00a2ff : (h3 > 0.36 ? #ffffd400 : #ffff6600);\n    p.color = c;\n}\n",
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
       },
       {
         "when": "portrait",
         "type": "box",
         "safe": "both",
-        "style": {
-          "flex": 1,
-          "paddingHorizontal": 12,
-          "paddingTop": 16,
-          "paddingBottom": 10,
-          "gap": 10
-        },
-        "styleTv": {
-          "paddingTop": 10
-        },
-        "styleBeside": {
-          "paddingHorizontal": 14,
-          "paddingTop": 10,
-          "paddingBottom": 10,
-          "gap": 8
-        },
+        "style": { "flex": 1, "paddingHorizontal": 12, "paddingTop": 16, "paddingBottom": 10, "gap": 10 },
+        "styleTv": { "paddingHorizontal": 18, "paddingTop": 10, "paddingBottom": 10, "gap": 8 },
         "children": [
-          {
-            "use": "toyTopBar",
-            "with": {
-              "vizId": "toyVizP"
-            }
-          },
+          { "use": "toyTopBar", "with": { "vizId": "toyVizP" } },
           {
             "when": "=!tv || !beside",
             "type": "box",
-            "style": {
-              "flex": 1,
-              "minHeight": 0,
-              "width": "100%",
-              "alignItems": "center",
-              "justifyContent": "center"
-            },
+            "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
             "children": [
               {
                 "type": "box",
@@ -954,47 +611,18 @@
                 "strokeWidth": "=borderW",
                 "radius": "=cardRad",
                 "clip": true,
-                "hovered": {
-                  "stroke": "=accent2"
-                },
+                "hovered": { "stroke": "=accent2" },
                 "transition": 0.14,
-                "style": {
-                  "flex": 1,
-                  "minHeight": 0,
-                  "width": "100%",
-                  "padding": 8,
-                  "alignItems": "center",
-                  "justifyContent": "center"
-                },
+                "style": { "flex": 1, "minHeight": 0, "width": "100%", "padding": 8, "alignItems": "center", "justifyContent": "center" },
                 "children": [
-                  {
-                    "type": "art",
-                    "when": "=!vizOn",
-                    "contain": true,
-                    "containAlign": "center",
-                    "radius": "=brand > 0.5 && brand < 1.5 ? 14 : 3",
-                    "style": {
-                      "width": "100%",
-                      "maxWidth": "100%",
-                      "maxHeight": "100%",
-                      "aspectRatio": 1
-                    }
-                  },
+                  { "use": "toyArtPlate", "when": "=!vizOn" },
                   {
                     "type": "box",
                     "when": "=vizOn",
                     "radius": "=brand > 0.5 && brand < 1.5 ? 12 : 2",
                     "clip": true,
-                    "style": {
-                      "flex": 1,
-                      "width": "100%",
-                      "height": "100%"
-                    },
-                    "children": [
-                      {
-                        "use": "toyFullViz"
-                      }
-                    ]
+                    "style": { "flex": 1, "width": "100%", "height": "100%" },
+                    "children": [ { "use": "toyFullViz" } ]
                   }
                 ]
               },
@@ -1005,25 +633,9 @@
                 "stroke": "=borderCol",
                 "strokeWidth": "=borderW",
                 "radius": "=cardRad",
-                "style": {
-                  "flex": 1,
-                  "width": "100%",
-                  "height": "100%",
-                  "padding": 14
-                },
+                "style": { "flex": 1, "width": "100%", "height": "100%", "padding": 14 },
                 "children": [
-                  {
-                    "type": "lyrics",
-                    "font": "fonts/notosans-bold.ttf",
-                    "size": 20,
-                    "color": "=mutedInk",
-                    "sung": "=accentText",
-                    "style": {
-                      "flex": 1,
-                      "width": "100%",
-                      "height": "100%"
-                    }
-                  }
+                  { "type": "lyrics", "font": "fonts/notosans-bold.ttf", "size": 20, "color": "=mutedInk", "sung": "=accentText", "style": { "flex": 1, "width": "100%", "height": "100%" } }
                 ]
               }
             ]
@@ -1031,29 +643,18 @@
           {
             "when": "=tv && beside",
             "type": "box",
-            "style": {
-              "flex": 1,
-              "minHeight": 0,
-              "flexDirection": "row",
-              "alignItems": "center",
-              "gap": 14
-            },
+            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 14 },
             "children": [
               {
-                "type": "art",
+                "type": "box",
                 "when": "=!lyricsOn && !vizOn",
-                "contain": true,
-                "containAlign": "center",
-                "radius": "=cardRad",
+                "fill": "=cardCol",
                 "stroke": "=borderCol",
                 "strokeWidth": "=borderW",
-                "style": {
-                  "width": 184,
-                  "height": 184,
-                  "maxHeight": 200,
-                  "aspectRatio": 1,
-                  "flexShrink": 0
-                }
+                "radius": "=cardRad",
+                "clip": true,
+                "style": { "width": 184, "height": 184, "padding": 5, "flexShrink": 0, "alignItems": "center", "justifyContent": "center" },
+                "children": [ { "use": "toyArtPlate" } ]
               },
               {
                 "type": "box",
@@ -1063,17 +664,8 @@
                 "strokeWidth": "=borderW",
                 "radius": "=cardRad",
                 "clip": true,
-                "style": {
-                  "width": 184,
-                  "height": 184,
-                  "padding": 6,
-                  "flexShrink": 0
-                },
-                "children": [
-                  {
-                    "use": "toyFullViz"
-                  }
-                ]
+                "style": { "width": 184, "height": 184, "padding": 6, "flexShrink": 0 },
+                "children": [ { "use": "toyFullViz" } ]
               },
               {
                 "type": "box",
@@ -1082,24 +674,9 @@
                 "stroke": "=borderCol",
                 "strokeWidth": "=borderW",
                 "radius": "=cardRad",
-                "style": {
-                  "flex": 1,
-                  "height": "100%",
-                  "padding": 10
-                },
+                "style": { "flex": 1, "height": "100%", "padding": 10 },
                 "children": [
-                  {
-                    "type": "lyrics",
-                    "font": "fonts/notosans-bold.ttf",
-                    "size": 19,
-                    "color": "=mutedInk",
-                    "sung": "=accentText",
-                    "style": {
-                      "flex": 1,
-                      "width": "100%",
-                      "height": "100%"
-                    }
-                  }
+                  { "type": "lyrics", "font": "fonts/notosans-bold.ttf", "size": 19, "color": "=mutedInk", "sung": "=accentText", "style": { "flex": 1, "width": "100%", "height": "100%" } }
                 ]
               },
               {
@@ -1109,20 +686,10 @@
                 "stroke": "=borderCol",
                 "strokeWidth": "=borderW",
                 "radius": "=cardRad",
-                "style": {
-                  "flex": 1,
-                  "minWidth": 0,
-                  "padding": 12,
-                  "gap": 8,
-                  "justifyContent": "center"
-                },
+                "style": { "flex": 1, "minWidth": 0, "padding": 12, "gap": 8, "justifyContent": "center" },
                 "children": [
-                  {
-                    "use": "toyMetaBlock"
-                  },
-                  {
-                    "use": "toyMiniEq"
-                  }
+                  { "use": "toyMetaBlock" },
+                  { "use": "toyMiniEq" }
                 ]
               }
             ]
@@ -1133,35 +700,13 @@
             "stroke": "=borderCol",
             "strokeWidth": "=borderW",
             "radius": "=cardRad",
-            "style": {
-              "paddingHorizontal": 14,
-              "paddingVertical": 10,
-              "gap": 7
-            },
+            "style": { "paddingHorizontal": 14, "paddingVertical": 10, "gap": 7 },
             "children": [
-              {
-                "use": "toyMetaBlock",
-                "when": "=!tv || !beside"
-              },
-              {
-                "use": "toyMiniEq",
-                "when": "=!tv || !beside"
-              },
-              {
-                "use": "toySeekBlock",
-                "with": {
-                  "seekId": "toySeekP"
-                }
-              },
-              {
-                "use": "toyTransport"
-              },
-              {
-                "use": "toyVolumeStrip",
-                "with": {
-                  "volId": "toyVolP"
-                }
-              }
+              { "use": "toyMetaBlock", "when": "=!tv || !beside" },
+              { "use": "toyMiniEq", "when": "=!tv || !beside" },
+              { "use": "toySeekBlock", "with": { "seekId": "toySeekP" } },
+              { "use": "toyTransport" },
+              { "use": "toyVolumeStrip", "with": { "volId": "toyVolP" } }
             ]
           }
         ]
@@ -1170,85 +715,54 @@
         "when": "landscape",
         "type": "box",
         "safe": "both",
-        "style": {
-          "flex": 1,
-          "paddingHorizontal": 16,
-          "paddingTop": 14,
-          "paddingBottom": 10,
-          "gap": 10
-        },
-        "styleTv": {
-          "paddingTop": 10
-        },
+        "style": { "flex": 1, "paddingHorizontal": 16, "paddingTop": 14, "paddingBottom": 10, "gap": 10 },
+        "styleTv": { "paddingHorizontal": 18, "paddingTop": 10, "paddingBottom": 10, "gap": 8 },
         "children": [
-          {
-            "use": "toyTopBar",
-            "with": {
-              "vizId": "toyVizL"
-            }
-          },
+          { "use": "toyTopBar", "with": { "vizId": "toyVizL" } },
           {
             "type": "box",
-            "style": {
-              "flex": 1,
-              "minHeight": 0,
-              "flexDirection": "row",
-              "alignItems": "center",
-              "gap": 16
-            },
+            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "stretch", "gap": 14 },
             "children": [
               {
                 "type": "box",
-                "as": "toyArtL",
-                "role": "button",
-                "label": "Toggle Playroom Visualizer",
                 "when": "=!lyricsOn",
                 "fill": "=cardCol",
                 "stroke": "=borderCol",
                 "strokeWidth": "=borderW",
                 "radius": "=cardRad",
                 "clip": true,
-                "hovered": {
-                  "stroke": "=accent2"
-                },
-                "transition": 0.14,
-                "style": {
-                  "height": "100%",
-                  "maxWidth": "44%",
-                  "aspectRatio": 1,
-                  "padding": 8,
-                  "alignItems": "center",
-                  "justifyContent": "center",
-                  "flexShrink": 1
-                },
+                "style": { "flex": 44, "minWidth": 0, "padding": 10, "gap": 6 },
                 "children": [
                   {
-                    "type": "art",
-                    "when": "=!vizOn",
-                    "contain": true,
-                    "containAlign": "center",
-                    "radius": "=brand > 0.5 && brand < 1.5 ? 14 : 3",
-                    "style": {
-                      "width": "100%",
-                      "maxWidth": "100%",
-                      "maxHeight": "100%",
-                      "aspectRatio": 1
-                    }
+                    "type": "box",
+                    "as": "toyArtL",
+                    "role": "button",
+                    "label": "Toggle Playroom Visualizer",
+                    "stroke": "#00000000",
+                    "strokeWidth": 2,
+                    "radius": "=brand > 0.5 && brand < 1.5 ? 14 : 4",
+                    "hovered": { "stroke": "=accent2" },
+                    "transition": 0.14,
+                    "style": { "flex": 1, "minHeight": 0, "width": "100%", "padding": 2, "alignItems": "center", "justifyContent": "center" },
+                    "children": [
+                      { "use": "toyArtPlate", "when": "=!vizOn" },
+                      {
+                        "type": "box",
+                        "when": "=vizOn",
+                        "radius": "=brand > 0.5 && brand < 1.5 ? 12 : 2",
+                        "clip": true,
+                        "style": { "flex": 1, "width": "100%", "height": "100%" },
+                        "children": [ { "use": "toyFullViz" } ]
+                      }
+                    ]
                   },
                   {
                     "type": "box",
-                    "when": "=vizOn",
-                    "radius": "=brand > 0.5 && brand < 1.5 ? 12 : 2",
-                    "clip": true,
-                    "style": {
-                      "flex": 1,
-                      "width": "100%",
-                      "height": "100%"
-                    },
+                    "style": { "width": "100%", "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 2 },
                     "children": [
-                      {
-                        "use": "toyFullViz"
-                      }
+                      { "type": "text", "text": "{=artBadge}", "when": "=!vizOn", "font": "fonts/archivo-bold.ttf", "size": 9, "lineHeight": 12, "tracking": 0.7, "color": "=mutedInk", "lines": 1 },
+                      { "type": "text", "text": "PLAYROOM SONIC STAGE", "when": "=vizOn", "font": "fonts/archivo-bold.ttf", "size": 9, "lineHeight": 12, "tracking": 0.7, "color": "=mutedInk", "lines": 1 },
+                      { "type": "text", "text": "{=modeBadge}", "font": "fonts/archivo-bold.ttf", "size": 9, "lineHeight": 12, "tracking": 0.7, "color": "=accentText", "lines": 1 }
                     ]
                   }
                 ]
@@ -1260,24 +774,9 @@
                 "stroke": "=borderCol",
                 "strokeWidth": "=borderW",
                 "radius": "=cardRad",
-                "style": {
-                  "flex": 1,
-                  "height": "100%",
-                  "padding": 14
-                },
+                "style": { "flex": 44, "height": "100%", "padding": 14 },
                 "children": [
-                  {
-                    "type": "lyrics",
-                    "font": "fonts/notosans-bold.ttf",
-                    "size": 21,
-                    "color": "=mutedInk",
-                    "sung": "=accentText",
-                    "style": {
-                      "flex": 1,
-                      "width": "100%",
-                      "height": "100%"
-                    }
-                  }
+                  { "type": "lyrics", "font": "fonts/notosans-bold.ttf", "size": 21, "color": "=mutedInk", "sung": "=accentText", "style": { "flex": 1, "width": "100%", "height": "100%" } }
                 ]
               },
               {
@@ -1286,35 +785,13 @@
                 "stroke": "=borderCol",
                 "strokeWidth": "=borderW",
                 "radius": "=cardRad",
-                "style": {
-                  "flex": 1,
-                  "minWidth": 0,
-                  "padding": 16,
-                  "gap": 9,
-                  "justifyContent": "center"
-                },
+                "style": { "flex": 56, "minWidth": 0, "padding": 16, "gap": 10, "justifyContent": "space-between" },
                 "children": [
-                  {
-                    "use": "toyMetaBlock"
-                  },
-                  {
-                    "use": "toyMiniEq"
-                  },
-                  {
-                    "use": "toySeekBlock",
-                    "with": {
-                      "seekId": "toySeekL"
-                    }
-                  },
-                  {
-                    "use": "toyTransport"
-                  },
-                  {
-                    "use": "toyVolumeStrip",
-                    "with": {
-                      "volId": "toyVolL"
-                    }
-                  }
+                  { "use": "toyMetaBlock" },
+                  { "use": "toyMiniEq" },
+                  { "use": "toySeekBlock", "with": { "seekId": "toySeekL" } },
+                  { "use": "toyTransport" },
+                  { "use": "toyVolumeStrip", "with": { "volId": "toyVolL" } }
                 ]
               }
             ]
@@ -1325,23 +802,9 @@
         "type": "box",
         "safe": "top",
         "when": "=!tv && hasGrabber",
-        "style": {
-          "position": "absolute",
-          "left": 0,
-          "right": 0,
-          "top": 4,
-          "alignItems": "center"
-        },
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 4, "alignItems": "center" },
         "children": [
-          {
-            "type": "box",
-            "fill": "=borderCol",
-            "radius": 999,
-            "style": {
-              "width": 40,
-              "height": 4
-            }
-          }
+          { "type": "box", "fill": "=borderCol", "radius": 999, "style": { "width": 40, "height": 4 } }
         ]
       }
     ]
@@ -1349,18 +812,8 @@
   "below": {
     "type": "box",
     "fill": "=beside ? #00000000 : bgCol",
-    "style": {
-      "paddingHorizontal": 12,
-      "paddingTop": 8,
-      "paddingBottom": 18,
-      "gap": 8
-    },
-    "styleBeside": {
-      "flex": 1,
-      "paddingHorizontal": 12,
-      "paddingTop": 14,
-      "paddingBottom": 16
-    },
+    "style": { "paddingHorizontal": 12, "paddingTop": 8, "paddingBottom": 18, "gap": 8 },
+    "styleBeside": { "flex": 1, "paddingHorizontal": 12, "paddingTop": 14, "paddingBottom": 16 },
     "children": [
       {
         "type": "box",
@@ -1369,84 +822,27 @@
         "stroke": "=borderCol",
         "strokeWidth": "=borderW",
         "radius": "=cardRad",
-        "style": {
-          "flexDirection": "row",
-          "alignItems": "center",
-          "padding": 10,
-          "gap": 10
-        },
+        "style": { "flexDirection": "row", "alignItems": "center", "padding": 10, "gap": 10 },
         "children": [
           {
             "type": "box",
-            "style": {
-              "flex": 1,
-              "minWidth": 0,
-              "gap": 2
-            },
+            "style": { "flex": 1, "minWidth": 0, "gap": 2 },
             "children": [
-              {
-                "type": "text",
-                "text": "{party}",
-                "font": "fonts/archivo-bold.ttf",
-                "size": 14,
-                "lineHeight": 18,
-                "color": "=textInk",
-                "lines": 1
-              },
-              {
-                "type": "text",
-                "text": "{partyStatus}",
-                "when": "=listenTogether == 1",
-                "font": "fonts/notosans-regular.ttf",
-                "size": 12,
-                "lineHeight": 16,
-                "color": "=mutedInk",
-                "lines": 1
-              },
-              {
-                "type": "text",
-                "text": "{roomStatus}",
-                "when": "=listenTogether == 2",
-                "font": "fonts/notosans-regular.ttf",
-                "size": 12,
-                "lineHeight": 16,
-                "color": "=mutedInk",
-                "lines": 1
-              }
+              { "type": "text", "text": "{party}", "font": "fonts/archivo-bold.ttf", "size": 14, "lineHeight": 18, "color": "=textInk", "lines": 1 },
+              { "type": "text", "text": "{partyStatus}", "when": "=listenTogether == 1", "font": "fonts/notosans-regular.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "lines": 1 },
+              { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "fonts/notosans-regular.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "lines": 1 }
             ]
           },
-          {
-            "use": "toyIconBtn",
-            "action": "room",
-            "with": {
-              "glyph": "watch-together",
-              "label": "Room",
-              "w": 34,
-              "h": 34,
-              "size": 16,
-              "active": "1.0"
-            }
-          },
+          { "use": "toyIconBtn", "with": { "act": "room", "glyph": "watch-together", "label": "Room", "w": 34, "h": 34, "size": 16, "active": "1.0" } },
           {
             "type": "box",
             "when": "=partyQr",
-            "fill": "#ffffff",
+            "fill": "#ffffffff",
             "stroke": "=borderCol",
             "strokeWidth": 1.5,
             "radius": 6,
-            "style": {
-              "padding": 3
-            },
-            "children": [
-              {
-                "type": "art",
-                "image": "partyQr",
-                "style": {
-                  "width": 48,
-                  "height": 48
-                }
-              }
-            ]
+            "style": { "padding": 3 },
+            "children": [ { "type": "art", "image": "partyQr", "style": { "width": 48, "height": 48 } } ]
           }
         ]
       },
@@ -1456,46 +852,11 @@
         "stroke": "=borderCol",
         "strokeWidth": "=borderW",
         "radius": "=cardRad",
-        "style": {
-          "flexDirection": "row",
-          "alignItems": "center",
-          "justifyContent": "space-between",
-          "paddingHorizontal": 10,
-          "paddingVertical": 6
-        },
+        "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 10, "paddingVertical": 6 },
         "children": [
-          {
-            "type": "text",
-            "text": "TOY BOX // PLAYLIST",
-            "when": "=listenTogether == 0",
-            "font": "fonts/archivo-bold.ttf",
-            "size": 12,
-            "lineHeight": 16,
-            "tracking": 0.7,
-            "color": "=barInk",
-            "lines": 1
-          },
-          {
-            "type": "text",
-            "text": "TOY BOX // UP NEXT",
-            "when": "=listenTogether > 0",
-            "font": "fonts/archivo-bold.ttf",
-            "size": 12,
-            "lineHeight": 16,
-            "tracking": 0.7,
-            "color": "=barInk",
-            "lines": 1
-          },
-          {
-            "type": "text",
-            "text": "{queuePosition} of {queueLength}",
-            "when": "=queuePosition > 0 && queueLength > 1",
-            "font": "fonts/notosans-bold.ttf",
-            "size": 11,
-            "lineHeight": 16,
-            "color": "=barInk",
-            "lines": 1
-          }
+          { "type": "text", "text": "TOY BOX // PLAYLIST", "when": "=listenTogether == 0", "font": "fonts/archivo-bold.ttf", "size": 12, "lineHeight": 16, "tracking": 0.7, "color": "=barInk", "lines": 1 },
+          { "type": "text", "text": "TOY BOX // UP NEXT", "when": "=listenTogether > 0", "font": "fonts/archivo-bold.ttf", "size": 12, "lineHeight": 16, "tracking": 0.7, "color": "=barInk", "lines": 1 },
+          { "type": "text", "text": "{queuePosition} of {queueLength}", "when": "=queuePosition > 0 && queueLength > 1", "font": "fonts/notosans-bold.ttf", "size": 11, "lineHeight": 16, "color": "=barInk", "lines": 1 }
         ]
       },
       {
@@ -1504,24 +865,14 @@
         "stroke": "=borderCol",
         "strokeWidth": "=borderW",
         "radius": "=cardRad",
-        "style": {
-          "flex": 1,
-          "minHeight": 0,
-          "padding": 5
-        },
+        "style": { "flex": 1, "minHeight": 0, "padding": 5 },
         "children": [
           {
             "type": "box",
             "scrolls": true,
             "follow": "current",
-            "style": {
-              "gap": 3,
-              "paddingTop": 2
-            },
-            "styleBeside": {
-              "flex": 1,
-              "minHeight": 0
-            },
+            "style": { "gap": 3, "paddingTop": 2 },
+            "styleBeside": { "flex": 1, "minHeight": 0 },
             "children": [
               {
                 "type": "repeat",
@@ -1535,112 +886,24 @@
                   "stroke": "#00000000",
                   "strokeWidth": 1.5,
                   "radius": "=brand > 0.5 && brand < 1.5 ? 12 : 4",
-                  "current": {
-                    "fill": "=rowCurBg",
-                    "stroke": "=accentCol"
-                  },
-                  "hovered": {
-                    "fill": "=btnHoverCol",
-                    "stroke": "=accent2"
-                  },
+                  "current": { "fill": "=rowCurBg", "stroke": "=accentCol" },
+                  "hovered": { "fill": "=btnHoverCol", "stroke": "=accent2" },
                   "transition": 0.14,
-                  "style": {
-                    "flexDirection": "row",
-                    "alignItems": "center",
-                    "height": 50,
-                    "paddingHorizontal": 8,
-                    "gap": 8
-                  },
+                  "style": { "flexDirection": "row", "alignItems": "center", "height": 50, "paddingHorizontal": 8, "gap": 8 },
                   "children": [
+                    { "type": "box", "fill": "=item.current ? accentCol : #00000000", "radius": 999, "style": { "width": 4, "height": 18, "flexShrink": 0 } },
+                    { "type": "text", "text": "{=queuePosition > 0 ? queuePosition + item.rel : item.index + 1}.", "font": "fonts/notosans-bold.ttf", "size": 11, "lineHeight": 14, "color": "=mutedInk", "current": { "color": "=accentText" }, "align": "right", "lines": 1, "style": { "minWidth": 22 } },
+                    { "type": "art", "image": "item", "radius": "=brand > 0.5 && brand < 1.5 ? 8 : 3", "style": { "width": 34, "height": 34, "flexShrink": 0 } },
                     {
                       "type": "box",
-                      "fill": "=item.current ? accentCol : #00000000",
-                      "radius": 999,
-                      "style": {
-                        "width": 4,
-                        "height": 18,
-                        "flexShrink": 0
-                      }
-                    },
-                    {
-                      "type": "text",
-                      "text": "{=queuePosition > 0 ? queuePosition + item.rel : item.index + 1}.",
-                      "font": "fonts/notosans-bold.ttf",
-                      "size": 11,
-                      "lineHeight": 14,
-                      "color": "=mutedInk",
-                      "current": {
-                        "color": "=accentText"
-                      },
-                      "align": "right",
-                      "lines": 1,
-                      "style": {
-                        "minWidth": 22
-                      }
-                    },
-                    {
-                      "type": "art",
-                      "image": "item",
-                      "radius": "=brand > 0.5 && brand < 1.5 ? 8 : 3",
-                      "style": {
-                        "width": 34,
-                        "height": 34,
-                        "flexShrink": 0
-                      }
-                    },
-                    {
-                      "type": "box",
-                      "style": {
-                        "flex": 1,
-                        "minWidth": 0,
-                        "gap": 1
-                      },
+                      "style": { "flex": 1, "minWidth": 0, "gap": 1 },
                       "children": [
-                        {
-                          "type": "text",
-                          "text": "{item.title}",
-                          "font": "fonts/notosans-bold.ttf",
-                          "size": 13,
-                          "lineHeight": 17,
-                          "color": "=textInk",
-                          "lines": 1
-                        },
-                        {
-                          "type": "text",
-                          "text": "{item.artist}[ · {item.album}]",
-                          "font": "fonts/notosans-regular.ttf",
-                          "size": 11,
-                          "lineHeight": 15,
-                          "color": "=mutedInk",
-                          "lines": 1
-                        }
+                        { "type": "text", "text": "{item.title}", "font": "fonts/notosans-bold.ttf", "size": 13, "lineHeight": 17, "color": "=textInk", "lines": 1 },
+                        { "type": "text", "text": "{item.artist}[ · {item.album}]", "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 }
                       ]
                     },
-                    {
-                      "type": "rating",
-                      "color": "=accentCol",
-                      "track": "=trackCol",
-                      "size": 8,
-                      "style": {
-                        "width": 44,
-                        "justifyContent": "flex-end",
-                        "flexShrink": 0
-                      }
-                    },
-                    {
-                      "type": "text",
-                      "text": "{item.duration}",
-                      "font": "fonts/notosans-bold.ttf",
-                      "size": 11,
-                      "lineHeight": 15,
-                      "color": "=mutedInk",
-                      "align": "right",
-                      "lines": 1,
-                      "style": {
-                        "minWidth": 36,
-                        "flexShrink": 0
-                      }
-                    }
+                    { "type": "rating", "color": "=accentCol", "track": "=trackCol", "size": 8, "style": { "width": 44, "justifyContent": "flex-end", "flexShrink": 0 } },
+                    { "type": "text", "text": "{item.duration}", "font": "fonts/notosans-bold.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 36, "flexShrink": 0 } }
                   ]
                 }
               },
@@ -1657,142 +920,42 @@
                   "stroke": "#00000000",
                   "strokeWidth": 1.5,
                   "radius": "=brand > 0.5 && brand < 1.5 ? 12 : 4",
-                  "hovered": {
-                    "fill": "=btnHoverCol",
-                    "stroke": "=accent2"
-                  },
+                  "hovered": { "fill": "=btnHoverCol", "stroke": "=accent2" },
                   "transition": 0.14,
-                  "style": {
-                    "flexDirection": "row",
-                    "alignItems": "center",
-                    "height": 54,
-                    "paddingHorizontal": 8,
-                    "gap": 8
-                  },
+                  "style": { "flexDirection": "row", "alignItems": "center", "height": 54, "paddingHorizontal": 8, "gap": 8 },
                   "children": [
                     {
                       "type": "box",
-                      "style": {
-                        "width": 34,
-                        "height": 34,
-                        "flexShrink": 0
-                      },
+                      "style": { "width": 34, "height": 34, "flexShrink": 0 },
                       "children": [
-                        {
-                          "type": "art",
-                          "image": "item",
-                          "radius": "=brand > 0.5 && brand < 1.5 ? 8 : 3",
-                          "style": {
-                            "width": 34,
-                            "height": 34
-                          }
-                        },
-                        {
-                          "type": "art",
-                          "image": "itemAddedBy",
-                          "radius": 999,
-                          "style": {
-                            "position": "absolute",
-                            "right": -4,
-                            "bottom": -4,
-                            "width": 14,
-                            "height": 14
-                          }
-                        }
+                        { "type": "art", "image": "item", "radius": "=brand > 0.5 && brand < 1.5 ? 8 : 3", "style": { "width": 34, "height": 34 } },
+                        { "type": "art", "image": "itemAddedBy", "radius": 999, "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 14, "height": 14 } }
                       ]
                     },
                     {
                       "type": "box",
-                      "style": {
-                        "flex": 1,
-                        "minWidth": 0,
-                        "gap": 1
-                      },
+                      "style": { "flex": 1, "minWidth": 0, "gap": 1 },
                       "children": [
-                        {
-                          "type": "text",
-                          "text": "{item.title}",
-                          "font": "fonts/notosans-bold.ttf",
-                          "size": 13,
-                          "lineHeight": 17,
-                          "color": "=textInk",
-                          "lines": 1
-                        },
-                        {
-                          "type": "text",
-                          "text": "{item.artist}[ · {item.addedBy}'s pick]",
-                          "when": "=!item.addedByMe",
-                          "font": "fonts/notosans-regular.ttf",
-                          "size": 11,
-                          "lineHeight": 15,
-                          "color": "=mutedInk",
-                          "lines": 1
-                        },
-                        {
-                          "type": "text",
-                          "text": "{item.artist} · Your pick",
-                          "when": "=item.addedByMe",
-                          "font": "fonts/notosans-bold.ttf",
-                          "size": 11,
-                          "lineHeight": 15,
-                          "color": "=accentText",
-                          "lines": 1
-                        }
+                        { "type": "text", "text": "{item.title}", "font": "fonts/notosans-bold.ttf", "size": 13, "lineHeight": 17, "color": "=textInk", "lines": 1 },
+                        { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 },
+                        { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "fonts/notosans-bold.ttf", "size": 11, "lineHeight": 15, "color": "=accentText", "lines": 1 }
                       ]
                     },
-                    {
-                      "type": "text",
-                      "text": "{item.duration}",
-                      "font": "fonts/notosans-bold.ttf",
-                      "size": 11,
-                      "lineHeight": 15,
-                      "color": "=mutedInk",
-                      "align": "right",
-                      "lines": 1,
-                      "style": {
-                        "minWidth": 36,
-                        "flexShrink": 0
-                      }
-                    }
+                    { "type": "text", "text": "{item.duration}", "font": "fonts/notosans-bold.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 36, "flexShrink": 0 } }
                   ]
                 }
               },
               {
                 "type": "box",
                 "when": "=poolSongs > 0",
-                "style": {
-                  "marginTop": 8,
-                  "gap": 4
-                },
+                "style": { "marginTop": 8, "gap": 4 },
                 "children": [
                   {
                     "type": "box",
-                    "style": {
-                      "flexDirection": "row",
-                      "justifyContent": "space-between",
-                      "paddingHorizontal": 8,
-                      "paddingVertical": 3
-                    },
+                    "style": { "flexDirection": "row", "justifyContent": "space-between", "paddingHorizontal": 8, "paddingVertical": 3 },
                     "children": [
-                      {
-                        "type": "text",
-                        "text": "POOL",
-                        "font": "fonts/archivo-bold.ttf",
-                        "size": 11,
-                        "lineHeight": 15,
-                        "tracking": 0.6,
-                        "color": "=textInk",
-                        "lines": 1
-                      },
-                      {
-                        "type": "text",
-                        "text": "{=poolSongs} waiting",
-                        "font": "fonts/notosans-regular.ttf",
-                        "size": 11,
-                        "lineHeight": 15,
-                        "color": "=mutedInk",
-                        "lines": 1
-                      }
+                      { "type": "text", "text": "POOL", "font": "fonts/archivo-bold.ttf", "size": 11, "lineHeight": 15, "tracking": 0.6, "color": "=textInk", "lines": 1 },
+                      { "type": "text", "text": "{=poolSongs} waiting", "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 }
                     ]
                   },
                   {
@@ -1807,104 +970,28 @@
                       "stroke": "#00000000",
                       "strokeWidth": 1.5,
                       "radius": "=brand > 0.5 && brand < 1.5 ? 12 : 4",
-                      "hovered": {
-                        "fill": "=btnHoverCol",
-                        "stroke": "=accent2",
-                        "opacity": 1.0
-                      },
+                      "hovered": { "fill": "=btnHoverCol", "stroke": "=accent2", "opacity": 1.0 },
                       "transition": 0.14,
-                      "style": {
-                        "flexDirection": "row",
-                        "alignItems": "center",
-                        "height": 50,
-                        "paddingHorizontal": 8,
-                        "gap": 8
-                      },
+                      "style": { "flexDirection": "row", "alignItems": "center", "height": 50, "paddingHorizontal": 8, "gap": 8 },
                       "children": [
                         {
                           "type": "box",
-                          "style": {
-                            "width": 32,
-                            "height": 32,
-                            "flexShrink": 0
-                          },
+                          "style": { "width": 32, "height": 32, "flexShrink": 0 },
                           "children": [
-                            {
-                              "type": "art",
-                              "image": "item",
-                              "radius": "=brand > 0.5 && brand < 1.5 ? 8 : 3",
-                              "style": {
-                                "width": 32,
-                                "height": 32
-                              }
-                            },
-                            {
-                              "type": "art",
-                              "image": "itemAddedBy",
-                              "radius": 999,
-                              "style": {
-                                "position": "absolute",
-                                "right": -4,
-                                "bottom": -4,
-                                "width": 14,
-                                "height": 14
-                              }
-                            }
+                            { "type": "art", "image": "item", "radius": "=brand > 0.5 && brand < 1.5 ? 8 : 3", "style": { "width": 32, "height": 32 } },
+                            { "type": "art", "image": "itemAddedBy", "radius": 999, "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 14, "height": 14 } }
                           ]
                         },
                         {
                           "type": "box",
-                          "style": {
-                            "flex": 1,
-                            "minWidth": 0,
-                            "gap": 1
-                          },
+                          "style": { "flex": 1, "minWidth": 0, "gap": 1 },
                           "children": [
-                            {
-                              "type": "text",
-                              "text": "{item.title}",
-                              "font": "fonts/notosans-bold.ttf",
-                              "size": 13,
-                              "lineHeight": 17,
-                              "color": "=textInk",
-                              "lines": 1
-                            },
-                            {
-                              "type": "text",
-                              "text": "{item.artist}[ · {item.addedBy}'s pick]",
-                              "when": "=!item.addedByMe",
-                              "font": "fonts/notosans-regular.ttf",
-                              "size": 11,
-                              "lineHeight": 15,
-                              "color": "=mutedInk",
-                              "lines": 1
-                            },
-                            {
-                              "type": "text",
-                              "text": "{item.artist} · Your pick",
-                              "when": "=item.addedByMe",
-                              "font": "fonts/notosans-bold.ttf",
-                              "size": 11,
-                              "lineHeight": 15,
-                              "color": "=accentText",
-                              "lines": 1
-                            }
+                            { "type": "text", "text": "{item.title}", "font": "fonts/notosans-bold.ttf", "size": 13, "lineHeight": 17, "color": "=textInk", "lines": 1 },
+                            { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 },
+                            { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "fonts/notosans-bold.ttf", "size": 11, "lineHeight": 15, "color": "=accentText", "lines": 1 }
                           ]
                         },
-                        {
-                          "type": "text",
-                          "text": "{item.duration}",
-                          "font": "fonts/notosans-bold.ttf",
-                          "size": 11,
-                          "lineHeight": 15,
-                          "color": "=mutedInk",
-                          "align": "right",
-                          "lines": 1,
-                          "style": {
-                            "minWidth": 36,
-                            "flexShrink": 0
-                          }
-                        }
+                        { "type": "text", "text": "{item.duration}", "font": "fonts/notosans-bold.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 36, "flexShrink": 0 } }
                       ]
                     }
                   }

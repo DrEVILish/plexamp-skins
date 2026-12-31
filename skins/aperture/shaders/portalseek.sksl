@@ -1,0 +1,135 @@
+uniform float2 resolution;
+uniform float val;      // 0..1 track progress
+uniform float lit;      // 0..1 hover / TV D-pad focus
+uniform float isLight;
+uniform float4 trackCol;
+uniform float4 lineCol;
+uniform float4 blueCol;
+uniform float4 orangeCol;
+uniform float4 ruleCol;
+uniform shader print;   // 64x1 seekprint[] loudness profile
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+
+  float d = sdRoundBox(rel, max(halfSz - float2(0.75), float2(4.0)), 5.0);
+  float mask = smoothstep(0.65, -0.65, d);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float v = clamp(val, 0.0, 1.0);
+  float3 col = isLight > 0.5 ? mix(trackCol.rgb, lineCol.rgb, 0.16) : trackCol.rgb;
+
+  // Inner Aperture Hard-Light Bridge channel flanked by Blue (left) & Orange (right) portal emitters.
+  float padX = 7.0;
+  float padY = 3.5;
+  float iw = max(w - padX * 2.0, 1.0);
+  float ih = max(h - padY * 2.0, 6.0);
+  float ix = p.x - padX;
+  float iy = p.y - padY;
+
+  // Left Blue Portal Emitter cap & Right Orange Portal Receiver cap.
+  if (p.x >= 2.2 && p.x <= 5.2 && p.y >= 3.5 && p.y <= h - 3.5) {
+    col = blueCol.rgb;
+  }
+  if (p.x >= w - 5.2 && p.x <= w - 2.2 && p.y >= 3.5 && p.y <= h - 3.5) {
+    col = orangeCol.rgb;
+  }
+
+  if (ix >= 0.0 && ix <= iw && iy >= 0.0 && iy <= ih) {
+    float u = clamp(ix / iw, 0.0, 1.0);
+    float du = 1.0 / iw;
+    float midY = ih * 0.5;
+    float halfH = max(ih * 0.45, 2.0);
+    float dy = abs(iy - midY);
+
+    // 10 crisp Aperture test-chamber vertical calibration hairlines.
+    float stepX = iw / 10.0;
+    float gx = abs(mod(ix + stepX * 0.5, stepX) - stepX * 0.5);
+    if (gx < 0.7) {
+      col = mix(col, lineCol.rgb, isLight > 0.5 ? 0.35 : 0.24);
+    }
+    // Center hard-light axis guide line.
+    if (dy < 0.65) {
+      col = mix(col, lineCol.rgb, isLight > 0.5 ? 0.42 : 0.32);
+    }
+
+    // Real 64-bin seekprint[] loudness envelope sculpting the Hard-Light Bridge beam.
+    float loud = mix(0.22, 0.96, samplePrint(u));
+    float loudP = mix(0.22, 0.96, samplePrint(u - du));
+    float loudN = mix(0.22, 0.96, samplePrint(u + du));
+    float envY = loud * halfH;
+    float slope = (loudN - loudP) * 0.5 * halfH;
+    float dEdge = abs(dy - envY) / sqrt(1.0 + slope * slope);
+
+    bool played = u <= v;
+    float3 portalGrad = mix(blueCol.rgb, orangeCol.rgb, smoothstep(0.05, 0.95, u));
+
+    if (dy <= envY) {
+      if (played) {
+        float beamCore = smoothstep(envY, 0.0, dy);
+        float3 hardLight = mix(portalGrad, float3(0.95, 0.98, 1.0), beamCore * (isLight > 0.5 ? 0.24 : 0.36));
+        col = mix(col, hardLight, 0.88);
+      } else {
+        float3 ghostCol = isLight > 0.5
+          ? mix(trackCol.rgb, lineCol.rgb, 0.55)
+          : mix(trackCol.rgb, lineCol.rgb, 0.42);
+        col = mix(col, ghostCol, 0.72);
+      }
+    }
+
+    // Crisp luminous Hard-Light Bridge upper & lower contour rails.
+    if (dEdge < 1.35) {
+      float lineA = smoothstep(1.35, 0.25, dEdge);
+      float3 railCol = played
+        ? mix(portalGrad, float3(1.0, 1.0, 1.0), isLight > 0.5 ? 0.18 : 0.42)
+        : mix(lineCol.rgb, portalGrad, 0.35);
+      col = mix(col, railCol, lineA * (played ? 0.96 : 0.65));
+    }
+  }
+
+  // Elliptical Dual-Portal Ring Playhead Cursor transitioning Blue -> Orange along progress.
+  float curX = clamp(padX + v * iw, padX + 4.5, w - padX - 4.5);
+  float cy = h * 0.5;
+  float rx = 4.6;
+  float ry = clamp(h * 0.38, 6.0, 8.5);
+  float nx = (p.x - curX) / rx;
+  float ny = (p.y - cy) / ry;
+  float ed = sqrt(nx * nx + ny * ny);
+  if (ed <= 1.25) {
+    float outerM = smoothstep(1.25, 0.92, ed);
+    float innerM = smoothstep(0.60, 0.34, ed);
+    float3 ringCol = mix(blueCol.rgb, orangeCol.rgb, v);
+    float3 coreCol = isLight > 0.5 ? float3(1.0, 1.0, 1.0) : ruleCol.rgb;
+    col = mix(col, mix(ringCol, coreCol, innerM), outerM);
+  }
+
+  // Crisp perimeter border; unmistakable high-contrast focus frame on hover / TV D-pad focus.
+  float bw = lit > 0.05 ? 2.1 : 1.15;
+  float borderMask = smoothstep(bw + 0.4, bw - 0.4, -d);
+  float3 focusCol = isLight > 0.5 ? ruleCol.rgb : float3(1.0, 1.0, 1.0);
+  float3 bCol = lit > 0.05 ? focusCol : lineCol.rgb;
+  col = mix(col, bCol, borderMask);
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

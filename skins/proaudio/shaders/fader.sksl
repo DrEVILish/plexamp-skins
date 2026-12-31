@@ -1,8 +1,13 @@
 uniform float2 resolution;
-uniform float val; // 0..1 fader travel
+uniform float vertical; // 1.0 = vertical Penny & Giles studio console fader, 0.0 = horizontal fader
+uniform float val;      // 0..1 fader travel
+uniform float focused;  // 0..1 hover / focus
+uniform float touched;  // 0..1 actively sliding
+uniform float muted;    // 1.0 = muted
 uniform float4 wellBg;
 uniform float4 edgeCol;
 uniform float4 accentCol;
+uniform float4 onAirCol;
 uniform float4 stripBg;
 
 float sdRoundBox(float2 pt, float2 b, float r) {
@@ -14,77 +19,154 @@ half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
   float v = clamp(val, 0.0, 1.0);
-
-  float padX = 10.0;
-  float trackW = max(w - padX * 2.0, 14.0);
-  float midY = h * 0.5;
+  float3 indCol = muted > 0.5 ? onAirCol.rgb : accentCol.rgb;
 
   float3 col = float3(0.0);
   float a = 0.0;
 
-  // Engraved console scale tick marks above & below the fader slot.
-  if (p.x >= padX && p.x <= padX + trackW) {
-    float u = (p.x - padX) / trackW;
-    float tickPitch = 1.0 / 10.0;
-    float tf = abs(mod(u + tickPitch * 0.5, tickPitch) - tickPitch * 0.5);
-    float dy = abs(p.y - midY);
-    if (tf < 0.008 && dy >= 4.5 && dy <= 9.5) {
-      a = 0.85;
-      col = abs(u - 0.75) < 0.02 ? accentCol.rgb : edgeCol.rgb * 1.25;
-    }
-  }
+  if (vertical > 0.5) {
+    // Vertical SSL / Neve Motorized Long-Throw Console Fader (0 = bottom -inf, 1 = top +10dB).
+    float padY = 12.0;
+    float trackH = max(h - padY * 2.0, 24.0);
+    float midX = w * 0.5;
 
-  // Deep recessed black machined fader slot.
-  float dSlot = sdRoundBox(p - float2(w * 0.5, midY), float2(trackW * 0.5, 3.0), 1.5);
-  float aSlot = smoothstep(0.7, -0.6, dSlot);
-  if (aSlot > 0.01) {
-    float3 slotC = wellBg.rgb;
-    float fillX = padX + trackW * v;
-    if (p.x >= padX && p.x <= fillX && abs(p.y - midY) < 1.6) {
-      slotC = mix(accentCol.rgb * 0.75, accentCol.rgb, 0.85);
-    }
-    if (dSlot > -1.0) {
-      slotC = p.y > midY ? edgeCol.rgb * 1.25 : wellBg.rgb * 0.5;
-    }
-    col = mix(col, slotC, aSlot);
-    a = max(a, aSlot);
-  }
-
-  // Sculpted concave motorized studio fader cap (hourglass/beveled contour + center witness line).
-  float capX = padX + trackW * v;
-  float2 relCap = p - float2(capX, midY);
-  float capHalfW = 9.0;
-  float capHalfH = clamp(h * 0.44, 7.5, 10.5);
-  float dCap = sdRoundBox(relCap, float2(capHalfW, capHalfH), 2.0);
-  float aCap = smoothstep(0.7, -0.6, dCap);
-
-  if (aCap > 0.01) {
-    // Concave finger-saddle shading across X (bright outer ridges, recessed dark center trough).
-    float nx = clamp(relCap.x / capHalfW, -1.0, 1.0);
-    float ridge = nx * nx;
-    float3 capFace = mix(stripBg.rgb * 0.70, edgeCol.rgb * 1.22, ridge * 0.82);
-
-    // Subtle top/bottom anodized bevel highlight.
-    float ny = relCap.y / capHalfH;
-    capFace += float3((0.12 - ny * 0.14) * 0.45);
-
-    // Fine grip ridges on left & right shoulders of fader cap.
-    if (abs(relCap.x) > 3.2 && abs(relCap.x) < capHalfW - 1.4 && mod(abs(relCap.x), 2.0) < 0.85) {
-      capFace *= 0.82;
+    // Engraved console dB calibration ticks on left & right rails (0dB unity at 75% height).
+    if (p.y >= padY && p.y <= padY + trackH) {
+      float fromBot = 1.0 - (p.y - padY) / trackH;
+      float tickPitch = 1.0 / 12.0;
+      float tf = abs(mod(fromBot + tickPitch * 0.5, tickPitch) - tickPitch * 0.5);
+      float dx = abs(p.x - midX);
+      bool isUnity = abs(fromBot - 0.75) < 0.025;
+      float tickOuter = isUnity ? min(w * 0.48, 19.0) : min(w * 0.42, 16.0);
+      if ((tf < 0.009 || isUnity && abs(fromBot - 0.75) < 0.009) && dx >= 5.5 && dx <= tickOuter) {
+        a = 0.88;
+        col = isUnity ? accentCol.rgb : edgeCol.rgb * 1.30;
+      }
     }
 
-    // Crisp outer dark border on fader cap.
-    if (dCap > -1.1) {
-      capFace = wellBg.rgb;
+    // Deep recessed black dust-brush vertical fader track slot.
+    float dSlot = sdRoundBox(p - float2(midX, h * 0.5), float2(3.2, trackH * 0.5), 1.6);
+    float aSlot = smoothstep(0.7, -0.6, dSlot);
+    if (aSlot > 0.01) {
+      float3 slotC = wellBg.rgb;
+      float fillTopY = padY + trackH * (1.0 - v);
+      if (p.y >= fillTopY && p.y <= padY + trackH && abs(p.x - midX) < 1.6) {
+        slotC = muted > 0.5 ? onAirCol.rgb * 0.45 : mix(accentCol.rgb * 0.70, accentCol.rgb, 0.88);
+      }
+      if (dSlot > -1.0) {
+        slotC = p.x > midX ? edgeCol.rgb * 1.25 : wellBg.rgb * 0.5;
+      }
+      col = mix(col, slotC, aSlot);
+      a = max(a, aSlot);
     }
 
-    // Iconic illuminated center witness line across the fader cap.
-    if (abs(relCap.x) <= 1.1 && abs(relCap.y) <= capHalfH - 1.5) {
-      capFace = accentCol.rgb;
+    // Sculpted concave Penny & Giles motorized vertical console fader cap.
+    float capY = padY + trackH * (1.0 - v);
+    float2 relCap = p - float2(midX, capY);
+    float capHalfW = clamp(w * 0.42, 11.0, 17.0);
+    float capHalfH = 9.5;
+    float dCap = sdRoundBox(relCap, float2(capHalfW, capHalfH), 2.2);
+    float aCap = smoothstep(0.7, -0.6, dCap);
+
+    if (aCap > 0.01) {
+      float ny = clamp(relCap.y / capHalfH, -1.0, 1.0);
+      float ridge = ny * ny;
+      float3 capFace = mix(stripBg.rgb * 0.68, edgeCol.rgb * 1.28, ridge * 0.85);
+
+      // Subtle machined metallic top/bottom saddle shading.
+      float nx = relCap.x / capHalfW;
+      capFace += float3((0.10 - nx * 0.12) * 0.35);
+
+      // Tactile grip grooves on upper & lower finger shoulders.
+      if (abs(relCap.y) > 3.2 && abs(relCap.y) < capHalfH - 1.5 && mod(abs(relCap.y), 2.0) < 0.85) {
+        capFace *= 0.82;
+      }
+
+      // Hover / touch illumination glint.
+      if (focused > 0.05 || touched > 0.5) {
+        capFace = mix(capFace, indCol, touched > 0.5 ? 0.22 : 0.12);
+      }
+
+      // Crisp dark cap border (lights up on focus/touch).
+      if (dCap > -1.2) {
+        capFace = (focused > 0.05 || touched > 0.5) ? indCol : wellBg.rgb;
+      }
+
+      // Iconic illuminated horizontal center witness line across the fader cap.
+      if (abs(relCap.y) <= 1.2 && abs(relCap.x) <= capHalfW - 1.8) {
+        capFace = indCol;
+      }
+
+      col = mix(col, capFace, aCap);
+      a = max(a, aCap);
+    }
+  } else {
+    // Horizontal Motorized Studio Console Fader (portrait mode).
+    float padX = 11.0;
+    float trackW = max(w - padX * 2.0, 16.0);
+    float midY = h * 0.5;
+
+    if (p.x >= padX && p.x <= padX + trackW) {
+      float u = (p.x - padX) / trackW;
+      float tickPitch = 1.0 / 10.0;
+      float tf = abs(mod(u + tickPitch * 0.5, tickPitch) - tickPitch * 0.5);
+      float dy = abs(p.y - midY);
+      bool isUnity = abs(u - 0.75) < 0.025;
+      if ((tf < 0.008 || isUnity && abs(u - 0.75) < 0.008) && dy >= 4.5 && dy <= 10.5) {
+        a = 0.85;
+        col = isUnity ? accentCol.rgb : edgeCol.rgb * 1.25;
+      }
     }
 
-    col = mix(col, capFace, aCap);
-    a = max(a, aCap);
+    float dSlot = sdRoundBox(p - float2(w * 0.5, midY), float2(trackW * 0.5, 3.0), 1.5);
+    float aSlot = smoothstep(0.7, -0.6, dSlot);
+    if (aSlot > 0.01) {
+      float3 slotC = wellBg.rgb;
+      float fillX = padX + trackW * v;
+      if (p.x >= padX && p.x <= fillX && abs(p.y - midY) < 1.6) {
+        slotC = muted > 0.5 ? onAirCol.rgb * 0.45 : mix(accentCol.rgb * 0.75, accentCol.rgb, 0.85);
+      }
+      if (dSlot > -1.0) {
+        slotC = p.y > midY ? edgeCol.rgb * 1.25 : wellBg.rgb * 0.5;
+      }
+      col = mix(col, slotC, aSlot);
+      a = max(a, aSlot);
+    }
+
+    float capX = padX + trackW * v;
+    float2 relCap = p - float2(capX, midY);
+    float capHalfW = 9.0;
+    float capHalfH = clamp(h * 0.42, 7.5, 10.5);
+    float dCap = sdRoundBox(relCap, float2(capHalfW, capHalfH), 2.0);
+    float aCap = smoothstep(0.7, -0.6, dCap);
+
+    if (aCap > 0.01) {
+      float nx = clamp(relCap.x / capHalfW, -1.0, 1.0);
+      float ridge = nx * nx;
+      float3 capFace = mix(stripBg.rgb * 0.70, edgeCol.rgb * 1.25, ridge * 0.84);
+
+      float ny = relCap.y / capHalfH;
+      capFace += float3((0.12 - ny * 0.14) * 0.42);
+
+      if (abs(relCap.x) > 3.2 && abs(relCap.x) < capHalfW - 1.4 && mod(abs(relCap.x), 2.0) < 0.85) {
+        capFace *= 0.82;
+      }
+
+      if (focused > 0.05 || touched > 0.5) {
+        capFace = mix(capFace, indCol, touched > 0.5 ? 0.22 : 0.12);
+      }
+
+      if (dCap > -1.1) {
+        capFace = (focused > 0.05 || touched > 0.5) ? indCol : wellBg.rgb;
+      }
+
+      if (abs(relCap.x) <= 1.1 && abs(relCap.y) <= capHalfH - 1.5) {
+        capFace = indCol;
+      }
+
+      col = mix(col, capFace, aCap);
+      a = max(a, aCap);
+    }
   }
 
   col = clamp(col, 0.0, 1.0);

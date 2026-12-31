@@ -1,0 +1,62 @@
+uniform float2 resolution;
+uniform float isTv;
+uniform float4 accentCol;
+
+half4 main(float2 p) {
+  float2 sz = max(resolution, float2(1.0));
+  float2 uv = p / sz;
+
+  // Authentic RobCo Pip-Boy 3000 Mark IV dark gunmetal cast-metal wrist housing.
+  float3 topMetal = float3(0.165, 0.180, 0.168);
+  float3 botMetal = float3(0.088, 0.098, 0.092);
+  float3 col = mix(topMetal, botMetal, smoothstep(0.0, 1.0, uv.y));
+
+  // Subtle horizontal brushed-metal cast grain (deterministic, zero time).
+  float rowH = fract(sin(floor(p.y) * 91.7) * 43758.5453);
+  float grain = (rowH - 0.5) * 0.022;
+  col += float3(grain);
+
+  // Subtle armored ridge highlights along outer wrist-chassis perimeter.
+  float dx = (uv.x - 0.5) * 2.0;
+  float dy = (uv.y - 0.5) * 2.0;
+  float r2 = dx * dx * 0.55 + dy * dy * 0.55;
+  col *= clamp(1.0 - r2 * 0.22, 0.72, 1.05);
+
+  // Faint CRT phosphor spill glowing subtly onto the surrounding dark gunmetal housing.
+  float spill = exp(-r2 * 1.65) * 0.045;
+  col += accentCol.rgb * spill;
+
+  // Machined housing panel seam grooves & corner bolts (kept clear of TV edges).
+  if (isTv < 0.5) {
+    float edge = min(min(p.x, sz.x - p.x), min(p.y, sz.y - p.y));
+    if (edge > 3.5 && edge < 5.0) {
+      col *= 0.68;
+    } else if (edge >= 5.0 && edge < 6.2) {
+      col += float3(0.045, 0.050, 0.046);
+    }
+
+    // 4 recessed slotted gunmetal chassis bolts in outer corners.
+    float inset = 11.0;
+    float2 qTL = p - float2(inset, inset);
+    float2 qTR = p - float2(sz.x - inset, inset);
+    float2 qBL = p - float2(inset, sz.y - inset);
+    float2 qBR = p - float2(sz.x - inset, sz.y - inset);
+
+    float dBolt = min(min(length(qTL), length(qTR)), min(length(qBL), length(qBR)));
+    if (dBolt < 4.5) {
+      float well = smoothstep(4.5, 3.2, dBolt);
+      float head = smoothstep(3.1, 2.2, dBolt);
+      col = mix(col, float3(0.04, 0.045, 0.042), well * 0.85);
+      col = mix(col, float3(0.22, 0.24, 0.225), head * 0.90);
+      // Slotted screw groove.
+      float2 qMin = length(qTL) == dBolt ? qTL : (length(qTR) == dBolt ? qTR : (length(qBL) == dBolt ? qBL : qBR));
+      float slot = smoothstep(0.95, 0.25, abs(qMin.x * 0.707 + qMin.y * 0.707));
+      if (dBolt < 2.4) {
+        col = mix(col, float3(0.05, 0.055, 0.052), slot * 0.85);
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

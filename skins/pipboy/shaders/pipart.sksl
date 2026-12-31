@@ -1,0 +1,91 @@
+uniform shader image;
+uniform float2 resolution;
+uniform float rawArt;
+uniform float4 bgCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 brightCol;
+
+float sdRoundRect(float2 q, float2 b, float r) {
+  float2 d = abs(q) - b + float2(r);
+  return length(max(d, float2(0.0))) + min(max(d.x, d.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  if (rawArt > 0.5) {
+    return image.eval(p);
+  }
+
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float rad = clamp(min(w, h) * 0.055, 6.0, 12.0);
+  float sd = sdRoundRect(p - halfSz, halfSz - float2(0.5), rad);
+  float mask = smoothstep(0.75, -0.75, sd);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  // Subtle convex RobCo CRT tube barrel curvature.
+  float2 uv = (p / float2(w, h)) * 2.0 - 1.0;
+  float r2 = dot(uv, uv);
+  float2 warpedUv = uv * (1.0 + 0.045 * r2);
+  float2 sampleUv = clamp(warpedUv * 0.5 + 0.5, 0.0, 1.0);
+  float2 sp = clamp(sampleUv * float2(w, h), float2(0.5), float2(w - 0.5, h - 0.5));
+
+  half4 src = image.eval(sp);
+  float srcA = clamp(float(src.a), 0.0, 1.0);
+  if (srcA < 0.01) {
+    return half4(0.0);
+  }
+
+  // Clamped 3-tap horizontal CRT phosphor bloom.
+  float2 spL = clamp(sp - float2(1.25, 0.0), float2(0.5), float2(w - 0.5, h - 0.5));
+  float2 spR = clamp(sp + float2(1.25, 0.0), float2(0.5), float2(w - 0.5, h - 0.5));
+  half4 sL = image.eval(spL);
+  half4 sR = image.eval(spR);
+
+  float3 rgb = clamp(float3(src.rgb) / max(srcA, 0.001), 0.0, 1.0);
+  float3 rgbL = clamp(float3(sL.rgb) / max(float(sL.a), 0.001), 0.0, 1.0);
+  float3 rgbR = clamp(float3(sR.rgb) / max(float(sR.a), 0.001), 0.0, 1.0);
+
+  float lumaC = dot(rgb, float3(0.2126, 0.7152, 0.0722));
+  float lumaB = (dot(rgbL, float3(0.2126, 0.7152, 0.0722)) + dot(rgbR, float3(0.2126, 0.7152, 0.0722))) * 0.5;
+  float luma = mix(lumaC, max(lumaC, lumaB), 0.30);
+
+  // Authentic monochrome RobCo CRT phosphor transfer curve (zero pow).
+  float tone = clamp((luma - 0.45) * 1.26 + 0.50, 0.0, 1.0);
+  float3 shadowCol = mix(bgCol.rgb, accentCol.rgb, 0.08);
+  float3 col = tone < 0.62
+    ? mix(shadowCol, accentCol.rgb, tone / 0.62)
+    : mix(accentCol.rgb, brightCol.rgb, (tone - 0.62) / 0.38);
+
+  // Authentic CRT scanlines & subtle phosphor shadow-mask pitch.
+  float scan = mod(p.y, 3.0) < 1.0 ? 0.78 : 1.0;
+  float pitch = mod(p.x, 3.0) < 1.0 ? 0.94 : 1.0;
+  col *= scan * pitch;
+
+  // Curved glass barrel vignette + faint convex top-left tube highlight.
+  float vig = clamp(1.0 - r2 * 0.20, 0.64, 1.0);
+  col *= vig;
+  float glare = smoothstep(0.55, -0.85, uv.x + uv.y) * smoothstep(1.35, 0.2, r2) * 0.06;
+  col += brightCol.rgb * glare;
+
+  // Etched RobCo corner registration ticks + curved inner phosphor rim.
+  float rim = smoothstep(1.5, 0.3, -sd);
+  col = mix(col, borderCol.rgb, rim * 0.85);
+
+  float inset = 8.0;
+  float arm = 7.5;
+  float lx = min(p.x, w - p.x) - inset;
+  float ly = min(p.y, h - p.y) - inset;
+  bool inTick = (lx >= 0.0 && lx < 1.2 && ly >= 0.0 && ly < arm) ||
+                (ly >= 0.0 && ly < 1.2 && lx >= 0.0 && lx < arm);
+  if (inTick && sd < -3.0) {
+    col = mix(col, brightCol.rgb, 0.56);
+  }
+
+  float a = clamp(mask * srcA, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

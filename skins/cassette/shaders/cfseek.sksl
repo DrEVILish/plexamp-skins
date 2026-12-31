@@ -1,0 +1,110 @@
+uniform float2 resolution;
+uniform float val;
+uniform float4 glassCol;
+uniform float4 edgeCol;
+uniform float4 accentCol;
+uniform float4 capCol;
+uniform float4 oxideCol;
+uniform float4 vfdCol;
+uniform shader print; // 64x1 seekprint[] loudness profile
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float vClamped = clamp(val, 0.0, 1.0);
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  // Recessed smoked-glass magnetic-oxide tape progress track (14pt tall).
+  float slotH = 14.0;
+  float sTop = (h - slotH) * 0.5;
+  float sBot = sTop + slotH;
+  if (p.y >= sTop && p.y <= sBot) {
+    a = 1.0;
+    if (p.y < sTop + 1.2 || p.x < 1.2) {
+      col = edgeCol.rgb * 0.52;
+    } else if (p.y > sBot - 1.2 || p.x > w - 1.2) {
+      col = float3(0.95, 0.92, 0.86);
+    } else {
+      float ix0 = 3.0;
+      float ix1 = max(w - 3.0, 8.0);
+      float sw = max(ix1 - ix0, 1.0);
+      float u = clamp((p.x - ix0) / sw, 0.0, 1.0);
+      float du = 1.0 / sw;
+      float baseY = sBot - 2.2;
+      float ampH = max(slotH - 5.2, 4.0);
+
+      // Subtle dark magnetic-oxide ribbon backdrop.
+      col = mix(glassCol.rgb, oxideCol.rgb, 0.16);
+
+      // Subtle horizontal tape datum hairline & faint C-90 index ticks.
+      if (abs(p.y - baseY) < 0.6) {
+        col = mix(col, u <= vClamped ? accentCol.rgb : oxideCol.rgb, u <= vClamped ? 0.62 : 0.35);
+      }
+      if (p.y > baseY - 2.2 && p.y <= baseY) {
+        float tDist = abs(fract(u * 20.0 + 0.5) - 0.5) * (sw / 20.0);
+        if (tDist < 0.75) {
+          col = mix(col, float3(0.55, 0.49, 0.41), 0.28);
+        }
+      }
+
+      // Subtle magnetic-oxide density contour driven by seekprint[]!
+      float loud = samplePrint(u);
+      float loudPrev = samplePrint(u - du);
+      float loudNext = samplePrint(u + du);
+      float waveY = baseY - loud * ampH;
+      float slope = (loudNext - loudPrev) * 0.5 * ampH;
+      float dWave = abs(p.y - waveY) / sqrt(1.0 + slope * slope);
+
+      bool played = u <= vClamped;
+      float3 fillCol = played
+        ? mix(oxideCol.rgb, accentCol.rgb, 0.68)
+        : mix(oxideCol.rgb, vfdCol.rgb, 0.14);
+      float3 lineCol = played
+        ? mix(accentCol.rgb, float3(1.0, 0.84, 0.50), 0.25)
+        : mix(oxideCol.rgb * 1.35, vfdCol.rgb, 0.26);
+
+      if (loud > 0.01 && p.y >= waveY && p.y <= baseY) {
+        float stripe = mod(floor(p.x), 3.0) < 2.0 ? 1.0 : 0.76;
+        col = mix(col, fillCol, (played ? 0.52 : 0.26) * stripe);
+      }
+      if (dWave < 1.25) {
+        float lineA = smoothstep(1.25, 0.25, dWave) * (played ? 0.92 : 0.60);
+        col = mix(col, lineCol, lineA);
+      }
+    }
+  }
+
+  // Sculpted cream vintage mixer fader cap with center hairline & orange playhead pip.
+  float capW = 15.0;
+  float capH = 20.0;
+  float capX = clamp(vClamped * (w - capW), 0.0, max(w - capW, 0.0));
+  float cTop = (h - capH) * 0.5;
+  float cBot = cTop + capH;
+
+  if (p.x >= capX && p.x <= capX + capW && p.y >= cTop && p.y <= cBot) {
+    a = 1.0;
+    float lx = p.x - capX;
+    float ly = p.y - cTop;
+    col = mix(capCol.rgb * 1.07, capCol.rgb * 0.84, clamp(ly / capH, 0.0, 1.0));
+    if (lx < 1.2 || ly < 1.2 || lx > capW - 1.2 || ly > capH - 1.2) {
+      col = edgeCol.rgb;
+    } else if (abs(lx - capW * 0.5) < 1.1 && ly > 2.2 && ly < capH - 2.6) {
+      col = ly < 5.5 ? accentCol.rgb : edgeCol.rgb * 0.45;
+    } else if (ly > capH - 3.2) {
+      col = capCol.rgb * 0.64;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

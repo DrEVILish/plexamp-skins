@@ -1,0 +1,98 @@
+uniform float2 resolution;
+uniform float side;     // -1.0 = left stereo exhaust flank, +1.0 = right stereo exhaust flank
+uniform float energy;   // 0..1 live stereo channel energy
+uniform float isLight;
+uniform float4 panelCol;
+uniform float4 glassCol;
+uniform float4 armorLine;
+uniform float4 fxCol;
+uniform float4 fxCol2;
+
+float sdChamferBox(float2 pt, float2 b, float c) {
+  float2 q = abs(pt) - b;
+  float dBox = max(q.x, q.y);
+  float dDiag = ((abs(pt.x) + abs(pt.y)) - (b.x + b.y - c)) * 0.70710678;
+  return max(dBox, dDiag);
+}
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.0001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 hs = float2(w, h) * 0.5;
+  float2 rel = p - hs;
+  float cham = clamp(min(w, h) * 0.28, 4.0, 8.0);
+
+  float dOut = sdChamferBox(rel, hs - float2(0.5), cham);
+  float aOut = smoothstep(0.7, -0.7, dOut);
+  if (aOut <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float uvY = clamp(p.y / h, 0.0, 1.0);
+  float e = clamp(energy, 0.0, 1.0);
+
+  // Recessed chamfered anodized exhaust pod body.
+  float3 col = mix(panelCol.rgb * (isLight > 0.5 ? 1.02 : 1.15), glassCol.rgb, 0.55);
+
+  float dIn = sdChamferBox(rel, max(hs - float2(2.2), float2(3.0)), max(cham - 1.5, 2.5));
+  if (dIn <= 0.5) {
+    col = mix(col, glassCol.rgb, smoothstep(0.5, -0.5, dIn) * (isLight > 0.5 ? 0.45 : 0.85));
+  }
+
+  // 7 live angled diagonal AlienFX exhaust louvers lighting bottom-to-top with stereo energy.
+  float padY = max(h * 0.09, 12.0);
+  float usableH = max(h - padY * 2.0, 24.0);
+  float stepY = usableH / 7.0;
+  float x0 = 4.0;
+  float x1 = max(w - 4.0, 8.0);
+  float drop = clamp(stepY * 0.46, 5.0, 11.0);
+
+  float glowSum = 0.0;
+  float coreMax = 0.0;
+  float activeMax = 0.0;
+
+  for (int k = 0; k < 7; k++) {
+    float fk = float(k);
+    // Index 0 at bottom, 6 at top for bottom-up stereo energy climb.
+    float fromBot = (6.0 - fk) / 6.0;
+    float vy = padY + (fk + 0.5) * stepY;
+    float2 aPt = side < 0.0 ? float2(x0, vy - drop * 0.5) : float2(x1, vy - drop * 0.5);
+    float2 bPt = side < 0.0 ? float2(x1, vy + drop * 0.5) : float2(x0, vy + drop * 0.5);
+    float dV = segDist(p, aPt, bPt);
+
+    float litLevel = smoothstep(fromBot - 0.16, fromBot + 0.04, e);
+    float intensity = 0.20 + litLevel * 0.80;
+    float c = smoothstep(2.3, 0.55, dV);
+    coreMax = max(coreMax, c * intensity);
+    activeMax = max(activeMax, c * litLevel);
+    glowSum += exp(-(dV * dV) * 0.042) * intensity * 0.42;
+  }
+
+  float3 vCol = side < 0.0
+    ? mix(fxCol.rgb, fxCol2.rgb, uvY)
+    : mix(fxCol2.rgb, fxCol.rgb, uvY);
+
+  if (isLight > 0.5) {
+    col = mix(col, vCol, clamp(glowSum * 0.30, 0.0, 0.42));
+    col = mix(col, vCol, clamp(coreMax * 0.92, 0.0, 1.0));
+  } else {
+    col += vCol * (glowSum * 0.46 + coreMax * 0.90);
+    col += float3(0.88, 0.98, 1.0) * activeMax * 0.26;
+  }
+
+  // Outer machined armor bezel rim.
+  float dRim = abs(dOut + 0.85);
+  col = mix(col, mix(armorLine.rgb, vCol, e * 0.45), smoothstep(1.2, 0.25, dRim) * 0.88);
+
+  float a = clamp(aOut, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

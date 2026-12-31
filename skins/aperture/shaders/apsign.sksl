@@ -1,0 +1,93 @@
+uniform float2 resolution;
+uniform float isLight;
+uniform float4 signBg;
+uniform float4 signBorder;
+uniform float4 ruleCol;
+uniform float4 blueCol;
+uniform float4 orangeCol;
+uniform float val;      // 0..1 track progress for bottom chamber LED strip
+uniform float cakeMode; // 1 = Companion Cube pink halo accent
+uniform float beatVal;  // 0..1 bass_beat glow
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+  float2 uv = clamp(p / float2(w, h), 0.0, 1.0);
+
+  float d = sdRoundBox(rel, max(halfSz - float2(0.75), float2(4.0)), 7.0);
+  float mask = smoothstep(0.65, -0.65, d);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  // Frosted fluorescent-backlit Aperture Test Chamber Lightbox surface.
+  float2 glowD = (uv - float2(0.5, 0.36)) * float2(1.4, 1.15);
+  float fluor = exp(-dot(glowD, glowD) * 1.45);
+  float3 col = isLight > 0.5
+    ? mix(signBg.rgb * 0.94, min(signBg.rgb * 1.03, float3(1.0)), fluor)
+    : mix(signBg.rgb * 0.86, signBg.rgb * 1.18 + blueCol.rgb * 0.04, fluor);
+
+  // Delicate architectural fluorescent diffuser horizontal micro-ribs in dark themes.
+  if (isLight < 0.5 && mod(p.y, 4.0) < 1.0) {
+    col *= 0.96;
+  }
+
+  // Subtle Companion Cube pink warm backlight breath near bottom when cakeMode enabled.
+  if (cakeMode > 0.5) {
+    float2 cD = (uv - float2(0.5, 0.78)) * float2(1.8, 2.2);
+    float halo = exp(-dot(cD, cD) * 2.0) * (0.06 + beatVal * 0.14);
+    col = mix(col, float3(1.0, 0.42, 0.70), halo);
+  }
+
+  // Heavy top & bottom Aperture architectural housing brackets inside lightbox.
+  if (p.y < 5.0 || p.y > h - 5.0) {
+    col = ruleCol.rgb;
+  }
+
+  // 10-segment Aperture chamber progress indicator LED strip near bottom of lightbox.
+  float barPadX = 14.0;
+  float barW = max(w - barPadX * 2.0, 20.0);
+  float barY = h - 25.0;
+  float barH = 5.0;
+  float bx = p.x - barPadX;
+  if (bx >= 0.0 && bx <= barW && p.y >= barY && p.y <= barY + barH) {
+    float segW = barW / 10.0;
+    float sIdx = clamp(floor(bx / segW), 0.0, 9.0);
+    float localX = bx - sIdx * segW;
+    if (localX < segW - 2.5) {
+      float segU = (sIdx + 0.5) / 10.0;
+      if (segU <= clamp(val, 0.0, 1.0) + 0.01) {
+        col = mix(blueCol.rgb, orangeCol.rgb, sIdx / 9.0);
+      } else {
+        col = mix(signBg.rgb, signBorder.rgb, isLight > 0.5 ? 0.52 : 0.45);
+      }
+    }
+  }
+
+  // 4 brushed-alloy mounting bolts in the lightbox corners.
+  float bxInset = 8.0;
+  float byInset = 11.0;
+  float dBolt = min(
+    min(length(p - float2(bxInset, byInset)), length(p - float2(w - bxInset, byInset))),
+    min(length(p - float2(bxInset, h - byInset)), length(p - float2(w - bxInset, h - byInset)))
+  );
+  if (dBolt < 2.2) {
+    float boltM = smoothstep(2.2, 1.1, dBolt);
+    col = mix(col, signBorder.rgb, boltM * 0.85);
+  }
+
+  // Crisp perimeter aluminum bezel border.
+  float borderMask = smoothstep(1.8, 0.7, -d);
+  col = mix(col, signBorder.rgb, borderMask * 0.92);
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

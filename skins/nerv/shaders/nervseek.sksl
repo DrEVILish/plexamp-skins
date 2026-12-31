@@ -1,0 +1,121 @@
+uniform float2 resolution;
+uniform float val;       // 0..1 track progress
+uniform float lit;       // 0..1 hover / TV D-pad focus
+uniform float sync400;   // 1 = 400% Berserk mode
+uniform float4 trackCol;
+uniform float4 lineCol;
+uniform float4 accentCol;
+uniform float4 alertCol;
+uniform float4 okCol;
+uniform shader print;    // 64x1 seekprint[] loudness profile
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float cut = clamp(h * 0.26, 4.0, 7.0);
+
+  // Angled NERV oscilloscope housing (45-deg top-right & bottom-left chamfers).
+  float dL = -p.x;
+  float dR = p.x - w;
+  float dT = -p.y;
+  float dB = p.y - h;
+  float dTR = ((p.x - (w - cut)) - p.y) * 0.70710678;
+  float dBL = (-p.x + (p.y - (h - cut))) * 0.70710678;
+  float sd = max(max(max(dL, dR), max(dT, dB)), max(dTR, dBL));
+
+  float mask = smoothstep(0.65, -0.65, sd);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float3 col = trackCol.rgb;
+
+  float padX = 5.0;
+  float padY = 3.0;
+  float iw = max(w - padX * 2.0, 1.0);
+  float ih = max(h - padY * 2.0, 6.0);
+  float ix = p.x - padX;
+  float iy = p.y - padY;
+
+  if (ix >= 0.0 && ix <= iw && iy >= 0.0 && iy <= ih) {
+    float u = clamp(ix / iw, 0.0, 1.0);
+    float du = 1.0 / iw;
+    float v = clamp(val, 0.0, 1.0);
+    float midY = ih * 0.5;
+    float halfH = max(ih * 0.46, 2.0);
+    float dy = abs(iy - midY);
+
+    // Subtle Evangelion sync-ratio oscilloscope baseline + vertical calibration ticks.
+    if (dy < 0.7) {
+      col = mix(col, lineCol.rgb, 0.42);
+    }
+    if (mod(ix, 24.0) < 0.9) {
+      col = mix(col, lineCol.rgb, 0.16);
+    }
+
+    // Sample real seekprint[] track loudness envelope (mirrored AT-Field harmonic waves).
+    float loud = mix(0.20, 0.98, samplePrint(u));
+    float loudP = mix(0.20, 0.98, samplePrint(u - du));
+    float loudN = mix(0.20, 0.98, samplePrint(u + du));
+    float envY = loud * halfH;
+    float slope = (loudN - loudP) * 0.5 * halfH;
+    float dCrest = abs(dy - envY) / sqrt(1.0 + slope * slope);
+
+    bool played = u <= v;
+    float headDist = abs(ix - v * iw);
+    float inCell = step(mod(ix, 5.0), 3.4);
+
+    float3 activeFill = sync400 > 0.5
+      ? mix(alertCol.rgb, accentCol.rgb, 0.25)
+      : (u > 0.84 ? mix(accentCol.rgb, alertCol.rgb, 0.58) : accentCol.rgb);
+
+    if (inCell > 0.5) {
+      if (dy <= envY) {
+        if (played) {
+          float coreGlow = smoothstep(envY, 0.0, dy) * 0.22;
+          col = mix(activeFill, float3(1.0, 0.95, 0.86), coreGlow);
+          col = mix(col, okCol.rgb, exp(-headDist * 0.14) * 0.40);
+        } else {
+          col = mix(trackCol.rgb, lineCol.rgb, 0.46);
+        }
+      }
+    }
+
+    // Glowing dual AT-Field harmonic crest curves outlining upper & lower envelopes.
+    if (dCrest < 1.35) {
+      float lineA = smoothstep(1.35, 0.25, dCrest);
+      float3 crestCol = played
+        ? (sync400 > 0.5 ? float3(1.0, 0.92, 0.84) : mix(activeFill, okCol.rgb, 0.35))
+        : mix(lineCol.rgb, activeFill, 0.45);
+      col = mix(col, crestCol, lineA * (played ? 0.95 : 0.68));
+    }
+
+    // Precision NERV targeting playhead crosshair with top/bottom diamond markers.
+    if (headDist <= 2.2) {
+      float tip = (iy < 3.5 || iy > ih - 3.5) ? 1.0 : 0.0;
+      float3 curCol = tip > 0.5 ? (sync400 > 0.5 ? alertCol.rgb : okCol.rgb) : float3(1.0, 0.96, 0.90);
+      col = mix(col, curCol, smoothstep(2.2, 0.7, headDist));
+    }
+  }
+
+  // Crisp perimeter border; unmistakable highlight on hover / TV D-pad focus.
+  float bw = lit > 0.05 ? 2.1 : 1.25;
+  float borderMask = smoothstep(bw + 0.4, bw - 0.4, -sd);
+  float3 bCol = lit > 0.05
+    ? float3(1.0, 0.96, 0.90)
+    : mix(lineCol.rgb, sync400 > 0.5 ? alertCol.rgb : accentCol.rgb, 0.45);
+  col = mix(col, bCol, borderMask);
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

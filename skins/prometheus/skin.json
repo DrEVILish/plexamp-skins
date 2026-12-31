@@ -8,6 +8,7 @@
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
+  "landscapeAt": 0.96,
   "queueFade": 20,
   "queueBackdrop": "continue",
   "settings": [
@@ -26,15 +27,22 @@
       ]
     },
     {
+      "key": "squareArt",
+      "type": "bool",
+      "label": "Square Cover Art",
+      "group": "Appearance",
+      "default": false
+    },
+    {
       "key": "orrerySpin",
       "type": "bool",
       "label": "Holographic Planetary Orrery",
       "group": "Easter Eggs",
-      "description": "Projects the rotating Prometheus Star-Map Orrery inside the bridge display, with 12 luminous planets orbiting along holographic rings scaled by live chroma pitches.",
+      "description": "Projects the rotating Prometheus Star-Map Orrery inside the bridge display and reticle, with luminous planets orbiting along holographic rings scaled by live chroma pitches.",
       "default": false
     }
   ],
-  "program": "// Prometheus, Blue Future & Cyber-Goth — Holographic Star-Map Bridge Console\nstate bool lowBat;\nstate bool artMode = false;\nstate bool vizHot;\nstate float fAcc;\nstate float animT;\nstate float specB[16];\nstate float specP[16];\nstate float chromaBuf[12];\nstate float waveBufL[64];\nstate float waveBufR[64];\nstate float bBeat;\n\nout color bgCol, surfaceCol, deepCol, borderCol, accentCol, accent2Col;\nout color textInk, mutedInk, iconDim, onAccent, curRowBg, hoverRowBg;\nout float isHud;\nout string bridgeTitle;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.holoTapP || e.node == nodes.holoTapB || e.node == nodes.holoTapL || e.node == nodes.artTapP || e.node == nodes.artTapL || e.node == nodes.vizBtnP || e.node == nodes.vizBtnL) {\n        artMode = !artMode;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Prometheus Holo-Blue (#040c16 deep space, #4ce0ff holo-cyan, crisp silver-white)\n    bgCol = #ff040c16;\n    surfaceCol = #ff0a1d33;\n    deepCol = #ff02070e;\n    borderCol = #ff24688c;\n    accentCol = #ff4ce0ff;\n    accent2Col = #ff3ee8c4;\n    textInk = #ffeaf7ff;\n    mutedInk = #ff91c2db;\n    iconDim = #ffb4d9ec;\n    onAccent = #ff031018;\n    curRowBg = #ff0f2e4d;\n    hoverRowBg = #ff143d66;\n    isHud = 0.0;\n    bridgeTitle = \"USCSS PROMETHEUS // HOLO\";\n\n    if (optics > 0.5 && optics < 1.5) {\n        // 1: Prometheus EVA Suit (#0b0e12 charcoal, #ffb433 gold visor amber, #4cd4ff cyan telemetry)\n        bgCol = #ff0b0e12;\n        surfaceCol = #ff151b22;\n        deepCol = #ff07090c;\n        borderCol = #ff6b5426;\n        accentCol = #ffffb433;\n        accent2Col = #ff4cd4ff;\n        textInk = #fff7f2e8;\n        mutedInk = #ffc2b59f;\n        iconDim = #ffd9ceb9;\n        onAccent = #ff120c03;\n        curRowBg = #ff292011;\n        hoverRowBg = #ff382b15;\n        isHud = 0.0;\n        bridgeTitle = \"EVA TELEMETRY // SUIT\";\n    } else if (optics > 1.5 && optics < 2.5) {\n        // 2: Blue Future Clean (#061428 ultramarine glass, #38bdf8 sky)\n        bgCol = #ff061428;\n        surfaceCol = #ff0e2545;\n        deepCol = #ff040d1c;\n        borderCol = #ff28629c;\n        accentCol = #ff38bdf8;\n        accent2Col = #ff7dd3fc;\n        textInk = #ffecf6ff;\n        mutedInk = #ff96c0e3;\n        iconDim = #ffb8d7f2;\n        onAccent = #ff041224;\n        curRowBg = #ff12335e;\n        hoverRowBg = #ff18437a;\n        isHud = 0.0;\n        bridgeTitle = \"BLUE FUTURE // OPTICS\";\n    } else if (optics > 2.5 && optics < 3.5) {\n        // 3: Blue Future HUD (#040b18 crisp tactical electric-blue wireframe)\n        bgCol = #ff040b18;\n        surfaceCol = #ff091830;\n        deepCol = #ff02060f;\n        borderCol = #ff1d64ab;\n        accentCol = #ff00d9ff;\n        accent2Col = #ff5c94ff;\n        textInk = #ffe0f4ff;\n        mutedInk = #ff8abade;\n        iconDim = #ffadd3ee;\n        onAccent = #ff030c1a;\n        curRowBg = #ff0e284f;\n        hoverRowBg = #ff14376b;\n        isHud = 1.0;\n        bridgeTitle = \"TACTICAL HUD // BRIDGE\";\n    } else if (optics > 3.5) {\n        // 4: Cyber-Goth UV Neon (#09040f club obsidian, #d946ef UV violet, #39ff14 acid green)\n        bgCol = #ff09040f;\n        surfaceCol = #ff160b24;\n        deepCol = #ff050208;\n        borderCol = #ff882bc9;\n        accentCol = #ffd946ef;\n        accent2Col = #ff39ff14;\n        textInk = #fff5ebff;\n        mutedInk = #ffbd9ce0;\n        iconDim = #ffd6bcf0;\n        onAccent = #ff09020f;\n        curRowBg = #ff2b1145;\n        hoverRowBg = #ff3b175e;\n        isHud = 1.0;\n        bridgeTitle = \"CYBER-GOTH // UV DECK\";\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool vizVisible = !lyricsOn && !artMode;\n    bool live = playing && !lowBat && vizVisible;\n    bool doStep = false;\n    float stepDt = dt;\n    if (live) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n    }\n\n    if (live && doStep) {\n        animT = mod(animT + stepDt, 628.3185);\n    }\n\n    if ((live && doStep) || (!live && vizHot)) {\n        bool anyHot = false;\n        float fall = stepDt * 0.45;\n\n        for (int i = 0; i < 16; i++) {\n            float raw = 0.0;\n            if (live) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n            }\n            float bVal = live ? max(raw, specB[i] * 0.67) : specB[i] * 0.74;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            float pVal = max(bVal, specP[i] - (live ? fall : 0.07));\n            if (pVal < 0.006) { pVal = 0.0; }\n            specP[i] = pVal;\n            if (pVal > 0.0) { anyHot = true; }\n        }\n\n        for (int c = 0; c < 12; c++) {\n            float cRaw = live ? clamp(chroma[c] * 1.15, 0.0, 1.0) : 0.0;\n            float cVal = live ? max(cRaw, chromaBuf[c] * 0.71) : chromaBuf[c] * 0.74;\n            if (cVal < 0.006) { cVal = 0.0; }\n            chromaBuf[c] = cVal;\n            if (cVal > 0.0) { anyHot = true; }\n        }\n\n        for (int j = 0; j < 64; j++) {\n            float wL = 0.0;\n            float wR = 0.0;\n            if (live) {\n                int wi = j * 9;\n                wL = clamp(waveL[wi] * 0.94, -0.95, 0.95);\n                wR = clamp(waveR[wi] * 0.94, -0.95, 0.95);\n            } else {\n                wL = waveBufL[j] * 0.70;\n                wR = waveBufR[j] * 0.70;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n            }\n            waveBufL[j] = wL;\n            waveBufR[j] = wR;\n            if (wL != 0.0 || wR != 0.0) { anyHot = true; }\n        }\n\n        float nextBeat = live ? (bass_beat ? 1.0 : bBeat * 0.71) : bBeat * 0.74;\n        if (nextBeat < 0.006) { nextBeat = 0.0; }\n        bBeat = nextBeat;\n        if (bBeat > 0.0) { anyHot = true; }\n\n        vizHot = anyHot;\n    }\n}\n",
+  "program": "// Prometheus, Blue Future & Cyber-Goth — Full-Bleed Holographic Star-Map Bridge HUD\nstate bool lowBat;\nstate bool mapMode = false;\nstate bool vizHot;\nstate float fAcc;\nstate float animT;\nstate float specB[16];\nstate float specP[16];\nstate float chromaBuf[12];\nstate float waveBufL[64];\nstate float waveBufR[64];\nstate float bBeat;\n\nout color bgCol, surfaceCol, deepCol, borderCol, accentCol, accent2Col;\nout color textInk, mutedInk, iconDim, onAccent, curRowBg, hoverRowBg, linkChip;\nout float isHud;\nout string bridgeTitle, sectorTag;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.holoTapP || e.node == nodes.holoTapB || e.node == nodes.holoTapL || e.node == nodes.artTapP || e.node == nodes.artTapB || e.node == nodes.artTapL || e.node == nodes.vizBtnP || e.node == nodes.vizBtnL) {\n        mapMode = !mapMode;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Prometheus Holo-Blue (#040c16 deep space, #4ce0ff holo-cyan, crisp silver-white)\n    bgCol = #ff040c16;\n    surfaceCol = #ff0a1d33;\n    deepCol = #ff02070e;\n    borderCol = #ff24688c;\n    accentCol = #ff4ce0ff;\n    accent2Col = #ff3ee8c4;\n    textInk = #ffeaf7ff;\n    mutedInk = #ff91c2db;\n    iconDim = #ffb4d9ec;\n    onAccent = #ff031018;\n    curRowBg = #ff0f2e4d;\n    hoverRowBg = #ff143d66;\n    linkChip = #304ce0ff;\n    isHud = 0.0;\n    bridgeTitle = \"USCSS PROMETHEUS // HOLO\";\n    sectorTag = \"BRIDGE TELEMETRY // LV-223\";\n\n    if (optics > 0.5 && optics < 1.5) {\n        // 1: Prometheus EVA Suit (#0b0e12 charcoal, #ffb433 gold visor amber, #4cd4ff cyan telemetry)\n        bgCol = #ff0b0e12;\n        surfaceCol = #ff151b22;\n        deepCol = #ff07090c;\n        borderCol = #ff6b5426;\n        accentCol = #ffffb433;\n        accent2Col = #ff4cd4ff;\n        textInk = #fff7f2e8;\n        mutedInk = #ffc2b59f;\n        iconDim = #ffd9ceb9;\n        onAccent = #ff120c03;\n        curRowBg = #ff292011;\n        hoverRowBg = #ff382b15;\n        linkChip = #304cd4ff;\n        isHud = 0.0;\n        bridgeTitle = \"EVA TELEMETRY // SUIT\";\n        sectorTag = \"HELMET OPTICS // VISOR HUD\";\n    } else if (optics > 1.5 && optics < 2.5) {\n        // 2: Blue Future Clean (#061428 ultramarine glass, #38bdf8 sky)\n        bgCol = #ff061428;\n        surfaceCol = #ff0e2545;\n        deepCol = #ff040d1c;\n        borderCol = #ff28629c;\n        accentCol = #ff38bdf8;\n        accent2Col = #ff7dd3fc;\n        textInk = #ffecf6ff;\n        mutedInk = #ff96c0e3;\n        iconDim = #ffb8d7f2;\n        onAccent = #ff041224;\n        curRowBg = #ff12335e;\n        hoverRowBg = #ff18437a;\n        linkChip = #3038bdf8;\n        isHud = 0.0;\n        bridgeTitle = \"BLUE FUTURE // OPTICS\";\n        sectorTag = \"ORBITAL RELAY // BRIDGE\";\n    } else if (optics > 2.5 && optics < 3.5) {\n        // 3: Blue Future HUD (#040b18 crisp tactical electric-blue wireframe)\n        bgCol = #ff040b18;\n        surfaceCol = #ff091830;\n        deepCol = #ff02060f;\n        borderCol = #ff1d64ab;\n        accentCol = #ff00d9ff;\n        accent2Col = #ff5c94ff;\n        textInk = #ffe0f4ff;\n        mutedInk = #ff8abade;\n        iconDim = #ffadd3ee;\n        onAccent = #ff030c1a;\n        curRowBg = #ff0e284f;\n        hoverRowBg = #ff14376b;\n        linkChip = #3000d9ff;\n        isHud = 1.0;\n        bridgeTitle = \"TACTICAL HUD // BRIDGE\";\n        sectorTag = \"VECTOR ARRAY // SECTOR 04\";\n    } else if (optics > 3.5) {\n        // 4: Cyber-Goth UV Neon (#09040f club obsidian, #d946ef UV violet, #39ff14 acid green)\n        bgCol = #ff09040f;\n        surfaceCol = #ff160b24;\n        deepCol = #ff050208;\n        borderCol = #ff882bc9;\n        accentCol = #ffd946ef;\n        accent2Col = #ff39ff14;\n        textInk = #fff5ebff;\n        mutedInk = #ffbd9ce0;\n        iconDim = #ffd6bcf0;\n        onAccent = #ff09020f;\n        curRowBg = #ff2b1145;\n        hoverRowBg = #ff3b175e;\n        linkChip = #30d946ef;\n        isHud = 1.0;\n        bridgeTitle = \"CYBER-GOTH // UV DECK\";\n        sectorTag = \"UV MATRIX // SUB-BASS\";\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat && !lyricsOn;\n    bool mapLive = activeAnim && mapMode;\n    bool doStep = false;\n    float stepDt = dt;\n    if (activeAnim) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n    }\n\n    if (activeAnim && doStep) {\n        animT = mod(animT + stepDt, 628.3185);\n    }\n\n    if ((activeAnim && doStep) || (!activeAnim && vizHot)) {\n        bool anyHot = false;\n        float fall = stepDt * 0.45;\n\n        for (int i = 0; i < 16; i++) {\n            float raw = 0.0;\n            if (mapLive) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n            }\n            float bVal = mapLive ? max(raw, specB[i] * 0.67) : specB[i] * 0.74;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            float pVal = max(bVal, specP[i] - (mapLive ? fall : 0.07));\n            if (pVal < 0.006) { pVal = 0.0; }\n            specP[i] = pVal;\n            if (pVal > 0.0) { anyHot = true; }\n        }\n\n        for (int c = 0; c < 12; c++) {\n            float cRaw = mapLive ? clamp(chroma[c] * 1.15, 0.0, 1.0) : 0.0;\n            float cVal = mapLive ? max(cRaw, chromaBuf[c] * 0.71) : chromaBuf[c] * 0.74;\n            if (cVal < 0.006) { cVal = 0.0; }\n            chromaBuf[c] = cVal;\n            if (cVal > 0.0) { anyHot = true; }\n        }\n\n        for (int j = 0; j < 64; j++) {\n            float wL = 0.0;\n            float wR = 0.0;\n            if (mapLive) {\n                int wi = j * 9;\n                wL = clamp(waveL[wi] * 0.94, -0.95, 0.95);\n                wR = clamp(waveR[wi] * 0.94, -0.95, 0.95);\n            } else {\n                wL = waveBufL[j] * 0.70;\n                wR = waveBufR[j] * 0.70;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n            }\n            waveBufL[j] = wL;\n            waveBufR[j] = wR;\n            if (wL != 0.0 || wR != 0.0) { anyHot = true; }\n        }\n\n        float nextBeat = activeAnim ? (bass_beat ? 1.0 : bBeat * 0.71) : bBeat * 0.74;\n        if (nextBeat < 0.006) { nextBeat = 0.0; }\n        bBeat = nextBeat;\n        if (bBeat > 0.0) { anyHot = true; }\n\n        vizHot = anyHot;\n    }\n}\n",
   "parts": {
     "holoIconKey": {
       "with": { "glyph": "next", "w": 36, "h": 34, "size": 15, "active": "0.0", "iconCol": "=iconDim" },
@@ -112,18 +120,7 @@
           },
           "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
         },
-        {
-          "type": "text",
-          "text": "$text",
-          "font": "fonts/titilliumweb-bold.ttf",
-          "case": "upper",
-          "size": 11,
-          "lineHeight": 15,
-          "tracking": 0.6,
-          "color": "$fg",
-          "hovered": { "color": "=accentCol" },
-          "lines": 1
-        }
+        { "type": "text", "text": "$text", "font": "fonts/titilliumweb-bold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "tracking": 0.6, "color": "$fg", "hovered": { "color": "=accentCol" }, "lines": 1 }
       ]
     },
     "holoPlayKey": {
@@ -193,12 +190,50 @@
         }
       ]
     },
+    "promArtStage": {
+      "with": { "tapId": "artTapP" },
+      "type": "box",
+      "as": "$tapId",
+      "role": "button",
+      "label": "Toggle holographic cover projection and star-map visualizer",
+      "stroke": "#00000000",
+      "strokeWidth": 1.5,
+      "radius": 8,
+      "hovered": { "stroke": "=accentCol" },
+      "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "holoframe",
+          "when": "=squareArt > 0.5",
+          "uniforms": { "surfaceCol": "=deepCol", "borderCol": "=borderCol", "accentCol": "=accentCol", "accent2Col": "=accent2Col", "lit": "=hovered ? 1.0 : 0.0" },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "art",
+          "shader": "promart",
+          "contain": true,
+          "containAlign": "center",
+          "uniforms": {
+            "squareArt": "=squareArt",
+            "orreryOn": "=orrerySpin > 0.5 ? 1.0 : 0.0",
+            "animT": "=animT",
+            "bBeat": "=bBeat",
+            "deepCol": "=deepCol",
+            "borderCol": "=borderCol",
+            "accentCol": "=accentCol",
+            "accent2Col": "=accent2Col"
+          },
+          "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1, "padding": 4 }
+        }
+      ]
+    },
     "holoStage": {
       "with": { "tapId": "holoTapP" },
       "type": "box",
       "as": "$tapId",
       "role": "button",
-      "label": "Toggle holographic star-map visualizer and cover art",
+      "label": "Toggle holographic star-map visualizer and cover projection",
       "stroke": "#00000000",
       "strokeWidth": 1.5,
       "radius": 6,
@@ -223,41 +258,92 @@
         }
       ]
     },
-    "metaPanel": {
+    "floatingMeta": {
       "type": "box",
-      "style": { "flexDirection": "row", "alignItems": "center", "paddingHorizontal": 9, "paddingVertical": 7, "gap": 9 },
+      "style": { "flexDirection": "row", "alignItems": "stretch", "gap": 10 },
       "children": [
-        {
-          "type": "shader",
-          "shader": "holoframe",
-          "uniforms": { "surfaceCol": "=surfaceCol", "borderCol": "=borderCol", "accentCol": "=accentCol", "accent2Col": "=accent2Col", "lit": 0 },
-          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-        },
+        { "type": "box", "fill": "=accentCol", "radius": 1.5, "style": { "width": 2.5, "flexShrink": 0 } },
         {
           "type": "box",
-          "when": "=!artMode && (!tv || !beside)",
-          "stroke": "=borderCol",
-          "strokeWidth": 1,
-          "radius": 3,
-          "style": { "width": 46, "height": 46, "padding": 1, "flexShrink": 0 },
-          "children": [
-            { "type": "art", "contain": true, "containAlign": "center", "radius": 2, "style": { "flex": 1, "aspectRatio": 1 } }
-          ]
-        },
-        {
-          "type": "box",
-          "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+          "style": { "flex": 1, "minWidth": 0, "gap": 2 },
           "children": [
             {
               "type": "box",
               "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 6 },
               "children": [
-                { "type": "text", "text": "{title}", "font": "fonts/titilliumweb-bold.ttf", "size": 16, "lineHeight": 20, "color": "=textInk", "lines": 1, "scroll": "once", "style": { "flex": 1, "minWidth": 0 } },
+                { "type": "text", "text": "{=sectorTag}", "font": "fonts/michroma-regular.ttf", "case": "upper", "size": 9, "lineHeight": 13, "tracking": 0.9, "color": "=mutedInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
                 { "type": "rating", "color": "=accentCol", "track": "=borderCol", "size": 8, "gap": 2, "style": { "flexShrink": 0 } }
               ]
             },
-            { "type": "text", "text": "{artist}", "font": "fonts/titilliumweb-regular.ttf", "size": 13, "lineHeight": 17, "color": "=accentCol", "lines": 1 },
-            { "type": "text", "text": "{albumYear}[ · NAV {queuePosition}/{queueLength}]", "font": "fonts/titilliumweb-regular.ttf", "size": 11, "lineHeight": 14, "color": "=mutedInk", "lines": 1 }
+            {
+              "type": "text",
+              "when": "!tv",
+              "text": "{title}",
+              "links": { "chip": "=linkChip", "radius": 3, "pad": 2, "hoverColor": "=accent2Col" },
+              "font": "fonts/titilliumweb-bold.ttf",
+              "size": 18,
+              "lineHeight": 23,
+              "landscape": { "size": 22, "lineHeight": 27 },
+              "color": "=textInk",
+              "lines": 1,
+              "scroll": "once"
+            },
+            {
+              "type": "text",
+              "when": "tv",
+              "text": "{title}",
+              "font": "fonts/titilliumweb-bold.ttf",
+              "size": 18,
+              "lineHeight": 23,
+              "landscape": { "size": 22, "lineHeight": 27 },
+              "color": "=textInk",
+              "lines": 1,
+              "scroll": "once"
+            },
+            {
+              "type": "text",
+              "when": "!tv",
+              "text": "{artist}",
+              "links": { "chip": "=linkChip", "radius": 3, "pad": 2, "hoverColor": "=textInk" },
+              "font": "fonts/titilliumweb-regular.ttf",
+              "size": 14,
+              "lineHeight": 18,
+              "landscape": { "size": 15, "lineHeight": 20 },
+              "color": "=accentCol",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "tv",
+              "text": "{artist}",
+              "font": "fonts/titilliumweb-regular.ttf",
+              "size": 14,
+              "lineHeight": 18,
+              "landscape": { "size": 15, "lineHeight": 20 },
+              "color": "=accentCol",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "!tv",
+              "text": "{albumYear}[ · NAV {queuePosition}/{queueLength}]",
+              "links": { "chip": "=linkChip", "radius": 3, "pad": 2, "hoverColor": "=accentCol" },
+              "font": "fonts/titilliumweb-regular.ttf",
+              "size": 11,
+              "lineHeight": 15,
+              "color": "=mutedInk",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "tv",
+              "text": "{albumYear}[ · NAV {queuePosition}/{queueLength}]",
+              "font": "fonts/titilliumweb-regular.ttf",
+              "size": 11,
+              "lineHeight": 15,
+              "color": "=mutedInk",
+              "lines": 1
+            }
           ]
         }
       ]
@@ -269,11 +355,13 @@
       "children": [
         {
           "type": "box",
-          "style": { "height": 18 },
+          "style": { "height": 24 },
           "children": [
             {
               "type": "shader",
-              "shader": "holobar",
+              "shader": "holoseek",
+              "density": 1,
+              "data": { "print": "seekprint" },
               "uniforms": {
                 "val": "=floor(progress * 400.0) / 400.0",
                 "focused": "=nodes.$seekId.hovered ? 1.0 : 0.0",
@@ -293,7 +381,7 @@
           "children": [
             { "type": "text", "text": "{time}", "font": "fonts/titilliumweb-bold.ttf", "size": 12, "lineHeight": 15, "color": "=accentCol", "lines": 1, "style": { "minWidth": 42 } },
             { "type": "text", "text": "{format}", "when": "=quality > 0 || bitrate > 0", "font": "fonts/titilliumweb-regular.ttf", "case": "upper", "size": 10, "lineHeight": 14, "color": "=mutedInk", "align": "center", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
-            { "type": "text", "text": "OPTICAL TRACK", "when": "=quality == 0 && bitrate == 0", "font": "fonts/michroma-regular.ttf", "case": "upper", "size": 9, "lineHeight": 13, "tracking": 0.7, "color": "=mutedInk", "align": "center", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "text": "OPTICAL WAVEFORM", "when": "=quality == 0 && bitrate == 0", "font": "fonts/michroma-regular.ttf", "case": "upper", "size": 9, "lineHeight": 13, "tracking": 0.7, "color": "=mutedInk", "align": "center", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
             { "type": "text", "text": "{end}", "font": "fonts/titilliumweb-regular.ttf", "size": 12, "lineHeight": 15, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 42 } }
           ]
         }
@@ -367,11 +455,11 @@
                     "primary": 0,
                     "lit": "=hovered ? 1.0 : 0.0",
                     "down": 0.0,
-                    "active": "=!artMode && !lyricsOn ? 1.0 : 0.0"
+                    "active": "=mapMode && !lyricsOn ? 1.0 : 0.0"
                   },
                   "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
                 },
-                { "type": "text", "text": "MAP", "font": "fonts/titilliumweb-bold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "color": "=!artMode && !lyricsOn ? accentCol : textInk", "hovered": { "color": "=accentCol" }, "lines": 1 }
+                { "type": "text", "text": "MAP", "font": "fonts/titilliumweb-bold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "color": "=mapMode && !lyricsOn ? accentCol : textInk", "hovered": { "color": "=accentCol" }, "lines": 1 }
               ]
             },
             { "use": "holoTextKey", "action": "dj", "with": { "text": "DJ", "w": 26, "h": 28, "label": "Guest DJ", "active": "=dj > 0.5 ? 1.0 : 0.0", "fg": "=dj > 0.5 ? accentCol : textInk" } },
@@ -417,40 +505,34 @@
         "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
       },
       {
+        "type": "particles",
+        "count": 36,
+        "shape": "circle",
+        "bleed": true,
+        "fixed": true,
+        "when": "=playing && !lowBat && !lyricsOn",
+        "particle": "void item(int i, int n, out Particle p) {\n    float fi = float(i);\n    float h1 = fract(sin(fi * 127.1 + 31.7) * 43758.5453);\n    float h2 = fract(sin(fi * 269.5 + 17.3) * 43758.5453);\n    float h3 = fract(sin(fi * 419.2 + 53.1) * 43758.5453);\n    float speedY = 0.011 + 0.017 * h3;\n    float driftX = 0.007 + 0.011 * h1;\n    float y = fract(h2 - animT * speedY);\n    float sway = sin(animT * 0.42 + fi * 2.1) * (0.012 + 0.010 * h3);\n    float x = fract(h1 + animT * driftX + sway);\n    float edgeFade = smoothstep(0.0, 0.09, y) * smoothstep(1.0, 0.91, y);\n    float twinkle = 0.72 + 0.28 * sin(animT * (1.1 + h1 * 1.4) + fi * 2.9);\n    p.x = x;\n    p.y = y;\n    p.size = 1.2 + 2.0 * h3;\n    p.alpha = (0.20 + 0.34 * h1) * edgeFade * twinkle;\n    color c = h1 > 0.42 ? #ff4ce0ff : #ff3ee8c4;\n    if (optics > 0.5 && optics < 1.5) {\n        c = h1 > 0.45 ? #ffffb433 : #ff4cd4ff;\n    } else if (optics >= 1.5 && optics < 2.5) {\n        c = h1 > 0.45 ? #ff38bdf8 : #ff7dd3fc;\n    } else if (optics >= 2.5 && optics < 3.5) {\n        c = h1 > 0.45 ? #ff00d9ff : #ff5c94ff;\n    } else if (optics >= 3.5) {\n        c = h1 > 0.45 ? #ffd946ef : #ff39ff14;\n    }\n    p.color = c;\n}\n",
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+      },
+      {
         "when": "portrait",
         "type": "box",
         "safe": "both",
-        "style": { "flex": 1, "paddingHorizontal": 10, "paddingTop": 14, "paddingBottom": 8, "gap": 7 },
-        "styleBeside": { "paddingHorizontal": 10, "paddingTop": 10, "paddingBottom": 8, "gap": 7 },
+        "style": { "flex": 1, "paddingHorizontal": 10, "paddingTop": 14, "paddingBottom": 8, "gap": 8 },
+        "styleTv": { "paddingHorizontal": 14, "paddingTop": 10, "paddingBottom": 10, "gap": 7 },
         "children": [
           { "use": "bridgeHeader" },
           {
             "when": "=!tv || !beside",
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "gap": 7 },
+            "style": { "flex": 1, "minHeight": 0, "gap": 8 },
             "children": [
               {
                 "type": "box",
                 "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
                 "children": [
-                  { "use": "holoStage", "when": "=!lyricsOn && !artMode", "with": { "tapId": "holoTapP" } },
-                  {
-                    "type": "box",
-                    "as": "artTapP",
-                    "role": "button",
-                    "label": "Switch back to holographic star-map",
-                    "when": "=!lyricsOn && artMode",
-                    "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "padding": 7, "alignItems": "center", "justifyContent": "center" },
-                    "children": [
-                      {
-                        "type": "shader",
-                        "shader": "holoframe",
-                        "uniforms": { "surfaceCol": "=deepCol", "borderCol": "=borderCol", "accentCol": "=accentCol", "accent2Col": "=accent2Col", "lit": "=hovered ? 1.0 : 0.0" },
-                        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-                      },
-                      { "type": "art", "contain": true, "containAlign": "center", "radius": 3, "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 } }
-                    ]
-                  },
+                  { "use": "promArtStage", "when": "=!lyricsOn && !mapMode", "with": { "tapId": "artTapP" } },
+                  { "use": "holoStage", "when": "=!lyricsOn && mapMode", "with": { "tapId": "holoTapP" } },
                   {
                     "type": "box",
                     "when": "=lyricsOn",
@@ -465,36 +547,31 @@
                   }
                 ]
               },
-              { "use": "metaPanel" }
+              { "use": "floatingMeta" }
             ]
           },
           {
             "when": "=tv && beside",
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 12 },
+            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 14 },
             "children": [
               {
                 "type": "box",
-                "when": "=!lyricsOn",
-                "style": { "width": 180, "height": 180, "padding": 6, "flexShrink": 0 },
-                "children": [
-                  {
-                    "type": "shader",
-                    "shader": "holoframe",
-                    "uniforms": { "surfaceCol": "=deepCol", "borderCol": "=borderCol", "accentCol": "=accentCol", "accent2Col": "=accent2Col", "lit": 0 },
-                    "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-                  },
-                  { "type": "art", "contain": true, "containAlign": "center", "radius": 3, "style": { "flex": 1, "aspectRatio": 1 } }
-                ]
+                "when": "=!lyricsOn && !mapMode",
+                "style": { "width": 184, "height": 184, "flexShrink": 0 },
+                "children": [ { "use": "promArtStage", "with": { "tapId": "artTapB" } } ]
+              },
+              {
+                "type": "box",
+                "when": "=!lyricsOn && mapMode",
+                "style": { "width": 192, "height": 184, "flexShrink": 0 },
+                "children": [ { "use": "holoStage", "with": { "tapId": "holoTapB" } } ]
               },
               {
                 "type": "box",
                 "when": "=!lyricsOn",
-                "style": { "flex": 1, "minWidth": 0, "height": 180, "gap": 6 },
-                "children": [
-                  { "use": "holoStage", "with": { "tapId": "holoTapB" } },
-                  { "use": "metaPanel" }
-                ]
+                "style": { "flex": 1, "minWidth": 0, "justifyContent": "center", "gap": 8 },
+                "children": [ { "use": "floatingMeta" } ]
               },
               {
                 "type": "box",
@@ -520,35 +597,25 @@
         "when": "landscape",
         "type": "box",
         "safe": "both",
-        "style": { "flex": 1, "paddingHorizontal": 14, "paddingTop": 12, "paddingBottom": 8, "gap": 8 },
+        "style": { "flex": 1, "paddingHorizontal": 16, "paddingTop": 10, "paddingBottom": 8, "gap": 8 },
+        "styleTv": { "paddingHorizontal": 18, "paddingTop": 10, "paddingBottom": 10, "gap": 8 },
         "children": [
           { "use": "bridgeHeader" },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 14 },
+            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 20 },
             "children": [
               {
                 "type": "box",
-                "when": "=!lyricsOn && !artMode",
-                "style": { "flex": 1, "height": "100%", "minWidth": 200 },
-                "children": [ { "use": "holoStage", "with": { "tapId": "holoTapL" } } ]
+                "when": "=!lyricsOn && !mapMode",
+                "style": { "width": "43%", "maxWidth": 400, "height": "100%", "alignItems": "center", "justifyContent": "center", "flexShrink": 1 },
+                "children": [ { "use": "promArtStage", "with": { "tapId": "artTapL" } } ]
               },
               {
                 "type": "box",
-                "as": "artTapL",
-                "role": "button",
-                "label": "Switch back to holographic star-map",
-                "when": "=!lyricsOn && artMode",
-                "style": { "height": "100%", "maxWidth": "44%", "aspectRatio": 1, "padding": 7, "flexShrink": 1 },
-                "children": [
-                  {
-                    "type": "shader",
-                    "shader": "holoframe",
-                    "uniforms": { "surfaceCol": "=deepCol", "borderCol": "=borderCol", "accentCol": "=accentCol", "accent2Col": "=accent2Col", "lit": "=hovered ? 1.0 : 0.0" },
-                    "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-                  },
-                  { "type": "art", "contain": true, "containAlign": "center", "radius": 3, "style": { "flex": 1, "aspectRatio": 1 } }
-                ]
+                "when": "=!lyricsOn && mapMode",
+                "style": { "flex": 1.05, "height": "100%", "minWidth": 210 },
+                "children": [ { "use": "holoStage", "with": { "tapId": "holoTapL" } } ]
               },
               {
                 "type": "box",
@@ -564,9 +631,10 @@
               },
               {
                 "type": "box",
-                "style": { "flex": 1.05, "minWidth": 0, "gap": 8, "justifyContent": "center" },
+                "style": { "flex": 1, "minWidth": 0, "gap": 10, "justifyContent": "center" },
                 "children": [
-                  { "use": "metaPanel" },
+                  { "use": "floatingMeta" },
+                  { "type": "box", "fill": "=borderCol", "opacity": 0.45, "style": { "height": 1, "width": "100%" } },
                   { "use": "seekPanel", "with": { "seekId": "holoSeekL" } },
                   { "use": "transportRow" },
                   { "use": "volumeRow", "with": { "volId": "holoVolL" } }
@@ -665,19 +733,7 @@
                   "transition": 0.14,
                   "style": { "flexDirection": "row", "alignItems": "center", "height": 50, "paddingHorizontal": 7, "gap": 7, "marginBottom": 3 },
                   "children": [
-                    {
-                      "type": "text",
-                      "text": "{=queuePosition > 0 ? queuePosition + item.rel : item.index + 1}.",
-                      "font": "fonts/titilliumweb-bold.ttf",
-                      "size": 11,
-                      "lineHeight": 15,
-                      "color": "=mutedInk",
-                      "current": { "color": "=accentCol" },
-                      "hovered": { "color": "=accent2Col" },
-                      "align": "right",
-                      "lines": 1,
-                      "style": { "minWidth": 24, "flexShrink": 0 }
-                    },
+                    { "type": "text", "text": "{=queuePosition > 0 ? queuePosition + item.rel : item.index + 1}.", "font": "fonts/titilliumweb-bold.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "current": { "color": "=accentCol" }, "hovered": { "color": "=accent2Col" }, "align": "right", "lines": 1, "style": { "minWidth": 24, "flexShrink": 0 } },
                     { "type": "art", "image": "item", "radius": 3, "style": { "width": 32, "height": 32, "flexShrink": 0 } },
                     {
                       "type": "box",

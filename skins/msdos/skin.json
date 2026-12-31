@@ -8,7 +8,9 @@
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
+  "landscapeAt": 0.96,
   "queueFade": 20,
+  "queueBackdrop": "continue",
   "settings": [
     {
       "key": "mode",
@@ -24,29 +26,38 @@
       ]
     },
     {
+      "key": "rawArt",
+      "type": "bool",
+      "label": "Original Color Cover",
+      "group": "Appearance",
+      "default": false,
+      "description": "Displays unmodified cover artwork instead of live 16-color EGA/VGA ANSI half-block dithered artwork."
+    },
+    {
       "key": "defragMode",
       "type": "bool",
       "label": "DEFRAG.EXE Sector Map",
       "group": "Easter Eggs",
       "default": false,
-      "description": "Switches the DOS visualizer into an MS-DOS 6.22 Defrag disk-cluster grid driven by live audio spectrum."
+      "description": "Promotes the left Norton pane into an MS-DOS 6.22 Defrag disk-cluster grid driven by live audio spectrum."
+    },
+    {
+      "key": "uiSounds",
+      "type": "bool",
+      "label": "UI Sound Effects",
+      "default": false
     }
   ],
-  "program": "// MS-DOS — 80x25 VGA CRT terminal & Norton Commander TUI with live 16-band spectrum, 2D scope & DEFRAG.EXE sector map\nstate bool lowBat;\nstate bool vizOn;\nstate bool vizHot;\nstate float fAcc;\nstate float animT;\nstate float specB[16];\nstate float specP[16];\nstate float waveBuf[64];\nstate float bBeat, mBeat, tBeat;\n\nout color bgCol, panelCol, deepCol, borderCol, ditherCol;\nout color barBg, barFg, textInk, mutedInk, accentCol, yellowCol, dangerCol;\nout color keyBg, activeBg, activeInk, hoverBg, hoverInk, focusCol;\nout color fkeyNumBg, fkeyNumFg, fkeyLblBg, fkeyLblFg, fkeyDisBg, fkeyDisFg;\nout color vizLow, vizMid, vizHi, vizWrite, vizRead;\nout float isNorton, isMono;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.f6VizP || e.node == nodes.f6VizL || e.node == nodes.artPaneP || e.node == nodes.artPaneL || e.node == nodes.artPaneTv) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // Mode 0: DOS Prompt (Classic VGA black + 16-color palette)\n    bgCol = #000000;\n    panelCol = #050505;\n    deepCol = #000000;\n    borderCol = #55ffff;\n    ditherCol = #5555ff;\n    barBg = #aaaaaa;\n    barFg = #000000;\n    textInk = #ffffff;\n    mutedInk = #aaaaaa;\n    accentCol = #55ffff;\n    yellowCol = #ffff55;\n    dangerCol = #ff7e7e;\n    keyBg = #121212;\n    activeBg = #00aaaa;\n    activeInk = #000000;\n    hoverBg = #55ffff;\n    hoverInk = #000000;\n    focusCol = #ffff55;\n    fkeyNumBg = #000000;\n    fkeyNumFg = #aaaaaa;\n    fkeyLblBg = #00aaaa;\n    fkeyLblFg = #000000;\n    fkeyDisBg = #0e4a50;\n    fkeyDisFg = #c8dcdc;\n    vizLow = #55ffff;\n    vizMid = #55ff55;\n    vizHi = #ffff55;\n    vizWrite = #ff5555;\n    vizRead = #ffffff;\n    isNorton = 0.0;\n    isMono = 0.0;\n\n    if (mode > 0.5 && mode < 1.5) {\n        // Mode 1: Norton TUI (Classic #0000aa royal blue panels + cyan/yellow double borders)\n        bgCol = #0000aa;\n        panelCol = #0000aa;\n        deepCol = #000000;\n        borderCol = #55ffff;\n        ditherCol = #5555ff;\n        barBg = #aaaaaa;\n        barFg = #000000;\n        textInk = #ffffff;\n        mutedInk = #cccccc;\n        accentCol = #55ffff;\n        yellowCol = #ffff55;\n        dangerCol = #ff7e7e;\n        keyBg = #00007a;\n        activeBg = #00aaaa;\n        activeInk = #000000;\n        hoverBg = #55ffff;\n        hoverInk = #000000;\n        focusCol = #ffff55;\n        fkeyNumBg = #000000;\n        fkeyNumFg = #aaaaaa;\n        fkeyLblBg = #00aaaa;\n        fkeyLblFg = #000000;\n        fkeyDisBg = #0e4a50;\n        fkeyDisFg = #c8dcdc;\n        vizLow = #55ffff;\n        vizMid = #55ff55;\n        vizHi = #ffff55;\n        vizWrite = #ff5555;\n        vizRead = #ffffff;\n        isNorton = 1.0;\n        isMono = 0.0;\n    } else if (mode > 1.5 && mode < 2.5) {\n        // Mode 2: Amber Monochrome (#120a00 + #ffb000 phosphor)\n        bgCol = #120a00;\n        panelCol = #160c00;\n        deepCol = #0a0500;\n        borderCol = #ffb000;\n        ditherCol = #805200;\n        barBg = #ffb000;\n        barFg = #120a00;\n        textInk = #ffd978;\n        mutedInk = #d4961a;\n        accentCol = #ffb000;\n        yellowCol = #ffe699;\n        dangerCol = #ff8844;\n        keyBg = #221300;\n        activeBg = #ffb000;\n        activeInk = #120a00;\n        hoverBg = #ffd978;\n        hoverInk = #120a00;\n        focusCol = #ffe699;\n        fkeyNumBg = #0a0500;\n        fkeyNumFg = #d4961a;\n        fkeyLblBg = #ffb000;\n        fkeyLblFg = #120a00;\n        fkeyDisBg = #3d2400;\n        fkeyDisFg = #e6b85c;\n        vizLow = #cc8400;\n        vizMid = #ffb000;\n        vizHi = #ffe699;\n        vizWrite = #ff7722;\n        vizRead = #fff5cc;\n        isNorton = 0.0;\n        isMono = 1.0;\n    } else if (mode > 2.5) {\n        // Mode 3: Green Hercules (#001204 + #33ff66 phosphor)\n        bgCol = #001204;\n        panelCol = #001705;\n        deepCol = #000a02;\n        borderCol = #33ff66;\n        ditherCol = #147a2e;\n        barBg = #33ff66;\n        barFg = #001204;\n        textInk = #a8ffbe;\n        mutedInk = #28c952;\n        accentCol = #33ff66;\n        yellowCol = #c8ffd6;\n        dangerCol = #99ff99;\n        keyBg = #002409;\n        activeBg = #33ff66;\n        activeInk = #001204;\n        hoverBg = #99ffbb;\n        hoverInk = #001204;\n        focusCol = #d4ffe0;\n        fkeyNumBg = #000a02;\n        fkeyNumFg = #28c952;\n        fkeyLblBg = #33ff66;\n        fkeyLblFg = #001204;\n        fkeyDisBg = #083b16;\n        fkeyDisFg = #9ae6ae;\n        vizLow = #1fb848;\n        vizMid = #33ff66;\n        vizHi = #b8ffca;\n        vizWrite = #e0ffe8;\n        vizRead = #ffffff;\n        isNorton = 0.0;\n        isMono = 1.0;\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool vizActive = playing && !lowBat && vizOn && !lyricsOn;\n    if (vizActive) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            float stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            animT = mod(animT + stepDt, 628.3185);\n            float fall = stepDt * 0.45;\n            for (int i = 0; i < 16; i++) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                float raw = clamp(sqrt(max(s, 0.0)) * 1.15, 0.0, 1.0);\n                float bVal = max(raw, specB[i] * 0.67);\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - fall);\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n            }\n            for (int j = 0; j < 64; j++) {\n                int wi = j * 9;\n                waveBuf[j] = clamp((waveL[wi] + waveR[wi]) * 0.62, -0.95, 0.95);\n            }\n            bBeat = bass_beat ? 1.0 : bBeat * 0.71;\n            if (bBeat < 0.006) { bBeat = 0.0; }\n            mBeat = mid_beat ? 1.0 : mBeat * 0.71;\n            if (mBeat < 0.006) { mBeat = 0.0; }\n            tBeat = treb_beat ? 1.0 : tBeat * 0.71;\n            if (tBeat < 0.006) { tBeat = 0.0; }\n            vizHot = true;\n        }\n    } else {\n        fAcc = 0.032;\n        if (vizHot) {\n            bool anyHot = false;\n            for (int i = 0; i < 16; i++) {\n                float bVal = specB[i] * 0.64;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - 0.08);\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0) { anyHot = true; }\n            }\n            for (int j = 0; j < 64; j++) {\n                float wVal = waveBuf[j] * 0.56;\n                if (abs(wVal) < 0.006) { wVal = 0.0; }\n                waveBuf[j] = wVal;\n                if (wVal != 0.0) { anyHot = true; }\n            }\n            bBeat = bBeat * 0.64;\n            if (bBeat < 0.006) { bBeat = 0.0; } else { anyHot = true; }\n            mBeat = mBeat * 0.64;\n            if (mBeat < 0.006) { mBeat = 0.0; } else { anyHot = true; }\n            tBeat = tBeat * 0.64;\n            if (tBeat < 0.006) { tBeat = 0.0; } else { anyHot = true; }\n            vizHot = anyHot;\n        }\n    }\n}\n",
+  "program": "// MS-DOS — 80x25 VGA CRT terminal & Dual-Pane Norton Commander TUI with 16-color ANSI cover shader, seekprint ASCII-block bar, live 16-band VGA block EQ, 2D scope & DEFRAG.EXE sector map\nstate bool lowBat;\nstate int vizToggle = 0;\nstate bool vizHot;\nstate bool waveHot;\nstate float fAcc;\nstate float animT;\nstate float specB[16];\nstate float specP[16];\nstate float waveBuf[64];\nstate float bBeat, mBeat, tBeat;\n\nout color bgCol, panelCol, deepCol, borderCol, ditherCol, linkChip;\nout color barBg, barFg, textInk, mutedInk, accentCol, yellowCol, dangerCol;\nout color keyBg, activeBg, activeInk, hoverBg, hoverInk, focusCol;\nout color fkeyNumBg, fkeyNumFg, fkeyLblBg, fkeyLblFg, fkeyDisBg, fkeyDisFg;\nout color vizLow, vizMid, vizHi, vizWrite, vizRead;\nout float isNorton, isMono, leftVizOn, defragActive;\n\nvoid main() {\n    // Mode 0: DOS Prompt (Classic VGA black + 16-color palette)\n    bgCol = #000000;\n    panelCol = #050505;\n    deepCol = #000000;\n    borderCol = #55ffff;\n    ditherCol = #5555ff;\n    linkChip = #3055ffff;\n    barBg = #aaaaaa;\n    barFg = #000000;\n    textInk = #ffffff;\n    mutedInk = #aaaaaa;\n    accentCol = #55ffff;\n    yellowCol = #ffff55;\n    dangerCol = #ff7e7e;\n    keyBg = #121212;\n    activeBg = #00aaaa;\n    activeInk = #000000;\n    hoverBg = #55ffff;\n    hoverInk = #000000;\n    focusCol = #ffff55;\n    fkeyNumBg = #000000;\n    fkeyNumFg = #aaaaaa;\n    fkeyLblBg = #00aaaa;\n    fkeyLblFg = #000000;\n    fkeyDisBg = #0e4a50;\n    fkeyDisFg = #c8dcdc;\n    vizLow = #55ffff;\n    vizMid = #55ff55;\n    vizHi = #ffff55;\n    vizWrite = #ff5555;\n    vizRead = #ffffff;\n    isNorton = 0.0;\n    isMono = 0.0;\n\n    if (mode > 0.5 && mode < 1.5) {\n        // Mode 1: Norton TUI (Classic #0000aa royal blue panels + cyan/yellow double borders)\n        bgCol = #0000aa;\n        panelCol = #0000aa;\n        deepCol = #000000;\n        borderCol = #55ffff;\n        ditherCol = #5555ff;\n        linkChip = #4400aaaa;\n        barBg = #aaaaaa;\n        barFg = #000000;\n        textInk = #ffffff;\n        mutedInk = #cccccc;\n        accentCol = #55ffff;\n        yellowCol = #ffff55;\n        dangerCol = #ff7e7e;\n        keyBg = #00007a;\n        activeBg = #00aaaa;\n        activeInk = #000000;\n        hoverBg = #55ffff;\n        hoverInk = #000000;\n        focusCol = #ffff55;\n        fkeyNumBg = #000000;\n        fkeyNumFg = #aaaaaa;\n        fkeyLblBg = #00aaaa;\n        fkeyLblFg = #000000;\n        fkeyDisBg = #0e4a50;\n        fkeyDisFg = #c8dcdc;\n        vizLow = #55ffff;\n        vizMid = #55ff55;\n        vizHi = #ffff55;\n        vizWrite = #ff5555;\n        vizRead = #ffffff;\n        isNorton = 1.0;\n        isMono = 0.0;\n    } else if (mode > 1.5 && mode < 2.5) {\n        // Mode 2: Amber Monochrome (#120a00 + #ffb000 phosphor)\n        bgCol = #120a00;\n        panelCol = #160c00;\n        deepCol = #0a0500;\n        borderCol = #ffb000;\n        ditherCol = #805200;\n        linkChip = #38ffb000;\n        barBg = #ffb000;\n        barFg = #120a00;\n        textInk = #ffd978;\n        mutedInk = #d4961a;\n        accentCol = #ffb000;\n        yellowCol = #ffe699;\n        dangerCol = #ff8844;\n        keyBg = #221300;\n        activeBg = #ffb000;\n        activeInk = #120a00;\n        hoverBg = #ffd978;\n        hoverInk = #120a00;\n        focusCol = #ffe699;\n        fkeyNumBg = #0a0500;\n        fkeyNumFg = #d4961a;\n        fkeyLblBg = #ffb000;\n        fkeyLblFg = #120a00;\n        fkeyDisBg = #3d2400;\n        fkeyDisFg = #e6b85c;\n        vizLow = #cc8400;\n        vizMid = #ffb000;\n        vizHi = #ffe699;\n        vizWrite = #ff7722;\n        vizRead = #fff5cc;\n        isNorton = 0.0;\n        isMono = 1.0;\n    } else if (mode > 2.5) {\n        // Mode 3: Green Hercules (#001204 + #33ff66 phosphor)\n        bgCol = #001204;\n        panelCol = #001705;\n        deepCol = #000a02;\n        borderCol = #33ff66;\n        ditherCol = #147a2e;\n        linkChip = #3833ff66;\n        barBg = #33ff66;\n        barFg = #001204;\n        textInk = #a8ffbe;\n        mutedInk = #28c952;\n        accentCol = #33ff66;\n        yellowCol = #c8ffd6;\n        dangerCol = #99ff99;\n        keyBg = #002409;\n        activeBg = #33ff66;\n        activeInk = #001204;\n        hoverBg = #99ffbb;\n        hoverInk = #001204;\n        focusCol = #d4ffe0;\n        fkeyNumBg = #000a02;\n        fkeyNumFg = #28c952;\n        fkeyLblBg = #33ff66;\n        fkeyLblFg = #001204;\n        fkeyDisBg = #083b16;\n        fkeyDisFg = #9ae6ae;\n        vizLow = #1fb848;\n        vizMid = #33ff66;\n        vizHi = #b8ffca;\n        vizWrite = #e0ffe8;\n        vizRead = #ffffff;\n        isNorton = 0.0;\n        isMono = 1.0;\n    }\n\n    // Resolve left-pane mode: defragMode promotes DEFRAG.EXE immediately; F6 VIZ toggles between COVER.PCX and viz/DEFRAG.\n    bool showLeftViz = (defragMode > 0.5) ? (vizToggle == 0) : (vizToggle == 1);\n    leftVizOn = showLeftViz ? 1.0 : 0.0;\n    defragActive = (showLeftViz && defragMode > 0.5) ? 1.0 : 0.0;\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    // Live 16-band VGA block EQ in FILE INFO pane runs at 30 Hz while playing; 2D CRT scope runs only when standard viz pane is visible.\n    bool eqActive = playing && !lowBat && !lyricsOn;\n    bool scopeActive = eqActive && showLeftViz && defragMode < 0.5;\n    if (eqActive) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            float stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            if (showLeftViz) {\n                animT = mod(animT + stepDt, 628.3185);\n            }\n            float fall = stepDt * 0.45;\n            for (int i = 0; i < 16; i++) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                float raw = clamp(sqrt(max(s, 0.0)) * 1.15, 0.0, 1.0);\n                float bVal = max(raw, specB[i] * 0.67);\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - fall);\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n            }\n            if (scopeActive || waveHot) {\n                bool anyW = false;\n                for (int j = 0; j < 64; j++) {\n                    float wVal = 0.0;\n                    if (scopeActive) {\n                        int wi = j * 9;\n                        wVal = clamp((waveL[wi] + waveR[wi]) * 0.62, -0.95, 0.95);\n                    } else {\n                        wVal = waveBuf[j] * 0.56;\n                        if (abs(wVal) < 0.006) { wVal = 0.0; }\n                    }\n                    waveBuf[j] = wVal;\n                    if (wVal != 0.0) { anyW = true; }\n                }\n                waveHot = anyW;\n            }\n            bBeat = bass_beat ? 1.0 : bBeat * 0.71;\n            if (bBeat < 0.006) { bBeat = 0.0; }\n            mBeat = mid_beat ? 1.0 : mBeat * 0.71;\n            if (mBeat < 0.006) { mBeat = 0.0; }\n            tBeat = treb_beat ? 1.0 : tBeat * 0.71;\n            if (tBeat < 0.006) { tBeat = 0.0; }\n            vizHot = true;\n        }\n    } else {\n        fAcc = 0.032;\n        if (vizHot) {\n            bool anyHot = false;\n            for (int i = 0; i < 16; i++) {\n                float bVal = specB[i] * 0.64;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - 0.08);\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0) { anyHot = true; }\n            }\n            if (waveHot) {\n                bool anyW = false;\n                for (int j = 0; j < 64; j++) {\n                    float wVal = waveBuf[j] * 0.56;\n                    if (abs(wVal) < 0.006) { wVal = 0.0; }\n                    waveBuf[j] = wVal;\n                    if (wVal != 0.0) { anyW = true; }\n                }\n                waveHot = anyW;\n                if (anyW) { anyHot = true; }\n            }\n            bBeat = bBeat * 0.64;\n            if (bBeat < 0.006) { bBeat = 0.0; } else { anyHot = true; }\n            mBeat = mBeat * 0.64;\n            if (mBeat < 0.006) { mBeat = 0.0; } else { anyHot = true; }\n            tBeat = tBeat * 0.64;\n            if (tBeat < 0.006) { tBeat = 0.0; } else { anyHot = true; }\n            vizHot = anyHot;\n        }\n    }\n}\n",
   "parts": {
-    "dosBtn": {
+    "dosBtnFace": {
       "with": {
         "glyph": "next",
-        "w": 38,
-        "h": 34,
         "size": 15,
         "active": "0.0"
       },
-      "type": "button",
-      "action": "$action",
-      "label": "$label",
-      "opacity": "=disabled ? 0.72 : 1.0",
-      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "type": "box",
+      "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0, "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
           "type": "shader",
@@ -73,21 +84,55 @@
         }
       ]
     },
-    "dosDualBtn": {
+    "dosBtn": {
+      "with": {
+        "act": "next",
+        "glyph": "next",
+        "label": "Action",
+        "w": 38,
+        "h": 34,
+        "size": 15,
+        "active": "0.0",
+        "op": "=disabled ? 0.72 : 1.0"
+      },
+      "type": "box",
+      "style": { "flexShrink": 0 },
+      "children": [
+        {
+          "type": "button",
+          "when": "=uiSounds < 0.5",
+          "action": "$act",
+          "label": "$label",
+          "opacity": "$op",
+          "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+          "children": [
+            { "use": "dosBtnFace", "with": { "glyph": "$glyph", "size": "$size", "active": "$active" } }
+          ]
+        },
+        {
+          "type": "button",
+          "when": "=uiSounds > 0.5",
+          "action": "$act",
+          "sound": "sounds/doskey.wav",
+          "label": "$label",
+          "opacity": "$op",
+          "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+          "children": [
+            { "use": "dosBtnFace", "with": { "glyph": "$glyph", "size": "$size", "active": "$active" } }
+          ]
+        }
+      ]
+    },
+    "dosDualBtnFace": {
       "with": {
         "glyph": "cast-off",
         "glyphOn": "cast-on",
         "cond": "false",
-        "w": 36,
-        "h": 34,
         "size": 15,
         "active": "0.0"
       },
-      "type": "button",
-      "action": "$action",
-      "label": "$label",
-      "opacity": "=disabled ? 0.72 : 1.0",
-      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "type": "box",
+      "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0, "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
           "type": "shader",
@@ -124,12 +169,49 @@
         }
       ]
     },
-    "dosPlayBtn": {
-      "type": "button",
-      "action": "toggle",
-      "buffering": "spinner",
-      "label": "Play or pause",
-      "style": { "width": 64, "height": 36, "alignItems": "center", "justifyContent": "center" },
+    "dosDualBtn": {
+      "with": {
+        "act": "cast",
+        "glyph": "cast-off",
+        "glyphOn": "cast-on",
+        "cond": "false",
+        "label": "Action",
+        "w": 36,
+        "h": 34,
+        "size": 15,
+        "active": "0.0"
+      },
+      "type": "box",
+      "style": { "flexShrink": 0 },
+      "children": [
+        {
+          "type": "button",
+          "when": "=uiSounds < 0.5",
+          "action": "$act",
+          "label": "$label",
+          "opacity": "=disabled ? 0.72 : 1.0",
+          "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+          "children": [
+            { "use": "dosDualBtnFace", "with": { "glyph": "$glyph", "glyphOn": "$glyphOn", "cond": "$cond", "size": "$size", "active": "$active" } }
+          ]
+        },
+        {
+          "type": "button",
+          "when": "=uiSounds > 0.5",
+          "action": "$act",
+          "sound": "sounds/doskey.wav",
+          "label": "$label",
+          "opacity": "=disabled ? 0.72 : 1.0",
+          "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+          "children": [
+            { "use": "dosDualBtnFace", "with": { "glyph": "$glyph", "glyphOn": "$glyphOn", "cond": "$cond", "size": "$size", "active": "$active" } }
+          ]
+        }
+      ]
+    },
+    "dosPlayBtnFace": {
+      "type": "box",
+      "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0, "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
           "type": "shader",
@@ -150,6 +232,31 @@
         { "type": "icon", "icon": "play", "color": "=activeInk", "opacity": "=playing || buffering ? 0.0 : 1.0", "translateX": "=pressed ? 2.5 : 1.5", "translateY": "=pressed ? 1.0 : 0.0", "style": { "position": "absolute", "width": 18, "height": 18 } }
       ]
     },
+    "dosPlayBtn": {
+      "type": "box",
+      "style": { "flexShrink": 0 },
+      "children": [
+        {
+          "type": "button",
+          "when": "=uiSounds < 0.5",
+          "action": "toggle",
+          "buffering": "spinner",
+          "label": "Play or pause",
+          "style": { "width": 64, "height": 34, "alignItems": "center", "justifyContent": "center" },
+          "children": [ { "use": "dosPlayBtnFace" } ]
+        },
+        {
+          "type": "button",
+          "when": "=uiSounds > 0.5",
+          "action": "toggle",
+          "buffering": "spinner",
+          "sound": "sounds/doskey.wav",
+          "label": "Play or pause",
+          "style": { "width": 64, "height": 34, "alignItems": "center", "justifyContent": "center" },
+          "children": [ { "use": "dosPlayBtnFace" } ]
+        }
+      ]
+    },
     "dosFKey": {
       "with": { "num": "1", "text": "MENU", "act": "menu", "label": "Menu", "active": "0.0" },
       "type": "box",
@@ -158,22 +265,38 @@
         {
           "type": "box",
           "fill": "=fkeyNumBg",
-          "style": { "width": 13, "height": "100%", "alignItems": "center", "justifyContent": "center" },
+          "style": { "width": 14, "height": "100%", "alignItems": "center", "justifyContent": "center" },
           "children": [
-            { "type": "text", "text": "$num", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=fkeyNumFg", "lines": 1 }
+            { "type": "text", "text": "$num", "font": "mono", "size": 11, "lineHeight": 14, "color": "=fkeyNumFg", "lines": 1 }
           ]
         },
         {
           "type": "button",
+          "when": "=uiSounds < 0.5",
           "action": "$act",
           "label": "$label",
           "fill": "=disabled ? fkeyDisBg : (hovered ? yellowCol : (($active) > 0.5 ? hoverBg : fkeyLblBg))",
           "stroke": "=hovered ? textInk : #00000000",
           "strokeWidth": 1,
           "opacity": "=disabled ? 0.88 : 1.0",
-          "style": { "flex": 1, "minWidth": 0, "height": "100%", "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 2 },
+          "style": { "flex": 1, "minWidth": 0, "height": "100%", "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 3 },
           "children": [
-            { "type": "text", "text": "$text", "font": "fonts/sharetechmono-regular.ttf", "case": "upper", "size": 11, "lineHeight": 14, "color": "=disabled ? fkeyDisFg : fkeyLblFg", "lines": 1 }
+            { "type": "text", "text": "$text", "font": "mono", "case": "upper", "size": 11, "lineHeight": 14, "color": "=disabled ? fkeyDisFg : fkeyLblFg", "align": "center", "lines": 1, "style": { "width": "100%" } }
+          ]
+        },
+        {
+          "type": "button",
+          "when": "=uiSounds > 0.5",
+          "action": "$act",
+          "sound": "sounds/doskey.wav",
+          "label": "$label",
+          "fill": "=disabled ? fkeyDisBg : (hovered ? yellowCol : (($active) > 0.5 ? hoverBg : fkeyLblBg))",
+          "stroke": "=hovered ? textInk : #00000000",
+          "strokeWidth": 1,
+          "opacity": "=disabled ? 0.88 : 1.0",
+          "style": { "flex": 1, "minWidth": 0, "height": "100%", "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 3 },
+          "children": [
+            { "type": "text", "text": "$text", "font": "mono", "case": "upper", "size": 11, "lineHeight": 14, "color": "=disabled ? fkeyDisFg : fkeyLblFg", "align": "center", "lines": 1, "style": { "width": "100%" } }
           ]
         }
       ]
@@ -188,8 +311,8 @@
           "type": "box",
           "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 6 },
           "children": [
-            { "type": "text", "text": "C:\\PLEXAMP\\NOWPLAY.EXE", "when": "=!(vizOn && defragMode > 0.5)", "font": "fonts/sharetechmono-regular.ttf", "case": "upper", "size": 12, "lineHeight": 16, "color": "=barFg", "lines": 1, "style": { "flexShrink": 1, "minWidth": 0 } },
-            { "type": "text", "text": "C:\\DOS\\DEFRAG.EXE /S", "when": "=vizOn && defragMode > 0.5", "font": "fonts/sharetechmono-regular.ttf", "case": "upper", "size": 12, "lineHeight": 16, "color": "=barFg", "lines": 1, "style": { "flexShrink": 1, "minWidth": 0 } }
+            { "type": "text", "text": "C:\\NC\\PLEXAMP.EXE", "when": "=defragActive < 0.5", "font": "mono", "case": "upper", "size": 12, "lineHeight": 16, "color": "=barFg", "lines": 1, "style": { "flexShrink": 1, "minWidth": 0 } },
+            { "type": "text", "text": "C:\\DOS\\DEFRAG.EXE /S", "when": "=defragActive > 0.5", "font": "mono", "case": "upper", "size": 12, "lineHeight": 16, "color": "=barFg", "lines": 1, "style": { "flexShrink": 1, "minWidth": 0 } }
           ]
         },
         {
@@ -198,53 +321,149 @@
           "children": [
             {
               "type": "button",
-              "action": "dj",
-              "label": "Guest DJ",
-              "fill": "=hovered || dj > 0.5 ? deepCol : #00000000",
-              "style": { "minWidth": 32, "height": 24, "paddingHorizontal": 6, "alignItems": "center", "justifyContent": "center" },
-              "styleTv": { "minWidth": 38, "height": 28 },
+              "when": "=lyricsControl < 2 && uiSounds < 0.5",
+              "action": "lyrics",
+              "label": "Lyrics",
+              "fill": "=hovered || lyricsOn ? deepCol : #00000000",
+              "style": { "minWidth": 34, "height": 24, "paddingHorizontal": 6, "alignItems": "center", "justifyContent": "center" },
+              "styleTv": { "minWidth": 40, "height": 28 },
               "children": [
-                { "type": "text", "text": "DJ", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=hovered || dj > 0.5 ? yellowCol : barFg", "lines": 1 }
+                { "type": "text", "text": "LYR", "font": "mono", "size": 11, "lineHeight": 14, "color": "=hovered || lyricsOn ? yellowCol : barFg", "lines": 1 }
               ]
             },
             {
               "type": "button",
+              "when": "=lyricsControl < 2 && uiSounds > 0.5",
+              "action": "lyrics",
+              "sound": "sounds/doskey.wav",
+              "label": "Lyrics",
+              "fill": "=hovered || lyricsOn ? deepCol : #00000000",
+              "style": { "minWidth": 34, "height": 24, "paddingHorizontal": 6, "alignItems": "center", "justifyContent": "center" },
+              "styleTv": { "minWidth": 40, "height": 28 },
+              "children": [
+                { "type": "text", "text": "LYR", "font": "mono", "size": 11, "lineHeight": 14, "color": "=hovered || lyricsOn ? yellowCol : barFg", "lines": 1 }
+              ]
+            },
+            {
+              "type": "button",
+              "when": "=quality > 0 && uiSounds < 0.5",
               "action": "signalPath",
-              "when": "=quality > 0",
               "label": "Signal path",
               "fill": "=hovered ? deepCol : #00000000",
               "style": { "minWidth": 34, "height": 24, "paddingHorizontal": 6, "alignItems": "center", "justifyContent": "center" },
               "styleTv": { "minWidth": 40, "height": 28 },
               "children": [
-                { "type": "text", "text": "SIG", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=hovered ? yellowCol : barFg", "lines": 1 }
+                { "type": "text", "text": "SIG", "font": "mono", "size": 11, "lineHeight": 14, "color": "=hovered ? yellowCol : barFg", "lines": 1 }
               ]
             },
             {
               "type": "button",
+              "when": "=quality > 0 && uiSounds > 0.5",
+              "action": "signalPath",
+              "sound": "sounds/doskey.wav",
+              "label": "Signal path",
+              "fill": "=hovered ? deepCol : #00000000",
+              "style": { "minWidth": 34, "height": 24, "paddingHorizontal": 6, "alignItems": "center", "justifyContent": "center" },
+              "styleTv": { "minWidth": 40, "height": 28 },
+              "children": [
+                { "type": "text", "text": "SIG", "font": "mono", "size": 11, "lineHeight": 14, "color": "=hovered ? yellowCol : barFg", "lines": 1 }
+              ]
+            },
+            {
+              "type": "button",
+              "when": "=!tv && uiSounds < 0.5",
               "action": "close",
-              "when": "!tv",
               "label": "Close player",
               "fill": "=hovered ? deepCol : #00000000",
               "style": { "minWidth": 32, "height": 24, "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
               "children": [
-                { "type": "text", "text": "[X]", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=hovered ? yellowCol : barFg", "lines": 1 }
+                { "type": "text", "text": "[X]", "font": "mono", "size": 11, "lineHeight": 14, "color": "=hovered ? yellowCol : barFg", "lines": 1 }
+              ]
+            },
+            {
+              "type": "button",
+              "when": "=!tv && uiSounds > 0.5",
+              "action": "close",
+              "sound": "sounds/doskey.wav",
+              "label": "Close player",
+              "fill": "=hovered ? deepCol : #00000000",
+              "style": { "minWidth": 32, "height": 24, "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
+              "children": [
+                { "type": "text", "text": "[X]", "font": "mono", "size": 11, "lineHeight": 14, "color": "=hovered ? yellowCol : barFg", "lines": 1 }
               ]
             }
           ]
         }
       ]
     },
-    "dosWinTitle": {
+    "dosPaneTab": {
+      "with": { "title": "FILE INFO" },
       "type": "box",
-      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 6 },
+      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 4 },
       "children": [
         {
           "type": "box",
           "fill": "=activeBg",
           "style": { "paddingHorizontal": 8, "paddingVertical": 2 },
           "children": [
-            { "type": "text", "text": "=== C:\\PLEXAMP\\NOWPLAY.EXE ===", "when": "=!(vizOn && defragMode > 0.5)", "font": "fonts/sharetechmono-regular.ttf", "case": "upper", "size": 11, "lineHeight": 14, "color": "=activeInk", "lines": 1 },
-            { "type": "text", "text": "=== MS-DOS 6.22 DEFRAG.EXE ===", "when": "=vizOn && defragMode > 0.5", "font": "fonts/sharetechmono-regular.ttf", "case": "upper", "size": 11, "lineHeight": 14, "color": "=activeInk", "lines": 1 }
+            { "type": "text", "text": "$title", "font": "mono", "case": "upper", "size": 11, "lineHeight": 14, "color": "=activeInk", "lines": 1 }
+          ]
+        }
+      ]
+    },
+    "dosAnsiArt": {
+      "type": "art",
+      "shader": "dosart",
+      "contain": true,
+      "containAlign": "center",
+      "uniforms": {
+        "rawArt": "=rawArt > 0.5 ? 1.0 : 0.0",
+        "mode": "=mode",
+        "deepCol": "=deepCol",
+        "accentCol": "=accentCol",
+        "yellowCol": "=yellowCol",
+        "textInk": "=textInk",
+        "mutedInk": "=mutedInk"
+      },
+      "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 }
+    },
+    "dosArtToggleBtn": {
+      "type": "box",
+      "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1 },
+      "children": [
+        {
+          "type": "button",
+          "when": "=uiSounds < 0.5",
+          "action": "cycle:vizToggle=2",
+          "haptic": "tick",
+          "label": "Toggle cover art and DOS visualizer",
+          "style": { "width": "100%", "height": "100%", "padding": 6 },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "dosbox",
+              "uniforms": { "panelCol": "=deepCol", "borderCol": "=borderCol", "focusCol": "=focusCol", "focused": "=hovered ? 1.0 : 0.0" },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            { "use": "dosAnsiArt" }
+          ]
+        },
+        {
+          "type": "button",
+          "when": "=uiSounds > 0.5",
+          "action": "cycle:vizToggle=2",
+          "haptic": "tick",
+          "sound": "sounds/doskey.wav",
+          "label": "Toggle cover art and DOS visualizer",
+          "style": { "width": "100%", "height": "100%", "padding": 6 },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "dosbox",
+              "uniforms": { "panelCol": "=deepCol", "borderCol": "=borderCol", "focusCol": "=focusCol", "focused": "=hovered ? 1.0 : 0.0" },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            { "use": "dosAnsiArt" }
           ]
         }
       ]
@@ -278,10 +497,10 @@
           "type": "box",
           "style": { "position": "absolute", "left": 6, "right": 6, "top": 4, "flexDirection": "row", "justifyContent": "space-between", "alignItems": "center" },
           "children": [
-            { "type": "text", "text": "VGA 16-BAND + SCOPE", "when": "=defragMode < 0.5", "font": "fonts/sharetechmono-regular.ttf", "case": "upper", "size": 10, "lineHeight": 13, "color": "=accentCol", "lines": 1 },
-            { "type": "text", "text": "OPTIMIZING DRIVE C:", "when": "=defragMode > 0.5", "font": "fonts/sharetechmono-regular.ttf", "case": "upper", "size": 10, "lineHeight": 13, "color": "=yellowCol", "lines": 1 },
-            { "type": "text", "text": "{=progress|percent}", "when": "=defragMode > 0.5", "font": "fonts/sharetechmono-regular.ttf", "size": 10, "lineHeight": 13, "color": "=textInk", "lines": 1 },
-            { "type": "text", "text": "F6:ART", "when": "=defragMode < 0.5", "font": "fonts/sharetechmono-regular.ttf", "size": 10, "lineHeight": 13, "color": "=yellowCol", "lines": 1 }
+            { "type": "text", "text": "VGA 16-BAND + SCOPE", "when": "=defragMode < 0.5", "font": "mono", "case": "upper", "size": 10, "lineHeight": 13, "color": "=accentCol", "lines": 1 },
+            { "type": "text", "text": "OPTIMIZING DRIVE C:", "when": "=defragMode > 0.5", "font": "mono", "case": "upper", "size": 10, "lineHeight": 13, "color": "=yellowCol", "lines": 1 },
+            { "type": "text", "text": "{=progress|percent}", "when": "=defragMode > 0.5", "font": "mono", "size": 10, "lineHeight": 13, "color": "=textInk", "lines": 1 },
+            { "type": "text", "text": "F6:ART", "when": "=defragMode < 0.5", "font": "mono", "size": 10, "lineHeight": 13, "color": "=yellowCol", "lines": 1 }
           ]
         },
         {
@@ -289,49 +508,151 @@
           "when": "=defragMode > 0.5",
           "style": { "position": "absolute", "left": 6, "right": 6, "bottom": 3, "flexDirection": "row", "justifyContent": "space-between", "alignItems": "center" },
           "children": [
-            { "type": "text", "text": "OPT:CYN  RD:WHT  WR:YEL", "font": "fonts/sharetechmono-regular.ttf", "size": 9, "lineHeight": 12, "color": "=mutedInk", "lines": 1 },
-            { "type": "text", "text": "F6:ART", "font": "fonts/sharetechmono-regular.ttf", "size": 9, "lineHeight": 12, "color": "=accentCol", "lines": 1 }
+            { "type": "text", "text": "OPT:CYN  RD:WHT  WR:YEL", "font": "mono", "size": 9, "lineHeight": 12, "color": "=mutedInk", "lines": 1 },
+            { "type": "text", "text": "F6:ART", "font": "mono", "size": 9, "lineHeight": 12, "color": "=accentCol", "lines": 1 }
+          ]
+        }
+      ]
+    },
+    "dosLiveEqStrip": {
+      "with": { "eqH": 44 },
+      "type": "box",
+      "style": { "gap": 2 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between" },
+          "children": [
+            { "type": "text", "text": "VGA 16-BAND SPECTRUM", "font": "mono", "size": 9, "lineHeight": 12, "color": "=mutedInk", "lines": 1 },
+            { "type": "text", "text": "SB16 IRQ5", "font": "mono", "size": 9, "lineHeight": 12, "color": "=accentCol", "lines": 1 }
+          ]
+        },
+        {
+          "type": "box",
+          "style": { "width": "100%", "height": "$eqH" },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "doseq",
+              "density": 1,
+              "data": { "bars": "specB", "peaks": "specP" },
+              "uniforms": {
+                "deepCol": "=deepCol",
+                "borderCol": "=borderCol",
+                "lowCol": "=vizLow",
+                "midCol": "=vizMid",
+                "hiCol": "=vizHi",
+                "readCol": "=vizRead"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            }
           ]
         }
       ]
     },
     "dosMeta": {
       "type": "box",
-      "style": { "gap": 2 },
+      "style": { "gap": 3 },
       "children": [
         {
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
           "children": [
-            { "type": "text", "text": "TITLE:", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 16, "color": "=yellowCol", "lines": 1, "style": { "width": 46, "flexShrink": 0 } },
-            { "type": "text", "text": "{title}", "font": "fonts/vt323-regular.ttf", "size": 24, "lineHeight": 24, "color": "=textInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
-            { "type": "rating", "when": "=rating >= 0 && !tv", "color": "=yellowCol", "track": "=mutedInk", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
+            { "type": "text", "text": "FILE:", "font": "mono", "size": 11, "lineHeight": 16, "color": "=yellowCol", "lines": 1, "style": { "width": 50, "flexShrink": 0 } },
+            {
+              "type": "text",
+              "when": "!tv",
+              "text": "{title}",
+              "links": { "chip": "=linkChip", "radius": 0, "pad": 2, "hoverColor": "=yellowCol" },
+              "font": "fonts/vt323-regular.ttf",
+              "size": 24,
+              "lineHeight": 24,
+              "color": "=textInk",
+              "lines": 1,
+              "scroll": "once",
+              "style": { "flex": 1, "minWidth": 0 }
+            },
+            {
+              "type": "text",
+              "when": "tv",
+              "text": "{title}",
+              "font": "fonts/vt323-regular.ttf",
+              "size": 24,
+              "lineHeight": 24,
+              "color": "=textInk",
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            }
           ]
         },
         {
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
           "children": [
-            { "type": "text", "text": "ARTIST:", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=yellowCol", "lines": 1, "style": { "width": 46, "flexShrink": 0 } },
-            { "type": "text", "text": "{artist}", "font": "fonts/sharetechmono-regular.ttf", "size": 13, "lineHeight": 16, "color": "=accentCol", "lines": 1, "style": { "flex": 1, "minWidth": 0 } }
+            { "type": "text", "text": "ARTIST:", "font": "mono", "size": 11, "lineHeight": 15, "color": "=yellowCol", "lines": 1, "style": { "width": 50, "flexShrink": 0 } },
+            {
+              "type": "text",
+              "when": "!tv",
+              "text": "{artist}",
+              "links": { "chip": "=linkChip", "radius": 0, "pad": 2, "hoverColor": "=yellowCol" },
+              "font": "mono",
+              "size": 13,
+              "lineHeight": 16,
+              "color": "=accentCol",
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            },
+            {
+              "type": "text",
+              "when": "tv",
+              "text": "{artist}",
+              "font": "mono",
+              "size": 13,
+              "lineHeight": 16,
+              "color": "=accentCol",
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            }
           ]
         },
         {
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
           "children": [
-            { "type": "text", "text": "ALBUM:", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=yellowCol", "lines": 1, "style": { "width": 46, "flexShrink": 0 } },
-            { "type": "text", "text": "{albumYear}", "font": "fonts/sharetechmono-regular.ttf", "size": 12, "lineHeight": 15, "color": "=mutedInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
-            { "type": "rating", "when": "=rating >= 0 && tv", "color": "=yellowCol", "track": "=mutedInk", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
+            { "type": "text", "text": "ALBUM:", "font": "mono", "size": 11, "lineHeight": 15, "color": "=yellowCol", "lines": 1, "style": { "width": 50, "flexShrink": 0 } },
+            {
+              "type": "text",
+              "when": "!tv",
+              "text": "{albumYear}",
+              "links": { "chip": "=linkChip", "radius": 0, "pad": 2, "hoverColor": "=yellowCol" },
+              "font": "mono",
+              "size": 12,
+              "lineHeight": 15,
+              "color": "=mutedInk",
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            },
+            {
+              "type": "text",
+              "when": "tv",
+              "text": "{albumYear}",
+              "font": "mono",
+              "size": 12,
+              "lineHeight": 15,
+              "color": "=mutedInk",
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            },
+            { "type": "rating", "when": "=rating >= 0", "color": "=yellowCol", "track": "=mutedInk", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
           ]
         },
         {
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
           "children": [
-            { "type": "text", "text": "FORMAT:", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=yellowCol", "lines": 1, "style": { "width": 46, "flexShrink": 0 } },
-            { "type": "text", "text": "{format}[ · TRK {queuePosition}/{queueLength}]", "when": "=quality > 0 || bitrate > 0", "font": "fonts/sharetechmono-regular.ttf", "case": "upper", "size": 11, "lineHeight": 14, "color": "=mutedInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
-            { "type": "text", "text": "PCM AUDIO[ · TRK {queuePosition}/{queueLength}]", "when": "=quality == 0 && bitrate == 0", "font": "fonts/sharetechmono-regular.ttf", "case": "upper", "size": 11, "lineHeight": 14, "color": "=mutedInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } }
+            { "type": "text", "text": "CODEC:", "font": "mono", "size": 11, "lineHeight": 14, "color": "=yellowCol", "lines": 1, "style": { "width": 50, "flexShrink": 0 } },
+            { "type": "text", "text": "{format}[ · TRK {queuePosition}/{queueLength}]", "when": "=quality > 0 || bitrate > 0", "font": "mono", "case": "upper", "size": 11, "lineHeight": 14, "color": "=mutedInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "text": "PCM AUDIO[ · TRK {queuePosition}/{queueLength}]", "when": "=quality == 0 && bitrate == 0", "font": "mono", "case": "upper", "size": 11, "lineHeight": 14, "color": "=mutedInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } }
           ]
         }
       ]
@@ -341,14 +662,15 @@
       "type": "box",
       "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
       "children": [
-        { "type": "text", "text": "{time}", "font": "fonts/sharetechmono-regular.ttf", "size": 12, "lineHeight": 16, "color": "=yellowCol", "lines": 1, "style": { "minWidth": 42 } },
+        { "type": "text", "text": "{time}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=yellowCol", "lines": 1, "style": { "minWidth": 42 } },
         {
           "type": "box",
-          "style": { "flex": 1, "height": 20 },
+          "style": { "flex": 1, "height": 22 },
           "children": [
             {
               "type": "shader",
-              "shader": "dosbar",
+              "shader": "dosseek",
+              "data": { "print": "seekprint" },
               "uniforms": {
                 "progress": "=floor(progress * 160.0) / 160.0",
                 "deepCol": "=deepCol",
@@ -363,7 +685,7 @@
             { "type": "seek", "as": "$seekId", "focusRing": true, "color": "#00000000", "track": "#00000000", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } }
           ]
         },
-        { "type": "text", "text": "{end}", "font": "fonts/sharetechmono-regular.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 44 } }
+        { "type": "text", "text": "{end}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 44 } }
       ]
     },
     "dosTransport": {
@@ -374,18 +696,18 @@
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
           "children": [
-            { "use": "dosBtn", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "w": 42, "h": 34, "size": 16 } },
+            { "use": "dosBtn", "with": { "act": "prev", "glyph": "previous", "label": "Previous track", "w": 42, "h": 34, "size": 16 } },
             { "use": "dosPlayBtn" },
-            { "use": "dosBtn", "action": "next", "with": { "glyph": "next", "label": "Next track", "w": 42, "h": 34, "size": 16 } }
+            { "use": "dosBtn", "with": { "act": "next", "glyph": "next", "label": "Next track", "w": 42, "h": 34, "size": 16 } }
           ]
         },
         {
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "gap": 5, "flexShrink": 0 },
           "children": [
-            { "use": "dosDualBtn", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 34, "h": 32, "size": 14, "active": "=casting ? 1.0 : 0.0" } },
-            { "use": "dosBtn", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 34, "h": 32, "size": 14, "active": "=rooms > 1 ? 1.0 : 0.0" } },
-            { "use": "dosBtn", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Playlist", "w": 34, "h": 32, "size": 14 } }
+            { "use": "dosDualBtn", "when": "!tv", "with": { "act": "cast", "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 34, "h": 32, "size": 14, "active": "=casting ? 1.0 : 0.0" } },
+            { "use": "dosBtn", "when": "=!tv && mesh", "with": { "act": "speakers", "glyph": "speaker", "label": "Speakers", "w": 34, "h": 32, "size": 14, "active": "=rooms > 1 ? 1.0 : 0.0" } },
+            { "use": "dosBtn", "when": "!tv", "with": { "act": "queue", "glyph": "queue", "label": "Playlist", "w": 34, "h": 32, "size": 14 } }
           ]
         }
       ]
@@ -396,7 +718,7 @@
       "when": "=!tv && volumeControl < 2",
       "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
       "children": [
-        { "use": "dosDualBtn", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 32, "h": 24, "size": 13, "active": "=muted ? 1.0 : 0.0" } },
+        { "use": "dosDualBtn", "with": { "act": "mute", "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 32, "h": 24, "size": 13, "active": "=muted ? 1.0 : 0.0" } },
         {
           "type": "box",
           "style": { "flex": 1, "height": 18 },
@@ -418,18 +740,17 @@
             { "type": "volume", "as": "$volId", "focusRing": true, "color": "#00000000", "track": "#00000000", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } }
           ]
         },
-        { "type": "text", "text": "{=volume|percent}", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=accentCol", "align": "right", "lines": 1, "style": { "minWidth": 34 } }
+        { "type": "text", "text": "{=volume|percent}", "font": "mono", "size": 11, "lineHeight": 14, "color": "=accentCol", "align": "right", "lines": 1, "style": { "minWidth": 34 } }
       ]
     },
     "dosFKeyStrip": {
-      "with": { "vizId": "f6VizP" },
       "type": "box",
       "fill": "=deepCol",
       "style": { "flexDirection": "row", "alignItems": "center", "gap": 3, "padding": 3 },
       "children": [
         { "use": "dosFKey", "with": { "num": "1", "text": "MENU", "act": "menu", "label": "Menu" } },
         { "use": "dosFKey", "with": { "num": "2", "text": "EQ", "act": "eq", "label": "Equalizer", "active": "=eq ? 1.0 : 0.0" } },
-        { "use": "dosFKey", "when": "=lyricsControl < 2", "with": { "num": "3", "text": "LYR", "act": "lyrics", "label": "Lyrics", "active": "=lyricsOn ? 1.0 : 0.0" } },
+        { "use": "dosFKey", "with": { "num": "3", "text": "DJ", "act": "dj", "label": "Guest DJ", "active": "=dj > 0.5 ? 1.0 : 0.0" } },
         { "use": "dosFKey", "with": { "num": "4", "text": "SHF", "act": "shuffle", "label": "Shuffle", "active": "=shuffled ? 1.0 : 0.0" } },
         { "use": "dosFKey", "with": { "num": "5", "text": "REP", "act": "repeat", "label": "Repeat", "active": "=repeat > 0 ? 1.0 : 0.0" } },
         {
@@ -439,22 +760,38 @@
             {
               "type": "box",
               "fill": "=fkeyNumBg",
-              "style": { "width": 13, "height": "100%", "alignItems": "center", "justifyContent": "center" },
+              "style": { "width": 14, "height": "100%", "alignItems": "center", "justifyContent": "center" },
               "children": [
-                { "type": "text", "text": "6", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=fkeyNumFg", "lines": 1 }
+                { "type": "text", "text": "6", "font": "mono", "size": 11, "lineHeight": 14, "color": "=fkeyNumFg", "lines": 1 }
               ]
             },
             {
-              "type": "box",
-              "as": "$vizId",
-              "role": "button",
-              "label": "Toggle DOS visualizer",
-              "fill": "=hovered ? yellowCol : (vizOn ? hoverBg : fkeyLblBg)",
+              "type": "button",
+              "when": "=uiSounds < 0.5",
+              "action": "cycle:vizToggle=2",
+              "haptic": "tick",
+              "label": "Toggle DOS visualizer or DEFRAG",
+              "fill": "=hovered ? yellowCol : (leftVizOn > 0.5 ? hoverBg : fkeyLblBg)",
               "stroke": "=hovered ? textInk : #00000000",
               "strokeWidth": 1,
-              "style": { "flex": 1, "minWidth": 0, "height": "100%", "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 2 },
+              "style": { "flex": 1, "minWidth": 0, "height": "100%", "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 3 },
               "children": [
-                { "type": "text", "text": "VIZ", "font": "fonts/sharetechmono-regular.ttf", "case": "upper", "size": 11, "lineHeight": 14, "color": "=fkeyLblFg", "lines": 1 }
+                { "type": "text", "text": "VIZ", "font": "mono", "case": "upper", "size": 11, "lineHeight": 14, "color": "=fkeyLblFg", "align": "center", "lines": 1, "style": { "width": "100%" } }
+              ]
+            },
+            {
+              "type": "button",
+              "when": "=uiSounds > 0.5",
+              "action": "cycle:vizToggle=2",
+              "haptic": "tick",
+              "sound": "sounds/doskey.wav",
+              "label": "Toggle DOS visualizer or DEFRAG",
+              "fill": "=hovered ? yellowCol : (leftVizOn > 0.5 ? hoverBg : fkeyLblBg)",
+              "stroke": "=hovered ? textInk : #00000000",
+              "strokeWidth": 1,
+              "style": { "flex": 1, "minWidth": 0, "height": "100%", "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 3 },
+              "children": [
+                { "type": "text", "text": "VIZ", "font": "mono", "case": "upper", "size": 11, "lineHeight": 14, "color": "=fkeyLblFg", "align": "center", "lines": 1, "style": { "width": "100%" } }
               ]
             }
           ]
@@ -488,13 +825,13 @@
         "type": "box",
         "safe": "both",
         "style": { "flex": 1, "paddingHorizontal": 8, "paddingTop": 10, "paddingBottom": 6, "gap": 6 },
-        "styleTv": { "paddingTop": 6 },
+        "styleTv": { "paddingHorizontal": 14, "paddingTop": 8, "paddingBottom": 8 },
         "children": [
           { "use": "dosTopBar" },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "padding": 10, "gap": 8, "justifyContent": "space-between" },
-            "styleTv": { "gap": 6 },
+            "style": { "flex": 1, "minHeight": 0, "padding": 10, "gap": 7, "justifyContent": "space-between" },
+            "styleTv": { "gap": 5 },
             "children": [
               {
                 "type": "shader",
@@ -502,12 +839,20 @@
                 "uniforms": { "panelCol": "=panelCol", "borderCol": "=borderCol", "focusCol": "=focusCol", "focused": 0 },
                 "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
               },
-              { "use": "dosWinTitle" },
+              {
+                "type": "box",
+                "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center" },
+                "children": [
+                  { "use": "dosPaneTab", "when": "=leftVizOn < 0.5", "with": { "title": "C:\\MUSIC\\COVER.PCX" } },
+                  { "use": "dosPaneTab", "when": "=leftVizOn > 0.5 && defragMode < 0.5", "with": { "title": "C:\\DOS\\SPECTRUM.COM" } },
+                  { "use": "dosPaneTab", "when": "=defragActive > 0.5", "with": { "title": "C:\\DOS\\DEFRAG.EXE" } }
+                ]
+              },
               {
                 "when": "=!tv || !beside",
                 "type": "box",
-                "style": { "flex": 1, "minHeight": 0, "justifyContent": "center", "gap": 8 },
-                "styleTv": { "gap": 6 },
+                "style": { "flex": 1, "minHeight": 0, "justifyContent": "center", "gap": 7 },
+                "styleTv": { "gap": 5 },
                 "children": [
                   {
                     "type": "box",
@@ -515,23 +860,12 @@
                     "children": [
                       {
                         "type": "box",
-                        "as": "artPaneP",
-                        "role": "button",
-                        "label": "Toggle DOS visualizer",
-                        "when": "=!lyricsOn && !vizOn",
-                        "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "padding": 6 },
-                        "styleTv": { "maxWidth": 200, "maxHeight": 200 },
-                        "children": [
-                          {
-                            "type": "shader",
-                            "shader": "dosbox",
-                            "uniforms": { "panelCol": "=deepCol", "borderCol": "=borderCol", "focusCol": "=focusCol", "focused": "=hovered ? 1.0 : 0.0" },
-                            "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-                          },
-                          { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 } }
-                        ]
+                        "when": "=!lyricsOn && leftVizOn < 0.5",
+                        "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1 },
+                        "styleTv": { "maxWidth": 190, "maxHeight": 190 },
+                        "children": [ { "use": "dosArtToggleBtn" } ]
                       },
-                      { "use": "dosVizPane", "when": "=!lyricsOn && vizOn" },
+                      { "use": "dosVizPane", "when": "=!lyricsOn && leftVizOn > 0.5" },
                       {
                         "type": "box",
                         "when": "=lyricsOn",
@@ -540,12 +874,13 @@
                         "strokeWidth": 1,
                         "style": { "flex": 1, "width": "100%", "height": "100%", "padding": 10 },
                         "children": [
-                          { "type": "lyrics", "font": "fonts/sharetechmono-regular.ttf", "size": 18, "color": "=mutedInk", "sung": "=yellowCol", "style": { "flex": 1, "width": "100%", "height": "100%" } }
+                          { "type": "lyrics", "font": "mono", "size": 18, "color": "=mutedInk", "sung": "=yellowCol", "style": { "flex": 1, "width": "100%", "height": "100%" } }
                         ]
                       }
                     ]
                   },
-                  { "use": "dosMeta" }
+                  { "use": "dosMeta" },
+                  { "use": "dosLiveEqStrip", "when": "=!lyricsOn && leftVizOn < 0.5 && !tv", "with": { "eqH": 34 } }
                 ]
               },
               {
@@ -555,22 +890,11 @@
                 "children": [
                   {
                     "type": "box",
-                    "as": "artPaneTv",
-                    "role": "button",
-                    "label": "Toggle DOS visualizer",
-                    "when": "=!lyricsOn && !vizOn",
-                    "style": { "width": 184, "height": 184, "padding": 6, "flexShrink": 0 },
-                    "children": [
-                      {
-                        "type": "shader",
-                        "shader": "dosbox",
-                        "uniforms": { "panelCol": "=deepCol", "borderCol": "=borderCol", "focusCol": "=focusCol", "focused": "=hovered ? 1.0 : 0.0" },
-                        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-                      },
-                      { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } }
-                    ]
+                    "when": "=!lyricsOn && leftVizOn < 0.5",
+                    "style": { "width": 176, "height": 176, "flexShrink": 0 },
+                    "children": [ { "use": "dosArtToggleBtn" } ]
                   },
-                  { "type": "box", "when": "=!lyricsOn && vizOn", "style": { "width": 204, "height": 184, "flexShrink": 0 }, "children": [ { "use": "dosVizPane" } ] },
+                  { "type": "box", "when": "=!lyricsOn && leftVizOn > 0.5", "style": { "width": 196, "height": 176, "flexShrink": 0 }, "children": [ { "use": "dosVizPane" } ] },
                   {
                     "type": "box",
                     "when": "=lyricsOn",
@@ -579,10 +903,18 @@
                     "strokeWidth": 1,
                     "style": { "flex": 1, "height": "100%", "padding": 8 },
                     "children": [
-                      { "type": "lyrics", "font": "fonts/sharetechmono-regular.ttf", "size": 17, "color": "=mutedInk", "sung": "=yellowCol", "style": { "flex": 1, "width": "100%", "height": "100%" } }
+                      { "type": "lyrics", "font": "mono", "size": 17, "color": "=mutedInk", "sung": "=yellowCol", "style": { "flex": 1, "width": "100%", "height": "100%" } }
                     ]
                   },
-                  { "type": "box", "when": "=!lyricsOn", "style": { "flex": 1, "minWidth": 0 }, "children": [ { "use": "dosMeta" } ] }
+                  {
+                    "type": "box",
+                    "when": "=!lyricsOn",
+                    "style": { "flex": 1, "minWidth": 0, "gap": 6 },
+                    "children": [
+                      { "use": "dosMeta" },
+                      { "use": "dosLiveEqStrip", "with": { "eqH": 36 } }
+                    ]
+                  }
                 ]
               },
               { "use": "dosSeek", "with": { "seekId": "seekP" } },
@@ -590,7 +922,7 @@
               { "use": "dosVolume", "with": { "volId": "volP" } }
             ]
           },
-          { "use": "dosFKeyStrip", "with": { "vizId": "f6VizP" } }
+          { "use": "dosFKeyStrip" }
         ]
       },
       {
@@ -598,69 +930,92 @@
         "type": "box",
         "safe": "both",
         "style": { "flex": 1, "paddingHorizontal": 10, "paddingTop": 10, "paddingBottom": 6, "gap": 6 },
-        "styleTv": { "paddingTop": 6 },
+        "styleTv": { "paddingHorizontal": 18, "paddingTop": 10, "paddingBottom": 8, "gap": 8 },
         "children": [
           { "use": "dosTopBar" },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "padding": 10, "gap": 8 },
+            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "gap": 8 },
             "children": [
               {
-                "type": "shader",
-                "shader": "dosbox",
-                "uniforms": { "panelCol": "=panelCol", "borderCol": "=borderCol", "focusCol": "=focusCol", "focused": 0 },
-                "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-              },
-              { "use": "dosWinTitle" },
-              {
                 "type": "box",
-                "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 14 },
+                "style": { "width": "44%", "minWidth": 220, "height": "100%", "padding": 10, "gap": 6, "flexShrink": 1 },
                 "children": [
                   {
+                    "type": "shader",
+                    "shader": "dosbox",
+                    "uniforms": { "panelCol": "=panelCol", "borderCol": "=borderCol", "focusCol": "=focusCol", "focused": 0 },
+                    "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                  },
+                  {
                     "type": "box",
-                    "as": "artPaneL",
-                    "role": "button",
-                    "label": "Toggle DOS visualizer",
-                    "when": "=!lyricsOn && !vizOn",
-                    "style": { "height": "100%", "maxWidth": "44%", "aspectRatio": 1, "padding": 6, "flexShrink": 1 },
-                    "styleTv": { "width": 192, "height": 192, "padding": 6, "flexShrink": 0 },
+                    "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center" },
+                    "children": [
+                      { "use": "dosPaneTab", "when": "=!lyricsOn && leftVizOn < 0.5", "with": { "title": "C:\\MUSIC\\COVER.PCX" } },
+                      { "use": "dosPaneTab", "when": "=!lyricsOn && leftVizOn > 0.5 && defragMode < 0.5", "with": { "title": "C:\\DOS\\SPECTRUM.COM" } },
+                      { "use": "dosPaneTab", "when": "=!lyricsOn && defragActive > 0.5", "with": { "title": "C:\\DOS\\DEFRAG.EXE" } },
+                      { "use": "dosPaneTab", "when": "=lyricsOn", "with": { "title": "C:\\MUSIC\\LYRICS.TXT" } }
+                    ]
+                  },
+                  {
+                    "type": "box",
+                    "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
                     "children": [
                       {
-                        "type": "shader",
-                        "shader": "dosbox",
-                        "uniforms": { "panelCol": "=deepCol", "borderCol": "=borderCol", "focusCol": "=focusCol", "focused": "=hovered ? 1.0 : 0.0" },
-                        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                        "type": "box",
+                        "when": "=!lyricsOn && leftVizOn < 0.5",
+                        "style": { "height": "100%", "maxWidth": "100%", "aspectRatio": 1, "alignItems": "center", "justifyContent": "center" },
+                        "children": [ { "use": "dosArtToggleBtn" } ]
                       },
-                      { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } }
+                      { "use": "dosVizPane", "when": "=!lyricsOn && leftVizOn > 0.5" },
+                      {
+                        "type": "box",
+                        "when": "=lyricsOn",
+                        "fill": "=deepCol",
+                        "stroke": "=borderCol",
+                        "strokeWidth": 1,
+                        "style": { "flex": 1, "width": "100%", "height": "100%", "padding": 10 },
+                        "children": [
+                          { "type": "lyrics", "font": "mono", "size": 19, "color": "=mutedInk", "sung": "=yellowCol", "style": { "flex": 1, "width": "100%", "height": "100%" } }
+                        ]
+                      }
                     ]
                   },
-                  { "type": "box", "when": "=!lyricsOn && vizOn", "style": { "height": "100%", "width": "44%", "minWidth": 180, "flexShrink": 1 }, "children": [ { "use": "dosVizPane" } ] },
                   {
                     "type": "box",
-                    "when": "=lyricsOn",
-                    "fill": "=deepCol",
-                    "stroke": "=borderCol",
-                    "strokeWidth": 1,
-                    "style": { "flex": 1, "height": "100%", "padding": 10 },
+                    "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 2 },
                     "children": [
-                      { "type": "lyrics", "font": "fonts/sharetechmono-regular.ttf", "size": 19, "color": "=mutedInk", "sung": "=yellowCol", "style": { "flex": 1, "width": "100%", "height": "100%" } }
-                    ]
-                  },
-                  {
-                    "type": "box",
-                    "style": { "flex": 1, "minWidth": 0, "gap": 8, "justifyContent": "center" },
-                    "children": [
-                      { "use": "dosMeta" },
-                      { "use": "dosSeek", "with": { "seekId": "seekL" } },
-                      { "use": "dosTransport" },
-                      { "use": "dosVolume", "with": { "volId": "volL" } }
+                      { "type": "text", "text": "ANSI 16C · F6:VIZ", "when": "=!lyricsOn && leftVizOn < 0.5", "font": "mono", "size": 10, "lineHeight": 13, "color": "=mutedInk", "lines": 1 },
+                      { "type": "text", "text": "DEFRAG SECTOR MAP", "when": "=!lyricsOn && defragActive > 0.5", "font": "mono", "size": 10, "lineHeight": 13, "color": "=yellowCol", "lines": 1 },
+                      { "type": "text", "text": "VGA SCOPE · F6:ART", "when": "=!lyricsOn && leftVizOn > 0.5 && defragMode < 0.5", "font": "mono", "size": 10, "lineHeight": 13, "color": "=accentCol", "lines": 1 },
+                      { "type": "text", "text": "LYRICS VIEW", "when": "=lyricsOn", "font": "mono", "size": 10, "lineHeight": 13, "color": "=yellowCol", "lines": 1 },
+                      { "type": "text", "text": "640K FREE", "font": "mono", "size": 10, "lineHeight": 13, "color": "=accentCol", "lines": 1 }
                     ]
                   }
+                ]
+              },
+              {
+                "type": "box",
+                "style": { "flex": 1, "minWidth": 0, "height": "100%", "padding": 10, "gap": 7, "justifyContent": "space-between" },
+                "children": [
+                  {
+                    "type": "shader",
+                    "shader": "dosbox",
+                    "uniforms": { "panelCol": "=panelCol", "borderCol": "=borderCol", "focusCol": "=focusCol", "focused": 0 },
+                    "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                  },
+                  { "use": "dosPaneTab", "with": { "title": "FILE INFO" } },
+                  { "use": "dosMeta" },
+                  { "type": "box", "fill": "=borderCol", "opacity": 0.45, "style": { "height": 1, "width": "100%" } },
+                  { "use": "dosSeek", "with": { "seekId": "seekL" } },
+                  { "use": "dosLiveEqStrip", "with": { "eqH": 54 } },
+                  { "use": "dosTransport" },
+                  { "use": "dosVolume", "with": { "volId": "volL" } }
                 ]
               }
             ]
           },
-          { "use": "dosFKeyStrip", "with": { "vizId": "f6VizL" } }
+          { "use": "dosFKeyStrip" }
         ]
       },
       {
@@ -674,7 +1029,7 @@
   },
   "below": {
     "type": "box",
-    "fill": "#00000000",
+    "fill": "=beside ? #00000000 : bgCol",
     "style": { "paddingHorizontal": 8, "paddingTop": 8, "paddingBottom": 16, "gap": 6 },
     "styleBeside": { "flex": 1, "paddingHorizontal": 8, "paddingTop": 10, "paddingBottom": 8 },
     "children": [
@@ -690,12 +1045,12 @@
             "type": "box",
             "style": { "flex": 1, "minWidth": 0, "gap": 2 },
             "children": [
-              { "type": "text", "text": "NETBIOS // {party}", "font": "fonts/sharetechmono-regular.ttf", "case": "upper", "size": 12, "lineHeight": 16, "color": "=yellowCol", "lines": 1 },
-              { "type": "text", "text": "{partyStatus}", "when": "=listenTogether == 1", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=accentCol", "lines": 1 },
-              { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=accentCol", "lines": 1 }
+              { "type": "text", "text": "NETBIOS // {party}", "font": "mono", "case": "upper", "size": 12, "lineHeight": 16, "color": "=yellowCol", "lines": 1 },
+              { "type": "text", "text": "{partyStatus}", "when": "=listenTogether == 1", "font": "mono", "size": 11, "lineHeight": 15, "color": "=accentCol", "lines": 1 },
+              { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "mono", "size": 11, "lineHeight": 15, "color": "=accentCol", "lines": 1 }
             ]
           },
-          { "use": "dosBtn", "action": "room", "with": { "glyph": "watch-together", "label": "Room", "w": 34, "h": 32, "size": 15 } },
+          { "use": "dosBtn", "with": { "act": "room", "glyph": "watch-together", "label": "Room", "w": 34, "h": 32, "size": 15 } },
           {
             "type": "box",
             "when": "=partyQr",
@@ -720,8 +1075,8 @@
             "type": "box",
             "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 4 },
             "children": [
-              { "type": "text", "text": "DIR C:\\PLAYLIST.M3U /W", "font": "fonts/sharetechmono-regular.ttf", "case": "upper", "size": 12, "lineHeight": 16, "color": "=yellowCol", "lines": 1 },
-              { "type": "text", "text": "TIME", "font": "fonts/sharetechmono-regular.ttf", "case": "upper", "size": 11, "lineHeight": 16, "color": "=yellowCol", "lines": 1 }
+              { "type": "text", "text": "DIR C:\\PLAYLIST.M3U /W", "font": "mono", "case": "upper", "size": 12, "lineHeight": 16, "color": "=yellowCol", "lines": 1 },
+              { "type": "text", "text": "TIME", "font": "mono", "case": "upper", "size": 11, "lineHeight": 16, "color": "=yellowCol", "lines": 1 }
             ]
           },
           { "type": "box", "fill": "=borderCol", "style": { "height": 1 } },
@@ -746,16 +1101,16 @@
                   "hovered": { "fill": "=hoverBg", "stroke": "=focusCol" },
                   "style": { "flexDirection": "row", "alignItems": "center", "height": 44, "paddingHorizontal": 6, "gap": 8 },
                   "children": [
-                    { "type": "text", "text": "{=queuePosition > 0 ? queuePosition + item.rel : item.index + 1}.", "font": "fonts/sharetechmono-regular.ttf", "size": 12, "lineHeight": 16, "color": "=yellowCol", "current": { "color": "=activeInk" }, "hovered": { "color": "=hoverInk" }, "align": "right", "lines": 1, "style": { "minWidth": 28 } },
+                    { "type": "text", "text": "{=queuePosition > 0 ? queuePosition + item.rel : item.index + 1}.", "font": "mono", "size": 12, "lineHeight": 16, "color": "=yellowCol", "current": { "color": "=activeInk" }, "hovered": { "color": "=hoverInk" }, "align": "right", "lines": 1, "style": { "minWidth": 28 } },
                     {
                       "type": "box",
                       "style": { "flex": 1, "minWidth": 0, "gap": 1 },
                       "children": [
-                        { "type": "text", "text": "{item.title}", "font": "fonts/sharetechmono-regular.ttf", "size": 13, "lineHeight": 17, "color": "=textInk", "current": { "color": "=activeInk" }, "hovered": { "color": "=hoverInk" }, "lines": 1 },
-                        { "type": "text", "text": "{item.artist}[ · {item.album}]", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=mutedInk", "current": { "color": "=activeInk" }, "hovered": { "color": "=hoverInk" }, "lines": 1 }
+                        { "type": "text", "text": "{item.title}", "font": "mono", "size": 13, "lineHeight": 17, "color": "=textInk", "current": { "color": "=activeInk" }, "hovered": { "color": "=hoverInk" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist}[ · {item.album}]", "font": "mono", "size": 11, "lineHeight": 14, "color": "=mutedInk", "current": { "color": "=activeInk" }, "hovered": { "color": "=hoverInk" }, "lines": 1 }
                       ]
                     },
-                    { "type": "text", "text": "{item.duration}", "font": "fonts/sharetechmono-regular.ttf", "size": 12, "lineHeight": 16, "color": "=accentCol", "current": { "color": "=activeInk" }, "hovered": { "color": "=hoverInk" }, "align": "right", "lines": 1, "style": { "minWidth": 40 } }
+                    { "type": "text", "text": "{item.duration}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=accentCol", "current": { "color": "=activeInk" }, "hovered": { "color": "=hoverInk" }, "align": "right", "lines": 1, "style": { "minWidth": 40 } }
                   ]
                 }
               },
@@ -786,12 +1141,12 @@
                       "type": "box",
                       "style": { "flex": 1, "minWidth": 0, "gap": 1 },
                       "children": [
-                        { "type": "text", "text": "{item.title}", "font": "fonts/sharetechmono-regular.ttf", "size": 13, "lineHeight": 17, "color": "=textInk", "hovered": { "color": "=hoverInk" }, "lines": 1 },
-                        { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=mutedInk", "hovered": { "color": "=hoverInk" }, "lines": 1 },
-                        { "type": "text", "text": "{item.artist} · YOUR PICK", "when": "=item.addedByMe", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=yellowCol", "hovered": { "color": "=hoverInk" }, "lines": 1 }
+                        { "type": "text", "text": "{item.title}", "font": "mono", "size": 13, "lineHeight": 17, "color": "=textInk", "hovered": { "color": "=hoverInk" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "mono", "size": 11, "lineHeight": 14, "color": "=mutedInk", "hovered": { "color": "=hoverInk" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist} · YOUR PICK", "when": "=item.addedByMe", "font": "mono", "size": 11, "lineHeight": 14, "color": "=yellowCol", "hovered": { "color": "=hoverInk" }, "lines": 1 }
                       ]
                     },
-                    { "type": "text", "text": "{item.duration}", "font": "fonts/sharetechmono-regular.ttf", "size": 12, "lineHeight": 16, "color": "=accentCol", "hovered": { "color": "=hoverInk" }, "align": "right", "lines": 1, "style": { "minWidth": 40 } }
+                    { "type": "text", "text": "{item.duration}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=accentCol", "hovered": { "color": "=hoverInk" }, "align": "right", "lines": 1, "style": { "minWidth": 40 } }
                   ]
                 }
               },
@@ -804,8 +1159,8 @@
                     "type": "box",
                     "style": { "flexDirection": "row", "justifyContent": "space-between", "paddingHorizontal": 4 },
                     "children": [
-                      { "type": "text", "text": "BUFFER POOL", "font": "fonts/sharetechmono-regular.ttf", "case": "upper", "size": 11, "lineHeight": 15, "color": "=yellowCol", "lines": 1 },
-                      { "type": "text", "text": "{=poolSongs} FILES", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 }
+                      { "type": "text", "text": "BUFFER POOL", "font": "mono", "case": "upper", "size": 11, "lineHeight": 15, "color": "=yellowCol", "lines": 1 },
+                      { "type": "text", "text": "{=poolSongs} FILES", "font": "mono", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 }
                     ]
                   },
                   { "type": "box", "fill": "=borderCol", "style": { "height": 1 } },
@@ -835,12 +1190,12 @@
                           "type": "box",
                           "style": { "flex": 1, "minWidth": 0, "gap": 1 },
                           "children": [
-                            { "type": "text", "text": "{item.title}", "font": "fonts/sharetechmono-regular.ttf", "size": 13, "lineHeight": 17, "color": "=textInk", "hovered": { "color": "=hoverInk" }, "lines": 1 },
-                            { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=mutedInk", "hovered": { "color": "=hoverInk" }, "lines": 1 },
-                            { "type": "text", "text": "{item.artist} · YOUR PICK", "when": "=item.addedByMe", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=yellowCol", "hovered": { "color": "=hoverInk" }, "lines": 1 }
+                            { "type": "text", "text": "{item.title}", "font": "mono", "size": 13, "lineHeight": 17, "color": "=textInk", "hovered": { "color": "=hoverInk" }, "lines": 1 },
+                            { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "mono", "size": 11, "lineHeight": 14, "color": "=mutedInk", "hovered": { "color": "=hoverInk" }, "lines": 1 },
+                            { "type": "text", "text": "{item.artist} · YOUR PICK", "when": "=item.addedByMe", "font": "mono", "size": 11, "lineHeight": 14, "color": "=yellowCol", "hovered": { "color": "=hoverInk" }, "lines": 1 }
                           ]
                         },
-                        { "type": "text", "text": "{item.duration}", "font": "fonts/sharetechmono-regular.ttf", "size": 12, "lineHeight": 16, "color": "=accentCol", "hovered": { "color": "=hoverInk" }, "align": "right", "lines": 1, "style": { "minWidth": 40 } }
+                        { "type": "text", "text": "{item.duration}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=accentCol", "hovered": { "color": "=hoverInk" }, "align": "right", "lines": 1, "style": { "minWidth": 40 } }
                       ]
                     }
                   }

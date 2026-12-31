@@ -1,0 +1,100 @@
+uniform float2 resolution;
+uniform float val;     // 0..1 progress
+uniform float focused; // 0..1 hover / TV focus
+uniform float4 bgCol;
+uniform float4 gridCol;
+uniform float4 trackCol;
+uniform float4 primaryCol;
+uniform float4 amberCol;
+uniform float4 upCol;
+uniform float4 thumbCol;
+uniform shader print;  // 64x1 seekprint[] intraday volume profile
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float v = clamp(val, 0.0, 1.0);
+
+  // Zero-radius Bloomberg intraday volume-histogram strip.
+  float3 col = bgCol.rgb;
+
+  float padX = 4.0;
+  float padT = 3.0;
+  float padB = 3.0;
+  float trackW = max(w - padX * 2.0, 16.0);
+  float trackH = max(h - padT - padB, 8.0);
+  float ix = p.x - padX;
+  float fromBot = (h - padB) - p.y;
+
+  if (ix >= 0.0 && ix <= trackW && fromBot >= 0.0 && fromBot <= trackH) {
+    // Subtle dotted horizontal VWAP midline & 10% session interval vertical gridlines.
+    float tickStep = trackW * 0.1;
+    float tx = abs(mod(ix + tickStep * 0.5, tickStep) - tickStep * 0.5);
+    if (tx < 0.7) {
+      col = mix(col, gridCol.rgb, 0.45);
+    }
+    if (abs(fromBot - trackH * 0.5) < 0.65 && mod(ix, 5.0) < 2.5) {
+      col = mix(col, gridCol.rgb, 0.55);
+    }
+
+    // 48 crisp zero-radius intraday volume-histogram bars driven by seekprint[].
+    float bars = 48.0;
+    float cellW = trackW / bars;
+    float bIdx = clamp(floor(ix / cellW), 0.0, bars - 1.0);
+    float inCell = ix - bIdx * cellW;
+    float barU = (bIdx + 0.5) / bars;
+    float loud = samplePrint(barU);
+    float barH = mix(2.5, trackH * 0.94, clamp(loud * 0.92 + 0.08, 0.0, 1.0));
+    bool played = barU <= v;
+
+    if (inCell >= 0.7 && inCell <= cellW - 0.8 && fromBot <= barH) {
+      if (played) {
+        if (loud > 0.72 && fromBot > barH * 0.68) {
+          col = upCol.rgb;
+        } else if (barH - fromBot < 1.6) {
+          col = amberCol.rgb;
+        } else {
+          col = primaryCol.rgb;
+        }
+      } else {
+        col = mix(trackCol.rgb, gridCol.rgb, 0.68);
+        if (barH - fromBot < 1.2) {
+          col = mix(gridCol.rgb, amberCol.rgb, 0.25);
+        }
+      }
+    }
+
+    // Crisp 1px bottom baseline axis.
+    if (fromBot < 1.0) {
+      col = played ? amberCol.rgb : gridCol.rgb;
+    }
+  }
+
+  // Iconic zero-radius yellow Bloomberg vertical crosshair playhead & top/bottom pips.
+  float curX = padX + v * trackW;
+  float dx = abs(p.x - curX);
+  if (dx <= 1.4 && p.y >= 1.5 && p.y <= h - 1.5) {
+    col = thumbCol.rgb;
+  } else if (dx <= 4.0 && (p.y <= 4.2 || p.y >= h - 4.2)) {
+    col = thumbCol.rgb;
+  }
+
+  // Crisp 1px outer frame (bright yellow 2px focus box on hover / TV D-pad focus).
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  float bw = focused > 0.05 ? 1.8 : 1.0;
+  if (edge < bw) {
+    col = focused > 0.05 ? thumbCol.rgb : gridCol.rgb;
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

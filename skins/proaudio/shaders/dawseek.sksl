@@ -1,0 +1,111 @@
+uniform float2 resolution;
+uniform float val;     // 0..1 track position
+uniform float focused; // 0..1 hover / TV focus
+uniform float4 wellBg;
+uniform float4 edgeCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform shader print;  // 64x1 seekprint[] DAW timeline loudness waveform
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float v = clamp(val, 0.0, 1.0);
+  float2 hs = float2(w, h) * 0.5;
+
+  float dOut = sdRoundBox(p - hs, hs - float2(0.5), 3.0);
+  float aOut = smoothstep(0.7, -0.7, dOut);
+  if (aOut <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  // Deep recessed DAW timeline waveform region.
+  float3 col = wellBg.rgb;
+
+  float padX = 5.0;
+  float padY = 3.0;
+  float tw = max(w - padX * 2.0, 16.0);
+  float th = max(h - padY * 2.0, 8.0);
+  float ix = p.x - padX;
+  float midY = h * 0.5;
+  float dy = abs(p.y - midY);
+
+  if (ix >= 0.0 && ix <= tw && p.y >= padY && p.y <= h - padY) {
+    // DAW measure/bar vertical timeline gridlines (8 major bars + half-bar ticks).
+    float barStep = tw / 8.0;
+    float bx = abs(mod(ix + barStep * 0.5, barStep) - barStep * 0.5);
+    float subStep = barStep * 0.5;
+    float sx = abs(mod(ix + subStep * 0.5, subStep) - subStep * 0.5);
+    if (bx < 0.75) {
+      col = mix(col, edgeCol.rgb, 0.40);
+    } else if (sx < 0.65 && (p.y < padY + 4.0 || p.y > h - padY - 4.0)) {
+      col = mix(col, edgeCol.rgb, 0.28);
+    }
+
+    // Center 0 dB stereo timeline axis.
+    if (dy < 0.65) {
+      col = mix(col, edgeCol.rgb, 0.48);
+    }
+
+    // Real mirrored DAW audio waveform driven by seekprint[].
+    float u = clamp(ix / tw, 0.0, 1.0);
+    float loud = samplePrint(u);
+    float maxAmp = th * 0.46;
+    float waveH = mix(1.8, maxAmp, clamp(loud * 0.94 + 0.06, 0.0, 1.0));
+    bool played = u <= v;
+
+    // Fine DAW sample column pitch for crisp digital audio clip texture.
+    float colPitch = mod(floor(p.x), 3.0) < 2.0 ? 1.0 : 0.80;
+
+    if (dy <= waveH) {
+      float normD = clamp(dy / max(waveH, 1.0), 0.0, 1.0);
+      if (played) {
+        float3 bodyC = mix(accent2Col.rgb, accentCol.rgb, smoothstep(0.25, 0.95, normD));
+        col = mix(col, bodyC * colPitch, 0.90);
+        // Crisp bright peak outline along the DAW envelope edge.
+        if (waveH - dy < 1.25) {
+          col = mix(col, float3(0.96, 0.98, 1.0), 0.35);
+        }
+      } else {
+        float3 unplayedC = mix(edgeCol.rgb * 0.55, accentCol.rgb, 0.22);
+        col = mix(col, unplayedC * colPitch, 0.72);
+        if (waveH - dy < 1.0) {
+          col = mix(col, edgeCol.rgb * 1.15, 0.45);
+        }
+      }
+    }
+
+    // Sharp DAW locator playhead vertical hairline + top triangle locator cap.
+    float headX = padX + v * tw;
+    float dxH = abs(p.x - headX);
+    if (dxH <= 1.2) {
+      col = float3(0.98, 0.99, 1.0);
+    } else if (p.y <= padY + 4.5 && dxH <= max(4.8 - (p.y - padY), 0.0)) {
+      col = accentCol.rgb;
+    }
+  }
+
+  // Outer recessed hardware frame (lights up crisply on hover / TV focus).
+  float bw = focused > 0.05 ? 1.7 : 1.1;
+  if (dOut > -bw) {
+    col = focused > 0.05 ? accentCol.rgb : edgeCol.rgb;
+  }
+
+  float a = clamp(aOut, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

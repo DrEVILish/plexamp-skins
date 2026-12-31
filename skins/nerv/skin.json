@@ -8,7 +8,8 @@
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
-  "queueFade": 20,
+  "landscapeAt": 0.96,
+  "queueFade": 24,
   "queueBackdrop": "continue",
   "settings": [
     {
@@ -25,6 +26,14 @@
       ]
     },
     {
+      "key": "rawArt",
+      "type": "bool",
+      "label": "Original Cover Art",
+      "group": "Appearance",
+      "description": "Bypass the MAGI honeycomb CRT tactical optics shader and display unaltered cover art.",
+      "default": false
+    },
+    {
       "key": "sync400",
       "type": "bool",
       "label": "400% Sync Ratio Berserk Alert",
@@ -33,7 +42,7 @@
       "default": false
     }
   ],
-  "program": "// NERV MAGI — Evangelion Command Center, Live 3-Node MAGI Consensus Bar, AT-Field Octagonal Spectrum & Sync-Ratio 2D Oscilloscope\nstate bool lowBat;\nstate bool vizOn;\nstate bool magiHot;\nstate bool vizHot;\nstate float fAcc;\nstate float animT;\nstate float specB[16];\nstate float specP[16];\nstate float waveBufL[64];\nstate float waveBufR[64];\nstate float bBeat;\nstate float overEnv;\nstate float m1Env;\nstate float m2Env;\nstate float m3Env;\n\nout color bgCol, surfaceCol, surface2Col, keyBg, lineCol, accent, accentText, onAccent;\nout color alertCol, alertText, okCol, textInk, mutedInk, iconDim, hoverRowBg, curRowBg;\nout color m1Fill, m2Fill, m3Fill, m1Edge, m2Edge, m3Edge;\nout float beatVal, overVal, m1Lvl, m2Lvl, m3Lvl;\nout string statusHeader;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.vizBtnP || e.node == nodes.vizBtnL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: MAGI Amber (#ff9900 amber + #ff2400 crimson on #080605)\n    bgCol = #ff080605;\n    surfaceCol = #ff120c09;\n    surface2Col = #ff0a0705;\n    keyBg = #ff1c120a;\n    lineCol = #ff7a4510;\n    accent = #ffff9900;\n    accentText = #ffffb84d;\n    onAccent = #ff140800;\n    alertCol = #ffff2400;\n    alertText = #ffff7566;\n    okCol = #ff3cd070;\n    textInk = #fff5efe6;\n    mutedInk = #ffd9a066;\n    iconDim = #ffe3b884;\n    hoverRowBg = #ff2b1705;\n    curRowBg = #ff291402;\n\n    if (system > 0.5 && system < 1.5) {\n        // 1: EVA-01 Berserk (#7d3cff purple + #66ff33 radioactive green on #080510)\n        bgCol = #ff080510;\n        surfaceCol = #ff130c22;\n        surface2Col = #ff0a0614;\n        keyBg = #ff1e1433;\n        lineCol = #ff5c389e;\n        accent = #ff7d3cff;\n        accentText = #ff88ff5c;\n        onAccent = #ffffffff;\n        alertCol = #ff66ff33;\n        alertText = #ff88ff5c;\n        okCol = #ff66ff33;\n        textInk = #fff4efff;\n        mutedInk = #ffc2a8ff;\n        iconDim = #ffd2beff;\n        hoverRowBg = #ff261845;\n        curRowBg = #ff21133d;\n    } else if (system > 1.5 && system < 2.5) {\n        // 2: Pattern Blue (#00c8ff holographic blue + #ff2040 alert red)\n        bgCol = #ff040a10;\n        surfaceCol = #ff091521;\n        surface2Col = #ff050c14;\n        keyBg = #ff0e2133;\n        lineCol = #ff1e6a8f;\n        accent = #ff00c8ff;\n        accentText = #ff70e0ff;\n        onAccent = #ff031018;\n        alertCol = #ffff2040;\n        alertText = #ffff7a8e;\n        okCol = #ff2ee6a8;\n        textInk = #ffedf7ff;\n        mutedInk = #ff8ecae6;\n        iconDim = #ffa8d8f0;\n        hoverRowBg = #ff0e2a40;\n        curRowBg = #ff0b2438;\n    } else if (system > 2.5) {\n        // 3: Ayanami Ice (#8ad8ff ice blue + #ff5577 coral)\n        bgCol = #ff060a10;\n        surfaceCol = #ff0d1522;\n        surface2Col = #ff070c14;\n        keyBg = #ff152236;\n        lineCol = #ff45779c;\n        accent = #ff8ad8ff;\n        accentText = #ffb5e6ff;\n        onAccent = #ff06101a;\n        alertCol = #ffff5577;\n        alertText = #ffff8fa5;\n        okCol = #ff6ce6b8;\n        textInk = #fff0f6ff;\n        mutedInk = #ffa8c8e0;\n        iconDim = #ffbdd8ec;\n        hoverRowBg = #ff152b42;\n        curRowBg = #ff122438;\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat;\n    bool vizActive = activeAnim && vizOn && !lyricsOn;\n\n    bool tick30 = false;\n    float stepDt = dt;\n    if (activeAnim) {\n        fAcc = fAcc + dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            tick30 = true;\n        }\n    } else {\n        fAcc = 0.032;\n    }\n    bool doStep = activeAnim ? tick30 : true;\n\n    if (doStep && vizActive) {\n        animT = mod(animT + stepDt, 628.3185);\n    }\n\n    if (doStep && (activeAnim || magiHot)) {\n        bool anyMagi = false;\n\n        // Live 3-node MAGI Consensus energies: MELCHIOR-1 (bass), BALTHASAR-2 (mid), CASPER-3 (treb).\n        float rawM1 = 0.0;\n        float rawM2 = 0.0;\n        float rawM3 = 0.0;\n        if (activeAnim) {\n            float bassSum = (spectrum[0] + spectrum[1] + spectrum[2] + spectrum[3] + spectrum[4] + spectrum[5]) / 6.0;\n            float midSum = (spectrum[8] + spectrum[12] + spectrum[16] + spectrum[20] + spectrum[24] + spectrum[28]) / 6.0;\n            float trebSum = (spectrum[34] + spectrum[40] + spectrum[46] + spectrum[52] + spectrum[58] + spectrum[62]) / 6.0;\n            rawM1 = clamp(sqrt(max(bassSum, 0.0)) * 1.18 + (bass_beat ? 0.34 : 0.0), 0.0, 1.0);\n            rawM2 = clamp(sqrt(max(midSum, 0.0)) * 1.24 + (mid_beat ? 0.30 : 0.0), 0.0, 1.0);\n            rawM3 = clamp(sqrt(max(trebSum, 0.0)) * 1.32 + (treb_beat ? 0.30 : 0.0), 0.0, 1.0);\n        }\n        float nM1 = activeAnim ? max(rawM1, m1Env * 0.71) : m1Env * 0.58;\n        float nM2 = activeAnim ? max(rawM2, m2Env * 0.71) : m2Env * 0.58;\n        float nM3 = activeAnim ? max(rawM3, m3Env * 0.71) : m3Env * 0.58;\n        if (nM1 < 0.006) { nM1 = 0.0; } else { anyMagi = true; }\n        if (nM2 < 0.006) { nM2 = 0.0; } else { anyMagi = true; }\n        if (nM3 < 0.006) { nM3 = 0.0; } else { anyMagi = true; }\n        m1Env = nM1;\n        m2Env = nM2;\n        m3Env = nM3;\n\n        float nextBeat = activeAnim ? (bass_beat ? 1.0 : bBeat * 0.71) : bBeat * 0.56;\n        if (nextBeat < 0.006) { nextBeat = 0.0; } else { anyMagi = true; }\n        bBeat = nextBeat;\n\n        float rawOver = activeAnim && (overload || (bass_beat && rawM1 > 0.78)) ? 1.0 : 0.0;\n        float nextOver = activeAnim ? max(rawOver, overEnv * 0.67) : overEnv * 0.55;\n        if (nextOver < 0.006) { nextOver = 0.0; } else { anyMagi = true; }\n        overEnv = nextOver;\n\n        magiHot = anyMagi;\n    }\n\n    if (doStep && (vizActive || vizHot)) {\n        bool anyViz = false;\n        float fall = stepDt * 0.50;\n        for (int i = 0; i < 16; i++) {\n            float raw = 0.0;\n            if (vizActive) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n            }\n            float bVal = vizActive ? max(raw, specB[i] * 0.71) : specB[i] * 0.58;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            float pVal = max(bVal, specP[i] - (vizActive ? fall : 0.14));\n            if (pVal < 0.006) { pVal = 0.0; }\n            specP[i] = pVal;\n            if (pVal > 0.0) { anyViz = true; }\n        }\n\n        for (int j = 0; j < 64; j++) {\n            float wL = 0.0;\n            float wR = 0.0;\n            if (vizActive) {\n                int wi = j * 9;\n                wL = clamp(waveL[wi] * 0.92, -0.95, 0.95);\n                wR = clamp(waveR[wi] * 0.92, -0.95, 0.95);\n            } else {\n                wL = waveBufL[j] * 0.52;\n                wR = waveBufR[j] * 0.52;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n            }\n            waveBufL[j] = wL;\n            waveBufR[j] = wR;\n            if (wL != 0.0 || wR != 0.0) { anyViz = true; }\n        }\n\n        vizHot = anyViz;\n    }\n\n    beatVal = floor(bBeat * 32.0) / 32.0;\n    overVal = floor(overEnv * 32.0) / 32.0;\n    m1Lvl = floor(m1Env * 32.0) / 32.0;\n    m2Lvl = floor(m2Env * 32.0) / 32.0;\n    m3Lvl = floor(m3Env * 32.0) / 32.0;\n\n    color pulseTarget = sync400 > 0.5 ? alertCol : accent;\n    m1Fill = skin.mixOk(surface2Col, pulseTarget, m1Lvl * 0.30);\n    m2Fill = skin.mixOk(surface2Col, accent, m2Lvl * 0.30);\n    m3Fill = skin.mixOk(surface2Col, okCol, m3Lvl * 0.24);\n    m1Edge = skin.mixOk(lineCol, pulseTarget, 0.35 + m1Lvl * 0.65);\n    m2Edge = skin.mixOk(lineCol, accent, 0.35 + m2Lvl * 0.65);\n    m3Edge = skin.mixOk(lineCol, okCol, 0.35 + m3Lvl * 0.65);\n\n    if (sync400 > 0.5) {\n        statusHeader = \"SYNC 400.0% // BERSERK\";\n    } else {\n        statusHeader = \"MAGI // CONSENSUS ACTIVE\";\n    }\n}\n",
+  "program": "// NERV MAGI — Tokyo-3 Command Bridge Split, Live Eva Honeycomb CRT Optics, 3-Node Hexagonal MAGI Consensus Matrix, AT-Field Harmonic seekprint[] & Octagonal Sync Scope\nstate bool lowBat;\nstate bool vizOn;\nstate bool magiHot;\nstate bool vizHot;\nstate float fAcc;\nstate float animT;\nstate float specB[16];\nstate float specP[16];\nstate float waveBufL[64];\nstate float waveBufR[64];\nstate float bBeat;\nstate float overEnv;\nstate float m1Env;\nstate float m2Env;\nstate float m3Env;\n\nout color bgCol, surfaceCol, surface2Col, keyBg, lineCol, accent, accentText, onAccent;\nout color alertCol, alertText, okCol, textInk, mutedInk, iconDim, hoverRowBg, curRowBg, linkChip;\nout float beatVal, overVal, m1Lvl, m2Lvl, m3Lvl;\nout string statusHeader, opticalTag, opticalSub, patternTag, m1State, m2State, m3State;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.vizBtnP || e.node == nodes.vizBtnL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: MAGI Amber (#ff9900 amber + #ff2400 crimson on #080605)\n    bgCol = #ff080605;\n    surfaceCol = #ff120c09;\n    surface2Col = #ff0a0705;\n    keyBg = #ff1c120a;\n    lineCol = #ff7a4510;\n    accent = #ffff9900;\n    accentText = #ffffb84d;\n    onAccent = #ff140800;\n    alertCol = #ffff2400;\n    alertText = #ffff7566;\n    okCol = #ff3cd070;\n    textInk = #fff5efe6;\n    mutedInk = #ffd9a066;\n    iconDim = #ffe3b884;\n    hoverRowBg = #ff2b1705;\n    curRowBg = #ff291402;\n    patternTag = \"MAGI AMBER\";\n\n    if (system > 0.5 && system < 1.5) {\n        // 1: EVA-01 Berserk (#7d3cff purple + #66ff33 radioactive green on #080510)\n        bgCol = #ff080510;\n        surfaceCol = #ff130c22;\n        surface2Col = #ff0a0614;\n        keyBg = #ff1e1433;\n        lineCol = #ff5c389e;\n        accent = #ff7d3cff;\n        accentText = #ff88ff5c;\n        onAccent = #ffffffff;\n        alertCol = #ff66ff33;\n        alertText = #ff88ff5c;\n        okCol = #ff66ff33;\n        textInk = #fff4efff;\n        mutedInk = #ffc2a8ff;\n        iconDim = #ffd2beff;\n        hoverRowBg = #ff261845;\n        curRowBg = #ff21133d;\n        patternTag = \"UNIT-01\";\n    } else if (system > 1.5 && system < 2.5) {\n        // 2: Pattern Blue (#00c8ff holographic blue + #ff2040 alert red)\n        bgCol = #ff040a10;\n        surfaceCol = #ff091521;\n        surface2Col = #ff050c14;\n        keyBg = #ff0e2133;\n        lineCol = #ff1e6a8f;\n        accent = #ff00c8ff;\n        accentText = #ff70e0ff;\n        onAccent = #ff031018;\n        alertCol = #ffff2040;\n        alertText = #ffff7a8e;\n        okCol = #ff2ee6a8;\n        textInk = #ffedf7ff;\n        mutedInk = #ff8ecae6;\n        iconDim = #ffa8d8f0;\n        hoverRowBg = #ff0e2a40;\n        curRowBg = #ff0b2438;\n        patternTag = \"PATTERN BLUE\";\n    } else if (system > 2.5) {\n        // 3: Ayanami Ice (#8ad8ff ice blue + #ff5577 coral)\n        bgCol = #ff060a10;\n        surfaceCol = #ff0d1522;\n        surface2Col = #ff070c14;\n        keyBg = #ff152236;\n        lineCol = #ff45779c;\n        accent = #ff8ad8ff;\n        accentText = #ffb5e6ff;\n        onAccent = #ff06101a;\n        alertCol = #ffff5577;\n        alertText = #ffff8fa5;\n        okCol = #ff6ce6b8;\n        textInk = #fff0f6ff;\n        mutedInk = #ffa8c8e0;\n        iconDim = #ffbdd8ec;\n        hoverRowBg = #ff152b42;\n        curRowBg = #ff122438;\n        patternTag = \"UNIT-00 ICE\";\n    }\n    linkChip = skin.alpha(accent, 0.24);\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat;\n    bool vizActive = activeAnim && vizOn && !lyricsOn;\n\n    bool doStep = false;\n    float stepDt = 0.0333;\n    if (activeAnim) {\n        fAcc = fAcc + dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n        doStep = magiHot || vizHot;\n    }\n\n    if (doStep && vizActive) {\n        animT = mod(animT + stepDt, 628.3185);\n    }\n\n    if (doStep && (activeAnim || magiHot)) {\n        bool anyMagi = false;\n\n        // Live 3-node MAGI Consensus energies: MELCHIOR-1 (bass), BALTHASAR-2 (mid), CASPER-3 (treb).\n        float rawM1 = 0.0;\n        float rawM2 = 0.0;\n        float rawM3 = 0.0;\n        if (activeAnim) {\n            float bassSum = (spectrum[0] + spectrum[1] + spectrum[2] + spectrum[3] + spectrum[4] + spectrum[5]) / 6.0;\n            float midSum = (spectrum[8] + spectrum[12] + spectrum[16] + spectrum[20] + spectrum[24] + spectrum[28]) / 6.0;\n            float trebSum = (spectrum[34] + spectrum[40] + spectrum[46] + spectrum[52] + spectrum[58] + spectrum[62]) / 6.0;\n            rawM1 = clamp(sqrt(max(bassSum, 0.0)) * 1.18 + (bass_beat ? 0.34 : 0.0), 0.0, 1.0);\n            rawM2 = clamp(sqrt(max(midSum, 0.0)) * 1.24 + (mid_beat ? 0.30 : 0.0), 0.0, 1.0);\n            rawM3 = clamp(sqrt(max(trebSum, 0.0)) * 1.32 + (treb_beat ? 0.30 : 0.0), 0.0, 1.0);\n        }\n        float nM1 = activeAnim ? max(rawM1, m1Env * 0.71) : m1Env * 0.58;\n        float nM2 = activeAnim ? max(rawM2, m2Env * 0.71) : m2Env * 0.58;\n        float nM3 = activeAnim ? max(rawM3, m3Env * 0.71) : m3Env * 0.58;\n        if (nM1 < 0.006) { nM1 = 0.0; } else { anyMagi = true; }\n        if (nM2 < 0.006) { nM2 = 0.0; } else { anyMagi = true; }\n        if (nM3 < 0.006) { nM3 = 0.0; } else { anyMagi = true; }\n        m1Env = nM1;\n        m2Env = nM2;\n        m3Env = nM3;\n\n        float nextBeat = activeAnim ? (bass_beat ? 1.0 : bBeat * 0.71) : bBeat * 0.56;\n        if (nextBeat < 0.006) { nextBeat = 0.0; } else { anyMagi = true; }\n        bBeat = nextBeat;\n\n        float rawOver = activeAnim && (overload || (bass_beat && rawM1 > 0.78)) ? 1.0 : 0.0;\n        float nextOver = activeAnim ? max(rawOver, overEnv * 0.67) : overEnv * 0.55;\n        if (nextOver < 0.006) { nextOver = 0.0; } else { anyMagi = true; }\n        overEnv = nextOver;\n\n        magiHot = anyMagi;\n    }\n\n    if (doStep && (vizActive || vizHot)) {\n        bool anyViz = false;\n        float fall = stepDt * 0.50;\n        for (int i = 0; i < 16; i++) {\n            float raw = 0.0;\n            if (vizActive) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n            }\n            float bVal = vizActive ? max(raw, specB[i] * 0.71) : specB[i] * 0.58;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            float pVal = max(bVal, specP[i] - (vizActive ? fall : 0.14));\n            if (pVal < 0.006) { pVal = 0.0; }\n            specP[i] = pVal;\n            if (pVal > 0.0) { anyViz = true; }\n        }\n\n        for (int j = 0; j < 64; j++) {\n            float wL = 0.0;\n            float wR = 0.0;\n            if (vizActive) {\n                int wi = j * 9;\n                wL = clamp(waveL[wi] * 0.92, -0.95, 0.95);\n                wR = clamp(waveR[wi] * 0.92, -0.95, 0.95);\n            } else {\n                wL = waveBufL[j] * 0.52;\n                wR = waveBufR[j] * 0.52;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n            }\n            waveBufL[j] = wL;\n            waveBufR[j] = wR;\n            if (wL != 0.0 || wR != 0.0) { anyViz = true; }\n        }\n\n        vizHot = anyViz;\n    }\n\n    beatVal = floor(bBeat * 32.0) / 32.0;\n    overVal = floor(overEnv * 32.0) / 32.0;\n    m1Lvl = floor(m1Env * 32.0) / 32.0;\n    m2Lvl = floor(m2Env * 32.0) / 32.0;\n    m3Lvl = floor(m3Env * 32.0) / 32.0;\n\n    if (lyricsOn) {\n        opticalTag = \"LYRICS FEED\";\n        opticalSub = \"TEXT\";\n    } else if (vizOn) {\n        opticalTag = \"AT-FIELD\";\n        opticalSub = \"SPECTRUM\";\n    } else {\n        opticalTag = \"OPTICAL FEED\";\n        opticalSub = rawArt > 0.5 ? \"RAW RGB\" : \"CRT\";\n    }\n\n    if (sync400 > 0.5) {\n        statusHeader = \"SYNC 400.0% // BERSERK\";\n        patternTag = \"400% BERSERK\";\n        m1State = \"OVERRIDE\";\n        m2State = \"400% SYNC\";\n        m3State = \"BERSERK\";\n    } else {\n        statusHeader = \"TOKYO-3 // MAGI CONSENSUS\";\n        m1State = \"01 // LOW\";\n        m2State = \"02 // MID\";\n        m3State = \"03 // HIGH\";\n    }\n}\n",
   "parts": {
     "nvBtn": {
       "with": {
@@ -49,6 +58,7 @@
       "label": "$label",
       "opacity": "=disabled ? 0.72 : 1.0",
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "styleTv": { "minWidth": 36, "minHeight": 34 },
       "children": [
         {
           "type": "shader",
@@ -90,6 +100,7 @@
       "label": "$label",
       "opacity": "=disabled ? 0.72 : 1.0",
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "styleTv": { "minWidth": 36, "minHeight": 34 },
       "children": [
         {
           "type": "shader",
@@ -130,6 +141,7 @@
       "buffering": "spinner",
       "label": "Play or pause",
       "style": { "width": 62, "height": 38, "alignItems": "center", "justifyContent": "center" },
+      "styleTv": { "width": 66, "height": 42 },
       "children": [
         {
           "type": "shader",
@@ -172,6 +184,7 @@
       "label": "$label",
       "opacity": "=disabled ? 0.72 : 1.0",
       "style": { "minWidth": "$w", "height": 28, "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
+      "styleTv": { "minWidth": 42, "height": 34, "paddingHorizontal": 8 },
       "children": [
         {
           "type": "shader",
@@ -203,6 +216,7 @@
       ]
     },
     "hazardStrip": {
+      "with": { "h": 10 },
       "type": "shader",
       "shader": "nervhazard",
       "uniforms": {
@@ -210,9 +224,24 @@
         "accentCol": "=accent",
         "alertCol": "=alertCol",
         "sync400": "=sync400 > 0.5 ? 1.0 : 0.0",
-        "beatVal": "=beatVal"
+        "beatVal": "=beatVal",
+        "vertical": 0.0
       },
-      "style": { "width": "100%", "height": 11 }
+      "style": { "width": "100%", "height": "$h", "flexShrink": 0 }
+    },
+    "hazardRail": {
+      "with": { "w": 8 },
+      "type": "shader",
+      "shader": "nervhazard",
+      "uniforms": {
+        "bgCol": "=bgCol",
+        "accentCol": "=accent",
+        "alertCol": "=alertCol",
+        "sync400": "=sync400 > 0.5 ? 1.0 : 0.0",
+        "beatVal": "=beatVal",
+        "vertical": 1.0
+      },
+      "style": { "width": "$w", "height": "100%", "flexShrink": 0 }
     },
     "headerBar": {
       "type": "box",
@@ -239,7 +268,7 @@
               "type": "text",
               "text": "[· {format}]",
               "when": ["landscape", "=quality > 0 || bitrate > 0"],
-              "font": "fonts/sharetechmono-regular.ttf",
+              "font": "mono",
               "size": 11,
               "lineHeight": 15,
               "color": "=mutedInk",
@@ -250,7 +279,7 @@
               "type": "text",
               "text": "[· {codec}]",
               "when": ["portrait", "=quality > 0 || bitrate > 0"],
-              "font": "fonts/sharetechmono-regular.ttf",
+              "font": "mono",
               "size": 11,
               "lineHeight": 15,
               "color": "=mutedInk",
@@ -268,42 +297,123 @@
         }
       ]
     },
-    "magiBar": {
+    "magiMatrix": {
       "type": "box",
-      "style": { "flexDirection": "row", "alignItems": "center", "gap": 5 },
+      "style": { "height": 74, "flexDirection": "row", "alignItems": "stretch" },
+      "styleTv": { "height": 82 },
       "children": [
         {
+          "type": "shader",
+          "shader": "nervmagi",
+          "density": 1,
+          "uniforms": {
+            "surface2Col": "=surface2Col",
+            "lineCol": "=lineCol",
+            "accentCol": "=accent",
+            "alertCol": "=alertCol",
+            "okCol": "=okCol",
+            "m1Lvl": "=m1Lvl",
+            "m2Lvl": "=m2Lvl",
+            "m3Lvl": "=m3Lvl",
+            "beatVal": "=beatVal",
+            "overVal": "=overVal",
+            "sync400": "=sync400 > 0.5 ? 1.0 : 0.0"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
           "type": "box",
-          "fill": "=m1Fill",
-          "stroke": "=m1Edge",
-          "strokeWidth": 1.5,
-          "style": { "flex": 1, "minWidth": 0, "height": 24, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 6, "gap": 4 },
+          "style": { "flex": 1, "minWidth": 0, "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 4, "gap": 7 },
           "children": [
-            { "type": "text", "text": "MELCHIOR-1", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "tracking": 0.6, "color": "=textInk", "lines": 1 },
-            { "type": "box", "fill": "=sync400 > 0.5 ? alertCol : accent", "opacity": "=0.35 + m1Lvl * 0.65", "style": { "width": 7, "height": 7, "flexShrink": 0 } }
+            { "type": "text", "text": "MELCHIOR-1", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 11, "lineHeight": 14, "tracking": 0.3, "color": "=textInk", "align": "center", "lines": 1 },
+            { "type": "text", "text": "{=m1State}", "font": "mono", "case": "upper", "size": 9, "lineHeight": 12, "tracking": 0.3, "color": "=sync400 > 0.5 ? alertText : accentText", "align": "center", "lines": 1 }
           ]
         },
         {
           "type": "box",
-          "fill": "=m2Fill",
-          "stroke": "=m2Edge",
-          "strokeWidth": 1.5,
-          "style": { "flex": 1, "minWidth": 0, "height": 24, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 6, "gap": 4 },
+          "style": { "flex": 1, "minWidth": 0, "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 4, "gap": 7 },
           "children": [
-            { "type": "text", "text": "BALTHASAR-2", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "tracking": 0.6, "color": "=textInk", "lines": 1 },
-            { "type": "box", "fill": "=accent", "opacity": "=0.35 + m2Lvl * 0.65", "style": { "width": 7, "height": 7, "flexShrink": 0 } }
+            { "type": "text", "text": "BALTHASAR-2", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 11, "lineHeight": 14, "tracking": 0.3, "color": "=textInk", "align": "center", "lines": 1 },
+            { "type": "text", "text": "{=m2State}", "font": "mono", "case": "upper", "size": 9, "lineHeight": 12, "tracking": 0.3, "color": "=accentText", "align": "center", "lines": 1 }
           ]
         },
         {
           "type": "box",
-          "fill": "=m3Fill",
-          "stroke": "=m3Edge",
-          "strokeWidth": 1.5,
-          "style": { "flex": 1, "minWidth": 0, "height": 24, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 6, "gap": 4 },
+          "style": { "flex": 1, "minWidth": 0, "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 4, "gap": 7 },
           "children": [
-            { "type": "text", "text": "CASPER-3", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "tracking": 0.6, "color": "=textInk", "lines": 1 },
-            { "type": "box", "fill": "=okCol", "opacity": "=0.35 + m3Lvl * 0.65", "style": { "width": 7, "height": 7, "flexShrink": 0 } }
+            { "type": "text", "text": "CASPER-3", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 11, "lineHeight": 14, "tracking": 0.3, "color": "=textInk", "align": "center", "lines": 1 },
+            { "type": "text", "text": "{=m3State}", "font": "mono", "case": "upper", "size": 9, "lineHeight": 12, "tracking": 0.3, "color": "=sync400 > 0.5 ? alertText : okCol", "align": "center", "lines": 1 }
           ]
+        }
+      ]
+    },
+    "magiMatrixCompact": {
+      "type": "box",
+      "style": { "height": 34, "flexDirection": "row", "alignItems": "stretch" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "nervmagi",
+          "density": 1,
+          "uniforms": {
+            "surface2Col": "=surface2Col",
+            "lineCol": "=lineCol",
+            "accentCol": "=accent",
+            "alertCol": "=alertCol",
+            "okCol": "=okCol",
+            "m1Lvl": "=m1Lvl",
+            "m2Lvl": "=m2Lvl",
+            "m3Lvl": "=m3Lvl",
+            "beatVal": "=beatVal",
+            "overVal": "=overVal",
+            "sync400": "=sync400 > 0.5 ? 1.0 : 0.0"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "box",
+          "style": { "flex": 1, "minWidth": 0, "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 6 },
+          "children": [
+            { "type": "text", "text": "MELCHIOR-1", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "tracking": 0.6, "color": "=textInk", "align": "center", "lines": 1 }
+          ]
+        },
+        {
+          "type": "box",
+          "style": { "flex": 1, "minWidth": 0, "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 6 },
+          "children": [
+            { "type": "text", "text": "BALTHASAR-2", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "tracking": 0.6, "color": "=textInk", "align": "center", "lines": 1 }
+          ]
+        },
+        {
+          "type": "box",
+          "style": { "flex": 1, "minWidth": 0, "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 6 },
+          "children": [
+            { "type": "text", "text": "CASPER-3", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "tracking": 0.6, "color": "=textInk", "align": "center", "lines": 1 }
+          ]
+        }
+      ]
+    },
+    "opticalViewport": {
+      "type": "box",
+      "fill": "=surface2Col",
+      "stroke": "=sync400 > 0.5 ? alertCol : accent",
+      "strokeWidth": 1.5,
+      "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "padding": 3 },
+      "children": [
+        {
+          "type": "art",
+          "shader": "nervart",
+          "contain": true,
+          "containAlign": "center",
+          "uniforms": {
+            "rawArt": "=rawArt",
+            "bgCol": "=bgCol",
+            "accentCol": "=accent",
+            "alertCol": "=alertCol",
+            "okCol": "=okCol",
+            "sync400": "=sync400 > 0.5 ? 1.0 : 0.0"
+          },
+          "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 }
         }
       ]
     },
@@ -336,7 +446,7 @@
             {
               "type": "text",
               "text": "AT-FIELD // SYNC SCOPE",
-              "font": "fonts/sharetechmono-regular.ttf",
+              "font": "mono",
               "case": "upper",
               "size": 10,
               "lineHeight": 14,
@@ -347,7 +457,7 @@
             {
               "type": "text",
               "text": "16-BAND FFT",
-              "font": "fonts/sharetechmono-regular.ttf",
+              "font": "mono",
               "case": "upper",
               "size": 10,
               "lineHeight": 14,
@@ -369,11 +479,26 @@
           "children": [
             {
               "type": "text",
+              "when": "!tv",
               "text": "{title}",
+              "links": { "chip": "=linkChip", "radius": 0, "pad": 2, "hoverColor": "#ffffffff" },
               "font": "fonts/barlowcondensed-semibold.ttf",
               "case": "upper",
               "size": 21,
               "lineHeight": 25,
+              "tracking": 0.5,
+              "color": "=textInk",
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            },
+            {
+              "type": "text",
+              "when": "tv",
+              "text": "{title}",
+              "font": "fonts/barlowcondensed-semibold.ttf",
+              "case": "upper",
+              "size": 22,
+              "lineHeight": 26,
               "tracking": 0.5,
               "color": "=textInk",
               "lines": 1,
@@ -384,11 +509,25 @@
         },
         {
           "type": "text",
+          "when": "!tv",
           "text": "{artist}",
+          "links": { "chip": "=linkChip", "radius": 0, "pad": 2, "hoverColor": "#ffffffff" },
           "font": "fonts/barlowcondensed-medium.ttf",
           "case": "upper",
           "size": 15,
           "lineHeight": 19,
+          "tracking": 0.7,
+          "color": "=accentText",
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "when": "tv",
+          "text": "{artist}",
+          "font": "fonts/barlowcondensed-medium.ttf",
+          "case": "upper",
+          "size": 16,
+          "lineHeight": 20,
           "tracking": 0.7,
           "color": "=accentText",
           "lines": 1
@@ -399,8 +538,21 @@
           "children": [
             {
               "type": "text",
+              "when": "!tv",
               "text": "{albumYear}[ · {format}]",
-              "font": "fonts/sharetechmono-regular.ttf",
+              "links": { "chip": "=linkChip", "radius": 0, "pad": 2, "hoverColor": "=textInk" },
+              "font": "mono",
+              "size": 11,
+              "lineHeight": 15,
+              "color": "=mutedInk",
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            },
+            {
+              "type": "text",
+              "when": "tv",
+              "text": "{albumYear}[ · {format}]",
+              "font": "mono",
               "size": 11,
               "lineHeight": 15,
               "color": "=mutedInk",
@@ -412,28 +564,66 @@
         }
       ]
     },
+    "telemetryStrip": {
+      "type": "box",
+      "when": "=height >= 420",
+      "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
+      "children": [
+        {
+          "type": "box",
+          "fill": "=surface2Col",
+          "stroke": "=lineCol",
+          "strokeWidth": 1,
+          "style": { "flex": 1, "minWidth": 0, "height": 22, "paddingHorizontal": 7, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 6 },
+          "children": [
+            { "type": "text", "text": "{=patternTag}", "font": "mono", "case": "upper", "size": 10, "lineHeight": 14, "tracking": 0.6, "color": "=sync400 > 0.5 ? alertText : accentText", "lines": 1 },
+            { "type": "text", "when": "=sampleRate > 0", "text": "{sampleRateValue} {sampleRateUnit}", "font": "mono", "case": "upper", "size": 10, "lineHeight": 14, "color": "=okCol", "lines": 1 },
+            { "type": "text", "when": "=sampleRate <= 0", "text": "SYNC LOCK", "font": "mono", "case": "upper", "size": 10, "lineHeight": 14, "color": "=okCol", "lines": 1 }
+          ]
+        },
+        {
+          "type": "box",
+          "fill": "=surface2Col",
+          "stroke": "=lineCol",
+          "strokeWidth": 1,
+          "style": { "height": 22, "paddingHorizontal": 7, "justifyContent": "center", "flexShrink": 0 },
+          "children": [
+            { "type": "text", "when": "=bitrate > 0", "text": "{bitrateValue}{bitrateUnit}", "font": "mono", "case": "upper", "size": 10, "lineHeight": 14, "color": "=mutedInk", "lines": 1 },
+            { "type": "text", "when": "=bitrate <= 0", "text": "NERV-01", "font": "mono", "case": "upper", "size": 10, "lineHeight": 14, "color": "=mutedInk", "lines": 1 }
+          ]
+        }
+      ]
+    },
     "seekBlock": {
+      "with": { "seekId": "nvSeekL" },
       "type": "box",
       "style": { "gap": 4 },
       "children": [
         {
           "type": "box",
-          "style": { "height": 20 },
+          "style": { "height": 26 },
+          "styleTv": { "height": 28 },
           "children": [
             {
               "type": "shader",
-              "shader": "nervbar",
+              "shader": "nervseek",
+              "density": 1,
+              "data": { "print": "seekprint" },
               "uniforms": {
                 "val": "=floor(progress * 400.0) / 400.0",
+                "lit": "=nodes.$seekId.hovered ? 1.0 : 0.0",
+                "sync400": "=sync400 > 0.5 ? 1.0 : 0.0",
                 "trackCol": "=surface2Col",
                 "lineCol": "=lineCol",
                 "accentCol": "=accent",
-                "alertCol": "=alertCol"
+                "alertCol": "=alertCol",
+                "okCol": "=okCol"
               },
               "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
             },
             {
               "type": "seek",
+              "as": "$seekId",
               "focusRing": true,
               "color": "#00000000",
               "track": "#00000000",
@@ -448,7 +638,7 @@
             {
               "type": "text",
               "text": "{time}",
-              "font": "fonts/sharetechmono-regular.ttf",
+              "font": "mono",
               "size": 12,
               "lineHeight": 16,
               "color": "=textInk",
@@ -458,29 +648,29 @@
             {
               "type": "text",
               "when": "=queuePosition > 0",
-              "text": "TRK {queuePosition}[/{queueLength}]",
-              "font": "fonts/sharetechmono-regular.ttf",
+              "text": "AT-HARMONIC · TRK {queuePosition}[/{queueLength}]",
+              "font": "mono",
               "size": 10,
               "lineHeight": 14,
-              "tracking": 0.7,
+              "tracking": 0.6,
               "color": "=mutedInk",
               "lines": 1
             },
             {
               "type": "text",
               "when": "=queuePosition <= 0",
-              "text": "LIVE",
-              "font": "fonts/sharetechmono-regular.ttf",
+              "text": "AT-HARMONIC · LIVE",
+              "font": "mono",
               "size": 10,
               "lineHeight": 14,
-              "tracking": 0.7,
+              "tracking": 0.6,
               "color": "=mutedInk",
               "lines": 1
             },
             {
               "type": "text",
               "text": "{end}",
-              "font": "fonts/sharetechmono-regular.ttf",
+              "font": "mono",
               "size": 12,
               "lineHeight": 16,
               "color": "=mutedInk",
@@ -560,7 +750,8 @@
               "as": "$vizId",
               "role": "button",
               "label": "Toggle AT-Field visualizer",
-              "style": { "minWidth": 34, "height": 28, "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
+              "style": { "minWidth": 36, "height": 28, "paddingHorizontal": 6, "alignItems": "center", "justifyContent": "center" },
+              "styleTv": { "minWidth": 52, "height": 34, "paddingHorizontal": 8 },
               "children": [
                 {
                   "type": "shader",
@@ -627,14 +818,14 @@
         "type": "box",
         "safe": "both",
         "style": { "flex": 1, "paddingHorizontal": 10, "paddingTop": 14, "paddingBottom": 8, "gap": 6 },
-        "styleBeside": { "paddingHorizontal": 10, "paddingTop": 10, "paddingBottom": 8, "gap": 6 },
+        "styleTv": { "paddingHorizontal": 20, "paddingTop": 14, "paddingBottom": 12, "gap": 7 },
         "children": [
-          { "use": "hazardStrip" },
+          { "use": "hazardStrip", "with": { "h": 10 } },
           { "use": "headerBar" },
-          { "use": "magiBar" },
+          { "use": "magiMatrixCompact" },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "padding": 10, "gap": 8, "justifyContent": "space-between" },
+            "style": { "flex": 1, "minHeight": 0, "padding": 10, "gap": 7, "justifyContent": "space-between" },
             "children": [
               {
                 "type": "shader",
@@ -652,27 +843,13 @@
               {
                 "when": "=!tv || !beside",
                 "type": "box",
-                "style": { "flex": 1, "minHeight": 0, "justifyContent": "center", "gap": 8 },
+                "style": { "flex": 1, "minHeight": 0, "justifyContent": "center", "gap": 7 },
                 "children": [
                   {
                     "type": "box",
                     "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
                     "children": [
-                      {
-                        "type": "box",
-                        "when": "=!lyricsOn && !vizOn",
-                        "stroke": "=accent",
-                        "strokeWidth": 1.5,
-                        "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "padding": 3 },
-                        "children": [
-                          {
-                            "type": "art",
-                            "contain": true,
-                            "containAlign": "center",
-                            "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 }
-                          }
-                        ]
-                      },
+                      { "use": "opticalViewport", "when": "=!lyricsOn && !vizOn" },
                       {
                         "type": "box",
                         "when": "=!lyricsOn && vizOn",
@@ -701,17 +878,13 @@
                   {
                     "type": "box",
                     "when": "=!lyricsOn && !vizOn",
-                    "stroke": "=accent",
-                    "strokeWidth": 1.5,
-                    "style": { "width": 184, "height": 184, "padding": 3, "flexShrink": 0 },
-                    "children": [
-                      { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } }
-                    ]
+                    "style": { "width": 176, "height": 176, "flexShrink": 0 },
+                    "children": [ { "use": "opticalViewport" } ]
                   },
                   {
                     "type": "box",
                     "when": "=!lyricsOn && vizOn",
-                    "style": { "width": 196, "height": 184, "flexShrink": 0 },
+                    "style": { "width": 196, "height": 176, "flexShrink": 0 },
                     "children": [ { "use": "atFieldStage" } ]
                   },
                   {
@@ -731,7 +904,7 @@
                   }
                 ]
               },
-              { "use": "seekBlock" },
+              { "use": "seekBlock", "with": { "seekId": "nvSeekP" } },
               { "use": "transportRow" },
               { "use": "volumeStrip" }
             ]
@@ -743,59 +916,125 @@
         "when": "landscape",
         "type": "box",
         "safe": "both",
-        "style": { "flex": 1, "paddingHorizontal": 14, "paddingTop": 12, "paddingBottom": 8, "gap": 6 },
+        "style": { "flex": 1, "paddingHorizontal": 12, "paddingTop": 10, "paddingBottom": 8, "gap": 6 },
+        "styleTv": { "paddingHorizontal": 20, "paddingTop": 12, "paddingBottom": 12, "gap": 8 },
         "children": [
-          { "use": "hazardStrip" },
           { "use": "headerBar" },
-          { "use": "magiBar" },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "padding": 12, "flexDirection": "row", "alignItems": "center", "gap": 16 },
+            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "stretch", "gap": 10 },
             "children": [
               {
-                "type": "shader",
-                "shader": "nervframe",
-                "uniforms": {
-                  "surfaceCol": "=surfaceCol",
-                  "lineCol": "=lineCol",
-                  "accentCol": "=accent",
-                  "alertCol": "=alertCol",
-                  "cutSize": 16.0,
-                  "sync400": "=sync400 > 0.5 ? 1.0 : 0.0"
-                },
-                "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-              },
-              {
                 "type": "box",
-                "when": "=!lyricsOn && !vizOn",
-                "stroke": "=accent",
-                "strokeWidth": 1.5,
-                "style": { "height": "100%", "maxWidth": "44%", "aspectRatio": 1, "padding": 3, "flexShrink": 1 },
+                "style": { "width": "40%", "maxWidth": 440, "minWidth": 180, "height": "100%", "gap": 4, "flexShrink": 1 },
                 "children": [
-                  { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } }
+                  { "use": "hazardStrip", "with": { "h": 9 } },
+                  {
+                    "type": "box",
+                    "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "stretch", "gap": 4 },
+                    "children": [
+                      { "use": "hazardRail", "with": { "w": 8 } },
+                      {
+                        "type": "box",
+                        "style": { "flex": 1, "minWidth": 0, "padding": 8, "gap": 5 },
+                        "children": [
+                          {
+                            "type": "shader",
+                            "shader": "nervframe",
+                            "uniforms": {
+                              "surfaceCol": "=surfaceCol",
+                              "lineCol": "=lineCol",
+                              "accentCol": "=accent",
+                              "alertCol": "=alertCol",
+                              "cutSize": 13.0,
+                              "sync400": "=sync400 > 0.5 ? 1.0 : 0.0"
+                            },
+                            "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                          },
+                          {
+                            "type": "box",
+                            "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 4 },
+                            "children": [
+                              { "type": "text", "text": "{=opticalTag}", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 11, "lineHeight": 14, "tracking": 0.7, "color": "=sync400 > 0.5 ? alertText : accentText", "lines": 1, "style": { "flexShrink": 1, "minWidth": 0 } },
+                              { "type": "text", "text": "{=opticalSub}", "font": "mono", "case": "upper", "size": 9, "lineHeight": 13, "color": "=okCol", "lines": 1, "style": { "flexShrink": 0 } }
+                            ]
+                          },
+                          { "type": "box", "fill": "=lineCol", "style": { "height": 1 } },
+                          {
+                            "type": "box",
+                            "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
+                            "children": [
+                              { "use": "opticalViewport", "when": "=!lyricsOn && !vizOn" },
+                              {
+                                "type": "box",
+                                "when": "=!lyricsOn && vizOn",
+                                "style": { "flex": 1, "width": "100%", "height": "100%" },
+                                "children": [ { "use": "atFieldStage" } ]
+                              },
+                              {
+                                "type": "lyrics",
+                                "when": "=lyricsOn",
+                                "font": "fonts/barlowcondensed-medium.ttf",
+                                "size": 19,
+                                "color": "=skin.alpha(textInk, 0.56)",
+                                "sung": "=accentText",
+                                "style": { "flex": 1, "width": "100%", "height": "100%" }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "box",
+                            "when": "=height >= 400",
+                            "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 4 },
+                            "children": [
+                              { "type": "text", "text": "NERV // GEOFRONT", "font": "mono", "case": "upper", "size": 9, "lineHeight": 12, "color": "=mutedInk", "lines": 1 },
+                              { "type": "text", "when": "=queuePosition > 0", "text": "TRK {queuePosition}[/{queueLength}]", "font": "mono", "case": "upper", "size": 9, "lineHeight": 12, "color": "=accentText", "lines": 1 },
+                              { "type": "text", "when": "=queuePosition <= 0", "text": "LIVE FEED", "font": "mono", "case": "upper", "size": 9, "lineHeight": 12, "color": "=accentText", "lines": 1 }
+                            ]
+                          }
+                        ]
+                      },
+                      { "use": "hazardRail", "with": { "w": 8 } }
+                    ]
+                  },
+                  { "use": "hazardStrip", "with": { "h": 9 } }
                 ]
               },
               {
                 "type": "box",
-                "when": "=!lyricsOn && vizOn",
-                "style": { "height": "100%", "width": "44%", "minWidth": 180, "flexShrink": 1 },
-                "children": [ { "use": "atFieldStage" } ]
-              },
-              {
-                "type": "lyrics",
-                "when": "=lyricsOn",
-                "font": "fonts/barlowcondensed-medium.ttf",
-                "size": 20,
-                "color": "=skin.alpha(textInk, 0.56)",
-                "sung": "=accentText",
-                "style": { "flex": 1, "height": "100%" }
-              },
-              {
-                "type": "box",
-                "style": { "flex": 1, "minWidth": 0, "gap": 9, "justifyContent": "center" },
+                "style": { "flex": 1, "minWidth": 0, "height": "100%", "padding": 12, "gap": 8, "justifyContent": "space-between" },
                 "children": [
+                  {
+                    "type": "shader",
+                    "shader": "nervframe",
+                    "uniforms": {
+                      "surfaceCol": "=surfaceCol",
+                      "lineCol": "=lineCol",
+                      "accentCol": "=accent",
+                      "alertCol": "=alertCol",
+                      "cutSize": 16.0,
+                      "sync400": "=sync400 > 0.5 ? 1.0 : 0.0"
+                    },
+                    "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "style": { "gap": 4 },
+                    "children": [
+                      {
+                        "type": "box",
+                        "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 6 },
+                        "children": [
+                          { "type": "text", "text": "MAGI CONSENSUS", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 11, "lineHeight": 14, "tracking": 0.7, "color": "=accentText", "lines": 1 },
+                          { "type": "text", "text": "{=sync400 > 0.5 ? \"AAA-ALERT\" : \"3/3 PASS\"}", "font": "mono", "case": "upper", "size": 9, "lineHeight": 13, "color": "=sync400 > 0.5 ? alertText : okCol", "lines": 1 }
+                        ]
+                      },
+                      { "use": "magiMatrix" }
+                    ]
+                  },
                   { "use": "metaBlock" },
-                  { "use": "seekBlock" },
+                  { "use": "telemetryStrip" },
+                  { "use": "seekBlock", "with": { "seekId": "nvSeekL" } },
                   { "use": "transportRow" },
                   { "use": "volumeStrip" }
                 ]
@@ -836,8 +1075,8 @@
             "style": { "flex": 1, "minWidth": 0, "gap": 2 },
             "children": [
               { "type": "text", "text": "{party}", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 14, "lineHeight": 18, "tracking": 0.7, "color": "=textInk", "lines": 1 },
-              { "type": "text", "text": "{partyStatus}", "when": "=listenTogether == 1", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=okCol", "lines": 1 },
-              { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=okCol", "lines": 1 }
+              { "type": "text", "text": "{partyStatus}", "when": "=listenTogether == 1", "font": "mono", "size": 11, "lineHeight": 15, "color": "=okCol", "lines": 1 },
+              { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "mono", "size": 11, "lineHeight": 15, "color": "=okCol", "lines": 1 }
             ]
           },
           { "use": "nvBtn", "action": "room", "with": { "glyph": "watch-together", "label": "Room", "w": 36, "h": 34, "size": 16, "iconCol": "=okCol" } },
@@ -873,7 +1112,7 @@
             "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 8, "paddingVertical": 4 },
             "children": [
               { "type": "text", "text": "MAGI QUEUE // PRIORITY LIST", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 12, "lineHeight": 16, "tracking": 0.9, "color": "=onAccent", "lines": 1 },
-              { "type": "text", "text": "TIME", "font": "fonts/sharetechmono-regular.ttf", "case": "upper", "size": 10, "lineHeight": 14, "tracking": 0.7, "color": "=onAccent", "lines": 1 }
+              { "type": "text", "text": "TIME", "font": "mono", "case": "upper", "size": 10, "lineHeight": 14, "tracking": 0.7, "color": "=onAccent", "lines": 1 }
             ]
           },
           {
@@ -903,7 +1142,7 @@
                     {
                       "type": "text",
                       "text": "{=queuePosition > 0 ? queuePosition + item.rel : item.index + 1}.",
-                      "font": "fonts/sharetechmono-regular.ttf",
+                      "font": "mono",
                       "size": 11,
                       "lineHeight": 15,
                       "color": "=mutedInk",
@@ -923,7 +1162,7 @@
                       ]
                     },
                     { "type": "rating", "color": "=accent", "track": "=lineCol", "size": 7, "gap": 1, "style": { "flexShrink": 0 } },
-                    { "type": "text", "text": "{item.duration}", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "current": { "color": "=okCol" }, "hovered": { "color": "=textInk" }, "align": "right", "lines": 1, "style": { "minWidth": 36, "flexShrink": 0 } }
+                    { "type": "text", "text": "{item.duration}", "font": "mono", "size": 11, "lineHeight": 15, "color": "=mutedInk", "current": { "color": "=okCol" }, "hovered": { "color": "=textInk" }, "align": "right", "lines": 1, "style": { "minWidth": 36, "flexShrink": 0 } }
                   ]
                 }
               },
@@ -961,7 +1200,7 @@
                         { "type": "text", "text": "{item.artist} · YOUR PICK", "when": "=item.addedByMe", "font": "fonts/barlowcondensed-medium.ttf", "size": 12, "lineHeight": 16, "color": "=okCol", "lines": 1 }
                       ]
                     },
-                    { "type": "text", "text": "{item.duration}", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 36, "flexShrink": 0 } }
+                    { "type": "text", "text": "{item.duration}", "font": "mono", "size": 11, "lineHeight": 15, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 36, "flexShrink": 0 } }
                   ]
                 }
               },
@@ -976,7 +1215,7 @@
                     "style": { "flexDirection": "row", "justifyContent": "space-between", "alignItems": "center", "paddingHorizontal": 8, "paddingVertical": 4 },
                     "children": [
                       { "type": "text", "text": "MAGI QUEUE POOL", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "tracking": 0.9, "color": "=accentText", "lines": 1 },
-                      { "type": "text", "text": "{=poolSongs} QUEUED", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=okCol", "lines": 1 }
+                      { "type": "text", "text": "{=poolSongs} QUEUED", "font": "mono", "size": 11, "lineHeight": 15, "color": "=okCol", "lines": 1 }
                     ]
                   },
                   {
@@ -1012,7 +1251,7 @@
                             { "type": "text", "text": "{item.artist} · YOUR PICK", "when": "=item.addedByMe", "font": "fonts/barlowcondensed-medium.ttf", "size": 12, "lineHeight": 16, "color": "=okCol", "lines": 1 }
                           ]
                         },
-                        { "type": "text", "text": "{item.duration}", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 36, "flexShrink": 0 } }
+                        { "type": "text", "text": "{item.duration}", "font": "mono", "size": 11, "lineHeight": 15, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 36, "flexShrink": 0 } }
                       ]
                     }
                   }

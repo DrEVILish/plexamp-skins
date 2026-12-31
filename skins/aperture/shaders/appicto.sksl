@@ -1,0 +1,177 @@
+uniform float2 resolution;
+uniform float isLight;
+uniform float4 tileBg;
+uniform float4 tileLitBg;
+uniform float4 glyphInk;
+uniform float4 blueCol;
+uniform float4 orangeCol;
+uniform float cakeMode;   // 1 = morph bottom tiles into Companion Cube Heart & Cake
+uniform float beatVal;    // 0..1 bass_beat glow
+uniform float playingVal; // 1 = playing
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float sdHeart(float2 pt, float s) {
+  float2 q = pt / max(s, 0.001);
+  q.x = abs(q.x);
+  q.y = -q.y + 0.35;
+  if (q.y + q.x > 1.0) {
+    return (sqrt((q.x - 0.25) * (q.x - 0.25) + (q.y - 0.75) * (q.y - 0.75)) - 0.35355) * s;
+  }
+  float d1 = q.x * q.x + (q.y - 1.0) * (q.y - 1.0);
+  float t = 0.5 * max(q.x + q.y, 0.0);
+  float dx = q.x - t;
+  float dy = q.y - t;
+  float d2 = dx * dx + dy * dy;
+  float sn = (q.x - q.y) >= 0.0 ? 1.0 : -1.0;
+  return sqrt(min(d1, d2)) * sn * s;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float gap = 5.0;
+  float cellW = (w - gap) * 0.5;
+  float cellH = (h - gap) * 0.5;
+
+  float colIdx = p.x < cellW ? 0.0 : (p.x > cellW + gap ? 1.0 : -1.0);
+  float rowIdx = p.y < cellH ? 0.0 : (p.y > cellH + gap ? 1.0 : -1.0);
+  if (colIdx < -0.5 || rowIdx < -0.5) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float2 origin = float2(colIdx * (cellW + gap), rowIdx * (cellH + gap));
+  float2 halfC = float2(cellW, cellH) * 0.5;
+  float2 rel = p - (origin + halfC);
+  float s = min(cellW, cellH);
+
+  float dTile = sdRoundBox(rel, max(halfC - float2(0.6), float2(4.0)), 4.0);
+  float mask = smoothstep(0.65, -0.65, dTile);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float3 bg = mix(tileBg.rgb, tileLitBg.rgb, playingVal * 0.25 + (isLight > 0.5 ? 0.0 : 0.15));
+  float3 col = bg;
+  float3 ink = glyphInk.rgb;
+  float3 pinkHeart = float3(1.0, 0.42, 0.70);
+  float3 warmFlame = float3(1.0, 0.68, 0.20);
+
+  if (rowIdx < 0.5 && colIdx < 0.5) {
+    // Tile 0,0: Dual-Portal Aperture Rings + Hard-Light Momentum Beam.
+    float rx = s * 0.13;
+    float ry = s * 0.27;
+    float ox = s * 0.22;
+
+    float2 pL = float2((rel.x + ox) / max(rx, 1.0), rel.y / max(ry, 1.0));
+    float eL = abs(length(pL) - 1.0);
+    col = mix(col, blueCol.rgb, smoothstep(0.24, 0.05, eL));
+
+    float2 pR = float2((rel.x - ox) / max(rx, 1.0), rel.y / max(ry, 1.0));
+    float eR = abs(length(pR) - 1.0);
+    col = mix(col, orangeCol.rgb, smoothstep(0.24, 0.05, eR));
+
+    // Horizontal momentum bar + chevron head bridging the portals.
+    if (abs(rel.y) < s * 0.045 && abs(rel.x) < ox * 0.85) {
+      float u = clamp((rel.x + ox * 0.85) / max(ox * 1.7, 1.0), 0.0, 1.0);
+      col = mix(ink, mix(blueCol.rgb, orangeCol.rgb, u), 0.35 + playingVal * 0.35);
+    }
+    float arrowD = abs(abs(rel.y) - (s * 0.10 - (rel.x - s * 0.02)));
+    if (rel.x > -s * 0.02 && rel.x < s * 0.12 && arrowD < s * 0.036) {
+      col = ink;
+    }
+  } else if (rowIdx < 0.5 && colIdx > 0.5) {
+    // Tile 0,1: Aperture Science 8-Blade Shutter Iris Emblem.
+    float rad = length(rel);
+    float outerR = s * 0.34;
+    float innerR = s * 0.135;
+    if (rad <= outerR && rad >= innerR) {
+      float ang = atan(rel.y, rel.x);
+      // 8 angled shutter blade cut seams offset from center.
+      float sector = fract((ang + 3.14159265) / 6.2831853 * 8.0 + rad / max(outerR, 1.0) * 0.14);
+      float bladeMask = smoothstep(0.08, 0.15, sector) * smoothstep(0.95, 0.88, sector);
+      float ringEdge = smoothstep(outerR, outerR - 1.2, rad) * smoothstep(innerR, innerR + 1.2, rad);
+      float3 irisCol = mix(ink, blueCol.rgb, playingVal * 0.22);
+      col = mix(col, irisCol, bladeMask * ringEdge);
+    }
+  } else if (rowIdx > 0.5 && colIdx < 0.5) {
+    // Tile 1,0: Weighted Storage Cube (or Companion Cube with glowing pink heart in cakeMode).
+    float cs = s * 0.26;
+    if (cakeMode > 0.5) {
+      col += pinkHeart * (0.08 + beatVal * 0.18);
+    }
+    float dCube = sdRoundBox(rel - float2(0.0, -s * 0.02), float2(cs, cs), 2.2);
+    if (abs(dCube) < 1.8) {
+      col = ink;
+    }
+    // Corner chamfer blocks of the Aperture cube.
+    float2 qC = abs(rel - float2(0.0, -s * 0.02));
+    if (qC.x > cs * 0.62 && qC.y > cs * 0.62 && dCube < 0.5) {
+      col = ink;
+    }
+    if (cakeMode > 0.5) {
+      float dH = sdHeart(rel - float2(0.0, -s * 0.01), cs * 0.68);
+      if (dH < 0.5) {
+        col = mix(pinkHeart, float3(1.0, 0.88, 0.95), beatVal * 0.55);
+      } else if (dH < 3.5) {
+        col += pinkHeart * smoothstep(3.5, 0.5, dH) * (0.30 + beatVal * 0.45);
+      }
+    } else {
+      // Standard Aperture cube center aperture circle + floor pedestal line.
+      float dRing = abs(length(rel - float2(0.0, -s * 0.02)) - cs * 0.36);
+      if (dRing < 1.4) {
+        col = mix(ink, blueCol.rgb, 0.45);
+      }
+      if (abs(rel.y - s * 0.32) < 1.5 && abs(rel.x) < s * 0.32) {
+        col = orangeCol.rgb;
+      }
+    }
+  } else {
+    // Tile 1,1: Acoustic Hard-Light Wave Pictogram (or Portal Cake with Candle Flame in cakeMode).
+    if (cakeMode > 0.5) {
+      col += warmFlame * (0.08 + beatVal * 0.18);
+      float cw = s * 0.28;
+      float ch = s * 0.14;
+      float dBody = sdRoundBox(rel - float2(0.0, ch * 0.85), float2(cw, ch), 1.5);
+      if (dBody < 0.4) {
+        col = ink;
+        if (abs(rel.y - ch * 0.85) < 1.1) {
+          col = bg;
+        }
+      }
+      if (abs(rel.x) < 1.3 && rel.y > -ch * 1.45 && rel.y < -ch * 0.1) {
+        col = ink;
+      }
+      float2 fl = rel - float2(0.0, -ch * 2.25);
+      float fd = sqrt(fl.x * fl.x * 1.6 + fl.y * fl.y);
+      if (fd < s * 0.065) {
+        col = mix(warmFlame, float3(1.0, 0.96, 0.80), 0.35 + beatVal * 0.55);
+      } else if (fd < s * 0.14) {
+        col += warmFlame * smoothstep(s * 0.14, s * 0.065, fd) * (0.28 + beatVal * 0.45);
+      }
+    } else {
+      // Crisp 5-bar Aperture Acoustic Emission pictogram.
+      float barPitch = s * 0.125;
+      for (int k = -2; k <= 2; k++) {
+        float fk = float(k);
+        float bx = fk * barPitch;
+        float bh = (1.0 - abs(fk) * 0.26) * s * 0.29;
+        if (abs(rel.x - bx) < s * 0.036 && abs(rel.y) < bh) {
+          float3 bCol = k < 0 ? blueCol.rgb : (k > 0 ? orangeCol.rgb : ink);
+          col = mix(ink, bCol, 0.45 + playingVal * 0.45);
+        }
+      }
+    }
+  }
+
+  // Subtle architectural tile edge highlight.
+  float edgeM = smoothstep(1.3, 0.5, -dTile);
+  col = mix(col, mix(tileBg.rgb, ink, 0.24), edgeM * 0.55);
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

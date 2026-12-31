@@ -1,65 +1,57 @@
 uniform float2 resolution;
+uniform float compact; // 0 = full telemetry (dual traces + 16-ch thermal spectrum), 1 = compact FIA LCD dual throttle/steering strip
 uniform float4 bgCol;
 uniform float4 lineCol;
-uniform float4 throttleCol; // waveL: green
-uniform float4 steerCol;    // waveR: cyan
+uniform float4 throttleCol;
+uniform float4 steerCol;
 uniform float4 yellowCol;
 uniform float4 redCol;
 uniform float4 purpleCol;
-uniform shader waveL;       // 64x1 waveBufL
-uniform shader waveR;       // 64x1 waveBufR
-uniform shader bars;        // 16x1 specB
-uniform shader peaks;       // 16x1 specP
+uniform shader waveL;  // 64x1 throttle trace
+uniform shader waveR;  // 64x1 steering trace
+uniform shader bars;   // 16x1 specB
+uniform shader peaks;  // 16x1 specP
 
-float segDist(float2 q, float2 a, float2 b) {
-  float2 pa = q - a;
+float segDist(float2 pt, float2 a, float2 b) {
   float2 ba = b - a;
-  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.00001);
-  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
-  return length(pa - ba * t);
+  float h = clamp(dot(pt - a, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pt - a - ba * h);
 }
 
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
-  float3 col = bgCol.rgb * 0.65;
+  float3 col = bgCol.rgb;
 
-  // Layout split: top 62% Dual Vector Telemetry Traces, bottom 34% 16-Band Tire/Freq Temp Bars.
-  float padX = 8.0;
-  float topPad = 22.0;
-  float traceBot = h * 0.63;
-  float specTop = traceBot + 7.0;
-  float specBot = h - 7.0;
+  // Crisp telemetry panel frame.
+  if (p.x < 1.0 || p.x > w - 1.0 || p.y < 1.0 || p.y > h - 1.0) {
+    return half4(half3(clamp(lineCol.rgb, 0.0, 1.0)), 1.0);
+  }
+
+  float padX = compact > 0.5 ? 6.0 : 8.0;
   float iw = max(w - padX * 2.0, 16.0);
   float ix = p.x - padX;
 
-  // Subtle timing-screen border frame.
-  if (p.x < 1.0 || p.x > w - 1.0 || p.y < 1.0 || p.y > h - 1.0) {
-    col = lineCol.rgb;
-  }
+  float traceTop = compact > 0.5 ? 4.0 : 22.0;
+  float traceBot = compact > 0.5 ? (h - 4.0) : (h * 0.56);
+  float specTop = traceBot + 7.0;
+  float specBot = h - 7.0;
 
-  // Upper telemetry trace area.
-  if (ix >= 0.0 && ix <= iw && p.y >= topPad && p.y <= traceBot) {
-    float trH = max(traceBot - topPad, 16.0);
-    float midY = topPad + trH * 0.5;
-
-    // Horizontal telemetry reference grid lines (0%, +/-50%).
-    if (abs(p.y - midY) < 0.75) {
-      col = mix(col, lineCol.rgb, 0.55);
-    } else if (abs(p.y - (topPad + trH * 0.25)) < 0.6 || abs(p.y - (topPad + trH * 0.75)) < 0.6) {
-      col = mix(col, lineCol.rgb, 0.26);
+  // Fine motorsport telemetry time-grid inside upper trace window.
+  if (ix >= 0.0 && ix <= iw && p.y >= traceTop && p.y <= traceBot) {
+    float trH = max(traceBot - traceTop, 10.0);
+    float midY = (traceTop + traceBot) * 0.5;
+    float gx = mod(ix, iw / 8.0);
+    float gy = mod(p.y - traceTop, trH / 4.0);
+    if (gx < 0.8 || gy < 0.8) {
+      col = mix(col, lineCol.rgb, 0.28);
+    }
+    if (abs(p.y - midY) < 0.8) {
+      col = mix(col, lineCol.rgb, 0.58);
     }
 
-    // Dashed vertical S1 / S2 / S3 sector split markers.
-    float dash = mod(p.y, 8.0) < 4.0 ? 1.0 : 0.0;
-    if (dash > 0.5 && (abs(ix - iw * 0.3333) < 0.75 || abs(ix - iw * 0.6666) < 0.75)) {
-      col = mix(col, purpleCol.rgb, 0.42);
-    }
-
-    // True 2D Euclidean point-to-segment distance across 3 local polyline segments [iM,i0], [i0,i1], [i1,i2].
-    float u = clamp(ix / iw, 0.0, 1.0);
     float segW = iw / 63.0;
-    float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+    float i0 = clamp(floor(ix / segW), 0.0, 62.0);
     float iM = max(i0 - 1.0, 0.0);
     float i1 = min(i0 + 1.0, 63.0);
     float i2 = min(i0 + 2.0, 63.0);
@@ -93,44 +85,43 @@ half4 main(float2 p) {
     col += float3(0.85, 1.0, 0.92) * smoothstep(0.95, 0.0, min(distL, distR)) * 0.45;
   }
 
-  // Divider rule between telemetry traces and thermal spectrum bay.
-  if (abs(p.y - (traceBot + 3.5)) < 0.75 && ix >= 0.0 && ix <= iw) {
-    col = lineCol.rgb * 0.95;
-  }
+  // Full telemetry mode: divider + lower 16-band thermal spectrum bay.
+  if (compact < 0.5) {
+    if (abs(p.y - (traceBot + 3.5)) < 0.75 && ix >= 0.0 && ix <= iw) {
+      col = lineCol.rgb * 0.95;
+    }
 
-  // Lower 16-Band Tire/Frequency Thermal Spectrum Bars with purple peak-hold caps.
-  float specH = max(specBot - specTop, 10.0);
-  if (ix >= 0.0 && ix < iw && p.y >= specTop && p.y <= specBot) {
-    float iy = specBot - p.y;
-    float bands = 16.0;
-    float cellW = iw / bands;
-    float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
-    float cellX = ix - bIdx * cellW;
-    if (cellX < cellW * 0.74) {
-      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
-      float pk = clamp(peaks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
-      float normY = clamp(iy / specH, 0.0, 1.0);
-      float segMask = step(mod(iy, 4.0), 2.7);
+    float specH = max(specBot - specTop, 10.0);
+    if (ix >= 0.0 && ix < iw && p.y >= specTop && p.y <= specBot) {
+      float iy = specBot - p.y;
+      float bands = 16.0;
+      float cellW = iw / bands;
+      float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+      float cellX = ix - bIdx * cellW;
+      if (cellX < cellW * 0.74) {
+        float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+        float pk = clamp(peaks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+        float normY = clamp(iy / specH, 0.0, 1.0);
+        float segMask = step(mod(iy, 4.0), 2.7);
 
-      // Tire compound thermal gradient: cool cyan -> optimal green -> warm yellow -> overheated red.
-      float3 tCol = normY < 0.25
-        ? mix(steerCol.rgb, throttleCol.rgb, normY / 0.25)
-        : normY < 0.62
-          ? mix(throttleCol.rgb, yellowCol.rgb, (normY - 0.25) / 0.37)
-          : mix(yellowCol.rgb, redCol.rgb, (normY - 0.62) / 0.38);
+        float3 tCol = normY < 0.25
+          ? mix(steerCol.rgb, throttleCol.rgb, normY / 0.25)
+          : normY < 0.62
+            ? mix(throttleCol.rgb, yellowCol.rgb, (normY - 0.25) / 0.37)
+            : mix(yellowCol.rgb, redCol.rgb, (normY - 0.62) / 0.38);
 
-      if (segMask > 0.5) {
-        if (normY <= lvl && lvl > 0.015) {
-          col = tCol;
-        } else {
-          col = mix(col, lineCol.rgb * 0.35, 0.75);
+        if (segMask > 0.5) {
+          if (normY <= lvl && lvl > 0.015) {
+            col = tCol;
+          } else {
+            col = mix(col, lineCol.rgb * 0.35, 0.75);
+          }
         }
-      }
 
-      // Purple fastest-lap peak-hold cap.
-      float pkY = pk * specH;
-      if (pk > 0.03 && abs(iy - pkY) <= 1.6) {
-        col = purpleCol.rgb;
+        float pkY = pk * specH;
+        if (pk > 0.03 && abs(iy - pkY) <= 1.6) {
+          col = purpleCol.rgb;
+        }
       }
     }
   }

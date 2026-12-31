@@ -1,0 +1,144 @@
+uniform float2 resolution;
+uniform float val;
+uniform float focused;
+uniform float4 deepCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform shader print; // 64x1 seekprint[] loudness pressure contour
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float midY = h * 0.5;
+  float padX = 7.0;
+  float trackW = max(w - padX * 2.0, 12.0);
+  float tx = p.x - padX;
+  float v = clamp(val, 0.0, 1.0);
+  float fillX = v * trackW;
+
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+  float tubeHalf = max(h * 0.38, 6.0);
+  float dTube = sdRoundBox(rel, float2(halfSz.x - 1.5, tubeHalf), 4.5);
+  float a = smoothstep(0.9, -0.5, dTube);
+  float3 col = deepCol.rgb;
+
+  if (a > 0.001) {
+    float dy = p.y - midY;
+    float cyl = clamp(1.0 - (dy / max(tubeHalf, 1.0)) * (dy / max(tubeHalf, 1.0)), 0.0, 1.0);
+
+    // Machined bronze left & right sight-glass end-cap collars.
+    if (p.x < padX || p.x > w - padX) {
+      float capShade = 0.55 + 0.45 * cyl;
+      col = mix(borderCol.rgb * 0.72, accentCol.rgb * 1.08, capShade);
+      if (abs(p.x - padX) < 1.2 || abs(p.x - (w - padX)) < 1.2) {
+        col = mix(col, deepCol.rgb, 0.55);
+      }
+    } else {
+      // Dark pressurized glass sight-tube interior.
+      col = mix(deepCol.rgb * 0.68, deepCol.rgb * 1.35, cyl);
+
+      // Pressurized amber/brass fluid contour sculpted by real seekprint[] loudness profile!
+      float u = clamp(tx / trackW, 0.0, 1.0);
+      float du = 1.0 / trackW;
+      float innerTop = midY - tubeHalf + 1.8;
+      float innerBot = midY + tubeHalf - 1.8;
+      float innerH = max(innerBot - innerTop, 4.0);
+
+      float loud = mix(0.20, 0.96, samplePrint(u));
+      float loudPrev = mix(0.20, 0.96, samplePrint(u - du));
+      float loudNext = mix(0.20, 0.96, samplePrint(u + du));
+      float waveY = innerBot - loud * innerH;
+      float slope = (loudNext - loudPrev) * 0.5 * innerH;
+      float dWave = abs(p.y - waveY) / sqrt(1.0 + slope * slope);
+
+      bool played = tx <= fillX;
+      float headDist = abs(tx - fillX);
+
+      // Filled pressurized fluid below the seekprint[] meniscus curve.
+      if (p.y >= waveY && p.y <= innerBot) {
+        if (played) {
+          float depthF = clamp((p.y - waveY) / max(innerBot - waveY, 1.0), 0.0, 1.0);
+          float3 fluid = mix(accentCol.rgb * 1.15, accent2Col.rgb * 0.85, depthF * 0.55 + u * 0.25);
+          fluid *= (0.72 + 0.34 * cyl);
+          // Warm internal fluid luminescence near sliding gauge needle.
+          float nearHead = exp(-headDist * 0.09) * 0.28;
+          fluid = mix(fluid, float3(1.0, 0.95, 0.82), nearHead);
+          col = mix(col, fluid, 0.92);
+        } else {
+          // Subtle etched pressure silhouette inside dark unplayed sight-glass.
+          col = mix(col, borderCol.rgb, 0.24 * (0.6 + 0.4 * cyl));
+        }
+      }
+
+      // Luminous fluid meniscus hairline tracing the exact seekprint[] pressure curve.
+      if (dWave < 1.35) {
+        float mA = smoothstep(1.35, 0.25, dWave);
+        float3 mCol = played ? float3(1.0, 0.94, 0.78) : mix(borderCol.rgb, accentCol.rgb, 0.55);
+        col = mix(col, mCol, mA * (played ? 0.92 : 0.65));
+      }
+
+      // Curved watch-glass specular reflection stripe along upper sight-tube wall.
+      if (p.y > innerTop + 0.4 && p.y < innerTop + 2.8) {
+        float glint = smoothstep(innerTop + 2.8, innerTop + 1.4, p.y) * smoothstep(innerTop + 0.2, innerTop + 1.2, p.y);
+        col = mix(col, float3(1.0, 0.97, 0.90), glint * 0.24);
+      }
+
+      // Graduated brass gauge tick marks etched over sight-glass.
+      float tickStep = max(trackW / 16.0, 10.0);
+      float tk = abs(mod(tx + tickStep * 0.5, tickStep) - tickStep * 0.5);
+      if (tk < 0.75 && p.y > innerBot - 3.6 && p.y < innerBot) {
+        col = mix(col, accentCol.rgb, 0.68);
+      }
+    }
+
+    // Outer brass sight-tube retaining rim collar.
+    if (dTube > -1.35) {
+      col = mix(col, focused > 0.5 ? accentCol.rgb : borderCol.rgb, 0.92);
+    }
+  }
+
+  // Sliding machined brass pressure gauge collar needle.
+  float headX = padX + fillX;
+  float dxH = abs(p.x - headX);
+  float dyH = abs(p.y - midY);
+  if (dxH <= 4.6 && dyH <= tubeHalf + 2.6) {
+    float body = smoothstep(3.3, 1.8, dxH) * smoothstep(tubeHalf + 2.4, tubeHalf + 0.8, dyH);
+    if (body > 0.01) {
+      float3 collar = mix(accentCol.rgb * 0.74, accentCol.rgb * 1.24, smoothstep(3.0, -3.0, p.x - headX));
+      if (dxH < 0.85) {
+        collar = float3(1.0, 0.96, 0.86);
+      }
+      col = mix(col, collar, body);
+      a = max(a, body);
+    }
+  }
+
+  // Hover / TV focus brass outline.
+  if (focused > 0.5) {
+    float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+    if (edge < 1.35) {
+      col = accentCol.rgb;
+      a = max(a, 0.92);
+    }
+  }
+
+  a = clamp(a, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col * a), half(a));
+}

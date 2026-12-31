@@ -1,0 +1,116 @@
+uniform shader image;
+uniform float2 resolution;
+uniform float rawArt;      // 1 = unmodified album cover art, 0 = faceted Batcomputer stealth sonar visor
+uniform float isLight;     // 1 = light hero protocol (Superman / Supergirl)
+uniform float beacon;      // 1 = Gotham Bat-Signal Beacon active
+uniform float4 surfaceCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float4 coreCol;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float minDim = min(w, h);
+
+  if (rawArt > 0.5) {
+    half4 raw = image.eval(p);
+    float ra = clamp(float(raw.a), 0.0, 1.0);
+    if (ra < 0.01) { return half4(0.0); }
+    float3 rc = clamp(float3(raw.rgb) / max(ra, 0.001), 0.0, 1.0);
+    return half4(half3(rc * ra), half(ra));
+  }
+
+  // Angular faceted stealth-wing visor polygon (stronger top wing shoulders & crisp bottom chamfers).
+  float cut = clamp(minDim * 0.095, 11.0, 22.0);
+  float dLeft = -p.x;
+  float dRight = p.x - w;
+  float dTop = -p.y;
+  float dBot = p.y - h;
+  float dTL = (cut - (p.x * 0.84 + p.y * 1.16)) * 0.70;
+  float dTR = (((p.x - w) * 0.84) - p.y * 1.16 + cut) * 0.70;
+  float dBL = (cut * 0.75 - p.x * 1.14 + (p.y - h) * 0.86) * 0.70;
+  float dBR = ((p.x - w) * 1.14 + (p.y - h) * 0.86 + cut * 0.75) * 0.70;
+  float sd = max(max(max(dLeft, dRight), max(dTop, dBot)), max(max(dTL, dTR), max(dBL, dBR)));
+
+  float mask = smoothstep(0.75, -0.65, sd);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  half4 src = image.eval(p);
+  float srcA = clamp(float(src.a), 0.0, 1.0);
+  float3 col = srcA > 0.01 ? clamp(float3(src.rgb) / max(srcA, 0.001), 0.0, 1.0) : surfaceCol.rgb;
+
+  // Subtle tactical contrast punch (zero pow()).
+  float3 sc = col * col * (3.0 - 2.0 * col);
+  col = mix(col, sc, 0.14);
+
+  // Subtle edge stealth vignette & perimeter sonar-grid reticle (fades cleanly out across center artwork).
+  float2 center = float2(w, h) * 0.5;
+  float2 rel = (p - center) / max(minDim * 0.5, 1.0);
+  float rNorm = clamp(length(rel), 0.0, 1.45);
+  float perim = smoothstep(0.54, 1.08, rNorm);
+
+  // Perimeter dark stealth tint + subtle sonar grid lines only near visor borders.
+  float3 vigTint = isLight > 0.5 ? surfaceCol.rgb * 0.90 : surfaceCol.rgb * 0.55;
+  col = mix(col, mix(col, vigTint, 0.42), perim * 0.65);
+
+  float gx = abs(mod(p.x - center.x + 12.0, 24.0) - 12.0);
+  float gy = abs(mod(p.y - center.y + 12.0, 24.0) - 12.0);
+  float gridLine = max(smoothstep(0.75, 0.2, gx), smoothstep(0.75, 0.2, gy));
+  col = mix(col, accent2Col.rgb, gridLine * perim * (isLight > 0.5 ? 0.14 : 0.22));
+
+  // Subtle diagonal stealth glass facet highlight along top wing shoulder.
+  float2 uv = p / float2(w, h);
+  float facetSheen = smoothstep(0.32, 0.0, uv.y) * smoothstep(0.55, 0.0, abs(uv.x - 0.5)) * 0.065;
+  col += (isLight > 0.5 ? float3(1.0) : coreCol.rgb) * facetSheen;
+
+  // 4 precision Batcomputer sonar calibration corner crosshairs (+) inset inside the visor.
+  float inset = clamp(minDim * 0.115, 13.0, 22.0);
+  float arm = clamp(minDim * 0.032, 4.5, 7.0);
+  float th = 1.1;
+  float2 qTL = abs(p - float2(inset, inset));
+  float2 qTR = abs(p - float2(w - inset, inset));
+  float2 qBL = abs(p - float2(inset, h - inset));
+  float2 qBR = abs(p - float2(w - inset, h - inset));
+  float c1 = max(smoothstep(th, 0.25, qTL.y) * smoothstep(arm, arm - 0.8, qTL.x),
+                 smoothstep(th, 0.25, qTL.x) * smoothstep(arm, arm - 0.8, qTL.y));
+  float c2 = max(smoothstep(th, 0.25, qTR.y) * smoothstep(arm, arm - 0.8, qTR.x),
+                 smoothstep(th, 0.25, qTR.x) * smoothstep(arm, arm - 0.8, qTR.y));
+  float c3 = max(smoothstep(th, 0.25, qBL.y) * smoothstep(arm, arm - 0.8, qBL.x),
+                 smoothstep(th, 0.25, qBL.x) * smoothstep(arm, arm - 0.8, qBL.y));
+  float c4 = max(smoothstep(th, 0.25, qBR.y) * smoothstep(arm, arm - 0.8, qBR.x),
+                 smoothstep(th, 0.25, qBR.x) * smoothstep(arm, arm - 0.8, qBR.y));
+  float crossMask = max(max(c1, c2), max(c3, c4));
+  col = mix(col, beacon > 0.5 ? coreCol.rgb : accentCol.rgb, crossMask * 0.85);
+
+  // Micro top-center Watchtower sonar rangefinder ticks.
+  if (p.y >= 3.5 && p.y <= 8.0 && abs(p.x - center.x) < minDim * 0.16) {
+    float tx = abs(p.x - center.x);
+    float tick = smoothstep(0.9, 0.2, abs(mod(tx + 4.0, 8.0) - 4.0));
+    float tall = tx < 1.2 ? 1.0 : step(p.y, 6.2);
+    col = mix(col, accentCol.rgb, tick * tall * 0.78);
+  }
+
+  // Faceted stealth armor bezel stroke + hero-accented rim glow.
+  float innerGlow = smoothstep(5.5, 0.5, -sd);
+  col = mix(col, accentCol.rgb, innerGlow * (beacon > 0.5 ? 0.34 : 0.18));
+
+  float outerLine = smoothstep(2.0, 0.5, -sd);
+  float3 rimCol = mix(borderCol.rgb, accentCol.rgb, beacon > 0.5 ? 0.72 : 0.45);
+  col = mix(col, rimCol, outerLine * 0.94);
+
+  // Top center tactical wing crest highlight + bottom wingtip accents.
+  if (p.y < 2.8 && abs(p.x - center.x) < min(w * 0.24, 56.0)) {
+    col = mix(col, accentCol.rgb, 0.95);
+  }
+  if (p.y > h - 2.6 && (p.x < cut + 22.0 || p.x > w - cut - 22.0)) {
+    col = mix(col, accent2Col.rgb, 0.82);
+  }
+
+  float a = clamp(mask * max(srcA, outerLine), 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col * a), half(a));
+}

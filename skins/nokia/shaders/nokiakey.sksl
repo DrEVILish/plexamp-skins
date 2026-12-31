@@ -4,8 +4,8 @@ uniform float4 keyLo;
 uniform float4 wellCol;
 uniform float4 naviStripe;
 uniform float4 focusCol;
-uniform float kind;     // 0 = 3x4 oval numeric key, 1 = curved blue-stripe Navi bar, 2 = side softkey / utility pill
-uniform float tilt;     // -1 left col, 0 center col, +1 right col
+uniform float kind;     // 0 = 3x4 oval numeric key, 1 = arched silver blue-stripe Navi key, 2 = side softkey/pill, 3 = paired rocker key
+uniform float tilt;     // -1 left col / up half, 0 center col, +1 right col / down half
 uniform float down;
 uniform float active;
 uniform float focused;
@@ -22,23 +22,54 @@ half4 main(float2 p) {
   float2 rel = p - ctr;
 
   if (kind > 0.5 && kind < 1.5) {
-    // Kind 1: Iconic Nokia 3310 curved silver Navi bar with signature blue center stripe!
-    float rad = min(h * 0.48, 12.0);
-    float d = sdRoundBox(rel, ctr - float2(1.0), rad);
+    // Kind 1: Iconic Nokia 3310 arched silver Navi bar with signature blue center stripe!
+    float nx = clamp(rel.x / max(ctr.x, 1.0), -1.0, 1.0);
+    float archOffset = (1.0 - nx * nx) * 2.2;
+    float2 archRel = float2(rel.x, rel.y + archOffset - 0.9 - (down > 0.5 ? 0.6 : 0.0));
+    float2 boxB = float2(max(ctr.x - 1.2, 8.0), max(ctr.y - 2.4, 8.0));
+    float rad = min(boxB.y * 0.92, 13.0);
+    float d = sdRoundBox(archRel, boxB, rad);
     float a = smoothstep(0.9, -0.5, d);
     if (a <= 0.001) { return half4(0.0); }
 
-    float v = clamp(p.y / h, 0.0, 1.0);
+    float v = clamp((archRel.y + boxB.y) / max(boxB.y * 2.0, 1.0), 0.0, 1.0);
     float3 col = mix(keyHi.rgb, keyLo.rgb, v);
+    if (v < 0.34 && down < 0.5) {
+      col = mix(col, float3(1.0), (0.34 - v) * 0.38);
+    }
     if (down > 0.5) { col *= 0.86; }
 
-    // Signature horizontal cyan-blue Navi bar line near top of pill!
-    if (abs(rel.y + h * 0.24) < 1.8 && abs(rel.x) < w * 0.34) {
-      col = active > 0.5 ? mix(naviStripe.rgb, float3(1.0), 0.22) : naviStripe.rgb;
+    // Signature curved cyan-blue Navi bar line hugging the upper arch ridge!
+    if (abs(archRel.y + boxB.y * 0.44) < 1.9 && abs(rel.x) < w * 0.34) {
+      col = active > 0.5 ? mix(naviStripe.rgb, float3(1.0), 0.25) : naviStripe.rgb;
     }
 
     if (d > -1.4) { col = wellCol.rgb; }
     if (focused > 0.5 && d > -2.8) { col = focusCol.rgb; }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(a), half(a));
+  }
+
+  if (kind > 2.5) {
+    // Kind 3: Sculpted Up/Down rocker half sitting beside the arched Navi key.
+    float bx = max(ctr.x - 1.4, 6.0);
+    float by = max(ctr.y - 1.6, 7.0);
+    float2 boxB = float2(bx, by);
+    float rad = min(by * 0.90, 11.0);
+    float2 rRel = rel - float2(0.0, down > 0.5 ? 0.6 : -0.2);
+    float d = sdRoundBox(rRel, boxB, rad);
+    float a = smoothstep(0.9, -0.5, d);
+    if (a <= 0.001) { return half4(0.0); }
+
+    float nx = clamp(rRel.x / max(bx, 1.0), -1.0, 1.0);
+    float v = clamp((rRel.y + by) / max(by * 2.0, 1.0) + tilt * nx * 0.14, 0.0, 1.0);
+    float3 col = mix(keyHi.rgb, keyLo.rgb, v);
+    if (v < 0.38 && down < 0.5) {
+      col = mix(col, float3(1.0), (0.38 - v) * 0.34);
+    }
+    if (down > 0.5) { col *= 0.84; }
+    if (d > -1.3) { col = wellCol.rgb; }
+    if (focused > 0.5 && d > -2.7) { col = focusCol.rgb; }
     col = clamp(col, 0.0, 1.0);
     return half4(half3(col) * half(a), half(a));
   }

@@ -1,0 +1,142 @@
+uniform float2 resolution;
+uniform float bBeat;
+uniform float tBeat;
+uniform float focused;
+uniform float4 breachBg;
+uniform float4 breachFg;
+uniform float4 liveCol;
+uniform float4 accentCol;
+uniform float4 yellowCol;
+uniform float4 lineCol;
+uniform shader bars;   // 16x1 specB
+uniform shader peaks;  // 16x1 specP
+uniform shader scope;  // 64x1 waveBuf
+
+float segDist(float2 p, float2 a, float2 b) {
+  float2 pa = p - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.0001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float cut = clamp(min(w, h) * 0.16, 6.0, 10.0);
+
+  // Chamfered 45-degree bottom-right optical telemetry bay.
+  float dLeft = -p.x;
+  float dRight = p.x - w;
+  float dTop = -p.y;
+  float dBot = p.y - h;
+  float dChamfer = ((p.x - (w - cut)) + (p.y - h)) * 0.70710678;
+  float sd = max(max(max(dLeft, dRight), max(dTop, dBot)), dChamfer);
+
+  float mask = smoothstep(0.7, -0.7, sd);
+  if (mask <= 0.001) {
+    return half4(0.0);
+  }
+
+  float beatAmt = clamp(max(bBeat, tBeat * 0.85), 0.0, 1.0);
+  float3 col = breachBg.rgb;
+
+  // Faint tactical coordinate grid + center datum hairline.
+  float gx = smoothstep(0.85, 0.2, abs(mod(p.x, 16.0) - 8.0));
+  float gy = smoothstep(0.85, 0.2, abs(mod(p.y, 16.0) - 8.0));
+  col += breachFg.rgb * max(gx, gy) * 0.05;
+  if (abs(p.y - h * 0.52) < 0.55) {
+    col = mix(col, lineCol.rgb, 0.28);
+  }
+
+  // 16-band segmented Night City cyberware EQ with real peak-hold caps.
+  float padX = 7.0;
+  float padTop = 6.0;
+  float padBot = 5.0;
+  float iw = max(w - padX * 2.0, 16.0);
+  float ih = max(h - padTop - padBot, 10.0);
+  float ix = p.x - padX;
+
+  if (ix >= 0.0 && ix <= iw && p.y >= padTop && p.y <= h - padBot) {
+    float cellW = iw / 16.0;
+    float bIdx = clamp(floor(ix / cellW), 0.0, 15.0);
+    float cellX = ix - bIdx * cellW;
+    float gapX = max(1.6, cellW * 0.20);
+
+    if (cellX < cellW - gapX) {
+      float normY = clamp(((h - padBot) - p.y) / ih, 0.0, 1.0);
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float pk = clamp(peaks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float segCount = clamp(floor(ih / 3.8), 6.0, 14.0);
+      float inSeg = step(fract(normY * segCount), 0.72);
+
+      float3 eqCol = normY < 0.45
+        ? mix(liveCol.rgb, breachFg.rgb, normY / 0.45)
+        : normY < 0.80
+          ? mix(breachFg.rgb, accentCol.rgb, (normY - 0.45) / 0.35)
+          : mix(accentCol.rgb, yellowCol.rgb, (normY - 0.80) / 0.20);
+
+      if (inSeg > 0.5) {
+        if (normY <= lvl && lvl > 0.015) {
+          col = mix(col, eqCol, 0.82);
+        } else {
+          col = mix(col, breachFg.rgb, 0.08);
+        }
+      }
+
+      float pkDist = abs(normY - pk) * ih;
+      if (pk > 0.025 && pkDist <= 1.35) {
+        col = mix(liveCol.rgb, yellowCol.rgb, step(0.62, pk));
+      }
+    }
+
+    // Crisp overlaid electric-cyan neural oscilloscope waveform trace!
+    float u = clamp(ix / iw, 0.0, 1.0);
+    float segW = iw / 63.0;
+    float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+    float iM = max(i0 - 1.0, 0.0);
+    float i1 = min(i0 + 1.0, 63.0);
+    float i2 = min(i0 + 2.0, 63.0);
+
+    float sM = clamp(scope.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float s0 = clamp(scope.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float s1 = clamp(scope.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float s2 = clamp(scope.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+
+    float midY = padTop + ih * 0.50;
+    float amp = ih * 0.38;
+    float2 q = float2(ix, p.y);
+    float2 ptM = float2(iM * segW, midY - sM * amp);
+    float2 pt0 = float2(i0 * segW, midY - s0 * amp);
+    float2 pt1 = float2(i1 * segW, midY - s1 * amp);
+    float2 pt2 = float2(i2 * segW, midY - s2 * amp);
+
+    float dist = min(segDist(q, pt0, pt1), min(segDist(q, ptM, pt0), segDist(q, pt1, pt2)));
+    float glowA = exp(-dist * 0.55) * 0.35;
+    float coreA = smoothstep(1.85, 0.35, dist);
+    col += liveCol.rgb * glowA;
+    col = mix(col, liveCol.rgb, coreA * 0.92);
+    col = mix(col, float3(1.0, 1.0, 1.0), smoothstep(0.85, 0.0, dist) * 0.55);
+  }
+
+  // Subtle scanlines.
+  col *= (mod(p.y, 3.0) < 1.0 ? 0.92 : 1.0);
+
+  // Outer chamfered frame + electric cyan corner brackets.
+  float bw = focused > 0.5 ? 2.0 : 1.15;
+  float border = smoothstep(bw + 0.45, bw - 0.45, -sd);
+  col = mix(col, focused > 0.5 ? liveCol.rgb : mix(lineCol.rgb, liveCol.rgb, 0.35 + beatAmt * 0.3), border);
+
+  float arm = 10.0;
+  float th = 1.8;
+  float tl = (p.x < arm && p.y < th) || (p.y < arm && p.x < th) ? 1.0 : 0.0;
+  float tr = (p.x > w - arm && p.y < th) || (p.y < arm && p.x > w - th) ? 1.0 : 0.0;
+  float bl = (p.x < arm && p.y > h - th) || (p.y > h - arm && p.x < th) ? 1.0 : 0.0;
+  if (max(max(tl, tr), bl) > 0.5) {
+    col = mix(liveCol.rgb, float3(1.0), beatAmt * 0.35);
+  }
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

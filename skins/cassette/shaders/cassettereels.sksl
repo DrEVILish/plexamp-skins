@@ -3,7 +3,7 @@ uniform float animT;
 uniform float progress;
 uniform float meterL;
 uniform float meterR;
-uniform float compact;   // 1 = mini strip under album art, 0 = full-bay cassette deck window
+uniform float wideMode;  // 0 = paired beside J-Card sleeve, 1 = full-width panoramic cassette well
 uniform float4 glassCol;
 uniform float4 accentCol;
 uniform float4 vfdCol;
@@ -17,19 +17,19 @@ void drawReel(float2 p, float2 c, float maxR, float hubR, float tapeFrac, float 
 
   // Crisp anti-aliased recessed circular outer cassette well.
   float wellMask = smoothstep(1.0, -0.5, r - (maxR + 2.2));
-  col = mix(col, float3(0.055, 0.048, 0.041), wellMask * 0.72);
+  col = mix(col, float3(0.055, 0.048, 0.041), wellMask * 0.75);
   float rimRing = smoothstep(1.3, 0.15, abs(r - (maxR + 2.3)));
-  col = mix(col, float3(0.30, 0.26, 0.21), rimRing * 0.78);
+  col = mix(col, float3(0.32, 0.28, 0.23), rimRing * 0.80);
 
   // Concentric magnetic oxide tape pack (shrinks on supply reel, grows on take-up reel).
   float tapeMask = smoothstep(0.9, -0.6, r - tapeR) * smoothstep(-0.6, 0.9, r - hubR);
   if (tapeMask > 0.001) {
     float groove = 0.5 + 0.5 * sin(r * 2.1);
-    float3 tapeCol = mix(float3(0.15, 0.10, 0.072), float3(0.24, 0.17, 0.118), groove * 0.48);
+    float3 tapeCol = mix(float3(0.15, 0.10, 0.072), float3(0.25, 0.175, 0.12), groove * 0.48);
     float spec = clamp((-d.x - d.y) / max(tapeR, 1.0), 0.0, 1.0) * 0.09;
     tapeCol += float3(spec);
     float edgeHi = smoothstep(1.2, 0.0, abs(r - tapeR));
-    tapeCol = mix(tapeCol, float3(0.42, 0.31, 0.22), edgeHi * 0.85);
+    tapeCol = mix(tapeCol, float3(0.44, 0.32, 0.22), edgeHi * 0.85);
     col = mix(col, tapeCol, tapeMask);
   }
 
@@ -38,17 +38,16 @@ void drawReel(float2 p, float2 c, float maxR, float hubR, float tapeFrac, float 
   if (hubMask > 0.001) {
     float ang = atan(d.y, d.x) - angle;
     float hSpec = clamp((-d.x - d.y) / max(hubR, 1.0), -0.5, 0.5) * 0.06;
-    float3 flangeCol = float3(0.90, 0.86, 0.78) + float3(hSpec);
+    float3 flangeCol = float3(0.91, 0.87, 0.79) + float3(hSpec);
     float3 boreDark = float3(0.045, 0.040, 0.035);
     float3 cutoutDark = float3(0.095, 0.084, 0.072);
 
-    float outerRimIn = hubR >= 16.0 ? hubR * 0.78 : hubR * 0.76;
-    float boreR = hubR >= 16.0 ? hubR * 0.45 : hubR * 0.40;
+    float outerRimIn = hubR >= 14.0 ? hubR * 0.78 : hubR * 0.76;
+    float boreR = hubR >= 14.0 ? hubR * 0.45 : hubR * 0.40;
 
-    // 3-window cutout flange with true pixel-distance anti-aliased radial spokes.
-    // Note: sin(ang * 3.0) has 6 zeros; sin(ang * 1.5) has 3 zeros and abs() is seam-free across +-pi!
+    // 3-window cutout flange with seam-free pixel-distance anti-aliased radial spokes.
     float spokeDist = (abs(sin(ang * 1.5)) / 1.5) * r;
-    float spokeHalfW = hubR >= 16.0 ? max(2.2, hubR * 0.13) : max(1.3, hubR * 0.18);
+    float spokeHalfW = hubR >= 14.0 ? max(2.0, hubR * 0.13) : max(1.2, hubR * 0.18);
     float spokeMask = smoothstep(spokeHalfW + 0.75, spokeHalfW - 0.75, spokeDist);
     float cutoutZone = smoothstep(-0.75, 0.75, r - boreR) * smoothstep(0.75, -0.75, r - outerRimIn);
 
@@ -58,17 +57,16 @@ void drawReel(float2 p, float2 c, float maxR, float hubR, float tapeFrac, float 
     float boreMask = smoothstep(0.75, -0.75, r - boreR);
     hubCol = mix(hubCol, boreDark, boreMask);
 
-    // 6 evenly-spaced inward spline teeth ONLY when hubR >= 16.0 (mini-reels stay crystal clean!).
-    if (hubR >= 16.0) {
+    // 6 inward spline teeth when hub is large enough to render razor-sharp.
+    if (hubR >= 14.0) {
       float toothDist = (abs(sin(ang * 3.0)) / 3.0) * r;
-      float toothHalfW = max(1.1, hubR * 0.062);
+      float toothHalfW = max(1.0, hubR * 0.062);
       float toothMask = smoothstep(toothHalfW + 0.65, toothHalfW - 0.65, toothDist)
         * smoothstep(-0.65, 0.65, r - boreR * 0.65)
         * smoothstep(0.65, -0.65, r - (boreR + 0.8));
       hubCol = mix(hubCol, flangeCol, toothMask);
     }
 
-    // Subtle crisp inner bore ring highlight and outer hub rim edge.
     float boreRing = smoothstep(1.1, 0.15, abs(r - boreR));
     hubCol = mix(hubCol, float3(0.76, 0.71, 0.63), boreRing * 0.55);
     float outerRimShadow = smoothstep(1.2, 0.1, abs(r - hubR));
@@ -76,7 +74,7 @@ void drawReel(float2 p, float2 c, float maxR, float hubR, float tapeFrac, float 
 
     // Crisp orange rotation marker dot on outer hub flange rim.
     float2 mkPt = float2(cos(angle), sin(angle)) * (hubR * 0.88);
-    float mkR = hubR >= 16.0 ? max(2.2, hubR * 0.10) : max(1.4, hubR * 0.16);
+    float mkR = hubR >= 14.0 ? max(2.0, hubR * 0.10) : max(1.3, hubR * 0.16);
     float mkMask = smoothstep(mkR + 0.65, mkR - 0.45, length(d - mkPt));
     hubCol = mix(hubCol, orgCol, mkMask);
 
@@ -89,116 +87,148 @@ half4 main(float2 p) {
   float h = max(resolution.y, 1.0);
   float prog = clamp(progress, 0.0, 1.0);
 
-  // Dark smoked-acrylic cassette bay interior.
+  // Dark smoked-acrylic cassette deck well interior.
   float backV = clamp(p.y / h, 0.0, 1.0);
-  float3 col = mix(glassCol.rgb * 1.25, glassCol.rgb * 0.75, backV);
+  float3 col = mix(glassCol.rgb * 1.25, glassCol.rgb * 0.74, backV);
 
-  // Cassette shell window cutout frame inside the smoked bay.
-  float shellPadX = compact > 0.5 ? 8.0 : 10.0;
-  float shellPadY = compact > 0.5 ? 4.0 : 8.0;
+  // Physical molded cassette shell frame inside the acrylic well.
+  float shellPadX = wideMode > 0.5 ? 10.0 : 6.0;
+  float shellPadY = 5.0;
   float inShell = (p.x >= shellPadX && p.x <= w - shellPadX && p.y >= shellPadY && p.y <= h - shellPadY) ? 1.0 : 0.0;
   if (inShell > 0.5) {
-    col = mix(col, float3(0.13, 0.11, 0.09), 0.55);
+    col = mix(col, float3(0.14, 0.12, 0.10), 0.56);
+    // Subtle vintage cassette label accent hairline across top of shell.
+    if (p.y >= shellPadY + 3.0 && p.y < shellPadY + 5.2 && p.x > shellPadX + 10.0 && p.x < w - shellPadX - 10.0) {
+      col = mix(col, stripeOrg.rgb, 0.72);
+    } else if (p.y >= shellPadY + 5.2 && p.y < shellPadY + 6.8 && p.x > shellPadX + 10.0 && p.x < w - shellPadX - 10.0) {
+      col = mix(col, accentCol.rgb, 0.65);
+    }
   }
   if (abs(p.x - shellPadX) < 1.0 || abs(p.x - (w - shellPadX)) < 1.0 || abs(p.y - shellPadY) < 1.0 || abs(p.y - (h - shellPadY)) < 1.0) {
     if (p.x >= shellPadX - 1.0 && p.x <= w - shellPadX + 1.0 && p.y >= shellPadY - 1.0 && p.y <= h - shellPadY + 1.0) {
-      col = float3(0.32, 0.28, 0.23);
+      col = float3(0.34, 0.30, 0.25);
     }
   }
 
-  // Geometry for left (supply) & right (take-up) tape reels (strictly bounded inside inner shell frame).
-  float cy = compact > 0.5 ? h * 0.41 : h * 0.41;
-  float spanX = compact > 0.5 ? min(w * 0.24, h * 0.90) : min(w * 0.255, h * 0.44);
+  // Subtle 4 corner cassette-shell Philips micro-screws.
+  float sInX = shellPadX + 5.5;
+  float sInY = shellPadY + 5.5;
+  float dScrew = min(
+    min(length(p - float2(sInX, sInY)), length(p - float2(w - sInX, sInY))),
+    min(length(p - float2(sInX, h - sInY)), length(p - float2(w - sInX, h - sInY)))
+  );
+  if (dScrew < 2.6) {
+    col = mix(col, float3(0.46, 0.43, 0.38), smoothstep(2.6, 1.5, dScrew) * 0.80);
+    if (dScrew < 1.1) {
+      col = mix(col, float3(0.10, 0.09, 0.08), 0.75);
+    }
+  }
+
+  // Reserve lower band for 16-band VFD peak bar + dual stereo meter rail.
+  float specH = clamp(h * 0.14, 16.0, 30.0);
+  float meterH = 3.2;
+  float meterY = h - shellPadY - meterH - 2.5;
+  float specBot = meterY - 3.0;
+  float specTop = specBot - specH;
+
+  // Geometry for left (supply) & right (take-up) tape reels above tape path and VFD bar.
+  float upperH = max(specTop - (shellPadY + 8.0), 40.0);
+  float cy = shellPadY + 8.0 + upperH * 0.45;
+  float spanX = min(w * 0.245, upperH * 0.56);
   float2 leftC = float2(w * 0.5 - spanX, cy);
   float2 rightC = float2(w * 0.5 + spanX, cy);
-  float roomX = max(leftC.x - shellPadX - 6.0, 6.0);
-  float roomY = max(cy - shellPadY - 6.0, 6.0);
-  float maxR = compact > 0.5
-    ? min(min(h * 0.30, spanX * 0.68), min(roomX, roomY))
-    : min(min(h * 0.34, spanX * 0.80), min(roomX, roomY));
+  float roomX = max(leftC.x - shellPadX - 6.0, 8.0);
+  float roomY = max(min(cy - (shellPadY + 9.0), (specTop - 13.0) - cy), 8.0);
+  float maxR = min(min(upperH * 0.39, spanX * 0.78), min(roomX, roomY));
   float hubR = maxR * 0.40;
 
-  // Tape pack fractions: left shrinks with progress, right grows with progress.
   float leftPack = clamp(1.0 - prog * 0.85, 0.12, 1.0);
   float rightPack = clamp(0.15 + prog * 0.85, 0.12, 1.0);
 
   // Translucent center viewing window bridge connecting the two reels.
-  float winTop = cy - hubR * 0.82;
-  float winBot = cy + hubR * 0.82;
+  float winTop = cy - hubR * 0.84;
+  float winBot = cy + hubR * 0.84;
   if (p.x > leftC.x && p.x < rightC.x && p.y > winTop && p.y < winBot) {
-    col = float3(0.06, 0.055, 0.048);
+    col = float3(0.055, 0.050, 0.044);
     float u = (p.x - leftC.x) / max(rightC.x - leftC.x, 1.0);
-    if (abs(p.y - cy) < 0.85 && u > 0.15 && u < 0.85) {
-      col = float3(0.45, 0.40, 0.34);
+    if (abs(p.y - cy) < 0.85 && u > 0.14 && u < 0.86) {
+      col = float3(0.46, 0.41, 0.35);
     }
     float tickStep = fract(u * 10.0);
-    if (tickStep < 0.08 && abs(p.y - cy) < (compact > 0.5 ? 4.0 : 6.0) && u > 0.15 && u < 0.85) {
-      col = float3(0.54, 0.48, 0.40);
+    if (tickStep < 0.08 && abs(p.y - cy) < 5.5 && u > 0.14 && u < 0.86) {
+      col = float3(0.56, 0.50, 0.42);
     }
     // Glowing orange playhead position tick along the C-90 window gauge.
-    float markerU = mix(0.16, 0.84, prog);
-    float mkBar = smoothstep(0.018, 0.008, abs(u - markerU)) * smoothstep(compact > 0.5 ? 5.5 : 8.5, compact > 0.5 ? 4.5 : 7.0, abs(p.y - cy));
+    float markerU = mix(0.15, 0.85, prog);
+    float mkBar = smoothstep(0.020, 0.008, abs(u - markerU)) * smoothstep(8.0, 6.4, abs(p.y - cy));
     col = mix(col, stripeOrg.rgb, mkBar);
   }
 
-  // Full-bay mode: tape ribbon, chrome pinch rollers, head block + 16-band glowing VFD spectrum!
-  if (compact < 0.5) {
-    float specH = clamp(h * 0.11, 18.0, 32.0);
-    float specBot = h - shellPadY - 3.0;
-    float specTop = specBot - specH;
-    float ribY = min(cy + maxR + max(6.0, h * 0.025), specTop - 9.0);
+  // Magnetic tape path across chrome guide rollers + center magnetic read head block!
+  float ribY = min(cy + maxR + max(4.5, h * 0.02), specTop - 7.5);
+  if (p.x > leftC.x - maxR * 0.54 && p.x < rightC.x + maxR * 0.54) {
+    float ribA = smoothstep(1.8, 0.5, abs(p.y - ribY));
+    col = mix(col, float3(0.38, 0.26, 0.18), ribA);
+  }
+  float2 pinL = float2(leftC.x - maxR * 0.48, ribY);
+  float2 pinR = float2(rightC.x + maxR * 0.48, ribY);
+  float pinA = max(smoothstep(4.2, 3.0, length(p - pinL)), smoothstep(4.2, 3.0, length(p - pinR)));
+  col = mix(col, float3(0.80, 0.79, 0.75), pinA);
+  float pinCore = max(smoothstep(1.7, 0.7, length(p - pinL)), smoothstep(1.7, 0.7, length(p - pinR)));
+  col = mix(col, float3(0.26, 0.24, 0.21), pinCore);
 
-    // Tape ribbon across bottom guide pins.
-    if (p.x > leftC.x - maxR * 0.52 && p.x < rightC.x + maxR * 0.52) {
-      float ribA = smoothstep(1.8, 0.6, abs(p.y - ribY));
-      col = mix(col, float3(0.36, 0.25, 0.18), ribA);
+  // Center brushed-steel magnetic tape head block.
+  if (abs(p.x - w * 0.5) < 15.0 && abs(p.y - (ribY + 2.2)) < 4.0) {
+    col = float3(0.48, 0.46, 0.42);
+    if (abs(p.x - w * 0.5) < 1.1) {
+      col = float3(0.16, 0.14, 0.12);
     }
-    // Smooth anti-aliased chrome guide pins + center magnetic head block.
-    float2 pinL = float2(leftC.x - maxR * 0.46, ribY);
-    float2 pinR = float2(rightC.x + maxR * 0.46, ribY);
-    float pinA = max(smoothstep(4.4, 3.2, length(p - pinL)), smoothstep(4.4, 3.2, length(p - pinR)));
-    col = mix(col, float3(0.78, 0.77, 0.73), pinA);
-    float pinCore = max(smoothstep(1.8, 0.8, length(p - pinL)), smoothstep(1.8, 0.8, length(p - pinR)));
-    col = mix(col, float3(0.28, 0.26, 0.23), pinCore);
+  }
 
-    if (abs(p.x - w * 0.5) < 16.0 && abs(p.y - (ribY + 2.5)) < 4.5) {
-      col = float3(0.46, 0.44, 0.40);
-      if (abs(p.x - w * 0.5) < 1.2) {
-        col = float3(0.18, 0.16, 0.14);
-      }
-    }
-
-    // 16-band glowing VFD spectrum analyzer along lower edge of the smoked-glass bay.
-    float sx0 = shellPadX + 6.0;
-    float sx1 = w - shellPadX - 6.0;
-    if (p.x >= sx0 && p.x <= sx1 && p.y >= specTop && p.y <= specBot) {
-      float sw = max(sx1 - sx0, 16.0);
-      float sh = max(specBot - specTop, 8.0);
-      float ix = p.x - sx0;
-      float iy = specBot - p.y;
-      float bands = 16.0;
-      float cellW = sw / bands;
-      float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
-      float cellX = ix - bIdx * cellW;
-      float gapX = max(1.8, cellW * 0.18);
-      if (cellX < cellW - gapX) {
-        float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
-        float normY = clamp(iy / sh, 0.0, 1.0);
-        float brickPitch = max(3.0, sh / 8.0);
-        float inBrick = step(mod(iy, brickPitch), brickPitch * 0.68);
-        float3 vCol = normY < 0.62 ? vfdCol.rgb : (normY < 0.84 ? accentCol.rgb : stripeOrg.rgb);
-        if (inBrick > 0.5) {
-          if (normY <= lvl && lvl > 0.015) {
-            col = vCol;
-          } else {
-            col = mix(col, vCol * 0.14, 0.85);
-          }
+  // Live 16-band glowing VFD spectrum peak bar cleanly inset between the lower shell screws!
+  float sx0 = shellPadX + 12.0;
+  float sx1 = w - shellPadX - 12.0;
+  if (p.x >= sx0 && p.x <= sx1 && p.y >= specTop && p.y <= specBot) {
+    float sw = max(sx1 - sx0, 16.0);
+    float sh = max(specBot - specTop, 8.0);
+    float ix = p.x - sx0;
+    float iy = specBot - p.y;
+    float bands = 16.0;
+    float cellW = sw / bands;
+    float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+    float cellX = ix - bIdx * cellW;
+    float gapX = max(1.6, cellW * 0.18);
+    if (cellX < cellW - gapX) {
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float normY = clamp(iy / sh, 0.0, 1.0);
+      float brickPitch = max(2.8, sh / 8.0);
+      float inBrick = step(mod(iy, brickPitch), brickPitch * 0.68);
+      float3 vCol = normY < 0.62 ? vfdCol.rgb : (normY < 0.84 ? accentCol.rgb : stripeOrg.rgb);
+      if (inBrick > 0.5) {
+        if (normY <= lvl && lvl > 0.015) {
+          col = vCol;
+        } else {
+          col = mix(col, vCol * 0.14, 0.85);
         }
       }
     }
   }
 
-  // Draw the two animated spinning cassette reels (frozen at 0 redraws when paused).
+  // Stereo L/R split VFD peak rail cleanly inset below the 16-band bar.
+  if (p.y >= meterY && p.y <= meterY + meterH && p.x >= sx0 && p.x <= sx1) {
+    float bw = max(sx1 - sx0, 1.0);
+    float u = clamp((p.x - sx0) / bw, 0.0, 1.0);
+    float isRight = u >= 0.5 ? 1.0 : 0.0;
+    float localU = isRight > 0.5 ? (u - 0.5) * 2.0 : (0.5 - u) * 2.0;
+    float lvl = isRight > 0.5 ? clamp(meterR, 0.0, 1.0) : clamp(meterL, 0.0, 1.0);
+    float seg = step(fract(localU * 14.0), 0.72);
+    if (seg > 0.5) {
+      float3 mCol = localU < 0.65 ? vfdCol.rgb : (localU < 0.85 ? accentCol.rgb : stripeOrg.rgb);
+      col = localU <= lvl ? mCol : (mCol * 0.14);
+    }
+  }
+
+  // Draw the two live anti-aliased spinning cassette reels (0 redraws when paused).
   float leftRad = mix(0.45, 1.0, leftPack);
   float rightRad = mix(0.45, 1.0, rightPack);
   float spinL = -animT * (1.8 / leftRad);
@@ -206,26 +236,7 @@ half4 main(float2 p) {
   drawReel(p, leftC, maxR, hubR, leftPack, spinL, stripeOrg.rgb, col);
   drawReel(p, rightC, maxR, hubR, rightPack, spinR, stripeOrg.rgb, col);
 
-  // Compact strip mode: crisp dual stereo VFD level bar cleanly inset above the inner frame bottom.
-  if (compact > 0.5) {
-    float barH = 3.5;
-    float barY = h - shellPadY - barH - 2.5;
-    if (p.y >= barY && p.y <= barY + barH && p.x >= shellPadX + 4.0 && p.x <= w - shellPadX - 4.0) {
-      float bw = max(w - (shellPadX + 4.0) * 2.0, 1.0);
-      float bx = p.x - (shellPadX + 4.0);
-      float u = clamp(bx / bw, 0.0, 1.0);
-      float isRight = u >= 0.5 ? 1.0 : 0.0;
-      float localU = isRight > 0.5 ? (u - 0.5) * 2.0 : (0.5 - u) * 2.0;
-      float lvl = isRight > 0.5 ? clamp(meterR, 0.0, 1.0) : clamp(meterL, 0.0, 1.0);
-      float seg = step(fract(localU * 14.0), 0.72);
-      if (seg > 0.5) {
-        float3 segCol = localU < 0.65 ? vfdCol.rgb : (localU < 0.85 ? accentCol.rgb : stripeOrg.rgb);
-        col = localU <= lvl ? segCol : (segCol * 0.14);
-      }
-    }
-  }
-
-  // Subtle smoked-acrylic diagonal glass reflection.
+  // Subtle smoked-acrylic diagonal glass sheen across the cassette door.
   float refl = smoothstep(0.45, 0.0, (p.x / w) * 0.4 + (p.y / h) * 0.9) * 0.055;
   col += float3(refl);
 

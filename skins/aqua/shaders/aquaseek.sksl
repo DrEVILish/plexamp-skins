@@ -4,21 +4,29 @@ uniform float progress;
 uniform float lit;      // 0..1 hover / focus
 uniform float shimmer;  // 0..1 geniePulse beat energy
 uniform float animT;
+uniform float embedded; // 0=dock bar, 1=embedded inside light iTunes LCD well
+uniform shader print;   // 64x1 seekprint[] loudness contour
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
 
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
   float mid = h * 0.5;
-  float trackHalf = 4.2;
-  float pad = 8.0;
+  bool isLcd = embedded > 0.5;
+  float trackHalf = isLcd ? 3.2 : 4.0;
+  float pad = isLcd ? 6.5 : 8.0;
   float trackL = pad;
   float trackR = max(w - pad, trackL + 2.0);
-  float xHead = trackL + clamp(progress, 0.0, 1.0) * (trackR - trackL);
-
-  float dx = max(max(trackL + trackHalf - p.x, p.x - (trackR - trackHalf)), 0.0);
-  float dy = abs(p.y - mid);
-  float dTrack = length(float2(dx, dy)) - trackHalf;
-  float inTrack = smoothstep(0.75, -0.75, dTrack);
+  float span = max(trackR - trackL, 1.0);
+  float xHead = trackL + clamp(progress, 0.0, 1.0) * span;
 
   // Flavor-tuned liquid gel fill colors.
   float3 fillTop = float3(0.58, 0.84, 1.00);
@@ -27,79 +35,108 @@ half4 main(float2 p) {
   float3 beadRim = float3(0.12, 0.28, 0.58);
 
   if (flavor > 0.5 && flavor < 1.5) {
-    fillTop = float3(0.72, 0.76, 0.82);
-    fillMid = float3(0.42, 0.47, 0.54);
-    fillBot = float3(0.64, 0.69, 0.75);
+    fillTop = float3(0.70, 0.75, 0.81);
+    fillMid = float3(0.40, 0.45, 0.52);
+    fillBot = float3(0.62, 0.67, 0.74);
     beadRim = float3(0.24, 0.28, 0.34);
   } else if (flavor > 1.5 && flavor < 2.5) {
-    fillTop = float3(0.56, 0.94, 0.98);
-    fillMid = float3(0.02, 0.62, 0.68);
-    fillBot = float3(0.36, 0.86, 0.92);
+    fillTop = float3(0.48, 0.90, 0.96);
+    fillMid = float3(0.02, 0.58, 0.66);
+    fillBot = float3(0.32, 0.82, 0.90);
     beadRim = float3(0.04, 0.28, 0.34);
   } else if (flavor > 2.5 && flavor < 3.5) {
-    fillTop = float3(0.60, 0.82, 1.00);
-    fillMid = float3(0.18, 0.48, 0.90);
-    fillBot = float3(0.46, 0.74, 1.00);
+    fillTop = float3(0.56, 0.80, 1.00);
+    fillMid = float3(0.16, 0.46, 0.89);
+    fillBot = float3(0.44, 0.72, 1.00);
     beadRim = float3(0.08, 0.22, 0.54);
   } else if (flavor > 3.5 && flavor < 4.5) {
-    fillTop = float3(0.84, 0.64, 0.98);
-    fillMid = float3(0.52, 0.26, 0.66);
-    fillBot = float3(0.74, 0.52, 0.90);
+    fillTop = float3(0.80, 0.60, 0.96);
+    fillMid = float3(0.50, 0.24, 0.64);
+    fillBot = float3(0.72, 0.50, 0.88);
     beadRim = float3(0.26, 0.10, 0.40);
   } else if (flavor > 4.5) {
-    fillTop = float3(1.00, 0.78, 0.48);
-    fillMid = float3(0.92, 0.42, 0.08);
-    fillBot = float3(1.00, 0.64, 0.28);
+    fillTop = float3(0.98, 0.74, 0.42);
+    fillMid = float3(0.88, 0.40, 0.08);
+    fillBot = float3(0.98, 0.60, 0.24);
     beadRim = float3(0.48, 0.18, 0.03);
   }
 
-  float ty = clamp((p.y - (mid - trackHalf)) / max(trackHalf * 2.0, 1.0), 0.0, 1.0);
+  float played = step(p.x, xHead);
   bool isG3 = flavor > 1.5;
 
+  // Mirrored Aqua liquid-glass seekprint[] loudness contour behind the progress groove.
+  float3 waveCol = float3(0.0);
+  float waveA = 0.0;
+  if (p.x >= trackL && p.x <= trackR) {
+    float u = (p.x - trackL) / span;
+    float loud = samplePrint(u);
+    float maxH = max(mid - 1.5, trackHalf + 1.5);
+    float envH = trackHalf + loud * (maxH - trackHalf);
+    float dyW = abs(p.y - mid);
+    float inWave = smoothstep(envH + 0.8, envH - 0.8, dyW) * smoothstep(0.015, 0.08, loud);
+    float edgeLine = smoothstep(1.1, 0.15, abs(dyW - envH)) * smoothstep(0.02, 0.10, loud);
+    float3 playedW = isLcd ? mix(fillMid, beadRim, 0.25) : mix(fillTop, fillMid, 0.42);
+    float3 idleW = isLcd ? mix(float3(0.32, 0.38, 0.28), beadRim, 0.35) : (isG3 ? float3(0.82, 0.94, 0.98) : float3(0.44, 0.48, 0.54));
+    float3 wRgb = played > 0.5 ? playedW : idleW;
+    float bodyA = inWave * (played > 0.5 ? (isLcd ? 0.30 : 0.32) : (isLcd ? 0.16 : 0.18));
+    float rimA = edgeLine * (played > 0.5 ? 0.55 : 0.26);
+    waveA = clamp(max(bodyA, rimA), 0.0, 0.62);
+    waveCol = clamp(mix(wRgb, isLcd ? beadRim : float3(1.0), edgeLine * 0.32), 0.0, 1.0);
+  }
+
+  float dx = max(max(trackL + trackHalf - p.x, p.x - (trackR - trackHalf)), 0.0);
+  float dy = abs(p.y - mid);
+  float dTrack = length(float2(dx, dy)) - trackHalf;
+  float inTrack = smoothstep(0.75, -0.75, dTrack);
+
+  float ty = clamp((p.y - (mid - trackHalf)) / max(trackHalf * 2.0, 1.0), 0.0, 1.0);
+
   // Recessed Aqua groove (dark top, light underside).
-  float3 grooveCol = isG3
-    ? mix(float3(0.04, 0.12, 0.18), float3(0.36, 0.48, 0.54), ty)
-    : mix(float3(0.58, 0.60, 0.62), float3(0.86, 0.87, 0.89), ty);
+  float3 grooveCol = isLcd
+    ? mix(float3(0.56, 0.60, 0.52), float3(0.82, 0.86, 0.78), ty)
+    : (isG3
+      ? mix(float3(0.04, 0.12, 0.18), float3(0.36, 0.48, 0.54), ty)
+      : mix(float3(0.58, 0.60, 0.62), float3(0.86, 0.87, 0.89), ty));
 
   // Liquid-blue striped Aqua Barber-Pole / Gel progress fill!
   float3 gelCol = ty < 0.48
     ? mix(fillTop, fillMid, smoothstep(0.0, 0.48, ty))
     : mix(fillMid, fillBot, smoothstep(0.48, 1.0, ty));
-  // Classic subtle diagonal Aqua barber-pole liquid wave (moves gently with animT when playing).
   float stripeCoord = (p.x - p.y * 0.85) * 0.24 - animT * 1.8;
   float stripe = sin(stripeCoord) * 0.5 + 0.5;
   gelCol = mix(gelCol, float3(1.0), stripe * (0.16 + 0.16 * shimmer));
-  // Upper glass highlight line along filled gel.
   gelCol = mix(gelCol, float3(1.0), smoothstep(0.34, 0.08, ty) * 0.35);
 
-  float played = step(p.x, xHead);
   float3 trackRgb = played > 0.5 ? gelCol : grooveCol;
   if (inTrack > 0.01 && dTrack > -0.95) {
-    trackRgb = mix(trackRgb, isG3 ? float3(0.86, 0.96, 1.0) : float3(0.42, 0.44, 0.48), 0.55);
+    trackRgb = mix(trackRgb, isLcd ? beadRim * 0.75 : (isG3 ? float3(0.86, 0.96, 1.0) : float3(0.42, 0.44, 0.48)), 0.55);
   }
   float trackA = inTrack * 0.96;
 
-  // Glossy Aqua Gel Bead Playhead.
+  // Composite track over seekprint[] contour (strictly premultiplied).
+  trackRgb = clamp(trackRgb, 0.0, 1.0);
+  float3 col = trackRgb * trackA + (waveCol * waveA) * (1.0 - trackA);
+  float a = clamp(trackA + waveA * (1.0 - trackA), 0.0, 1.0);
+
+  // Glossy Aqua Gel Bead Playhead (classic diamond-kissed sphere in LCD, full Aqua bead in dock).
   float2 bq = p - float2(xHead, mid);
   float hd = length(bq);
-  float beadR = 6.2;
+  float beadR = isLcd ? 5.2 : 6.0;
   float bead = smoothstep(beadR + 0.75, beadR - 0.75, hd);
-  float glow = exp(-max(hd - beadR, 0.0) * 0.55) * (0.28 + 0.52 * lit + 0.25 * shimmer);
+  float glow = exp(-max(hd - beadR, 0.0) * 0.55) * (0.24 + 0.52 * lit + 0.22 * shimmer);
 
   float bTy = clamp((bq.y + beadR) / (beadR * 2.0), 0.0, 1.0);
   float3 beadCol = mix(fillTop, fillMid, smoothstep(0.0, 0.55, bTy));
   beadCol = mix(beadCol, fillBot, smoothstep(0.55, 1.0, bTy));
-  // Crisp white specular dot on upper half of spherical gel bead.
   float2 specQ = (bq - float2(0.0, -beadR * 0.35)) / float2(beadR * 0.65, beadR * 0.38);
-  beadCol = mix(beadCol, float3(1.0), smoothstep(1.0, 0.1, length(specQ)) * 0.78);
+  beadCol = mix(beadCol, float3(1.0), smoothstep(1.0, 0.1, length(specQ)) * 0.80);
   if (hd > beadR - 1.25 && hd < beadR + 0.3) {
     beadCol = mix(beadRim, float3(1.0), lit * 0.85);
   }
 
-  trackRgb = clamp(trackRgb, 0.0, 1.0);
   beadCol = clamp(beadCol, 0.0, 1.0);
-  float3 col = trackRgb * trackA + fillTop * glow * (1.0 - trackA);
-  float a = clamp(trackA + glow * (1.0 - trackA), 0.0, 1.0);
+  col = col + fillTop * glow * (1.0 - a);
+  a = clamp(a + glow * (1.0 - a), 0.0, 1.0);
   col = beadCol * bead + col * (1.0 - bead);
   a = clamp(bead + a * (1.0 - bead), 0.0, 1.0);
   col = clamp(col, float3(0.0), float3(a));

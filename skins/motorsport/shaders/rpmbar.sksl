@@ -5,20 +5,23 @@ uniform float4 bgCol;
 uniform float4 lineCol;
 uniform float4 greenCol;
 uniform float4 redCol;
+uniform float4 blueCol;
 uniform float4 purpleCol;
 
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
 
-  // Dark anodized carbon LED housing rail.
+  // Sculpted carbon-fiber F1 steering-wheel shift-light brow housing.
   float3 col = bgCol.rgb * 0.72;
-  if (p.y < 1.0 || p.y > h - 1.0 || p.x < 1.0 || p.x > w - 1.0) {
-    col = lineCol.rgb * 0.75;
+  float uvY = clamp(p.y / h, 0.0, 1.0);
+  col += float3((1.0 - uvY) * 0.025);
+  if (p.y < 1.2 || p.y > h - 1.2 || p.x < 1.2 || p.x > w - 1.2) {
+    col = lineCol.rgb * 0.85;
   }
 
-  // 15 shift-light LEDs: 0..4 Green, 5..9 Red, 10..14 Purple/Blue.
-  float padX = clamp(w * 0.03, 8.0, 22.0);
+  // 15 FIA shift-light LEDs: 0..4 Green -> 5..9 Red -> 10..14 Blue (with purple/blue shift flash).
+  float padX = clamp(w * 0.03, 8.0, 24.0);
   float iw = max(w - padX * 2.0, 30.0);
   float cellW = iw / 15.0;
   float idx = floor((p.x - padX) / cellW);
@@ -26,29 +29,30 @@ half4 main(float2 p) {
   if (idx >= 0.0 && idx < 15.0) {
     float cx = padX + (idx + 0.5) * cellW;
     float cy = h * 0.5;
-    float rad = clamp(min(cellW * 0.34, h * 0.32), 2.8, 7.2);
+    float rad = clamp(min(cellW * 0.34, h * 0.34), 3.0, 7.6);
     float dx = p.x - cx;
     float dy = p.y - cy;
     float dist = sqrt(dx * dx + dy * dy);
 
-    // Threshold for each LED (0.04 to 0.96).
     float thresh = (idx + 0.6) / 15.2;
     float isLit = rpmLvl >= thresh ? 1.0 : 0.0;
 
-    // On shift flash (bass beat / overload), upper purple/red LEDs flash brightly.
+    // On shift flash (bass beat / overload), upper blue LEDs strobe brightly.
     float flashBoost = (shiftFlash > 0.28 && idx >= 10.0) ? shiftFlash : 0.0;
-    float litAmt = clamp(max(isLit, flashBoost * 0.92), 0.0, 1.0);
+    float litAmt = clamp(max(isLit, flashBoost * 0.94), 0.0, 1.0);
 
-    float3 ledHue = idx < 5.0 ? greenCol.rgb : (idx < 10.0 ? redCol.rgb : purpleCol.rgb);
+    float3 ledHue = idx < 5.0
+      ? greenCol.rgb
+      : (idx < 10.0 ? redCol.rgb : mix(blueCol.rgb, purpleCol.rgb, shiftFlash * 0.45));
     float3 unlitCol = float3(0.10, 0.13, 0.17);
 
     // Subtle same-hue bloom halo around lit LEDs.
     if (litAmt > 0.02) {
-      float halo = smoothstep(rad * 2.15, rad * 0.85, dist) * litAmt * 0.42;
+      float halo = smoothstep(rad * 2.2, rad * 0.85, dist) * litAmt * 0.46;
       col += ledHue * halo;
     }
 
-    // Recessed metallic rim.
+    // Recessed metallic LED socket rim.
     if (dist <= rad + 1.35 && dist > rad) {
       col = mix(col, lineCol.rgb * 0.95, smoothstep(rad + 1.35, rad + 0.3, dist));
     }
@@ -58,13 +62,12 @@ half4 main(float2 p) {
       float rimShade = clamp(dist / max(rad, 1.0), 0.0, 1.0);
       float3 lens = mix(unlitCol * 1.15, unlitCol * 0.72, rimShade * rimShade);
       if (litAmt > 0.02) {
-        float3 coreCol = mix(float3(1.0, 1.0, 1.0), ledHue, smoothstep(0.15, 0.78, rimShade));
+        float3 coreCol = mix(float3(1.0, 1.0, 1.0), ledHue, smoothstep(0.14, 0.78, rimShade));
         lens = mix(lens, coreCol, litAmt);
       }
-      // Subtle top glass glint on lens.
       float gx = dx + rad * 0.24;
       float gy = dy + rad * 0.28;
-      float glint = smoothstep(rad * 0.42, 0.0, sqrt(gx * gx + gy * gy)) * 0.22;
+      float glint = smoothstep(rad * 0.42, 0.0, sqrt(gx * gx + gy * gy)) * 0.24;
       lens += float3(glint);
       col = mix(col, lens, smoothstep(rad + 0.4, rad - 0.5, dist));
     }

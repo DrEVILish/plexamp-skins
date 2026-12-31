@@ -1,0 +1,112 @@
+uniform float2 resolution;
+uniform float val;
+uniform float lit;
+uniform float4 bgCol;
+uniform float4 statBg;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 brightCol;
+uniform shader print; // 64x1 seekprint[] loudness profile
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float v = clamp(val, 0.0, 1.0);
+
+  // Recessed Pip-Boy Radio Frequency Tuner bay.
+  float3 col = bgCol.rgb;
+
+  float padX = 5.0;
+  float padY = 3.0;
+  float innerW = max(w - padX * 2.0, 1.0);
+  float innerH = max(h - padY * 2.0, 6.0);
+  float ix = p.x - padX;
+  float iy = p.y - padY;
+  float cy = padY + innerH * 0.5;
+  float dy = abs(p.y - cy);
+
+  // Calibrated RobCo Radio Frequency hash ticks along top & bottom tuner rails.
+  if (ix >= 0.0 && ix <= innerW) {
+    float tickStep = max(innerW / 24.0, 6.0);
+    float tDist = abs(mod(ix + tickStep * 0.5, tickStep) - tickStep * 0.5);
+    float majorDist = abs(mod(ix + tickStep * 2.0, tickStep * 4.0) - tickStep * 2.0);
+    bool isMajor = majorDist < 1.0;
+    float tickH = isMajor ? 4.5 : 2.6;
+    if (tDist < 0.85 && (p.y < padY + tickH || p.y > h - padY - tickH)) {
+      col = mix(col, borderCol.rgb, isMajor ? 0.85 : 0.50);
+    }
+
+    // Center carrier reference axis.
+    if (dy < 0.65) {
+      col = mix(col, statBg.rgb * 1.4, 0.70);
+    }
+
+    float u = clamp(ix / innerW, 0.0, 1.0);
+    float du = 1.0 / innerW;
+    float headX = v * innerW;
+    float headDist = abs(ix - headX);
+    bool played = u <= v;
+
+    // Radio frequency signal envelope driven by real seekprint[] loudness profile.
+    float loud = mix(0.16, 1.0, samplePrint(u));
+    float loudPrev = mix(0.16, 1.0, samplePrint(u - du));
+    float loudNext = mix(0.16, 1.0, samplePrint(u + du));
+    float maxAmp = innerH * 0.44;
+    float envH = loud * maxAmp;
+
+    // Modulated RF phosphor carrier trace + mirrored signal bars.
+    float carrier = sin(ix * 0.65) * envH * 0.88;
+    float dCarrier = abs((p.y - cy) - carrier);
+    float slope = (loudNext - loudPrev) * 0.5 * maxAmp;
+    float dEnv = abs(dy - envH) / sqrt(1.0 + slope * slope);
+
+    if (dy <= envH) {
+      float seg = step(mod(ix, 4.0), 2.5);
+      if (played) {
+        float nearHead = exp(-headDist * 0.10) * 0.38;
+        col = mix(col, mix(accentCol.rgb, brightCol.rgb, nearHead), 0.28 + 0.30 * seg);
+      } else {
+        col = mix(col, borderCol.rgb, 0.18 + 0.16 * seg);
+      }
+    }
+
+    // Crisp monochrome radio envelope crest & modulated carrier filament.
+    if (dEnv < 1.25) {
+      float eA = smoothstep(1.25, 0.25, dEnv);
+      col = mix(col, played ? brightCol.rgb : borderCol.rgb, eA * (played ? 0.90 : 0.62));
+    }
+    if (dCarrier < 1.35) {
+      float cA = smoothstep(1.35, 0.25, dCarrier);
+      col = mix(col, played ? accentCol.rgb : borderCol.rgb, cA * (played ? 0.72 : 0.42));
+    }
+
+    // Vertical RobCo tuning needle & top/bottom indicator pips at playhead.
+    if (headDist <= 1.7) {
+      col = brightCol.rgb;
+    } else if (headDist <= 4.0 && (p.y < padY + 3.5 || p.y > h - padY - 3.5)) {
+      col = accentCol.rgb;
+    }
+  }
+
+  // Static CRT scanlines.
+  col *= (mod(p.y, 3.0) < 1.0 ? 0.88 : 1.0);
+
+  // Rectangular hardware outline (2px blazing phosphor on hover / TV focus).
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  float bw = lit > 0.05 ? 2.0 : 1.1;
+  if (edge < bw) {
+    col = lit > 0.05 ? brightCol.rgb : borderCol.rgb;
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

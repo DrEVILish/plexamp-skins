@@ -1,0 +1,91 @@
+uniform float2 resolution;
+uniform float bBeat;
+uniform float tBeat;
+uniform float derezz;
+uniform float focused;
+uniform float4 surfaceCol;
+uniform float4 hairlineCol;
+uniform float4 accentCol;
+uniform float4 coreCol;
+uniform float4 rivalCol;
+uniform shader bars;      // 24x1 specB
+uniform shader chromaBuf; // 12x1 chromaS
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = surfaceCol.rgb;
+
+  // Fine internal ENCOM grid hairline.
+  float gx = abs(mod(p.x + 12.0, 24.0) - 12.0);
+  float gy = abs(mod(p.y + 8.0, 16.0) - 8.0);
+  col += hairlineCol.rgb * max(smoothstep(0.75, 0.2, gx), smoothstep(0.75, 0.2, gy)) * 0.14;
+
+  float padX = 5.0;
+  float iw = max(w - padX * 2.0, 16.0);
+  float ix = p.x - padX;
+
+  float divY = h * 0.72;
+
+  // Upper bay: 24-band luminous neon Grid spectrum bars.
+  float specTop = 4.0;
+  float specBot = max(divY - 2.0, specTop + 6.0);
+  float specH = max(specBot - specTop, 4.0);
+  if (ix >= 0.0 && ix < iw && p.y >= specTop && p.y <= specBot) {
+    float cellW = iw / 24.0;
+    float bIdx = clamp(floor(ix / cellW), 0.0, 23.0);
+    float localX = ix - bIdx * cellW;
+    float gap = max(1.5, cellW * 0.24);
+    if (localX < cellW - gap) {
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float fromBot = clamp((specBot - p.y) / specH, 0.0, 1.0);
+      if (lvl > 0.015 && fromBot <= lvl) {
+        float tip = smoothstep(max(lvl - 0.18, 0.0), lvl, fromBot);
+        float3 bCol = mix(accentCol.rgb, coreCol.rgb, tip * 0.72);
+        if (derezz > 0.5 && bBeat > 0.25 && tip > 0.65) {
+          bCol = mix(bCol, rivalCol.rgb, bBeat * 0.65);
+        }
+        col = mix(col, bCol, 0.88);
+      } else {
+        col = mix(col, hairlineCol.rgb, 0.22);
+      }
+    }
+  }
+
+  // Subtle separator rule.
+  if (abs(p.y - divY) < 0.75) {
+    col = mix(col, hairlineCol.rgb, 0.65);
+  }
+
+  // Lower bay: 12 harmonic chroma[] status cells.
+  float chrTop = divY + 3.0;
+  float chrBot = h - 4.0;
+  if (ix >= 0.0 && ix < iw && p.y >= chrTop && p.y <= chrBot) {
+    float cW = iw / 12.0;
+    float cIdx = clamp(floor(ix / cW), 0.0, 11.0);
+    float localC = ix - cIdx * cW;
+    float cGap = max(2.0, cW * 0.20);
+    if (localC < cW - cGap) {
+      float cVal = clamp(chromaBuf.eval(float2(cIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float3 cCol = mix(hairlineCol.rgb, mix(accentCol.rgb, coreCol.rgb, cVal * 0.55), 0.22 + 0.78 * cVal);
+      col = mix(col, cCol, 0.85);
+    }
+  }
+
+  // De-Rez beat laser streak across divider when Easter Egg is active.
+  if (derezz > 0.5 && (bBeat > 0.04 || tBeat > 0.04)) {
+    float pulse = max(bBeat, tBeat);
+    float dLine = abs(p.y - divY);
+    col += rivalCol.rgb * smoothstep(3.5, 0.3, dLine) * pulse * 0.65;
+  }
+
+  // Crisp perimeter border (blazing white-hot core on hover / TV focus).
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  float bw = focused > 0.05 ? 2.0 : 1.1;
+  if (edge < bw) {
+    col = focused > 0.05 ? coreCol.rgb : hairlineCol.rgb;
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

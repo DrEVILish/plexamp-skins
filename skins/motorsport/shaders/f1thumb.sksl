@@ -1,0 +1,103 @@
+uniform float2 resolution;
+uniform float val;      // 0..1 calibrated arc readout
+uniform float angle;    // radians for pointer notch
+uniform float focused;  // 1 = hover / focus
+uniform float touched;  // 1 = actively turning
+uniform float4 wellCol;
+uniform float4 lineCol;
+uniform float4 ringCol; // color-coded anodized FIA encoder bezel ring
+uniform float4 accentCol;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 c = float2(w * 0.5, h * 0.5);
+  float2 d = p - c;
+  float r = length(d);
+  float maxR = min(w, h) * 0.48;
+  float skirtR = maxR * 0.78;
+  float ringInR = maxR * 0.62;
+  float capR = maxR * 0.56;
+
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  // Outer calibrated FIA rotary scale (-135 deg to +135 deg) with 11 index ticks.
+  if (r >= skirtR + 1.0 && r <= maxR) {
+    float theta = atan(d.x, -d.y);
+    float normA = (theta + 2.3562) / 4.7124;
+    if (normA >= 0.0 && normA <= 1.0) {
+      float tick = abs(fract(normA * 10.0 + 0.5) - 0.5);
+      bool onArc = abs(r - (skirtR + (maxR - skirtR) * 0.46)) < 1.3;
+      bool onTick = tick < 0.09 && r > skirtR + 1.4;
+      if (onArc || onTick) {
+        col = normA <= clamp(val, 0.0, 1.0) ? ringCol.rgb : lineCol.rgb * 1.25;
+        a = 1.0;
+      }
+    }
+  }
+
+  // Soft cast drop shadow beneath steering-wheel rotary switch.
+  float rShad = length(d - float2(0.0, 2.0));
+  if (rShad <= skirtR + 1.4) {
+    float sm = smoothstep(skirtR + 1.4, skirtR - 0.8, rShad) * 0.78;
+    col = mix(col, float3(0.02, 0.02, 0.03), sm);
+    a = max(a, sm);
+  }
+
+  // Knurled carbon / dark-titanium rotary skirt (16 tactile flutes).
+  if (r <= skirtR) {
+    float theta = atan(d.y, d.x) - angle;
+    float flute = 0.5 + 0.5 * cos(theta * 16.0);
+    float topLight = clamp(-d.y / max(skirtR, 1.0) * 0.5 + 0.5, 0.0, 1.0);
+    float3 metal = mix(wellCol.rgb * 0.95, lineCol.rgb * 1.35, topLight * 0.55 + flute * 0.45);
+    if (r > skirtR - 1.2) {
+      metal *= 0.48;
+    }
+    // Color-coded anodized FIA collar ring between skirt and center cap.
+    if (r <= ringInR + 2.2 && r >= capR) {
+      float3 collar = mix(ringCol.rgb * 0.72, ringCol.rgb * 1.15, topLight * 0.7 + flute * 0.3);
+      metal = collar;
+    }
+    float skMask = smoothstep(skirtR + 0.5, skirtR - 0.6, r);
+    col = mix(col, metal, skMask);
+    a = max(a, skMask);
+  }
+
+  // Machined matte-carbon inner thumb-wheel cap with glowing FIA pointer notch.
+  if (r <= capR) {
+    float radial = clamp(r / max(capR, 1.0), 0.0, 1.0);
+    float topL = clamp((-d.y - d.x * 0.35) / max(capR, 1.0) * 0.5 + 0.5, 0.0, 1.0);
+    float3 capCol = mix(wellCol.rgb * 0.85, wellCol.rgb * 1.75 + float3(0.05), topL * 0.7 + (1.0 - radial) * 0.3);
+    if (touched > 0.5) {
+      capCol = mix(capCol, ringCol.rgb, 0.22);
+    }
+    if (r > capR - 1.1) {
+      capCol = ringCol.rgb;
+    }
+
+    // Rotating pointer bar.
+    float ca = cos(angle);
+    float sa = sin(angle);
+    float2 rd = float2(d.x * ca + d.y * sa, -d.x * sa + d.y * ca);
+    if (abs(rd.x) < 1.55 && rd.y < -0.6 && rd.y > -capR + 1.5) {
+      capCol = mix(ringCol.rgb, float3(1.0, 1.0, 1.0), 0.45);
+    }
+
+    float cMask = smoothstep(capR + 0.4, capR - 0.5, r);
+    col = mix(col, capCol, cMask);
+    a = max(a, cMask);
+  }
+
+  // Crisp hover / focus perimeter ring.
+  if (focused > 0.5) {
+    float dRing = abs(r - (maxR - 0.6));
+    if (dRing < 1.5) {
+      col = mix(accentCol.rgb, float3(1.0, 1.0, 1.0), 0.35);
+      a = 1.0;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

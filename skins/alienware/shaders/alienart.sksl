@@ -1,0 +1,121 @@
+uniform shader image;
+uniform float2 resolution;
+uniform float squareArt;
+uniform float isLight;
+uniform float4 panelCol;
+uniform float4 armorLine;
+uniform float4 fxCol;
+uniform float4 fxCol2;
+
+float sdChamferBox(float2 pt, float2 b, float c) {
+  float2 q = abs(pt) - b;
+  float dBox = max(q.x, q.y);
+  float dDiag = ((abs(pt.x) + abs(pt.y)) - (b.x + b.y - c)) * 0.70710678;
+  return max(dBox, dDiag);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float minDim = min(w, h);
+  float2 hs = float2(w, h) * 0.5;
+  float2 rel = p - hs;
+  float2 uv = p / float2(w, h);
+  float3 neon = mix(fxCol.rgb, fxCol2.rgb, clamp((uv.x + uv.y) * 0.5, 0.0, 1.0));
+
+  if (squareArt > 0.5) {
+    half4 src = image.eval(p);
+    float sa = clamp(float(src.a), 0.0, 1.0);
+    if (sa < 0.01) {
+      return half4(0.0, 0.0, 0.0, 0.0);
+    }
+    float3 col = clamp(float3(src.rgb) / max(sa, 0.001), 0.0, 1.0);
+    float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+    if (edge < 1.8) {
+      col = mix(col, neon, 0.92);
+    } else {
+      float inset = clamp(minDim * 0.04, 5.0, 9.0);
+      float arm = clamp(minDim * 0.06, 8.0, 14.0);
+      float lx = min(p.x, w - p.x) - inset;
+      float ly = min(p.y, h - p.y) - inset;
+      bool inTick = (lx >= 0.0 && lx < 1.4 && ly >= 0.0 && ly < arm) ||
+                    (ly >= 0.0 && ly < 1.4 && lx >= 0.0 && lx < arm);
+      if (inTick) {
+        col = mix(col, neon, 0.85);
+      }
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(sa), half(sa));
+  }
+
+  // Exact 45-degree chamfered Alienware octagonal armor viewport.
+  float cham = clamp(minDim * 0.145, 16.0, 38.0);
+  float bezelW = clamp(minDim * 0.028, 4.5, 7.0);
+  float dOut = sdChamferBox(rel, hs - float2(1.0), cham);
+  float aOut = smoothstep(0.85, -0.75, dOut);
+  if (aOut <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float dIn = sdChamferBox(rel, max(hs - float2(bezelW), float2(8.0)), max(cham - bezelW * 0.58, 10.0));
+  float aIn = smoothstep(0.75, -0.75, dIn);
+
+  // Machined outer armor chamfer plate.
+  float3 bezelCol = mix(panelCol.rgb * (isLight > 0.5 ? 1.05 : 1.24), panelCol.rgb * (isLight > 0.5 ? 0.88 : 0.72), uv.y);
+
+  // Diagonal AlienFX neon energy bevel along all 4 45-degree corner chamfers.
+  float dDiagOnly = ((abs(rel.x) + abs(rel.y)) - (hs.x + hs.y - cham - 1.0)) * 0.70710678;
+  float onChamfer = smoothstep(-5.5, -0.2, dDiagOnly);
+  bezelCol = mix(bezelCol, neon, onChamfer * (isLight > 0.5 ? 0.52 : 0.62));
+
+  // Top and bottom center AlienFX stadium accent inlays.
+  float notchSpan = min(w * 0.19, 44.0);
+  if (abs(rel.x) < notchSpan && dIn > 0.0 && (p.y < bezelW + 0.5 || p.y > h - bezelW - 0.5)) {
+    float nFade = smoothstep(notchSpan, notchSpan * 0.70, abs(rel.x));
+    float3 barC = p.y < hs.y ? fxCol.rgb : fxCol2.rgb;
+    bezelCol = mix(bezelCol, barC, nFade * 0.88);
+  }
+
+  // Sample cover art inside the octagonal viewport.
+  float2 sp = clamp(p, float2(0.5), float2(w - 0.5, h - 0.5));
+  half4 src = image.eval(sp);
+  float srcA = clamp(float(src.a), 0.0, 1.0);
+  float3 artCol = srcA > 0.01 ? clamp(float3(src.rgb) / max(srcA, 0.001), 0.0, 1.0) : panelCol.rgb * 0.5;
+
+  // Delicate outer edge glass sheen + neon inner refraction (keeps faces/centers crisp).
+  float edgeVig = smoothstep(-14.0, -0.5, dIn);
+  artCol = mix(artCol, mix(artCol * 0.82, neon, 0.28), edgeVig * 0.42);
+  float sheen = smoothstep(0.52, -0.82, (rel.x + rel.y) / max(minDim * 0.5, 1.0)) * 0.045;
+  artCol += mix(float3(1.0), neon, 0.35) * sheen;
+
+  // Composite art cleanly inside the 45-degree chamfered armor bezel.
+  float3 col = mix(bezelCol, artCol, aIn);
+
+  // Glowing neon inner octagonal bevel rim + soft inner bloom.
+  float dInnerRim = abs(dIn);
+  float rimCore = smoothstep(1.35, 0.25, dInnerRim);
+  float rimGlow = exp(-(dInnerRim * dInnerRim) * 0.14) * (isLight > 0.5 ? 0.28 : 0.52);
+  col = mix(col, neon, clamp(rimCore * 0.92 + rimGlow * 0.55, 0.0, 1.0));
+  if (isLight < 0.5) {
+    col += mix(neon, float3(1.0), 0.35) * rimCore * 0.28;
+  }
+
+  // Tactical AlienFX corner ticks nested cleanly just inside the 4 cardinal-chamfer junctions.
+  float tickInset = bezelW + clamp(minDim * 0.032, 5.0, 8.5);
+  float tickArm = clamp(minDim * 0.045, 7.0, 12.0);
+  float dCardinalX = abs(abs(rel.x) - (hs.x - tickInset));
+  float dCardinalY = abs(abs(rel.y) - (hs.y - tickInset));
+  bool vTick = dCardinalX < 1.15 && abs(rel.y) < tickArm * 0.72;
+  bool hTick = dCardinalY < 1.15 && abs(rel.x) < tickArm * 0.72;
+  if ((vTick || hTick) && dIn < -2.0) {
+    col = mix(col, mix(neon, float3(1.0), 0.25), 0.80);
+  }
+
+  // Crisp outer machined armor border.
+  float dOuterRim = abs(dOut + 0.85);
+  col = mix(col, mix(armorLine.rgb, neon, onChamfer * 0.55), smoothstep(1.3, 0.25, dOuterRim) * 0.90);
+
+  float a = clamp(aOut, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

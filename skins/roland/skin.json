@@ -34,6 +34,12 @@
       "group": "Easter Eggs",
       "default": false,
       "description": "Engages TB-303 resonance filter sweep highlights across the 16-step LEDs and overlays a glowing acid-yellow resonance envelope on the analog oscilloscope."
+    },
+    {
+      "key": "uiSounds",
+      "type": "bool",
+      "label": "UI Sound Effects",
+      "default": false
     }
   ],
   "program": "// TR-808 Rhythm Composer — 1980 Roland TR-808 / TR-909 / TB-303 / SP-1200 Hardware Console\n// 4-channel BD/SD/LT/CH voice rotary bank, recessed cartridge cover bay, 16-step TR-REC sequencer seekbar, left-anchored START/STOP paddle & rotary Master dial\nstate bool lowBat;\nstate float fAcc;\nstate float animT = 0.0;\nstate bool scopeOn = false;\nstate float specB[16];\nstate bool specHot;\nstate float wBufL[64];\nstate float wBufR[64];\nstate bool waveHot;\nstate float bBeat = 0.0;\nstate float mBeat = 0.0;\nstate float tBeat = 0.0;\nstate bool beatHot;\nstate float vBD = 0.0;\nstate float vSD = 0.0;\nstate float vLT = 0.0;\nstate float vCH = 0.0;\nstate bool chHot;\n\nout color chassisCol, panelCol, wellCol, ruleCol, accentCol, accentText, accent2Col;\nout color ledCol, ledOffCol, keyCol, keyInk, playKeyCol, playKeyInk, activeKeyCol, activeKeyInk;\nout color textInk, mutedInk, wellInk, wellMuted, focusCol, curRowBg, hoverRowBg;\nout color stepQ1, stepQ2, stepQ3, stepQ4, dialBodyCol, dialCapCol, dialNotchCol;\nout color potC1, potC2, potC3, potC4;\nout float isLight, bBeatOut, mBeatOut, tBeatOut;\nout float vBDOut, vSDOut, vLTOut, vCHOut, pBDOut, pSDOut, pLTOut, pCHOut;\nout string unitName, unitSub, bayBadge;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.stepBtn || e.node == nodes.bayTapArt || e.node == nodes.bayTapScope) {\n        scopeOn = !scopeOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: TR-808 (1980) — Charcoal anodized steel, silver silkscreen rules, orange accent, Red/Orange/Yellow/Cream pots & keys\n    isLight = 0.0;\n    chassisCol = #ff1c1c1e;\n    panelCol = #ff242529;\n    wellCol = #ff101113;\n    ruleCol = #ffd4d0c4;\n    accentCol = #ffe86f24;\n    accentText = #ffff8a3d;\n    accent2Col = #ffe8b824;\n    ledCol = #ffff2b1f;\n    ledOffCol = #ff421210;\n    keyCol = #ff2d2f35;\n    keyInk = #fff2ede0;\n    playKeyCol = #ffe8d7b8;\n    playKeyInk = #ff161618;\n    activeKeyCol = #ffe86f24;\n    activeKeyInk = #ff140c06;\n    textInk = #fff2ede0;\n    mutedInk = #ffbab5a8;\n    wellInk = #fff4efe2;\n    wellMuted = #ffb8b3a6;\n    focusCol = #ff42b8ff;\n    curRowBg = #ff362519;\n    hoverRowBg = #ff141518;\n    stepQ1 = #ffd93829;\n    stepQ2 = #ffe86f24;\n    stepQ3 = #ffe8b824;\n    stepQ4 = #ffe8e2d0;\n    potC1 = #ffd93829;\n    potC2 = #ffe86f24;\n    potC3 = #ffe8b824;\n    potC4 = #ffe8e2d0;\n    dialBodyCol = #ff18191c;\n    dialCapCol = #ffe86f24;\n    dialNotchCol = #fff6f2e8;\n    unitName = \"TR-808\";\n    unitSub = \"RHYTHM COMPOSER\";\n\n    if (unit > 0.5 && unit < 1.5) {\n        // 1: TR-909 (1983) — Brushed aluminum-grey, charcoal trim, burnt-orange & brushed-slate voice pots\n        isLight = 1.0;\n        chassisCol = #ffd0d3d8;\n        panelCol = #ffdfe2e6;\n        wellCol = #ff17191d;\n        ruleCol = #ff22252a;\n        accentCol = #ffd95b26;\n        accentText = #ff993006;\n        accent2Col = #ffff8033;\n        ledCol = #ffff3324;\n        ledOffCol = #ff551e1a;\n        keyCol = #ffe8eaee;\n        keyInk = #ff16181c;\n        playKeyCol = #ffe86a2c;\n        playKeyInk = #ff120a05;\n        activeKeyCol = #ff22252a;\n        activeKeyInk = #fff4f6f8;\n        textInk = #ff16181c;\n        mutedInk = #ff3d424a;\n        wellInk = #fff2f4f7;\n        wellMuted = #ffb8c0cc;\n        focusCol = #ff0062cc;\n        curRowBg = #ffc8ccd4;\n        hoverRowBg = #ff22252a;\n        stepQ1 = #ffe8eaee;\n        stepQ2 = #ffdadde3;\n        stepQ3 = #ffe8eaee;\n        stepQ4 = #ffdadde3;\n        potC1 = #ffd95b26;\n        potC2 = #ff5c636f;\n        potC3 = #ffd95b26;\n        potC4 = #ff707885;\n        dialBodyCol = #ff22252a;\n        dialCapCol = #ffd95b26;\n        dialNotchCol = #fff8f8fa;\n        unitName = \"TR-909\";\n        unitSub = \"RHYTHM COMPOSER\";\n    } else if (unit > 1.5 && unit < 2.5) {\n        // 2: TB-303 Bass Line (1981) — Brushed champagne-silver, dark charcoal keys, brushed silver rotary pots\n        isLight = 1.0;\n        chassisCol = #ffc6cad0;\n        panelCol = #ffd6dae0;\n        wellCol = #ff14161a;\n        ruleCol = #ff22262c;\n        accentCol = #ffc99d00;\n        accentText = #ff5c4400;\n        accent2Col = #ffe8c820;\n        ledCol = #ffe02820;\n        ledOffCol = #ff4a1414;\n        keyCol = #ff262a30;\n        keyInk = #fff2f4f7;\n        playKeyCol = #ffd9b014;\n        playKeyInk = #ff14161a;\n        activeKeyCol = #ff14161a;\n        activeKeyInk = #ffffe047;\n        textInk = #ff14161a;\n        mutedInk = #ff363a42;\n        wellInk = #fff4f6f8;\n        wellMuted = #ffb8bec8;\n        focusCol = #ff0a5ec2;\n        curRowBg = #ffb8bec7;\n        hoverRowBg = #ff262a30;\n        stepQ1 = #ff262a30;\n        stepQ2 = #ff353a42;\n        stepQ3 = #ff262a30;\n        stepQ4 = #ff353a42;\n        potC1 = #ffd4d8df;\n        potC2 = #ffc0c5ce;\n        potC3 = #ffd8dce3;\n        potC4 = #ffb8bec8;\n        dialBodyCol = #ff1b1e23;\n        dialCapCol = #ff363b42;\n        dialNotchCol = #fff4f6f8;\n        unitName = \"TB-303\";\n        unitSub = \"BASS LINE\";\n    } else if (unit > 2.5) {\n        // 3: SP-1200 Sampler (1987) — Deep graphite-charcoal, electric sky-blue rules, blue & amber rotary pots\n        isLight = 0.0;\n        chassisCol = #ff20242b;\n        panelCol = #ff292e38;\n        wellCol = #ff121418;\n        ruleCol = #ff3892e8;\n        accentCol = #ff3892e8;\n        accentText = #ff6ab4ff;\n        accent2Col = #ffffaa28;\n        ledCol = #ffff9e24;\n        ledOffCol = #ff422c12;\n        keyCol = #ff333945;\n        keyInk = #ffeef2f8;\n        playKeyCol = #ff3892e8;\n        playKeyInk = #ff0a121c;\n        activeKeyCol = #ffffaa28;\n        activeKeyInk = #ff140e04;\n        textInk = #ffeef2f8;\n        mutedInk = #ffb4c2d4;\n        wellInk = #ffffbe4d;\n        wellMuted = #ffd49e46;\n        focusCol = #ffffc247;\n        curRowBg = #ff26374d;\n        hoverRowBg = #ff14171d;\n        stepQ1 = #ff363c48;\n        stepQ2 = #ff464f60;\n        stepQ3 = #ff363c48;\n        stepQ4 = #ff464f60;\n        potC1 = #ff3892e8;\n        potC2 = #ffffaa28;\n        potC3 = #ff3892e8;\n        potC4 = #ffffaa28;\n        dialBodyCol = #ff181c22;\n        dialCapCol = #ff3892e8;\n        dialNotchCol = #ffeef2f8;\n        unitName = \"SP-1200\";\n        unitSub = \"SAMPLING PERCUSSION\";\n    }\n\n    if (lyricsOn) { bayBadge = \"LYRICS\"; }\n    else if (scopeOn) { bayBadge = \"MATRIX\"; }\n    else { bayBadge = \"VOICE BANK\"; }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool live = playing && !lowBat;\n    bool scopeActive = live && scopeOn && !lyricsOn;\n    bool needAnim = live && acidMode > 0.5;\n\n    bool doStep = false;\n    float stepDt = 0.0333;\n    if (live) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n        doStep = true;\n    }\n\n    if (doStep) {\n        if (needAnim) {\n            animT = mod(animT + stepDt, 628.3185);\n        }\n\n        if (live || specHot) {\n            bool anyS = false;\n            for (int i = 0; i < 16; i++) {\n                float raw = 0.0;\n                if (live) {\n                    int base = i * 4;\n                    float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                    raw = clamp(sqrt(max(s, 0.0)) * 1.16, 0.0, 1.0);\n                }\n                float bVal = live ? max(raw, specB[i] * 0.70) : specB[i] * 0.60;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                if (bVal > 0.0) { anyS = true; }\n            }\n            specHot = anyS;\n        }\n\n        if (live || beatHot) {\n            float nB = live ? (bass_beat ? 1.0 : bBeat * 0.72) : bBeat * 0.60;\n            float nM = live ? (mid_beat ? 1.0 : mBeat * 0.72) : mBeat * 0.60;\n            float nT = live ? (treb_beat ? 1.0 : tBeat * 0.72) : tBeat * 0.60;\n            if (nB < 0.006) { nB = 0.0; }\n            if (nM < 0.006) { nM = 0.0; }\n            if (nT < 0.006) { nT = 0.0; }\n            bBeat = nB;\n            mBeat = nM;\n            tBeat = nT;\n            beatHot = (bBeat > 0.0 || mBeat > 0.0 || tBeat > 0.0);\n        }\n\n        if (live || chHot) {\n            float rawBD = (specB[0] + specB[1] + specB[2] + specB[3]) * 0.25;\n            float rawSD = (specB[4] + specB[5] + specB[6] + specB[7]) * 0.25;\n            float rawLT = (specB[8] + specB[9] + specB[10] + specB[11]) * 0.25;\n            float rawCH = (specB[12] + specB[13] + specB[14] + specB[15]) * 0.25;\n            float tBD = live ? clamp(rawBD * 0.88 + (bass_beat ? 0.36 : 0.0), 0.0, 1.0) : 0.0;\n            float tSD = live ? clamp(rawSD * 0.96 + (mid_beat ? 0.34 : 0.0), 0.0, 1.0) : 0.0;\n            float tLT = live ? clamp(rawLT * 1.04 + (mid_beat ? 0.22 : 0.0) + (bass_beat ? 0.14 : 0.0), 0.0, 1.0) : 0.0;\n            float tCH = live ? clamp(rawCH * 1.12 + (treb_beat ? 0.36 : 0.0), 0.0, 1.0) : 0.0;\n            float nBD = live ? max(tBD, vBD * 0.78) : vBD * 0.58;\n            float nSD = live ? max(tSD, vSD * 0.78) : vSD * 0.58;\n            float nLT = live ? max(tLT, vLT * 0.78) : vLT * 0.58;\n            float nCH = live ? max(tCH, vCH * 0.78) : vCH * 0.58;\n            if (nBD < 0.005) { nBD = 0.0; }\n            if (nSD < 0.005) { nSD = 0.0; }\n            if (nLT < 0.005) { nLT = 0.0; }\n            if (nCH < 0.005) { nCH = 0.0; }\n            vBD = nBD;\n            vSD = nSD;\n            vLT = nLT;\n            vCH = nCH;\n            chHot = (vBD > 0.0 || vSD > 0.0 || vLT > 0.0 || vCH > 0.0);\n        }\n\n        if (scopeActive || waveHot) {\n            bool anyW = false;\n            for (int j = 0; j < 64; j++) {\n                float wL = 0.0;\n                float wR = 0.0;\n                if (scopeActive) {\n                    int wi = j * 9;\n                    wL = clamp(waveL[wi] * 0.92, -0.95, 0.95);\n                    wR = clamp(waveR[wi] * 0.92, -0.95, 0.95);\n                } else {\n                    wL = wBufL[j] * 0.54;\n                    wR = wBufR[j] * 0.54;\n                    if (abs(wL) < 0.006) { wL = 0.0; }\n                    if (abs(wR) < 0.006) { wR = 0.0; }\n                }\n                wBufL[j] = wL;\n                wBufR[j] = wR;\n                if (wL != 0.0 || wR != 0.0) { anyW = true; }\n            }\n            waveHot = anyW;\n        }\n    }\n\n    bBeatOut = floor(bBeat * 32.0) / 32.0;\n    mBeatOut = floor(mBeat * 32.0) / 32.0;\n    tBeatOut = floor(tBeat * 32.0) / 32.0;\n    vBDOut = floor(vBD * 48.0) / 48.0;\n    vSDOut = floor(vSD * 48.0) / 48.0;\n    vLTOut = floor(vLT * 48.0) / 48.0;\n    vCHOut = floor(vCH * 48.0) / 48.0;\n    pBDOut = floor(clamp(max(bBeat, vBD * 0.72), 0.0, 1.0) * 32.0) / 32.0;\n    pSDOut = floor(clamp(max(mBeat, vSD * 0.72), 0.0, 1.0) * 32.0) / 32.0;\n    pLTOut = floor(clamp(max(max(mBeat * 0.75, bBeat * 0.55), vLT * 0.78), 0.0, 1.0) * 32.0) / 32.0;\n    pCHOut = floor(clamp(max(tBeat, vCH * 0.78), 0.0, 1.0) * 32.0) / 32.0;\n}\n",
@@ -51,7 +57,6 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "sound": "sounds/thock.wav",
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center", "paddingBottom": 2, "flexShrink": 0 },
       "children": [
         {
@@ -97,7 +102,6 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "sound": "sounds/thock.wav",
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center", "paddingBottom": 2, "flexShrink": 0 },
       "children": [
         {
@@ -134,7 +138,6 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "sound": "sounds/thock.wav",
       "style": { "minWidth": "$w", "height": "$h", "paddingHorizontal": 4, "paddingBottom": 2, "alignItems": "center", "justifyContent": "center", "flexShrink": 0 },
       "children": [
         {
@@ -165,7 +168,6 @@
       "action": "toggle",
       "buffering": "spinner",
       "label": "Start or stop playback",
-      "sound": "sounds/thock.wav",
       "opacity": "=disabled ? 0.72 : 1.0",
       "style": { "width": 82, "height": 46, "alignItems": "center", "justifyContent": "center", "paddingTop": 5, "flexShrink": 0 },
       "styleRegular": { "width": 92, "height": 46 },
@@ -232,7 +234,8 @@
                 { "type": "text", "when": ["landscape", "tv"], "text": "{=unitSub}", "font": "fonts/spacemono-bold.ttf", "case": "upper", "size": 11, "lineHeight": 14, "tracking": 0.7, "color": "=wellInk", "lines": 1 }
               ]
             },
-            { "use": "trIconKey", "action": "menu", "with": { "glyph": "menu", "label": "Menu", "w": 27, "h": 28, "size": 13 } },
+            { "use": "trIconKey", "action": "menu", "when": "=uiSounds < 0.5", "with": { "glyph": "menu", "label": "Menu", "w": 27, "h": 28, "size": 13 } },
+            { "use": "trIconKey", "action": "menu", "when": "=uiSounds > 0.5", "sound": "sounds/thock.wav", "with": { "glyph": "menu", "label": "Menu", "w": 27, "h": 28, "size": 13 } },
             {
               "type": "box",
               "as": "stepBtn",
@@ -265,10 +268,14 @@
                 { "type": "text", "when": "=tv && scopeOn && !lyricsOn", "text": "DECK", "font": "fonts/spacemono-bold.ttf", "size": 11, "lineHeight": 14, "tracking": 0.4, "color": "=activeKeyInk", "lines": 1 }
               ]
             },
-            { "use": "trTextKey", "action": "lyrics", "opacity": "=disabled ? 0.72 : 1.0", "with": { "text": "LYR", "label": "Lyrics", "w": 26, "h": 28, "active": "=lyricsOn ? 1.0 : 0.0" } },
-            { "use": "trTextKey", "action": "eq", "with": { "text": "EQ", "label": "Equalizer", "w": 24, "h": 28, "active": "=eq ? 1.0 : 0.0" } },
-            { "use": "trTextKey", "action": "dj", "with": { "text": "DJ", "label": "Guest DJ", "w": 24, "h": 28, "active": "=dj > 0.5 ? 1.0 : 0.0" } },
-            { "use": "trTextKey", "action": "signalPath", "when": ["landscape", "=quality > 0"], "with": { "text": "SIG", "label": "Signal path", "w": 28, "h": 28 } }
+            { "use": "trTextKey", "action": "lyrics", "when": "=uiSounds < 0.5", "opacity": "=disabled ? 0.72 : 1.0", "with": { "text": "LYR", "label": "Lyrics", "w": 26, "h": 28, "active": "=lyricsOn ? 1.0 : 0.0" } },
+            { "use": "trTextKey", "action": "lyrics", "when": "=uiSounds > 0.5", "sound": "sounds/thock.wav", "opacity": "=disabled ? 0.72 : 1.0", "with": { "text": "LYR", "label": "Lyrics", "w": 26, "h": 28, "active": "=lyricsOn ? 1.0 : 0.0" } },
+            { "use": "trTextKey", "action": "eq", "when": "=uiSounds < 0.5", "with": { "text": "EQ", "label": "Equalizer", "w": 24, "h": 28, "active": "=eq ? 1.0 : 0.0" } },
+            { "use": "trTextKey", "action": "eq", "when": "=uiSounds > 0.5", "sound": "sounds/thock.wav", "with": { "text": "EQ", "label": "Equalizer", "w": 24, "h": 28, "active": "=eq ? 1.0 : 0.0" } },
+            { "use": "trTextKey", "action": "dj", "when": "=uiSounds < 0.5", "with": { "text": "DJ", "label": "Guest DJ", "w": 24, "h": 28, "active": "=dj > 0.5 ? 1.0 : 0.0" } },
+            { "use": "trTextKey", "action": "dj", "when": "=uiSounds > 0.5", "sound": "sounds/thock.wav", "with": { "text": "DJ", "label": "Guest DJ", "w": 24, "h": 28, "active": "=dj > 0.5 ? 1.0 : 0.0" } },
+            { "use": "trTextKey", "action": "signalPath", "when": ["landscape", "=quality > 0 && uiSounds < 0.5"], "with": { "text": "SIG", "label": "Signal path", "w": 28, "h": 28 } },
+            { "use": "trTextKey", "action": "signalPath", "when": ["landscape", "=quality > 0 && uiSounds > 0.5"], "sound": "sounds/thock.wav", "with": { "text": "SIG", "label": "Signal path", "w": 28, "h": 28 } }
           ]
         },
         {
@@ -276,10 +283,14 @@
           "when": "!tv",
           "style": { "flexDirection": "row", "alignItems": "center", "gap": 3, "flexShrink": 0 },
           "children": [
-            { "use": "trDualKey", "action": "cast", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 27, "h": 28, "size": 13, "active": "=casting ? 1.0 : 0.0" } },
-            { "use": "trIconKey", "action": "speakers", "when": "=mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 27, "h": 28, "size": 13, "active": "=rooms > 1 ? 1.0 : 0.0" } },
-            { "use": "trIconKey", "action": "queue", "with": { "glyph": "queue", "label": "Queue", "w": 27, "h": 28, "size": 13 } },
-            { "use": "trIconKey", "action": "close", "with": { "glyph": "chevron-down", "label": "Close player", "w": 27, "h": 28, "size": 13 } }
+            { "use": "trDualKey", "action": "cast", "when": "=uiSounds < 0.5", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 27, "h": 28, "size": 13, "active": "=casting ? 1.0 : 0.0" } },
+            { "use": "trDualKey", "action": "cast", "when": "=uiSounds > 0.5", "sound": "sounds/thock.wav", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 27, "h": 28, "size": 13, "active": "=casting ? 1.0 : 0.0" } },
+            { "use": "trIconKey", "action": "speakers", "when": "=mesh && uiSounds < 0.5", "with": { "glyph": "speaker", "label": "Speakers", "w": 27, "h": 28, "size": 13, "active": "=rooms > 1 ? 1.0 : 0.0" } },
+            { "use": "trIconKey", "action": "speakers", "when": "=mesh && uiSounds > 0.5", "sound": "sounds/thock.wav", "with": { "glyph": "speaker", "label": "Speakers", "w": 27, "h": 28, "size": 13, "active": "=rooms > 1 ? 1.0 : 0.0" } },
+            { "use": "trIconKey", "action": "queue", "when": "=uiSounds < 0.5", "with": { "glyph": "queue", "label": "Queue", "w": 27, "h": 28, "size": 13 } },
+            { "use": "trIconKey", "action": "queue", "when": "=uiSounds > 0.5", "sound": "sounds/thock.wav", "with": { "glyph": "queue", "label": "Queue", "w": 27, "h": 28, "size": 13 } },
+            { "use": "trIconKey", "action": "close", "when": "=uiSounds < 0.5", "with": { "glyph": "chevron-down", "label": "Close player", "w": 27, "h": 28, "size": 13 } },
+            { "use": "trIconKey", "action": "close", "when": "=uiSounds > 0.5", "sound": "sounds/thock.wav", "with": { "glyph": "chevron-down", "label": "Close player", "w": 27, "h": 28, "size": 13 } }
           ]
         }
       ]
@@ -637,6 +648,36 @@
         }
       ]
     },
+    "trMasterDial": {
+      "type": "dial",
+      "motion": "ring",
+      "targets": "volume",
+      "inner": 0.2,
+      "haptic": "tick",
+      "label": "Master level dial",
+      "style": { "width": 44, "height": 44 },
+      "styleRegular": { "width": 48, "height": 48 },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "trdial",
+          "uniforms": {
+            "wellCol": "=wellCol",
+            "ruleCol": "=ruleCol",
+            "dialBodyCol": "=dialBodyCol",
+            "dialCapCol": "=dialCapCol",
+            "dialNotchCol": "=dialNotchCol",
+            "accentCol": "=accentCol",
+            "focusCol": "=focusCol",
+            "val": "=muted ? 0.0 : floor(volume * 100.0) / 100.0",
+            "angle": "=-2.3562 + (muted ? 0.0 : floor(volume * 100.0) / 100.0) * 4.7124 + (hovered ? dialTurn * 0.18 : 0.0)",
+            "focused": "=hovered ? 1.0 : 0.0",
+            "touched": "=hovered && dialTouch > 0.5 ? 1.0 : 0.0"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        }
+      ]
+    },
     "trDeckRow": {
       "type": "box",
       "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 6 },
@@ -648,7 +689,8 @@
           "styleBeside": { "gap": 6 },
           "styleTv": { "gap": 10 },
           "children": [
-            { "use": "trStartStopKey" },
+            { "use": "trStartStopKey", "when": "=uiSounds < 0.5" },
+            { "use": "trStartStopKey", "when": "=uiSounds > 0.5", "sound": "sounds/thock.wav" },
             {
               "type": "box",
               "style": { "flexDirection": "row", "alignItems": "center", "gap": 4 },
@@ -656,10 +698,14 @@
               "styleBeside": { "gap": 4 },
               "styleTv": { "gap": 8 },
               "children": [
-                { "use": "trIconKey", "action": "prev", "opacity": "=disabled ? 0.72 : 1.0", "with": { "glyph": "previous", "label": "Previous track", "w": 34, "h": 44, "size": 14 } },
-                { "use": "trIconKey", "action": "next", "opacity": "=disabled ? 0.72 : 1.0", "with": { "glyph": "next", "label": "Next track", "w": 34, "h": 44, "size": 14 } },
-                { "use": "trIconKey", "action": "shuffle", "opacity": "=disabled ? 0.72 : 1.0", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 34, "h": 44, "size": 14, "hasLed": 1, "active": "=shuffled ? 1.0 : 0.0" } },
-                { "use": "trDualKey", "action": "repeat", "opacity": "=disabled ? 0.72 : 1.0", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 34, "h": 44, "size": 14, "hasLed": 1, "active": "=repeat > 0 ? 1.0 : 0.0" } }
+                { "use": "trIconKey", "action": "prev", "when": "=uiSounds < 0.5", "opacity": "=disabled ? 0.72 : 1.0", "with": { "glyph": "previous", "label": "Previous track", "w": 34, "h": 44, "size": 14 } },
+                { "use": "trIconKey", "action": "prev", "when": "=uiSounds > 0.5", "sound": "sounds/thock.wav", "opacity": "=disabled ? 0.72 : 1.0", "with": { "glyph": "previous", "label": "Previous track", "w": 34, "h": 44, "size": 14 } },
+                { "use": "trIconKey", "action": "next", "when": "=uiSounds < 0.5", "opacity": "=disabled ? 0.72 : 1.0", "with": { "glyph": "next", "label": "Next track", "w": 34, "h": 44, "size": 14 } },
+                { "use": "trIconKey", "action": "next", "when": "=uiSounds > 0.5", "sound": "sounds/thock.wav", "opacity": "=disabled ? 0.72 : 1.0", "with": { "glyph": "next", "label": "Next track", "w": 34, "h": 44, "size": 14 } },
+                { "use": "trIconKey", "action": "shuffle", "when": "=uiSounds < 0.5", "opacity": "=disabled ? 0.72 : 1.0", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 34, "h": 44, "size": 14, "hasLed": 1, "active": "=shuffled ? 1.0 : 0.0" } },
+                { "use": "trIconKey", "action": "shuffle", "when": "=uiSounds > 0.5", "sound": "sounds/thock.wav", "opacity": "=disabled ? 0.72 : 1.0", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 34, "h": 44, "size": 14, "hasLed": 1, "active": "=shuffled ? 1.0 : 0.0" } },
+                { "use": "trDualKey", "action": "repeat", "when": "=uiSounds < 0.5", "opacity": "=disabled ? 0.72 : 1.0", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 34, "h": 44, "size": 14, "hasLed": 1, "active": "=repeat > 0 ? 1.0 : 0.0" } },
+                { "use": "trDualKey", "action": "repeat", "when": "=uiSounds > 0.5", "sound": "sounds/thock.wav", "opacity": "=disabled ? 0.72 : 1.0", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 34, "h": 44, "size": 14, "hasLed": 1, "active": "=repeat > 0 ? 1.0 : 0.0" } }
               ]
             }
           ]
@@ -670,43 +716,14 @@
           "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "flexShrink": 0 },
           "styleRegular": { "gap": 6 },
           "children": [
-            { "use": "trDualKey", "action": "mute", "opacity": "=disabled ? 0.72 : 1.0", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 28, "h": 44, "size": 13, "hasLed": 1, "active": "=muted ? 1.0 : 0.0" } },
+            { "use": "trDualKey", "action": "mute", "when": "=uiSounds < 0.5", "opacity": "=disabled ? 0.72 : 1.0", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 28, "h": 44, "size": 13, "hasLed": 1, "active": "=muted ? 1.0 : 0.0" } },
+            { "use": "trDualKey", "action": "mute", "when": "=uiSounds > 0.5", "sound": "sounds/thock.wav", "opacity": "=disabled ? 0.72 : 1.0", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 28, "h": 44, "size": 13, "hasLed": 1, "active": "=muted ? 1.0 : 0.0" } },
             {
               "type": "box",
               "style": { "alignItems": "center", "gap": 1 },
               "children": [
-                {
-                  "type": "dial",
-                  "motion": "ring",
-                  "targets": "volume",
-                  "inner": 0.2,
-                  "haptic": "tick",
-                  "sound": "sounds/detent.wav",
-                  "soundEnd": "sounds/thock.wav",
-                  "label": "Master level dial",
-                  "style": { "width": 44, "height": 44 },
-                  "styleRegular": { "width": 48, "height": 48 },
-                  "children": [
-                    {
-                      "type": "shader",
-                      "shader": "trdial",
-                      "uniforms": {
-                        "wellCol": "=wellCol",
-                        "ruleCol": "=ruleCol",
-                        "dialBodyCol": "=dialBodyCol",
-                        "dialCapCol": "=dialCapCol",
-                        "dialNotchCol": "=dialNotchCol",
-                        "accentCol": "=accentCol",
-                        "focusCol": "=focusCol",
-                        "val": "=muted ? 0.0 : floor(volume * 100.0) / 100.0",
-                        "angle": "=-2.3562 + (muted ? 0.0 : floor(volume * 100.0) / 100.0) * 4.7124 + (hovered ? dialTurn * 0.18 : 0.0)",
-                        "focused": "=hovered ? 1.0 : 0.0",
-                        "touched": "=hovered && dialTouch > 0.5 ? 1.0 : 0.0"
-                      },
-                      "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-                    }
-                  ]
-                },
+                { "use": "trMasterDial", "when": "=uiSounds < 0.5" },
+                { "use": "trMasterDial", "when": "=uiSounds > 0.5", "sound": "sounds/detent.wav", "soundEnd": "sounds/thock.wav" },
                 { "type": "text", "text": "LVL {=volume|percent}", "font": "fonts/spacemono-bold.ttf", "size": 9, "lineHeight": 11, "color": "=mutedInk", "lines": 1 }
               ]
             }
@@ -987,7 +1004,8 @@
               { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "fonts/spacemono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=accent2Col", "lines": 1 }
             ]
           },
-          { "use": "trIconKey", "action": "room", "with": { "glyph": "watch-together", "label": "Room", "w": 34, "h": 32, "size": 15, "hasLed": 1, "active": "1.0" } },
+          { "use": "trIconKey", "action": "room", "when": "=uiSounds < 0.5", "with": { "glyph": "watch-together", "label": "Room", "w": 34, "h": 32, "size": 15, "hasLed": 1, "active": "1.0" } },
+          { "use": "trIconKey", "action": "room", "when": "=uiSounds > 0.5", "sound": "sounds/thock.wav", "with": { "glyph": "watch-together", "label": "Room", "w": 34, "h": 32, "size": 15, "hasLed": 1, "active": "1.0" } },
           {
             "type": "box",
             "when": "=partyQr",

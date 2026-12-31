@@ -1,0 +1,131 @@
+uniform shader image;
+uniform float2 resolution;
+uniform float rawArt;
+uniform float isIR;
+uniform float4 deepCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+
+half4 main(float2 p) {
+  if (rawArt > 0.5) {
+    return image.eval(p);
+  }
+
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 c = float2(w, h) * 0.5;
+  float2 dv = p - c;
+  float r = length(dv);
+  float maxR = min(w, h) * 0.49;
+  float glassR = maxR * 0.785;
+  float bezelOut = maxR * 0.975;
+
+  if (r > maxR + 2.0) {
+    return half4(0.0);
+  }
+
+  float theta = atan(dv.y, dv.x); // -pi .. pi
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  // Soft cast drop shadow beneath heavy machined brass porthole bezel.
+  float rSh = length(dv - float2(0.0, 2.6));
+  float aSh = smoothstep(bezelOut + 2.8, bezelOut - 1.5, rSh) * 0.46;
+  if (aSh > 0.005) {
+    col = float3(0.02, 0.015, 0.01);
+    a = aSh;
+  }
+
+  // Circular beveled riveted brass porthole ring (outer metallic frame).
+  float ringOutM = smoothstep(bezelOut + 0.8, bezelOut - 0.7, r);
+  if (ringOutM > 0.001 && r >= glassR - 1.2) {
+    float ringT = clamp((r - glassR) / max(bezelOut - glassR, 1.0), 0.0, 1.0);
+    // Smooth cylindrical dome across the brass bezel width.
+    float bevelDome = sin(ringT * 3.14159265);
+    float lightDir = 0.54 + 0.46 * cos(theta + 0.95);
+    float3 baseBrass = mix(borderCol.rgb * 0.72, accentCol.rgb * 1.12, bevelDome * 0.65 + lightDir * 0.35);
+    // Subtle secondary copper/gold patina variation around the flange.
+    baseBrass = mix(baseBrass, accent2Col.rgb, smoothstep(0.55, 0.95, sin(theta * 2.0 - 0.6)) * 0.16);
+
+    // Specular metallic catch-light crest along upper-left bevel shoulder.
+    float specCrest = smoothstep(0.32, 0.54, ringT) * smoothstep(0.76, 0.54, ringT) * smoothstep(0.45, 0.98, lightDir);
+    baseBrass = mix(baseBrass, float3(1.0, 0.96, 0.84), specCrest * 0.45);
+
+    // Crisp recessed dark bronze outer & inner machined collar grooves.
+    if (ringT < 0.11 || ringT > 0.89) {
+      baseBrass = mix(baseBrass, deepCol.rgb * 0.75, 0.55);
+    }
+
+    // 8 evenly spaced machined brass porthole rivets (every 45 degrees).
+    float rivR = mix(glassR, bezelOut, 0.50);
+    float stepAng = 0.78539816; // pi/4
+    float snapAng = floor((theta + stepAng * 0.5) / stepAng) * stepAng;
+    float2 rivCtr = c + float2(cos(snapAng), sin(snapAng)) * rivR;
+    float dRiv = length(p - rivCtr);
+    float rivRad = clamp((bezelOut - glassR) * 0.24, 2.2, 4.4);
+    if (dRiv < rivRad + 1.5) {
+      // Recessed rivet socket shadow.
+      float sockM = smoothstep(rivRad + 1.4, rivRad + 0.2, dRiv);
+      baseBrass = mix(baseBrass, deepCol.rgb * 0.55, sockM * 0.62);
+      if (dRiv < rivRad) {
+        float rDome = smoothstep(rivRad, rivRad * 0.25, dRiv);
+        float2 rv = (p - rivCtr) / max(rivRad, 1.0);
+        float rSpec = smoothstep(0.85, 0.0, length(rv + float2(0.32, 0.35)));
+        float3 rivCol = mix(borderCol.rgb * 0.85, accentCol.rgb * 1.25, 0.45 + rDome * 0.35);
+        rivCol = mix(rivCol, float3(1.0, 0.96, 0.86), rSpec * 0.58);
+        baseBrass = mix(baseBrass, rivCol, smoothstep(rivRad, rivRad - 0.8, dRiv));
+      }
+    }
+
+    col = mix(col, baseBrass, ringOutM);
+    a = max(a, ringOutM);
+  }
+
+  // Circular watch-glass cover aperture inside the porthole ring.
+  float glassMask = smoothstep(glassR + 0.8, glassR - 0.7, r);
+  if (glassMask > 0.001) {
+    half4 src = image.eval(p);
+    float sa = clamp(float(src.a), 0.0, 1.0);
+    float3 rgb = sa > 0.01 ? clamp(float3(src.rgb) / sa, 0.0, 1.0) : deepCol.rgb;
+
+    // Tasteful optional Victorian sepia warmth (kept clean & aerospace-crisp on International Rescue themes).
+    if (isIR < 0.5) {
+      float luma = dot(rgb, float3(0.2126, 0.7152, 0.0722));
+      float3 sepia = float3(
+        clamp(luma * 1.12 + 0.04, 0.0, 1.0),
+        clamp(luma * 0.95 + 0.02, 0.0, 1.0),
+        clamp(luma * 0.72, 0.0, 1.0)
+      );
+      rgb = mix(rgb, sepia, 0.28);
+    }
+
+    // Recessed inner rim shadow cast by the thick brass bezel lip onto the artwork.
+    float innerRim = smoothstep(glassR * 0.84, glassR, r);
+    rgb = mix(rgb, deepCol.rgb * 0.55, innerRim * 0.52);
+
+    // Subtle convex watch-glass specular glare (upper-left curved crescent + delicate lower-right bounce).
+    float2 gUv = dv / max(glassR, 1.0);
+    float upperArc = smoothstep(0.58, 0.08, length(gUv + float2(0.32, 0.36))) * smoothstep(0.95, 0.52, length(gUv));
+    float rimGlint = smoothstep(0.82, 0.94, length(gUv)) * smoothstep(0.99, 0.93, length(gUv)) * smoothstep(0.15, -0.75, gUv.x + gUv.y);
+    float lowerBounce = smoothstep(0.45, 0.05, length(gUv - float2(0.38, 0.42))) * 0.045;
+    rgb = mix(rgb, float3(1.0, 0.98, 0.92), clamp(upperArc * 0.14 + rimGlint * 0.24 + lowerBounce, 0.0, 0.30));
+
+    col = mix(col, rgb, glassMask);
+    a = max(a, glassMask);
+  }
+
+  // Crisp inner brass seating lip hairline around glass aperture.
+  float dLip = abs(r - glassR);
+  if (dLip < 1.35) {
+    float lipM = smoothstep(1.35, 0.35, dLip);
+    float lipLight = 0.5 + 0.5 * cos(theta - 2.2);
+    float3 lipCol = mix(deepCol.rgb * 0.6, accentCol.rgb * 1.15, lipLight);
+    col = mix(col, lipCol, lipM * 0.88);
+    a = max(a, lipM * 0.9);
+  }
+
+  a = clamp(a, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col * a), half(a));
+}

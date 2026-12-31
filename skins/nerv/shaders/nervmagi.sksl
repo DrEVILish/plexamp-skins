@@ -1,0 +1,102 @@
+uniform float2 resolution;
+uniform float4 surface2Col;
+uniform float4 lineCol;
+uniform float4 accentCol;
+uniform float4 alertCol;
+uniform float4 okCol;
+uniform float m1Lvl;
+uniform float m2Lvl;
+uniform float m3Lvl;
+uniform float beatVal;
+uniform float overVal;
+uniform float sync400;
+
+// Stretched flat-top hexagon SDF centered at origin with half-extents (hx, hy) and chamfer cut c.
+float sdHexNode(float2 pt, float2 h, float c) {
+  float2 q = abs(pt);
+  float dBox = max(q.x - h.x, q.y - h.y);
+  // Diagonal chamfer cutting left and right points into a crisp Evangelion hexagonal core.
+  float dDiag = ((q.x - (h.x - c)) / max(c, 0.5) + (q.y - (h.y - c * 0.85)) / max(c * 0.85, 0.5) - 1.0) * (c * 0.55);
+  return max(dBox, dDiag);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  // Connecting optical consensus bus across the 3 MAGI hexagonal cores.
+  float midY = h * 0.5;
+  float busH = max(h * 0.14, 3.0);
+  if (abs(p.y - midY) < busH && p.x > w * 0.16 && p.x < w * 0.84) {
+    float busCore = smoothstep(busH, 0.6, abs(p.y - midY));
+    float energy = clamp((m1Lvl + m2Lvl + m3Lvl) * 0.34 + beatVal * 0.30 + overVal * 0.25, 0.0, 1.0);
+    float3 busTint = sync400 > 0.5 ? alertCol.rgb : accentCol.rgb;
+    float3 bCol = mix(lineCol.rgb * 0.55, busTint, 0.25 + energy * 0.75);
+    col = bCol;
+    a = busCore * 0.88;
+  }
+
+  // 3-node hexagonal MAGI Supercomputer Consensus cells: MELCHIOR-1, BALTHASAR-2, CASPER-3.
+  float cellW = w / 3.0;
+  float idx = clamp(floor(p.x / cellW), 0.0, 2.0);
+  float2 ctr = float2((idx + 0.5) * cellW, midY);
+  float2 rel = p - ctr;
+
+  float hx = max(cellW * 0.465, 16.0);
+  float hy = max(h * 0.46, 12.0);
+  float cut = clamp(min(hx * 0.26, hy * 0.44), 6.0, 16.0);
+
+  float lvl = idx < 0.5 ? m1Lvl : (idx < 1.5 ? m2Lvl : m3Lvl);
+  float3 nodeTint = idx < 0.5
+    ? (sync400 > 0.5 ? alertCol.rgb : accentCol.rgb)
+    : (idx < 1.5 ? accentCol.rgb : (sync400 > 0.5 ? alertCol.rgb : okCol.rgb));
+
+  float sd = sdHexNode(rel, float2(hx, hy), cut);
+  float mask = smoothstep(0.75, -0.75, sd);
+
+  if (mask > 0.001) {
+    float uvY = clamp((rel.y + hy) / max(hy * 2.0, 1.0), 0.0, 1.0);
+    float fromBot = 1.0 - uvY;
+
+    // Dark bunker hexagonal display interior.
+    float3 nCol = mix(surface2Col.rgb * 1.16, surface2Col.rgb * 0.84, uvY);
+
+    // Subtle rising harmonic power fill inside each MAGI core driven by live band energy.
+    float fillAmt = clamp(lvl * 0.82 + beatVal * 0.14 + (sync400 > 0.5 ? overVal * 0.20 : 0.0), 0.0, 1.0);
+    if (fromBot <= fillAmt) {
+      float seg = mod(p.y, 4.0) < 2.6 ? 1.0 : 0.55;
+      float bandStrength = (0.18 + fillAmt * 0.22) * seg;
+      nCol = mix(nCol, nodeTint, bandStrength);
+    }
+
+    // Crisp horizontal divider bar cleanly bisecting title and status inside taller landscape hexagons.
+    if (h >= 58.0 && abs(rel.y - 1.5) < 0.7 && abs(rel.x) < hx - cut * 0.65) {
+      nCol = mix(nCol, nodeTint, 0.42);
+    }
+
+    // Top-center LED status pip bar inside each hexagon.
+    if (rel.y < -hy + 4.2 && abs(rel.x) < hx * 0.34) {
+      nCol = mix(lineCol.rgb, nodeTint, 0.45 + lvl * 0.55);
+    }
+
+    // Subtle CRT micro-scanlines inside node face.
+    if (mod(p.y, 3.0) < 1.0) {
+      nCol *= 0.90;
+    }
+
+    // Glowing beveled hexagonal border + inner tactical hairline.
+    float outerEdge = smoothstep(2.1, 0.8, -sd);
+    float innerHair = smoothstep(0.9, 0.2, abs(-sd - 4.0));
+    float3 borderCol = mix(lineCol.rgb, nodeTint, 0.45 + lvl * 0.55 + (sync400 > 0.5 ? 0.25 : 0.0));
+    nCol = mix(nCol, borderCol, outerEdge);
+    nCol = mix(nCol, nodeTint, innerHair * 0.22);
+
+    col = mix(col, nCol, mask);
+    a = max(a, mask);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

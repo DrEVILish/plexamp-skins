@@ -1,0 +1,114 @@
+uniform float2 resolution;
+uniform float val;
+uniform float lit;
+uniform float4 trackCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float4 coreCol;
+uniform shader print;    // 64x1 seekprint[] echolocation loudness profile
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float cy = h * 0.5;
+  float cut = clamp(h * 0.30, 5.0, 8.0);
+
+  // Symmetrical angular stealth-wing echolocation housing.
+  float dLeft = -p.x;
+  float dRight = p.x - w;
+  float dTop = -p.y;
+  float dBot = p.y - h;
+  float dTL = (cut - (p.x * 0.85 + p.y * 1.15)) * 0.70;
+  float dTR = (((p.x - w) * 0.85) - p.y * 1.15 + cut) * 0.70;
+  float dBL = (cut * 0.55 - p.x + (p.y - h)) * 0.70710678;
+  float dBR = ((p.x - w) + (p.y - h) + cut * 0.55) * 0.70710678;
+  float sd = max(max(max(dLeft, dRight), max(dTop, dBot)), max(max(dTL, dTR), max(dBL, dBR)));
+
+  float mask = smoothstep(0.65, -0.65, sd);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float3 col = trackCol.rgb;
+
+  float padX = 7.0;
+  float padY = 3.5;
+  float innerW = max(w - padX * 2.0, 1.0);
+  float innerH = max(h - padY * 2.0, 4.0);
+  float ix = p.x - padX;
+  float dy = abs(p.y - cy);
+
+  if (ix >= 0.0 && ix <= innerW && p.y >= padY && p.y <= h - padY) {
+    float u = clamp(ix / innerW, 0.0, 1.0);
+    float du = 1.0 / innerW;
+    float v = clamp(val, 0.0, 1.0);
+    float headX = v * innerW;
+    float headDist = abs(ix - headX);
+    bool played = u <= v;
+
+    // Symmetrical mirrored echolocation waveform sculpted by seekprint[].
+    float loud = mix(0.20, 1.0, samplePrint(u));
+    float loudPrev = mix(0.20, 1.0, samplePrint(u - du));
+    float loudNext = mix(0.20, 1.0, samplePrint(u + du));
+    float halfWave = loud * innerH * 0.48;
+    float slope = (loudNext - loudPrev) * 0.5 * innerH * 0.48;
+    float dCrest = abs(dy - halfWave) / sqrt(1.0 + slope * slope);
+
+    // Forward-slanted Batcomputer sonar echo bars.
+    float slantX = ix - (p.y - cy) * 0.35;
+    float pitch = 5.5;
+    float inSeg = step(mod(slantX + pitch * 100.0, pitch), 3.9);
+
+    if (inSeg > 0.5 && dy <= halfWave) {
+      if (played) {
+        float nearHead = exp(-headDist * 0.09) * 0.48;
+        float coreFrac = 1.0 - clamp(dy / max(halfWave, 0.5), 0.0, 1.0);
+        float3 fillCol = mix(accentCol.rgb, accent2Col.rgb, nearHead);
+        fillCol = mix(fillCol, coreCol.rgb, coreFrac * 0.22);
+        col = mix(col, fillCol, 0.92);
+      } else {
+        col = mix(trackCol.rgb, borderCol.rgb, 0.44);
+      }
+    }
+
+    // Center echolocation baseline horizon rule.
+    if (dy < 0.7) {
+      col = mix(col, played ? accentCol.rgb : borderCol.rgb, 0.55);
+    }
+
+    // Crisp mirrored echolocation crest polyline.
+    if (dCrest < 1.25) {
+      float lineA = smoothstep(1.25, 0.2, dCrest);
+      float3 traceCol = played ? mix(accentCol.rgb, coreCol.rgb, 0.55) : mix(borderCol.rgb, accent2Col.rgb, 0.48);
+      col = mix(col, traceCol, lineA * (played ? 0.95 : 0.65));
+    }
+
+    // Angular diamond tactical playhead cursor.
+    float diamond = headDist * 1.1 + dy * 0.55;
+    if (diamond <= 4.4) {
+      float nodeMask = smoothstep(4.4, 2.2, diamond);
+      float innerHot = smoothstep(2.0, 0.4, diamond);
+      col = mix(col, mix(accentCol.rgb, coreCol.rgb, innerHot * 0.85), nodeMask);
+    }
+  }
+
+  // Outer angular stealth bezel border (glows on hover / TV focus).
+  float bw = lit > 0.05 ? 2.1 : 1.15;
+  float borderMask = smoothstep(bw + 0.45, bw - 0.45, -sd);
+  float3 bCol = lit > 0.05 ? accentCol.rgb : borderCol.rgb;
+  col = mix(col, bCol, borderMask);
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col * a), half(a));
+}

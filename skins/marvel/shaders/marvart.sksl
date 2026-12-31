@@ -1,0 +1,134 @@
+uniform shader image;
+uniform float2 resolution;
+uniform float squareArt;   // 1 = square tactical cover art, 0 = circular Arc Reactor / Cerebro Optical Lens
+uniform float isCerebro;   // 1 = X-Men Cerebro 12-segment lens (hero >= 24), 0 = Iron Man 10-segment Arc Reactor
+uniform float isLight;     // 1 = light hero protocol (Captain America / Bruce Banner / She-Hulk)
+uniform float overdrive;   // 1 = 400% Power Overdrive Easter Egg
+uniform float4 surfaceCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float4 coreCol;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float minDim = min(w, h);
+
+  if (squareArt > 0.5) {
+    half4 src = image.eval(p);
+    float a = clamp(float(src.a), 0.0, 1.0);
+    if (a < 0.01) {
+      return half4(0.0);
+    }
+    float3 col = clamp(float3(src.rgb) / max(a, 0.001), 0.0, 1.0);
+    float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+    if (edge < 1.6) {
+      col = mix(col, overdrive > 0.5 ? accent2Col.rgb : accentCol.rgb, 0.90);
+    } else {
+      float inset = 6.5;
+      float arm = 10.5;
+      float lx = min(p.x, w - p.x) - inset;
+      float ly = min(p.y, h - p.y) - inset;
+      bool inCorner = (lx >= 0.0 && lx < 1.35 && ly >= 0.0 && ly < arm) ||
+                      (ly >= 0.0 && ly < 1.35 && lx >= 0.0 && lx < arm);
+      if (inCorner) {
+        col = mix(col, overdrive > 0.5 ? accent2Col.rgb : coreCol.rgb, 0.80);
+      }
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col * a), half(a));
+  }
+
+  // Circular Arc Reactor / Cerebro Holographic Optical Lens!
+  float2 center = float2(w, h) * 0.5;
+  float R = minDim * 0.495;
+  float2 rel = p - center;
+  float dist = length(rel);
+  float r = dist / max(R, 1.0);
+  float aa = max(1.5 / max(minDim, 1.0), 0.004);
+
+  if (r > 1.0 + aa) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float ang = atan(rel.y, rel.x);
+  if (ang < 0.0) { ang += 6.2831853; }
+
+  // Sample cover artwork fitted cleanly inside the r <= 0.785 optical glass core.
+  float2 artP = clamp(center + rel / 0.785, float2(0.5), float2(w - 0.5, h - 0.5));
+  half4 artSrc = image.eval(artP);
+  float artA = clamp(float(artSrc.a), 0.0, 1.0);
+  float3 artCol = artA > 0.01 ? clamp(float3(artSrc.rgb) / max(artA, 0.001), 0.0, 1.0) : surfaceCol.rgb;
+
+  // Delicate curved holographic glass Fresnel rim & diagonal optical sheen (preserves central clarity).
+  float fresnel = smoothstep(0.60, 0.785, r);
+  float3 glowTint = overdrive > 0.5 ? accent2Col.rgb : accentCol.rgb;
+  artCol = mix(artCol, mix(glowTint, coreCol.rgb, 0.25), fresnel * 0.30);
+  float sheen = smoothstep(0.42, -0.78, (rel.x + rel.y) / max(R, 1.0)) * 0.06;
+  artCol += (isLight > 0.5 ? float3(1.0) : coreCol.rgb) * sheen;
+
+  // Whisper-subtle inner J.A.R.V.I.S. / Cerebro targeting arc hints near lens perimeter.
+  float innerArc = smoothstep(0.010 + aa, 0.0, abs(r - 0.715)) *
+                   smoothstep(0.35, 0.65, abs(sin(ang * 2.0))) * 0.24;
+  artCol = mix(artCol, accent2Col.rgb, innerArc);
+
+  // Dark optical bezel housing for the segmented Arc Reactor / Cerebro power ring (r = 0.785..0.955).
+  float3 housingCol = isLight > 0.5 ? float3(0.07, 0.11, 0.18) : surfaceCol.rgb * 0.82;
+  float3 ringCol = housingCol;
+
+  // Segmented outer hero-colored power ring (10 Arc Reactor coils or 12 Cerebro segments).
+  float segCount = isCerebro > 0.5 ? 12.0 : 10.0;
+  float segAngle = 6.2831853 / segCount;
+  float segFrac = fract((ang + 1.5707963) / segAngle);
+  float segGap = smoothstep(0.07, 0.14, segFrac) * smoothstep(0.93, 0.86, segFrac);
+  float segBand = smoothstep(0.815 - aa, 0.825 + aa, r) * smoothstep(0.918 + aa, 0.905 - aa, r);
+
+  float3 segBase = mix(accentCol.rgb, accent2Col.rgb, overdrive > 0.5 ? 0.55 : 0.24);
+  float3 segHot = isLight > 0.5 ? float3(0.96, 0.99, 1.0) : coreCol.rgb;
+  float radialPeak = 1.0 - clamp(abs(r - 0.865) / 0.055, 0.0, 1.0);
+  float3 segColor = mix(segBase, segHot, radialPeak * (overdrive > 0.5 ? 0.52 : 0.34));
+  ringCol = mix(ringCol, segColor, segBand * segGap * (overdrive > 0.5 ? 0.96 : 0.86));
+
+  // Fine azimuth tick marks between power segments.
+  float tickFrac = fract(ang / (6.2831853 / 40.0));
+  float tickMask = smoothstep(0.28, 0.48, tickFrac) * smoothstep(0.72, 0.52, tickFrac);
+  float tickBand = smoothstep(0.922 - aa, 0.926 + aa, r) * smoothstep(0.954 + aa, 0.948 - aa, r);
+  ringCol = mix(ringCol, borderCol.rgb, tickBand * tickMask * 0.65);
+
+  // Inner aperture containment ring (r = 0.785).
+  float lockD = abs(r - 0.785);
+  float lockGlow = smoothstep(0.030 + aa, 0.004, lockD);
+  float lockCore = smoothstep(0.011 + aa, 0.0, lockD);
+
+  // Outer holographic HUD perimeter halo ring (r = 0.942).
+  float outerD = abs(r - 0.942);
+  float outerGlow = smoothstep(0.058 + aa, 0.007, outerD);
+  float outerCore = smoothstep(0.016 + aa, 0.0, outerD);
+
+  // 4 cardinal J.A.R.V.I.S. caliper lock brackets.
+  float cardinal = max(smoothstep(2.6, 0.6, abs(rel.x)), smoothstep(2.6, 0.6, abs(rel.y)));
+  float caliperBand = smoothstep(0.79 - aa, 0.795 + aa, r) * smoothstep(0.96 + aa, 0.955 - aa, r);
+
+  // Composite circular optical glass core vs segmented power ring housing.
+  float coreMask = smoothstep(0.785 + aa, 0.785 - aa, r);
+  float discBodyMask = smoothstep(0.956 + aa, 0.956 - aa, r);
+  float3 col = mix(ringCol, artCol, coreMask);
+
+  // Layer containment rings & cardinal calipers.
+  col = mix(col, accent2Col.rgb, clamp(lockGlow * 0.68, 0.0, 0.90));
+  col += segHot * lockCore * 0.52;
+  col = mix(col, glowTint, clamp(outerGlow * 0.62, 0.0, 0.88));
+  col += segHot * outerCore * 0.58;
+  col = mix(col, overdrive > 0.5 ? accent2Col.rgb : segHot, cardinal * caliperBand * 0.82);
+
+  // Soft outer holographic energy halo tapering smoothly to alpha 0 at r = 1.0.
+  float haloMask = smoothstep(1.0 + aa, 0.942, r) * outerGlow;
+  float a = clamp(max(discBodyMask, haloMask * (overdrive > 0.5 ? 0.86 : 0.72)), 0.0, 1.0);
+  if (discBodyMask < 0.99) {
+    col = mix(glowTint, col, discBodyMask);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col * a), half(a));
+}

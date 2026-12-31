@@ -1,0 +1,87 @@
+uniform float2 resolution;
+uniform float4 bodyCol;
+uniform float4 grooveCol;
+uniform float4 dotCol;
+uniform float4 edgeCol;
+uniform float4 accentCol;
+uniform float meterL;
+uniform float meterR;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+
+  // Machined bead-blasted aluminum speaker deck plate with subtle recessed border.
+  float dPlate = sdRoundBox(rel, halfSz - float2(0.6), 7.0);
+  float a = smoothstep(0.8, -0.6, dPlate);
+  if (a <= 0.001) {
+    return half4(0.0);
+  }
+
+  float3 col = bodyCol.rgb;
+  // Subtle machined chamfer bevel along plate perimeter.
+  if (dPlate > -1.2) {
+    col = mix(col, edgeCol.rgb, 0.72);
+  } else if (p.y < 2.2) {
+    col = mix(col, float3(1.0), 0.16);
+  } else if (p.y > h - 2.2) {
+    col = mix(col, grooveCol.rgb, 0.32);
+  }
+
+  // Centered iconic OP-1 Field circular perforated speaker dot-grid!
+  float2 c = halfSz;
+  float2 d = p - c;
+  float r = length(d);
+  float maxR = min(w, h) * 0.44;
+  float energy = clamp((meterL + meterR) * 0.5, 0.0, 1.0);
+
+  // Faint machined circular halo ring framing the speaker grille.
+  float rimD = abs(r - (maxR + 1.8));
+  if (rimD < 1.1) {
+    col = mix(col, grooveCol.rgb, smoothstep(1.1, 0.25, rimD) * 0.55);
+  }
+
+  // Precision hex-packed / staggered circular micro-perforation dot matrix clipped inside maxR.
+  if (r <= maxR + 1.2) {
+    float pitch = clamp(maxR * 0.145, 5.2, 7.6);
+    float rowH = pitch * 0.8660254;
+    float rowIdx = floor((d.y + rowH * 0.5) / rowH);
+    float xOff = mod(abs(rowIdx), 2.0) > 0.5 ? pitch * 0.5 : 0.0;
+    float colIdx = floor((d.x - xOff + pitch * 0.5) / pitch);
+    float2 holeC = float2(colIdx * pitch + xOff, rowIdx * rowH);
+    float holeDistFromCenter = length(holeC);
+
+    if (holeDistFromCenter <= maxR - pitch * 0.28) {
+      float2 hd = d - holeC;
+      float dr = length(hd);
+      float holeR = pitch * 0.26;
+      // Outer rings taper very slightly for authentic TE machined vignette.
+      float radialT = clamp(holeDistFromCenter / max(maxR, 1.0), 0.0, 1.0);
+      holeR *= mix(1.06, 0.84, radialT * radialT);
+
+      // Crisp bottom chamfer catch-light right below each drilled hole.
+      float dLight = length(hd - float2(0.0, 0.65));
+      if (dLight <= holeR + 0.55 && dr > holeR - 0.15) {
+        col = mix(col, float3(1.0), smoothstep(holeR + 0.55, holeR - 0.1, dLight) * 0.24);
+      }
+
+      // Deep dark machined speaker hole bore with subtle live acoustic cone warmth in center.
+      float holeMask = smoothstep(holeR + 0.45, holeR - 0.35, dr);
+      if (holeMask > 0.01) {
+        float coneGlow = (1.0 - radialT) * energy * 0.38;
+        float3 boreCol = mix(dotCol.rgb * 0.22, accentCol.rgb * 0.62, coneGlow);
+        col = mix(col, boreCol, holeMask * 0.94);
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

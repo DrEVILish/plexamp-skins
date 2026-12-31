@@ -1,0 +1,146 @@
+uniform shader image;
+uniform float2 resolution;
+uniform float squareArt;
+uniform float orreryOn;
+uniform float animT;
+uniform float bBeat;
+uniform float4 deepCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+
+half4 main(float2 p) {
+  if (squareArt > 0.5) {
+    return image.eval(p);
+  }
+
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 c = float2(w, h) * 0.5;
+  float2 dv = p - c;
+  float r = length(dv);
+  float maxR = min(w, h) * 0.49;
+  float artR = maxR * 0.79;
+  float midR = maxR * 0.885;
+  float outR = maxR * 0.962;
+
+  if (r > maxR + 1.5) {
+    return half4(0.0);
+  }
+
+  float ang = atan(dv.y, dv.x); // -pi .. pi
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  // Soft deep holographic projector aura behind circular aperture.
+  float aura = exp(-((r - artR) * (r - artR)) / max(maxR * maxR * 0.045, 1.0)) * (0.20 + bBeat * 0.12);
+  if (r >= artR - 2.0 && r <= maxR) {
+    col = accentCol.rgb * 0.85;
+    a = clamp(aura * smoothstep(maxR, artR + 2.0, r), 0.0, 0.42);
+  }
+
+  // Circular holographic cover aperture.
+  float artMask = smoothstep(artR + 0.9, artR - 0.8, r);
+  if (artMask > 0.001) {
+    half4 src = image.eval(p);
+    float sa = clamp(float(src.a), 0.0, 1.0);
+    float3 rgb = sa > 0.01 ? clamp(float3(src.rgb) / sa, 0.0, 1.0) : deepCol.rgb;
+
+    // Subtle holographic optical scan-mesh sheen without dulling artwork colors.
+    float scan = mod(p.y, 4.0) < 1.0 ? 0.94 : 1.0;
+    rgb *= scan;
+
+    // Soft cyan/amber holographic edge refraction inside outer 12% of the circle.
+    float rimFrac = smoothstep(artR * 0.76, artR, r);
+    rgb = mix(rgb, mix(accentCol.rgb, accent2Col.rgb, 0.35), rimFrac * (0.22 + bBeat * 0.08));
+
+    // Faint curved upper-left optical glass highlight arc.
+    float2 gOff = (dv / max(artR, 1.0)) + float2(0.28, 0.32);
+    float glint = smoothstep(0.68, 0.15, length(gOff)) * 0.07;
+    rgb = mix(rgb, float3(0.92, 0.98, 1.0), glint);
+
+    col = mix(col, rgb, artMask);
+    a = max(a, artMask);
+  }
+
+  // Inner glowing optical aperture ring at artR.
+  float dInRing = abs(r - artR);
+  if (dInRing < 3.0) {
+    float core = smoothstep(1.35, 0.30, dInRing);
+    float glow = smoothstep(3.0, 0.5, dInRing) * (0.36 + bBeat * 0.16);
+    float3 rCol = mix(accentCol.rgb, float3(0.94, 0.99, 1.0), core * 0.45);
+    col = mix(col, rCol, clamp(core + glow, 0.0, 1.0));
+    a = max(a, clamp(core * 0.96 + glow, 0.0, 1.0));
+  }
+
+  // Middle orbital calibration reticle ring (36 degree ticks + sweeping azimuth arc).
+  if (r >= artR + 2.0 && r <= maxR) {
+    float dMid = abs(r - midR);
+    float midLine = smoothstep(0.95, 0.25, dMid) * 0.52;
+    if (midLine > 0.01) {
+      col = mix(col, borderCol.rgb, midLine);
+      a = max(a, midLine);
+    }
+
+    // 36 fine orbital degree ticks around midR.
+    float tickPhase = abs(fract((ang + 3.14159265) / 6.2831853 * 36.0 + 0.5) - 0.5);
+    float tickArc = tickPhase * (6.2831853 / 36.0) * max(r, 1.0);
+    if (tickArc < 0.72 && r >= midR - 2.6 && r <= midR + 2.6) {
+      float tM = smoothstep(0.72, 0.22, tickArc) * 0.72;
+      col = mix(col, accentCol.rgb, tM);
+      a = max(a, tM);
+    }
+
+    // Slowly sweeping holographic azimuth calibration arc driven by 30 Hz animT.
+    float sweepDelta = mod(ang - animT * 0.38 + 6.2831853, 6.2831853);
+    float sweepArc = smoothstep(1.15, 0.0, sweepDelta) * smoothstep(1.8, 0.35, dMid);
+    if (sweepArc > 0.01) {
+      col = mix(col, accent2Col.rgb, sweepArc * 0.92);
+      a = max(a, sweepArc * 0.88);
+    }
+
+    // 4 cardinal optical crosshair prongs (N/E/S/W).
+    float cardX = abs(dv.x);
+    float cardY = abs(dv.y);
+    float cardDist = min(cardX, cardY);
+    if (cardDist < 1.15 && r >= artR + 2.5 && r <= outR + 1.2) {
+      float cM = smoothstep(1.15, 0.30, cardDist) * 0.90;
+      col = mix(col, accentCol.rgb, cM);
+      a = max(a, cM);
+    }
+
+    // Outer segmented tactical quadrant reticle arcs at outR.
+    float dOut = abs(r - outR);
+    float quadAng = abs(mod(ang + 0.78539816, 1.5707963) - 0.78539816);
+    float inQuad = smoothstep(0.56, 0.50, quadAng);
+    if (dOut < 2.2 && inQuad > 0.01) {
+      float qCore = smoothstep(1.25, 0.30, dOut) * inQuad;
+      float3 qCol = mix(accentCol.rgb, accent2Col.rgb, 0.35 + bBeat * 0.35);
+      col = mix(col, qCol, qCore * 0.88);
+      a = max(a, qCore * 0.86);
+    }
+
+    // Easter Egg enhancement: Miniature glowing orbital planet pips along outer ring when Orrery is active.
+    if (orreryOn > 0.5) {
+      for (int k = 0; k < 6; k++) {
+        float fk = float(k);
+        float theta = animT * (0.32 + mod(fk, 3.0) * 0.14) * (mod(fk, 2.0) < 0.5 ? 1.0 : -0.85) + fk * 1.0471975;
+        float pr = mod(fk, 2.0) < 0.5 ? midR : outR;
+        float2 pNode = c + float2(cos(theta), sin(theta)) * pr;
+        float dp = length(p - pNode);
+        if (dp < 4.5) {
+          float pCore = smoothstep(2.4, 0.5, dp);
+          float pGlow = smoothstep(4.5, 0.8, dp) * 0.45;
+          float3 pCol = mod(fk, 2.0) < 0.5 ? accent2Col.rgb : accentCol.rgb;
+          col = mix(col, pCol, clamp(pCore + pGlow, 0.0, 1.0));
+          col = mix(col, float3(0.96, 0.99, 1.0), smoothstep(1.2, 0.0, dp) * 0.8);
+          a = max(a, clamp(pCore + pGlow, 0.0, 1.0));
+        }
+      }
+    }
+  }
+
+  a = clamp(a, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col * a), half(a));
+}

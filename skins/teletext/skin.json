@@ -41,6 +41,12 @@
       "group": "Easter Eggs",
       "default": false,
       "description": "Switches header to P888 SUBTITLES, adds black-boxed Teletext subtitle bars, and enables RGBCMY test-card mosaic bars."
+    },
+    {
+      "key": "uiSounds",
+      "type": "bool",
+      "label": "UI Sound Effects",
+      "default": false
     }
   ],
   "program": "// Teletext — 40-column broadcast SAA5050 Ceefax P100 player with 2x3 mosaic spectrum, Fastext RGBY keys & Page 888 mode\nstate bool lowBat;\nstate bool vizFull;\nstate bool vizHot;\nstate float fAcc;\nstate float animT;\nstate float specB[16];\nstate float specP[16];\nstate float bBeat, mBeat, tBeat;\n\nout color bgCol, deepCol, bandCol, bandInk, borderCol;\nout color cWhite, cYellow, cCyan, cGreen, cRed, cMagenta, cBlue, cMuted, darkInk;\nout color subBoxBg, subBoxStroke;\nout float isTrinitron;\nout string svcName;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.blueFastP || e.node == nodes.blueFastL || e.node == nodes.ttArtP || e.node == nodes.ttArtL || e.node == nodes.ttArtTv) {\n        vizFull = !vizFull;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // Service 0: BBC CEEFAX (exact 8-colour broadcast palette on pure black)\n    bgCol = #000000;\n    deepCol = #000000;\n    bandCol = #0000ff;\n    bandInk = #ffff00;\n    borderCol = #0000ff;\n    cWhite = #ffffff;\n    cYellow = #ffff00;\n    cCyan = #00ffff;\n    cGreen = #00ff00;\n    cRed = #ff0000;\n    cMagenta = #ff00ff;\n    cBlue = #0000ff;\n    cMuted = #b3b3b3;\n    darkInk = #000000;\n    isTrinitron = 0.0;\n    svcName = \"CEEFAX 1\";\n\n    if (service > 0.5 && service < 1.5) {\n        // Service 1: NOS Teletekst (warm aperture-grille PAL CRT phosphor)\n        bgCol = #080a12;\n        deepCol = #05070e;\n        bandCol = #182b6e;\n        bandInk = #f4d04e;\n        borderCol = #485474;\n        cWhite = #f4efe2;\n        cYellow = #f4d04e;\n        cCyan = #72e8ff;\n        cGreen = #7dff8c;\n        cRed = #ff6b60;\n        cMagenta = #f078ff;\n        cBlue = #1e40af;\n        cMuted = #a8b0c4;\n        darkInk = #080a12;\n        isTrinitron = 1.0;\n        svcName = \"TELETEKST\";\n    } else if (service > 1.5 && service < 2.5) {\n        // Service 2: ITV Oracle (bright cyan/magenta/yellow regional teletext)\n        bgCol = #000000;\n        deepCol = #000000;\n        bandCol = #660088;\n        bandInk = #ffff00;\n        borderCol = #ff00ff;\n        cWhite = #ffffff;\n        cYellow = #ffff00;\n        cCyan = #00ffff;\n        cGreen = #00ff66;\n        cRed = #ff2222;\n        cMagenta = #ff55ff;\n        cBlue = #0033cc;\n        cMuted = #cccccc;\n        darkInk = #000000;\n        isTrinitron = 0.0;\n        svcName = \"ORACLE 1\";\n    } else if (service > 2.5) {\n        // Service 3: ARD Text (European deep broadcast navy + crisp gold/white)\n        bgCol = #000d2e;\n        deepCol = #00081c;\n        bandCol = #0033aa;\n        bandInk = #ffdd00;\n        borderCol = #3366cc;\n        cWhite = #ffffff;\n        cYellow = #ffdd00;\n        cCyan = #66eeff;\n        cGreen = #66ff88;\n        cRed = #ff5544;\n        cMagenta = #ff77ee;\n        cBlue = #0033aa;\n        cMuted = #b8c6e0;\n        darkInk = #00081c;\n        isTrinitron = 0.0;\n        svcName = \"ARD TEXT\";\n    }\n\n    subBoxBg = page888 > 0.5 ? #000000 : #00000000;\n    subBoxStroke = page888 > 0.5 ? cYellow : #00000000;\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool vizActive = playing && !lowBat && !lyricsOn;\n    if (vizActive) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            float stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            animT = mod(animT + stepDt, 628.3185);\n            float fall = stepDt * 0.45;\n            for (int i = 0; i < 16; i++) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                float raw = clamp(sqrt(max(s, 0.0)) * 1.15, 0.0, 1.0);\n                float bVal = max(raw, specB[i] * 0.64);\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - fall);\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n            }\n            bBeat = bass_beat ? 1.0 : bBeat * 0.71;\n            if (bBeat < 0.006) { bBeat = 0.0; }\n            mBeat = mid_beat ? 1.0 : mBeat * 0.71;\n            if (mBeat < 0.006) { mBeat = 0.0; }\n            tBeat = treb_beat ? 1.0 : tBeat * 0.71;\n            if (tBeat < 0.006) { tBeat = 0.0; }\n            vizHot = true;\n        }\n    } else {\n        fAcc = 0.032;\n        if (vizHot) {\n            bool anyHot = false;\n            for (int i = 0; i < 16; i++) {\n                float bVal = specB[i] * 0.64;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - 0.08);\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0) { anyHot = true; }\n            }\n            bBeat = bBeat * 0.64;\n            if (bBeat < 0.006) { bBeat = 0.0; } else { anyHot = true; }\n            mBeat = mBeat * 0.64;\n            if (mBeat < 0.006) { mBeat = 0.0; } else { anyHot = true; }\n            tBeat = tBeat * 0.64;\n            if (tBeat < 0.006) { tBeat = 0.0; } else { anyHot = true; }\n            vizHot = anyHot;\n        }\n    }\n}\n",
@@ -271,7 +277,6 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "sound": "sounds/ttclick.wav",
       "fill": "=hovered ? cCyan : (($active) > 0.5 ? bandCol : deepCol)",
       "stroke": "=disabled ? #ff5a5a78 : (hovered ? cWhite : (($active) > 0.5 ? cYellow : borderCol))",
       "strokeWidth": 1,
@@ -282,6 +287,33 @@
         { "type": "text", "text": "$text", "font": "fonts/bedstead.otf", "case": "upper", "size": 11, "lineHeight": 14, "color": "=disabled ? #ffb4b4dc : (hovered ? darkInk : (($active) > 0.5 ? cYellow : ($ink)))", "lines": 1 }
       ]
     },
+    "ttFastKey": {
+      "with": { "text": "101 PREV", "bg": "=cRed" },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "fill": "$bg",
+      "stroke": "=hovered ? cWhite : #00000000",
+      "strokeWidth": 2,
+      "style": { "flex": 1, "minWidth": 0, "height": 34, "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 4 },
+      "children": [
+        { "type": "text", "text": "$text", "font": "fonts/bedstead.otf", "case": "upper", "size": 12, "lineHeight": 16, "color": "=darkInk", "lines": 1 }
+      ]
+    },
+    "ttFastPlay": {
+      "type": "button",
+      "action": "toggle",
+      "buffering": "spinner",
+      "label": "Play or pause",
+      "fill": "=cGreen",
+      "stroke": "=hovered ? cWhite : #00000000",
+      "strokeWidth": 2,
+      "style": { "flex": 1, "minWidth": 0, "height": 34, "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 4 },
+      "children": [
+        { "type": "text", "text": "102 PAUSE", "when": "=playing || buffering", "font": "fonts/bedstead.otf", "case": "upper", "size": 12, "lineHeight": 16, "color": "=darkInk", "lines": 1 },
+        { "type": "text", "text": "102 PLAY", "when": "=!playing && !buffering", "font": "fonts/bedstead.otf", "case": "upper", "size": 12, "lineHeight": 16, "color": "=darkInk", "lines": 1 }
+      ]
+    },
     "ttUtilBar": {
       "type": "box",
       "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 3 },
@@ -290,13 +322,20 @@
           "type": "box",
           "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 3 },
           "children": [
-            { "use": "ttUtilKey", "action": "menu", "with": { "text": "MENU", "label": "Menu", "ink": "=cWhite" } },
-            { "use": "ttUtilKey", "action": "eq", "with": { "text": "EQ", "label": "Equalizer", "ink": "=cCyan", "active": "=eq ? 1.0 : 0.0" } },
-            { "use": "ttUtilKey", "action": "dj", "with": { "text": "DJ", "label": "Guest DJ", "ink": "=cGreen", "active": "=dj > 0.5 ? 1.0 : 0.0" } },
-            { "use": "ttUtilKey", "action": "lyrics", "with": { "text": "LYR", "label": "Lyrics", "ink": "=cYellow", "active": "=lyricsOn ? 1.0 : 0.0" } },
-            { "use": "ttUtilKey", "action": "shuffle", "with": { "text": "SHF", "label": "Shuffle", "ink": "=cMagenta", "active": "=shuffled ? 1.0 : 0.0" } },
-            { "use": "ttUtilKey", "action": "repeat", "with": { "text": "REP", "label": "Repeat", "ink": "=cCyan", "active": "=repeat > 0 ? 1.0 : 0.0" } },
-            { "use": "ttUtilKey", "action": "signalPath", "when": "=quality > 0", "with": { "text": "SIG", "label": "Signal path", "ink": "=cGreen" } }
+            { "use": "ttUtilKey", "action": "menu", "when": "=uiSounds < 0.5", "with": { "text": "MENU", "label": "Menu", "ink": "=cWhite" } },
+            { "use": "ttUtilKey", "action": "menu", "when": "=uiSounds > 0.5", "sound": "sounds/ttclick.wav", "with": { "text": "MENU", "label": "Menu", "ink": "=cWhite" } },
+            { "use": "ttUtilKey", "action": "eq", "when": "=uiSounds < 0.5", "with": { "text": "EQ", "label": "Equalizer", "ink": "=cCyan", "active": "=eq ? 1.0 : 0.0" } },
+            { "use": "ttUtilKey", "action": "eq", "when": "=uiSounds > 0.5", "sound": "sounds/ttclick.wav", "with": { "text": "EQ", "label": "Equalizer", "ink": "=cCyan", "active": "=eq ? 1.0 : 0.0" } },
+            { "use": "ttUtilKey", "action": "dj", "when": "=uiSounds < 0.5", "with": { "text": "DJ", "label": "Guest DJ", "ink": "=cGreen", "active": "=dj > 0.5 ? 1.0 : 0.0" } },
+            { "use": "ttUtilKey", "action": "dj", "when": "=uiSounds > 0.5", "sound": "sounds/ttclick.wav", "with": { "text": "DJ", "label": "Guest DJ", "ink": "=cGreen", "active": "=dj > 0.5 ? 1.0 : 0.0" } },
+            { "use": "ttUtilKey", "action": "lyrics", "when": "=uiSounds < 0.5", "with": { "text": "LYR", "label": "Lyrics", "ink": "=cYellow", "active": "=lyricsOn ? 1.0 : 0.0" } },
+            { "use": "ttUtilKey", "action": "lyrics", "when": "=uiSounds > 0.5", "sound": "sounds/ttclick.wav", "with": { "text": "LYR", "label": "Lyrics", "ink": "=cYellow", "active": "=lyricsOn ? 1.0 : 0.0" } },
+            { "use": "ttUtilKey", "action": "shuffle", "when": "=uiSounds < 0.5", "with": { "text": "SHF", "label": "Shuffle", "ink": "=cMagenta", "active": "=shuffled ? 1.0 : 0.0" } },
+            { "use": "ttUtilKey", "action": "shuffle", "when": "=uiSounds > 0.5", "sound": "sounds/ttclick.wav", "with": { "text": "SHF", "label": "Shuffle", "ink": "=cMagenta", "active": "=shuffled ? 1.0 : 0.0" } },
+            { "use": "ttUtilKey", "action": "repeat", "when": "=uiSounds < 0.5", "with": { "text": "REP", "label": "Repeat", "ink": "=cCyan", "active": "=repeat > 0 ? 1.0 : 0.0" } },
+            { "use": "ttUtilKey", "action": "repeat", "when": "=uiSounds > 0.5", "sound": "sounds/ttclick.wav", "with": { "text": "REP", "label": "Repeat", "ink": "=cCyan", "active": "=repeat > 0 ? 1.0 : 0.0" } },
+            { "use": "ttUtilKey", "action": "signalPath", "when": "=quality > 0 && uiSounds < 0.5", "with": { "text": "SIG", "label": "Signal path", "ink": "=cGreen" } },
+            { "use": "ttUtilKey", "action": "signalPath", "when": "=quality > 0 && uiSounds > 0.5", "sound": "sounds/ttclick.wav", "with": { "text": "SIG", "label": "Signal path", "ink": "=cGreen" } }
           ]
         },
         {
@@ -364,47 +403,12 @@
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "gap": 4 },
           "children": [
-            {
-              "type": "button",
-              "action": "prev",
-              "label": "Previous track",
-              "sound": "sounds/ttclick.wav",
-              "fill": "=cRed",
-              "stroke": "=hovered ? cWhite : #00000000",
-              "strokeWidth": 2,
-              "style": { "flex": 1, "minWidth": 0, "height": 34, "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 4 },
-              "children": [
-                { "type": "text", "text": "101 PREV", "font": "fonts/bedstead.otf", "case": "upper", "size": 12, "lineHeight": 16, "color": "=darkInk", "lines": 1 }
-              ]
-            },
-            {
-              "type": "button",
-              "action": "toggle",
-              "buffering": "spinner",
-              "label": "Play or pause",
-              "sound": "sounds/ttclick.wav",
-              "fill": "=cGreen",
-              "stroke": "=hovered ? cWhite : #00000000",
-              "strokeWidth": 2,
-              "style": { "flex": 1, "minWidth": 0, "height": 34, "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 4 },
-              "children": [
-                { "type": "text", "text": "102 PAUSE", "when": "=playing || buffering", "font": "fonts/bedstead.otf", "case": "upper", "size": 12, "lineHeight": 16, "color": "=darkInk", "lines": 1 },
-                { "type": "text", "text": "102 PLAY", "when": "=!playing && !buffering", "font": "fonts/bedstead.otf", "case": "upper", "size": 12, "lineHeight": 16, "color": "=darkInk", "lines": 1 }
-              ]
-            },
-            {
-              "type": "button",
-              "action": "next",
-              "label": "Next track",
-              "sound": "sounds/ttclick.wav",
-              "fill": "=cYellow",
-              "stroke": "=hovered ? cWhite : #00000000",
-              "strokeWidth": 2,
-              "style": { "flex": 1, "minWidth": 0, "height": 34, "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 4 },
-              "children": [
-                { "type": "text", "text": "103 NEXT", "font": "fonts/bedstead.otf", "case": "upper", "size": 12, "lineHeight": 16, "color": "=darkInk", "lines": 1 }
-              ]
-            },
+            { "use": "ttFastKey", "action": "prev", "when": "=uiSounds < 0.5", "with": { "text": "101 PREV", "label": "Previous track", "bg": "=cRed" } },
+            { "use": "ttFastKey", "action": "prev", "when": "=uiSounds > 0.5", "sound": "sounds/ttclick.wav", "with": { "text": "101 PREV", "label": "Previous track", "bg": "=cRed" } },
+            { "use": "ttFastPlay", "when": "=uiSounds < 0.5" },
+            { "use": "ttFastPlay", "when": "=uiSounds > 0.5", "sound": "sounds/ttclick.wav" },
+            { "use": "ttFastKey", "action": "next", "when": "=uiSounds < 0.5", "with": { "text": "103 NEXT", "label": "Next track", "bg": "=cYellow" } },
+            { "use": "ttFastKey", "action": "next", "when": "=uiSounds > 0.5", "sound": "sounds/ttclick.wav", "with": { "text": "103 NEXT", "label": "Next track", "bg": "=cYellow" } },
             {
               "type": "box",
               "as": "$blueId",

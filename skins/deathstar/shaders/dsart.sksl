@@ -1,0 +1,122 @@
+uniform shader image;
+uniform float2 resolution;
+uniform float rawArt;
+uniform float4 bgCol;
+uniform float4 inlayCol;
+uniform float4 accentCol;
+uniform float4 amberCol;
+uniform float trenchRun;
+
+float sampleLuma(float2 pt, float2 maxP) {
+  half4 s = image.eval(clamp(pt, float2(0.5), maxP));
+  float a = max(float(s.a), 0.001);
+  float3 rgb = clamp(float3(s.rgb) / a, 0.0, 1.0);
+  return dot(rgb, float3(0.2126, 0.7152, 0.0722));
+}
+
+half4 main(float2 p) {
+  if (rawArt > 0.5) {
+    return image.eval(p);
+  }
+
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float minDim = min(w, h);
+  float2 maxP = float2(w - 0.5, h - 0.5);
+  float2 uv = clamp(p / float2(w, h), 0.0, 1.0);
+
+  half4 src = image.eval(p);
+  float a = clamp(float(src.a), 0.0, 1.0);
+  if (a < 0.01) {
+    return half4(0.0);
+  }
+
+  float3 rgb = clamp(float3(src.rgb) / max(a, 0.001), 0.0, 1.0);
+  float lumaC = dot(rgb, float3(0.2126, 0.7152, 0.0722));
+
+  // 4-tap luminance gradient extracts crisp 1977 vector-wireframe contours from cover art.
+  float stepPx = clamp(minDim / 180.0, 1.0, 1.8);
+  float lL = sampleLuma(p - float2(stepPx, 0.0), maxP);
+  float lR = sampleLuma(p + float2(stepPx, 0.0), maxP);
+  float lU = sampleLuma(p - float2(0.0, stepPx), maxP);
+  float lD = sampleLuma(p + float2(0.0, stepPx), maxP);
+  float gx = lR - lL;
+  float gy = lD - lU;
+  float edgeMag = clamp(sqrt(gx * gx + gy * gy) * 2.4, 0.0, 1.0);
+  float wire = smoothstep(0.16, 0.62, edgeMag);
+
+  // Phosphor CRT tonal curve matching active Imperial sector profile (zero pow() calls).
+  float tone = clamp((lumaC - 0.45) * 1.18 + 0.48, 0.0, 1.0);
+  float3 primaryVec = trenchRun > 0.5 ? amberCol.rgb : accentCol.rgb;
+  float3 secondaryVec = trenchRun > 0.5 ? accentCol.rgb : amberCol.rgb;
+  float3 shadowCol = mix(bgCol.rgb, primaryVec, 0.07);
+  float3 midCol = mix(primaryVec, inlayCol.rgb, 0.28);
+  float3 hiCol = mix(inlayCol.rgb, float3(1.0, 0.98, 0.94), 0.45);
+
+  float3 crtBase = tone < 0.55
+    ? mix(shadowCol, midCol, tone / 0.55)
+    : mix(midCol, hiCol, (tone - 0.55) / 0.45);
+
+  // Keep 18% original cover chroma so artwork remains unmistakable inside vector CRT optics.
+  float3 col = mix(crtBase, rgb * (0.42 + 0.58 * midCol), 0.18);
+
+  // Glowing 1977 vector-wireframe edge phosphor overlay.
+  float3 wireCol = mix(primaryVec, secondaryVec, 0.35);
+  col += wireCol * wire * 0.68 + inlayCol.rgb * (wire * wire) * 0.24;
+
+  // Authentic 1977 targeting CRT horizontal scanlines + subtle vertical grille.
+  float scan = mod(p.y, 3.0) < 1.0 ? 0.77 : 1.0;
+  float grille = mod(p.x, 3.0) < 1.0 ? 0.95 : 1.0;
+  col *= scan * grille;
+
+  // CRT glass vignette.
+  float2 cDist = (uv - 0.5) * 2.0;
+  float r2 = clamp(dot(cDist, cDist), 0.0, 2.0);
+  float vig = clamp(1.0 - r2 * 0.18, 0.70, 1.0);
+  col *= vig;
+
+  // 1977 targeting-computer HUD optics: corner brackets, subtle center crosshair & range ticks.
+  float2 ctr = float2(w, h) * 0.5;
+  float2 rel = p - ctr;
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.1) {
+    col = mix(col, inlayCol.rgb, 0.68);
+  } else {
+    float inset = clamp(minDim * 0.05, 6.0, 12.0);
+    float arm = clamp(minDim * 0.08, 10.0, 18.0);
+    float lx = min(p.x, w - p.x) - inset;
+    float ly = min(p.y, h - p.y) - inset;
+    bool inBracket = (lx >= 0.0 && lx < 1.4 && ly >= 0.0 && ly < arm) ||
+                     (ly >= 0.0 && ly < 1.4 && lx >= 0.0 && lx < arm);
+    if (inBracket) {
+      col = mix(col, primaryVec, 0.88);
+    }
+  }
+
+  // Delicate center targeting crosshair ticks (leaving center artwork clear).
+  float rCross = minDim * 0.16;
+  float rGap = minDim * 0.06;
+  if ((abs(rel.y) < 0.85 && abs(rel.x) > rGap && abs(rel.x) < rCross) ||
+      (abs(rel.x) < 0.85 && abs(rel.y) > rGap && abs(rel.y) < rCross)) {
+    col = mix(col, secondaryVec, 0.52);
+  }
+
+  // Extra 1977 Trench Run diamond target-lock hint when trenchRun is enabled.
+  if (trenchRun > 0.5) {
+    float dDia = abs(abs(rel.x) + abs(rel.y) - minDim * 0.22);
+    if (dDia < 1.15) {
+      col = mix(col, amberCol.rgb, smoothstep(1.15, 0.25, dDia) * 0.55);
+    }
+  }
+
+  // Top-center rangefinder vernier pips.
+  float ax = abs(rel.x);
+  if (p.y >= 3.0 && p.y <= 7.5 && ax < minDim * 0.18) {
+    float tick = smoothstep(0.9, 0.2, abs(mod(ax + 4.0, 8.0) - 4.0));
+    float tall = ax < 1.2 ? 1.0 : step(p.y, 5.8);
+    col = mix(col, inlayCol.rgb, tick * tall * 0.72);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col * a), half(a));
+}

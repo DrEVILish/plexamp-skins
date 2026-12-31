@@ -1,0 +1,29 @@
+uniform float2 resolution;
+uniform float4 accentCol;
+uniform float4 botLeft;
+
+// Crisp translucent PlayStation 3 XMB horizontal Category Ribbon glass axis glow.
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 uv = p / float2(w, h);
+
+  // Airy gossamer translucent glass ribbon (no opaque boxy card).
+  float xFade = smoothstep(0.0, 0.08, uv.x) * smoothstep(1.0, 0.92, uv.x);
+  float bandA = (0.20 + 0.10 * (1.0 - abs(uv.y - 0.5) * 2.0)) * xFade;
+  float3 baseRgb = mix(clamp(botLeft.rgb, 0.0, 1.0), clamp(accentCol.rgb, 0.0, 1.0), 0.16);
+
+  // Crisp luminous horizontal top & bottom glass axis hairlines (signature XMB cross-bar horizon).
+  float topLine = smoothstep(1.3, 0.15, p.y) * 0.34 * xFade;
+  float botLine = smoothstep(1.3, 0.15, h - p.y) * 0.42 * xFade;
+  float lineA = clamp(max(topLine, botLine), 0.0, 0.52);
+  float3 lineCol = mix(clamp(accentCol.rgb, 0.0, 1.0), float3(1.0), 0.72);
+
+  float3 rgb = baseRgb * bandA;
+  float a = bandA;
+  rgb = lineCol * lineA + rgb * (1.0 - lineA);
+  a = clamp(lineA + a * (1.0 - lineA), 0.0, 0.85);
+
+  rgb = clamp(rgb, float3(0.0), float3(a));
+  return half4(half3(rgb), half(a));
+}

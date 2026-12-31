@@ -50,6 +50,12 @@
       "group": "Easter Eggs",
       "default": false,
       "description": "Displays Susan Kare's procedural pixel-art Happy Mac badge in the window header (bouncing to the beat!) and promotes the 1-bit Bayer SoundEdit waveform visualizer."
+    },
+    {
+      "key": "uiSounds",
+      "type": "bool",
+      "label": "UI Sound Effects",
+      "default": false
     }
   ],
   "program": "// Macintosh 1984 — Susan Kare 1-bit monochrome desktop, dual floating 6-pinstripe windows, MacPaint Bayer cover art, SoundEdit stage & bouncing Happy Mac\nstate bool lowBat;\nstate float fAcc;\nstate float animT = 0.0;\nstate bool vizFlip = false;\nstate bool vizHot = false;\nstate float beatHold = 0.0;\nstate float specB[16];\nstate float specP[16];\nstate float waveBuf[64];\n\nout color paperCol, wellCol, inkCol, mutedInk, selectBg, selectInk, selectMuted, accentTint, stripeCol, deskLight, deskDark;\nout float menuBandH, vizActiveOut, beatGlow, animTime;\nout string winTitle, playBtnLabel;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.macVizP || t.node == nodes.macVizL) {\n        vizFlip = !vizFlip;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: 1984 Macintosh 128K — crisp warm paper-white & deep 1-bit ink\n    paperCol = #f5f5f0;\n    wellCol = #f5f5f0;\n    inkCol = #111111;\n    mutedInk = #42423d;\n    selectBg = #111111;\n    selectInk = #f5f5f0;\n    selectMuted = #d4d4cc;\n    accentTint = #111111;\n    stripeCol = #111111;\n    deskLight = #f5f5f0;\n    deskDark = #111111;\n\n    if (display > 0.5 && display < 1.5) {\n        // 1: Classic P4 Phosphor — bluish-white 9-inch CRT\n        paperCol = #e6eef5;\n        wellCol = #e6eef5;\n        inkCol = #0c141c;\n        mutedInk = #364859;\n        selectBg = #0c141c;\n        selectInk = #e6eef5;\n        selectMuted = #c4d4e2;\n        accentTint = #0c141c;\n        stripeCol = #0c141c;\n        deskLight = #e6eef5;\n        deskDark = #0c141c;\n    } else if (display > 1.5 && display < 2.5) {\n        // 2: Macintosh Portable — reflective active-matrix LCD warm parchment\n        paperCol = #dcd8c6;\n        wellCol = #dcd8c6;\n        inkCol = #1b1d16;\n        mutedInk = #45483a;\n        selectBg = #1b1d16;\n        selectInk = #dcd8c6;\n        selectMuted = #c2beab;\n        accentTint = #1b1d16;\n        stripeCol = #1b1d16;\n        deskLight = #dcd8c6;\n        deskDark = #1b1d16;\n    } else if (display > 2.5) {\n        // 3: System 7 Platinum — 1991 colorized subtle platinum & lavender highlight tint\n        paperCol = #e8e8ec;\n        wellCol = #f4f4f8;\n        inkCol = #111118;\n        mutedInk = #3c3c4c;\n        selectBg = #9999cc;\n        selectInk = #111118;\n        selectMuted = #242438;\n        accentTint = #4a4a82;\n        stripeCol = #72729c;\n        deskLight = #e8e8ec;\n        deskDark = #666688;\n    }\n\n    if (nodes.macMenuL.h > 0.0) {\n        menuBandH = nodes.macMenuL.y + nodes.macMenuL.h;\n    } else if (nodes.macMenuP.h > 0.0) {\n        menuBandH = nodes.macMenuP.y + nodes.macMenuP.h;\n    } else {\n        menuBandH = (!tv && hasGrabber) ? 31.0 : (tv ? 31.0 : 25.0);\n    }\n\n    bool showViz = (happyMac > 0.5) ? !vizFlip : vizFlip;\n    vizActiveOut = (showViz && !lyricsOn) ? 1.0 : 0.0;\n    if (lyricsOn) {\n        winTitle = \"MacWrite\";\n    } else if (showViz) {\n        winTitle = \"SoundEdit\";\n    } else {\n        winTitle = \"CD Remote\";\n    }\n    playBtnLabel = (playing || buffering) ? \"Pause\" : \"Play\";\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat;\n    bool stageActive = activeAnim && !lyricsOn;\n    bool scopeActive = stageActive && showViz;\n\n    if (activeAnim) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            float stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            if (scopeActive) {\n                animT = mod(animT + stepDt, 628.3185);\n            }\n            bool anyHot = false;\n            float tBeat = bass_beat ? 1.0 : 0.0;\n            beatHold = max(tBeat, beatHold * 0.72);\n            if (beatHold < 0.006) { beatHold = 0.0; } else { anyHot = true; }\n\n            float fall = stepDt * 0.44;\n            for (int i = 0; i < 16; i++) {\n                float rawS = 0.0;\n                if (stageActive) {\n                    int base = i * 4;\n                    float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                    rawS = clamp(sqrt(max(s, 0.0)) * 1.16, 0.0, 1.0);\n                }\n                float bVal = stageActive ? max(rawS, specB[i] * 0.71) : specB[i] * 0.60;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - (stageActive ? fall : 0.12));\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0) { anyHot = true; }\n            }\n            for (int j = 0; j < 64; j++) {\n                float wVal = 0.0;\n                if (scopeActive) {\n                    int wi = j * 9;\n                    wVal = clamp((waveL[wi] + waveR[wi]) * 0.62, -0.95, 0.95);\n                } else {\n                    wVal = waveBuf[j] * 0.52;\n                    if (abs(wVal) < 0.006) { wVal = 0.0; }\n                }\n                waveBuf[j] = wVal;\n                if (wVal != 0.0) { anyHot = true; }\n            }\n            vizHot = anyHot;\n        }\n    } else {\n        fAcc = 0.032;\n        if (vizHot) {\n            bool anyHot = false;\n            beatHold = beatHold * 0.60;\n            if (beatHold < 0.006) { beatHold = 0.0; } else { anyHot = true; }\n            for (int i = 0; i < 16; i++) {\n                float bVal = specB[i] * 0.60;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - 0.12);\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0) { anyHot = true; }\n            }\n            for (int j = 0; j < 64; j++) {\n                float wVal = waveBuf[j] * 0.50;\n                if (abs(wVal) < 0.006) { wVal = 0.0; }\n                waveBuf[j] = wVal;\n                if (wVal != 0.0) { anyHot = true; }\n            }\n            vizHot = anyHot;\n        }\n    }\n    beatGlow = floor(beatHold * 16.0) / 16.0;\n    animTime = floor(animT * 15.0) / 15.0;\n}\n",
@@ -63,7 +69,6 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "sound": "sounds/macclick.wav",
       "opacity": "=disabled ? 0.62 : 1.0",
       "fill": "=(pressed || hovered || ($active) > 0.5) ? selectBg : #00000000",
       "style": {
@@ -112,7 +117,6 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "sound": "sounds/macclick.wav",
       "opacity": "=disabled ? 0.62 : 1.0",
       "fill": "=(pressed || hovered || ($active) > 0.5) ? selectBg : #00000000",
       "style": {
@@ -154,7 +158,6 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "sound": "sounds/macclick.wav",
       "opacity": "=disabled ? 0.62 : 1.0",
       "fill": "=(pressed || hovered || ($active) > 0.5) ? selectBg : #00000000",
       "style": {
@@ -236,7 +239,8 @@
                   "type": "box",
                   "style": { "flexDirection": "row", "alignItems": "center", "gap": 1 },
                   "children": [
-                    { "use": "macMenuBtn", "action": "menu", "with": { "text": "File", "label": "Track menu", "w": 30 } },
+                    { "use": "macMenuBtn", "action": "menu", "when": "=uiSounds < 0.5", "with": { "text": "File", "label": "Track menu", "w": 30 } },
+                    { "use": "macMenuBtn", "action": "menu", "when": "=uiSounds > 0.5", "sound": "sounds/macclick.wav", "with": { "text": "File", "label": "Track menu", "w": 30 } },
                     {
                       "type": "box",
                       "as": "$vizId",
@@ -281,19 +285,26 @@
                         }
                       ]
                     },
-                    { "use": "macMenuBtn", "action": "eq", "with": { "text": "Sound", "label": "Equalizer", "w": 42, "active": "=eq ? 1.0 : 0.0" } },
-                    { "use": "macMenuBtn", "action": "lyrics", "with": { "text": "Lyrics", "label": "Lyrics", "w": 42, "active": "=lyricsOn ? 1.0 : 0.0" } },
-                    { "use": "macMenuBtn", "action": "dj", "with": { "text": "Special", "label": "Guest DJ", "w": 48, "active": "=dj > 0.5 ? 1.0 : 0.0" } },
-                    { "use": "macMenuBtn", "action": "signalPath", "when": "=quality > 0", "with": { "text": "Sig", "label": "Signal path", "w": 28 } }
+                    { "use": "macMenuBtn", "action": "eq", "when": "=uiSounds < 0.5", "with": { "text": "Sound", "label": "Equalizer", "w": 42, "active": "=eq ? 1.0 : 0.0" } },
+                    { "use": "macMenuBtn", "action": "eq", "when": "=uiSounds > 0.5", "sound": "sounds/macclick.wav", "with": { "text": "Sound", "label": "Equalizer", "w": 42, "active": "=eq ? 1.0 : 0.0" } },
+                    { "use": "macMenuBtn", "action": "lyrics", "when": "=uiSounds < 0.5", "with": { "text": "Lyrics", "label": "Lyrics", "w": 42, "active": "=lyricsOn ? 1.0 : 0.0" } },
+                    { "use": "macMenuBtn", "action": "lyrics", "when": "=uiSounds > 0.5", "sound": "sounds/macclick.wav", "with": { "text": "Lyrics", "label": "Lyrics", "w": 42, "active": "=lyricsOn ? 1.0 : 0.0" } },
+                    { "use": "macMenuBtn", "action": "dj", "when": "=uiSounds < 0.5", "with": { "text": "Special", "label": "Guest DJ", "w": 48, "active": "=dj > 0.5 ? 1.0 : 0.0" } },
+                    { "use": "macMenuBtn", "action": "dj", "when": "=uiSounds > 0.5", "sound": "sounds/macclick.wav", "with": { "text": "Special", "label": "Guest DJ", "w": 48, "active": "=dj > 0.5 ? 1.0 : 0.0" } },
+                    { "use": "macMenuBtn", "action": "signalPath", "when": "=quality > 0 && uiSounds < 0.5", "with": { "text": "Sig", "label": "Signal path", "w": 28 } },
+                    { "use": "macMenuBtn", "action": "signalPath", "when": "=quality > 0 && uiSounds > 0.5", "sound": "sounds/macclick.wav", "with": { "text": "Sig", "label": "Signal path", "w": 28 } }
                   ]
                 },
                 {
                   "type": "box",
                   "style": { "flexDirection": "row", "alignItems": "center", "gap": 1, "flexShrink": 0 },
                   "children": [
-                    { "use": "macMenuDualIcon", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "active": "=casting ? 1.0 : 0.0" } },
-                    { "use": "macMenuIcon", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "active": "=rooms > 1 ? 1.0 : 0.0" } },
-                    { "use": "macMenuIcon", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue" } }
+                    { "use": "macMenuDualIcon", "action": "cast", "when": "=!tv && uiSounds < 0.5", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "active": "=casting ? 1.0 : 0.0" } },
+                    { "use": "macMenuDualIcon", "action": "cast", "when": "=!tv && uiSounds > 0.5", "sound": "sounds/macclick.wav", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "active": "=casting ? 1.0 : 0.0" } },
+                    { "use": "macMenuIcon", "action": "speakers", "when": "=!tv && mesh && uiSounds < 0.5", "with": { "glyph": "speaker", "label": "Speakers", "active": "=rooms > 1 ? 1.0 : 0.0" } },
+                    { "use": "macMenuIcon", "action": "speakers", "when": "=!tv && mesh && uiSounds > 0.5", "sound": "sounds/macclick.wav", "with": { "glyph": "speaker", "label": "Speakers", "active": "=rooms > 1 ? 1.0 : 0.0" } },
+                    { "use": "macMenuIcon", "action": "queue", "when": "=!tv && uiSounds < 0.5", "with": { "glyph": "queue", "label": "Queue" } },
+                    { "use": "macMenuIcon", "action": "queue", "when": "=!tv && uiSounds > 0.5", "sound": "sounds/macclick.wav", "with": { "glyph": "queue", "label": "Queue" } }
                   ]
                 }
               ]
@@ -307,9 +318,25 @@
         }
       ]
     },
-    "macWinHeader": {
+    "macCloseBtn": {
       "with": {
         "closeId": "macCloseP"
+      },
+      "type": "button",
+      "as": "$closeId",
+      "action": "close",
+      "label": "Close player",
+      "style": {
+        "width": 24,
+        "height": 20,
+        "alignItems": "center",
+        "justifyContent": "center"
+      }
+    },
+    "macWinHeader": {
+      "with": {
+        "closeId": "macCloseP",
+        "closeSfxId": "macClosePSfx"
       },
       "type": "box",
       "style": {
@@ -319,20 +346,8 @@
         "paddingHorizontal": 2
       },
       "children": [
-        {
-          "type": "button",
-          "as": "$closeId",
-          "action": "close",
-          "when": "!tv",
-          "label": "Close player",
-          "sound": "sounds/macclick.wav",
-          "style": {
-            "width": 24,
-            "height": 20,
-            "alignItems": "center",
-            "justifyContent": "center"
-          }
-        },
+        { "use": "macCloseBtn", "when": "=!tv && uiSounds < 0.5", "with": { "closeId": "$closeId" } },
+        { "use": "macCloseBtn", "when": "=!tv && uiSounds > 0.5", "sound": "sounds/macclick.wav", "with": { "closeId": "$closeSfxId" } },
         {
           "type": "box",
           "style": {
@@ -431,7 +446,6 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "sound": "sounds/macclick.wav",
       "opacity": "=disabled ? 0.62 : 1.0",
       "style": {
         "width": "$w",
@@ -475,7 +489,6 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "sound": "sounds/macclick.wav",
       "opacity": "=disabled ? 0.62 : 1.0",
       "style": {
         "width": "$w",
@@ -522,7 +535,6 @@
       "type": "button",
       "action": "toggle",
       "label": "Play or pause",
-      "sound": "sounds/macclick.wav",
       "style": {
         "width": "$w",
         "height": "$h",
@@ -840,11 +852,16 @@
       "type": "box",
       "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": "$gap", "flexShrink": 0 },
       "children": [
-        { "use": "macBtn", "action": "shuffle", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 36, "h": "$btnH", "size": 14, "active": "=shuffled ? 1.0 : 0.0" } },
-        { "use": "macBtn", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "w": 42, "h": "$btnH", "size": 15 } },
-        { "use": "macPlay", "with": { "w": "$playW", "h": "$playH" } },
-        { "use": "macBtn", "action": "next", "with": { "glyph": "next", "label": "Next track", "w": 42, "h": "$btnH", "size": 15 } },
-        { "use": "macDualBtn", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 36, "h": "$btnH", "size": 14, "active": "=repeat > 0 ? 1.0 : 0.0" } }
+        { "use": "macBtn", "action": "shuffle", "when": "=uiSounds < 0.5", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 36, "h": "$btnH", "size": 14, "active": "=shuffled ? 1.0 : 0.0" } },
+        { "use": "macBtn", "action": "shuffle", "when": "=uiSounds > 0.5", "sound": "sounds/macclick.wav", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 36, "h": "$btnH", "size": 14, "active": "=shuffled ? 1.0 : 0.0" } },
+        { "use": "macBtn", "action": "prev", "when": "=uiSounds < 0.5", "with": { "glyph": "previous", "label": "Previous track", "w": 42, "h": "$btnH", "size": 15 } },
+        { "use": "macBtn", "action": "prev", "when": "=uiSounds > 0.5", "sound": "sounds/macclick.wav", "with": { "glyph": "previous", "label": "Previous track", "w": 42, "h": "$btnH", "size": 15 } },
+        { "use": "macPlay", "when": "=uiSounds < 0.5", "with": { "w": "$playW", "h": "$playH" } },
+        { "use": "macPlay", "when": "=uiSounds > 0.5", "sound": "sounds/macclick.wav", "with": { "w": "$playW", "h": "$playH" } },
+        { "use": "macBtn", "action": "next", "when": "=uiSounds < 0.5", "with": { "glyph": "next", "label": "Next track", "w": 42, "h": "$btnH", "size": 15 } },
+        { "use": "macBtn", "action": "next", "when": "=uiSounds > 0.5", "sound": "sounds/macclick.wav", "with": { "glyph": "next", "label": "Next track", "w": 42, "h": "$btnH", "size": 15 } },
+        { "use": "macDualBtn", "action": "repeat", "when": "=uiSounds < 0.5", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 36, "h": "$btnH", "size": 14, "active": "=repeat > 0 ? 1.0 : 0.0" } },
+        { "use": "macDualBtn", "action": "repeat", "when": "=uiSounds > 0.5", "sound": "sounds/macclick.wav", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 36, "h": "$btnH", "size": 14, "active": "=repeat > 0 ? 1.0 : 0.0" } }
       ]
     },
     "macVolumeStrip": {
@@ -853,7 +870,8 @@
       "when": "=!tv && volumeControl < 2",
       "style": { "flexDirection": "row", "alignItems": "center", "gap": 7 },
       "children": [
-        { "use": "macDualBtn", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 32, "h": 26, "size": 14, "active": "=muted ? 1.0 : 0.0" } },
+        { "use": "macDualBtn", "action": "mute", "when": "=uiSounds < 0.5", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 32, "h": 26, "size": 14, "active": "=muted ? 1.0 : 0.0" } },
+        { "use": "macDualBtn", "action": "mute", "when": "=uiSounds > 0.5", "sound": "sounds/macclick.wav", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 32, "h": 26, "size": 14, "active": "=muted ? 1.0 : 0.0" } },
         {
           "type": "box",
           "style": { "flex": 1, "height": 18 },
@@ -929,11 +947,11 @@
                       "titleMaskW": "=happyMac > 0.5 ? 116.0 : 86.0",
                       "barH": 20,
                       "hasClose": "=!tv ? 1.0 : 0.0",
-                      "closeDown": "=nodes.macCloseP.held || nodes.macCloseP.hovered ? 1.0 : 0.0"
+                      "closeDown": "=nodes.macCloseP.held || nodes.macCloseP.hovered || nodes.macClosePSfx.held || nodes.macClosePSfx.hovered ? 1.0 : 0.0"
                     },
                     "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
                   },
-                  { "use": "macWinHeader", "with": { "closeId": "macCloseP" } },
+                  { "use": "macWinHeader", "with": { "closeId": "macCloseP", "closeSfxId": "macClosePSfx" } },
                   {
                     "type": "box",
                     "style": { "flex": 1, "minHeight": 0, "padding": 8 },
@@ -1080,11 +1098,11 @@
                       "titleMaskW": "=happyMac > 0.5 ? 116.0 : 86.0",
                       "barH": 20,
                       "hasClose": "=!tv ? 1.0 : 0.0",
-                      "closeDown": "=nodes.macCloseL.held || nodes.macCloseL.hovered ? 1.0 : 0.0"
+                      "closeDown": "=nodes.macCloseL.held || nodes.macCloseL.hovered || nodes.macCloseLSfx.held || nodes.macCloseLSfx.hovered ? 1.0 : 0.0"
                     },
                     "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
                   },
-                  { "use": "macWinHeader", "with": { "closeId": "macCloseL" } },
+                  { "use": "macWinHeader", "with": { "closeId": "macCloseL", "closeSfxId": "macCloseLSfx" } },
                   {
                     "type": "box",
                     "style": { "flex": 1, "minHeight": 0, "padding": 8, "flexDirection": "row", "alignItems": "center", "gap": 10 },
@@ -1334,7 +1352,8 @@
                           { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "fonts/w95fa.otf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "lines": 1 }
                         ]
                       },
-                      { "use": "macBtn", "action": "room", "with": { "glyph": "watch-together", "label": "Room", "w": 34, "h": 32, "size": 15 } },
+                      { "use": "macBtn", "action": "room", "when": "=uiSounds < 0.5", "with": { "glyph": "watch-together", "label": "Room", "w": 34, "h": 32, "size": 15 } },
+                      { "use": "macBtn", "action": "room", "when": "=uiSounds > 0.5", "sound": "sounds/macclick.wav", "with": { "glyph": "watch-together", "label": "Room", "w": 34, "h": 32, "size": 15 } },
                       {
                         "type": "box",
                         "when": "=partyQr",

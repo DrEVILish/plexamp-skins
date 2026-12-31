@@ -1,15 +1,29 @@
 uniform float2 resolution;
 uniform float val;
+uniform float focused;
 uniform float4 trackCol;
 uniform float4 borderCol;
 uniform float4 neonCol;
+uniform float4 accent2;
 uniform float4 thumbCol;
+uniform float4 focusCol;
+uniform shader print; // 64x1 seekprint[] loudness contour
 
 float sdRoundBox(float2 pt, float2 b, float r) {
   float2 q = abs(pt) - b + float2(r);
   return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
 }
 
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+// Glowing Xbox Plasma Seekbar with mirrored seekprint[] loudness trace & luminous Ring-of-Light orb playhead
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
@@ -17,35 +31,60 @@ half4 main(float2 p) {
   float pad = 8.0;
   float tw = max(w - pad * 2.0, 12.0);
   float midY = h * 0.5;
+  float fillX = pad + tw * v;
 
   float3 col = float3(0.0);
   float a = 0.0;
 
-  // Beveled dark track groove
-  float dTrack = sdRoundBox(p - float2(w * 0.5, midY), float2(tw * 0.5, 3.6), 3.6);
+  // Glowing mirrored seekprint[] plasma envelope behind the energy groove
+  if (p.x >= pad && p.x <= w - pad) {
+    float u = clamp((p.x - pad) / tw, 0.0, 1.0);
+    float loud = samplePrint(u);
+    float played = p.x <= fillX ? 1.0 : 0.0;
+    float maxEnv = max(midY - 2.0, 5.0);
+    float envH = 2.6 + loud * (maxEnv - 2.6);
+    float dy = abs(p.y - midY);
+
+    float inWave = smoothstep(envH + 0.9, envH - 0.8, dy) * smoothstep(0.015, 0.08, loud);
+    float rimLine = smoothstep(1.3, 0.2, abs(dy - envH)) * smoothstep(0.02, 0.10, loud);
+    float rib = mod(floor(p.x), 3.0) < 2.0 ? 1.0 : 0.72;
+
+    float3 wCol = played > 0.5
+      ? mix(accent2.rgb, neonCol.rgb, clamp(dy / max(envH, 1.0), 0.0, 1.0))
+      : mix(borderCol.rgb, neonCol.rgb, 0.28);
+    float wA = clamp(max(inWave * (played > 0.5 ? 0.42 : 0.18) * rib, rimLine * (played > 0.5 ? 0.72 : 0.30)), 0.0, 0.78);
+    if (wA > 0.005) {
+      col = mix(wCol, float3(1.0), rimLine * (played > 0.5 ? 0.36 : 0.08));
+      a = wA;
+    }
+  }
+
+  // Beveled dark plasma groove centerline
+  float dTrack = sdRoundBox(p - float2(w * 0.5, midY), float2(tw * 0.5, 3.2), 3.2);
   float aTrack = smoothstep(0.8, -0.6, dTrack);
   if (aTrack > 0.01) {
-    col = dTrack > -1.0 ? borderCol.rgb : trackCol.rgb;
-    float fillX = pad + tw * v;
-    if (p.x >= pad && p.x <= fillX && abs(p.y - midY) < 2.2) {
-      float core = smoothstep(2.2, 0.3, abs(p.y - midY));
-      col = mix(neonCol.rgb, float3(1.0), core * 0.32);
+    float3 tCol = dTrack > -1.0 ? (focused > 0.5 ? focusCol.rgb : borderCol.rgb) : trackCol.rgb;
+    if (p.x >= pad && p.x <= fillX && abs(p.y - midY) < 2.1) {
+      float core = smoothstep(2.1, 0.25, abs(p.y - midY));
+      tCol = mix(neonCol.rgb, float3(1.0), core * 0.38);
     }
+    col = mix(col, tCol, aTrack);
     a = max(a, aTrack);
   }
 
-  // Luminous orb scrubber thumb
-  float thumbX = pad + tw * v;
-  float dOrb = length(p - float2(thumbX, midY));
-  float aHalo = exp(-((dOrb - 6.0) * (dOrb - 6.0)) * 0.15) * 0.38 * smoothstep(11.0, 4.0, dOrb);
-  col += neonCol.rgb * aHalo;
-  a = max(a, aHalo);
+  // Luminous glowing Xbox orb scrubber playhead
+  float dOrb = length(p - float2(fillX, midY));
+  float aHalo = exp(-((dOrb - 5.5) * (dOrb - 5.5)) * 0.14) * 0.45 * smoothstep(12.0, 3.5, dOrb);
+  if (aHalo > 0.005) {
+    col = mix(col, neonCol.rgb, clamp(aHalo, 0.0, 1.0));
+    a = max(a, aHalo);
+  }
 
   float aOrb = smoothstep(6.8, 5.4, dOrb);
   if (aOrb > 0.01) {
-    float3 orb = mix(neonCol.rgb, thumbCol.rgb, smoothstep(6.2, 2.2, dOrb));
+    float3 orb = mix(neonCol.rgb, thumbCol.rgb, smoothstep(6.2, 2.0, dOrb));
     if (dOrb > 4.8) {
-      orb = neonCol.rgb;
+      orb = focused > 0.5 ? focusCol.rgb : neonCol.rgb;
     }
     col = mix(col, orb, aOrb);
     a = max(a, aOrb);

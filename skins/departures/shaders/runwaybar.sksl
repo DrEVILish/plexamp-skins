@@ -1,0 +1,129 @@
+uniform float2 resolution;
+uniform float progress;
+uniform float4 deepCol;
+uniform float4 borderCol;
+uniform float4 fillCol;
+uniform float4 headCol;
+uniform float4 unlitCol;
+uniform float isFlipDot;
+uniform float focused;
+uniform shader print; // 64x1 seekprint[] loudness profile
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = deepCol.rgb;
+
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.2) {
+    float3 bCol = focused > 0.5 ? headCol.rgb : borderCol.rgb;
+    return half4(half3(clamp(bCol, 0.0, 1.0)), 1.0);
+  }
+
+  float ix = p.x - 4.0;
+  float iy = p.y - 3.0;
+  float iw = max(w - 8.0, 1.0);
+  float ih = max(h - 6.0, 1.0);
+
+  if (ix >= 0.0 && ix <= iw && iy >= 0.0 && iy <= ih) {
+    float pr = clamp(progress, 0.0, 1.0);
+    float u = clamp(ix / iw, 0.0, 1.0);
+
+    // Subtle runway centerline & 25% distance-marker ticks along top/bottom rail.
+    float midY = ih * 0.5;
+    if (abs(iy - midY) < 0.6) {
+      col = mix(col, borderCol.rgb, 0.35);
+    }
+    if (iy < 1.6 || iy > ih - 1.6) {
+      float qTick = abs(fract(u * 4.0 + 0.5) - 0.5);
+      if (qTick < 0.03) {
+        col = mix(col, headCol.rgb, 0.65);
+      }
+    }
+
+    if (isFlipDot > 0.5) {
+      // Hanover Flip-Dot runway matrix (4 rows x N columns) sculpted by seekprint[].
+      float rows = 4.0;
+      float rh = ih / rows;
+      float cols = clamp(floor(iw / max(rh, 4.2)), 24.0, 64.0);
+      float cw = iw / cols;
+      float ci = clamp(floor(ix / cw), 0.0, cols - 1.0);
+      float ri = clamp(floor(iy / rh), 0.0, rows - 1.0);
+      float cellU = (ci + 0.5) / cols;
+      float loud = max(samplePrint(cellU), 0.14);
+
+      float2 cCtr = float2((ci + 0.5) * cw, (ri + 0.5) * rh);
+      float2 dv = float2(ix, iy) - cCtr;
+      float rad = min(cw, rh) * 0.37;
+      float d2 = dv.x * dv.x + dv.y * dv.y;
+      float disc = smoothstep((rad + 0.55) * (rad + 0.55), max(rad - 0.45, 0.2) * max(rad - 0.45, 0.2), d2);
+
+      // Symmetrical envelope from runway centerline.
+      float normDist = abs((ri + 0.5) / rows - 0.5) * 2.0;
+      bool inEnv = normDist <= loud;
+      float headIdx = floor(clamp(pr * cols - 0.0001, 0.0, cols - 1.0));
+      bool isHead = (pr > 0.001 && abs(ci - headIdx) < 0.5);
+      bool isPlayed = (pr > 0.001 && ci <= headIdx + 0.5 && cellU <= pr + 0.5 / cols);
+
+      float3 dCol = unlitCol.rgb;
+      if (isHead) {
+        dCol = headCol.rgb;
+      } else if (isPlayed && inEnv) {
+        dCol = fillCol.rgb;
+      } else if (isPlayed) {
+        dCol = mix(unlitCol.rgb, fillCol.rgb, 0.28);
+      } else if (inEnv) {
+        dCol = mix(unlitCol.rgb, borderCol.rgb, 0.45);
+      }
+      col = mix(col, dCol, disc);
+    } else {
+      // Solari Split-Flap runway tiles sculpted by seekprint[] loudness profile!
+      float segs = clamp(floor(iw / 6.5), 24.0, 56.0);
+      float cw = iw / segs;
+      float idx = floor(clamp(ix, 0.0, iw - 0.001) / cw);
+      float lx = ix - idx * cw;
+      float cellU = (idx + 0.5) / segs;
+      float loud = clamp(samplePrint(cellU), 0.16, 1.0);
+
+      float headIdx = floor(clamp(pr * segs - 0.0001, 0.0, segs - 1.0));
+      bool isHead = (pr > 0.001 && abs(idx - headIdx) < 0.5);
+      bool isPlayed = (pr > 0.001 && idx <= headIdx + 0.5 && cellU <= pr + 0.5 / segs);
+
+      if (lx < cw - 1.6) {
+        float halfBar = max(loud * (ih * 0.48), 2.2);
+        float dy = abs(iy - midY);
+        bool inEnv = dy <= halfBar;
+
+        float3 tCol = unlitCol.rgb;
+        if (isHead) {
+          tCol = headCol.rgb;
+        } else if (isPlayed && inEnv) {
+          tCol = fillCol.rgb;
+        } else if (isPlayed) {
+          tCol = mix(unlitCol.rgb, fillCol.rgb, 0.22);
+        } else if (inEnv) {
+          tCol = mix(unlitCol.rgb, borderCol.rgb, 0.42);
+        }
+
+        // Signature Solari split-flap hinge shading & centerline seam.
+        tCol *= (iy < midY ? 1.06 : 0.90);
+        if (abs(iy - midY) < 0.85) {
+          tCol *= 0.28;
+        }
+        col = tCol;
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

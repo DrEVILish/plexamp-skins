@@ -1,64 +1,105 @@
 uniform float2 resolution;
-uniform float val; // 0..1 progress
+uniform float val;     // 0..1 progress
+uniform float focused; // 0..1 hover / TV focus
 uniform float4 glassCol;
 uniform float4 armorLine;
 uniform float4 fxCol;
 uniform float4 fxCol2;
+uniform shader print;  // 64x1 seekprint[] loudness profile
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
 
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
   float v = clamp(val, 0.0, 1.0);
 
-  float padX = 6.0;
-  float trackW = max(w - padX * 2.0, 12.0);
-  float slotH = clamp(h * 0.42, 7.0, 10.0);
-  float topY = (h - slotH) * 0.5;
-  float botY = topY + slotH;
+  float padX = 7.0;
+  float trackW = max(w - padX * 2.0, 16.0);
   float midY = h * 0.5;
+  float maxEnv = max(midY - 2.5, 5.5);
 
   float3 col = float3(0.0);
   float a = 0.0;
 
-  // Chamfered angular AlienFX track groove.
-  float slant = (p.y - midY) * 0.55;
+  // Chamfered recessed AlienFX seekprint[] chevron waveform groove.
+  float slant = (p.y - midY) * 0.42;
   float tx = p.x - padX + slant;
-  if (p.y >= topY && p.y <= botY && tx >= 0.0 && tx <= trackW) {
-    a = 1.0;
-    col = glassCol.rgb;
+  float u = clamp(tx / trackW, 0.0, 1.0);
 
-    // Segmented diagonal AlienFX vent louvers along track.
-    float u = clamp(tx / trackW, 0.0, 1.0);
-    float segPitch = max(trackW / 32.0, 5.0);
+  if (tx >= 0.0 && tx <= trackW && abs(p.y - midY) <= maxEnv + 1.2) {
+    float loud = samplePrint(u);
+    float envH = mix(3.2, maxEnv, clamp(loud * 0.92 + 0.08, 0.0, 1.0));
+    float dy = abs(p.y - midY);
+
+    // Slanted AlienFX louver ribs along the seekprint[] envelope.
+    float segPitch = max(trackW / 44.0, 4.2);
     float segFrac = mod(tx, segPitch) / segPitch;
-    bool inSeg = segFrac < 0.74;
+    bool inSeg = segFrac < 0.72;
+    bool played = u <= v;
 
-    if (inSeg) {
-      if (u <= v) {
-        float3 grad = mix(fxCol.rgb, fxCol2.rgb, u);
-        float core = smoothstep(slotH * 0.45, 0.4, abs(p.y - midY));
-        col = mix(grad * 0.65, grad * 1.15, core);
+    // Subtle recessed track trough background.
+    if (dy <= maxEnv) {
+      float bgA = 0.62;
+      col = glassCol.rgb;
+      a = bgA;
+    }
+
+    if (inSeg && dy <= envH) {
+      a = 1.0;
+      float3 grad = mix(fxCol.rgb, fxCol2.rgb, u);
+      if (played) {
+        float core = smoothstep(envH, 0.4, dy);
+        col = mix(grad * 0.70, grad * 1.16, core);
+        // Subtle glowing chevron crest at envelope edge.
+        if (envH - dy < 1.35) {
+          col = mix(col, float3(0.92, 0.98, 1.0), 0.34);
+        }
       } else {
-        col = mix(glassCol.rgb, armorLine.rgb, 0.25);
+        col = mix(glassCol.rgb, armorLine.rgb, 0.40);
       }
     }
 
-    // Track rim outline.
-    if (p.y < topY + 1.0 || p.y > botY - 1.0 || tx < 1.2 || tx > trackW - 1.2) {
+    // Crisp horizontal AlienFX horizon spine.
+    if (dy < 0.95) {
+      a = 1.0;
+      float3 spineC = played ? mix(fxCol.rgb, fxCol2.rgb, u) : armorLine.rgb * 0.75;
+      col = mix(col, spineC, played ? 0.85 : 0.55);
+    }
+
+    // Top/bottom rail border on hover / TV D-pad focus.
+    if (focused > 0.05 && (abs(dy - maxEnv) < 1.1 || tx < 1.4 || tx > trackW - 1.4)) {
+      a = 1.0;
+      col = fxCol.rgb;
+    } else if (abs(dy - maxEnv) < 0.85 && (tx < 12.0 || tx > trackW - 12.0)) {
+      a = 1.0;
       col = armorLine.rgb;
     }
   }
 
-  // Angled diamond/chevron AlienFX playhead cursor.
+  // Glowing angled AlienFX chevron / diamond playhead cursor.
   float curX = padX + v * trackW;
   float2 dCur = float2(p.x - curX, p.y - midY);
-  float dDiamond = abs(dCur.x) * 0.85 + abs(dCur.y) * 0.62;
-  if (dDiamond <= 6.2) {
+  float dDiamond = abs(dCur.x) * 0.82 + abs(dCur.y) * 0.54;
+  float glowA = exp(-(dDiamond * dDiamond) * 0.055) * 0.45 * smoothstep(10.5, 4.0, dDiamond);
+  if (glowA > 0.005) {
+    float3 headGlow = mix(fxCol.rgb, fxCol2.rgb, v);
+    col = mix(col, headGlow, clamp(glowA, 0.0, 1.0));
+    a = max(a, glowA);
+  }
+  if (dDiamond <= 6.8) {
     a = 1.0;
     float3 headC = mix(fxCol.rgb, fxCol2.rgb, v);
-    col = dDiamond < 2.6 ? float3(0.96, 0.99, 1.0) : headC;
-    if (dDiamond > 5.0) {
-      col = armorLine.rgb;
+    col = dDiamond < 2.8 ? float3(0.96, 0.99, 1.0) : headC;
+    if (dDiamond > 5.5) {
+      col = focused > 0.05 ? float3(1.0) : armorLine.rgb;
     }
   }
 

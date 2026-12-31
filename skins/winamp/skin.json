@@ -11,6 +11,8 @@
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
+  "landscapeAt": 0.96,
+  "queueBackdrop": "continue",
   "queueFade": 36,
   "settings": [
     {
@@ -25,14 +27,20 @@
         { "value": 2, "label": "Bento Dark" },
         { "value": 3, "label": "Amber Gold" }
       ]
+    },
+    {
+      "key": "uiSounds",
+      "type": "bool",
+      "label": "UI Sound Effects",
+      "default": false
     }
   ],
-  "program": "// Winamp Classic — brushed indigo-grey 2.x chassis, gold titlebar ridges, silver keys, llama-green LCD & playlist\nstate bool lowBat;\nstate float fAcc;\nstate int waMode = 0;\nstate bool specHot;\nstate bool waveHot;\nstate float specB[16];\nstate float specP[16];\nstate float waveBuf[64];\n\nout color faceCol, midCol, shadowCol, hiCol, ridgeCol, ridgeHi;\nout color keyHi, keyFace, keyFoot, keyShadow, keyEdge, keyInk, keyActiveInk;\nout color lcdCol, lcdDim, plGreen, textInk, mutedInk, selBg, focusCol;\nout string vizLabel;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.waVizP || e.node == nodes.waVizL) {\n        waMode = waMode >= 2 ? 0 : waMode + 1;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Classic 2.x Indigo (#32324f)\n    faceCol = #32324f;\n    midCol = #484861;\n    shadowCol = #1b1b2b;\n    hiCol = #686883;\n    ridgeCol = #c7b070;\n    ridgeHi = #ffefa6;\n    keyHi = #f0ffff;\n    keyFace = #deeff1;\n    keyFoot = #d2dfe7;\n    keyShadow = #8e9cad;\n    keyEdge = #414f61;\n    keyInk = #1b1b2b;\n    keyActiveInk = #006400;\n    lcdCol = #00ff00;\n    lcdDim = #00c400;\n    plGreen = #00e000;\n    textInk = #dfe3ee;\n    mutedInk = #bcc0d0;\n    selBg = #0000c6;\n    focusCol = #ffefa6;\n\n    if (chassis > 0.5 && chassis < 1.5) {\n        // 1: Modern Slate\n        faceCol = #2c323e;\n        midCol = #414a5c;\n        shadowCol = #151922;\n        hiCol = #66738c;\n        ridgeCol = #88b0d8;\n        ridgeHi = #d0e8ff;\n        keyHi = #f4faff;\n        keyFace = #dbe6f0;\n        keyFoot = #c6d4e2;\n        keyShadow = #7f91a6;\n        keyEdge = #344154;\n        keyInk = #151922;\n        keyActiveInk = #005c38;\n        lcdCol = #00ff90;\n        lcdDim = #00c470;\n        plGreen = #00e880;\n        textInk = #e4ebf5;\n        mutedInk = #b6c2d4;\n        selBg = #16408c;\n        focusCol = #d0e8ff;\n    } else if (chassis > 1.5 && chassis < 2.5) {\n        // 2: Bento Dark\n        faceCol = #22242d;\n        midCol = #333746;\n        shadowCol = #0f1016;\n        hiCol = #5d657d;\n        ridgeCol = #cfa852;\n        ridgeHi = #ffe8a8;\n        keyHi = #eef3f7;\n        keyFace = #d2dbe3;\n        keyFoot = #bfc9d4;\n        keyShadow = #7d8794;\n        keyEdge = #2e3440;\n        keyInk = #111318;\n        keyActiveInk = #205c00;\n        lcdCol = #a4ff30;\n        lcdDim = #7bc422;\n        plGreen = #94ec24;\n        textInk = #e2e6f0;\n        mutedInk = #b0b6c6;\n        selBg = #222e7a;\n        focusCol = #ffe8a8;\n    } else if (chassis > 2.5) {\n        // 3: Amber Gold\n        faceCol = #3a2e22;\n        midCol = #544432;\n        shadowCol = #1c150e;\n        hiCol = #806a50;\n        ridgeCol = #e0a838;\n        ridgeHi = #ffe694;\n        keyHi = #fffaf0;\n        keyFace = #ede2ce;\n        keyFoot = #dfd0b6;\n        keyShadow = #99886e;\n        keyEdge = #473a2b;\n        keyInk = #1c150e;\n        keyActiveInk = #6e3600;\n        lcdCol = #ffbb18;\n        lcdDim = #cc9214;\n        plGreen = #f2ac14;\n        textInk = #f2e8d8;\n        mutedInk = #cbbba2;\n        selBg = #7c3800;\n        focusCol = #ffe694;\n    }\n\n    if (waMode == 0) { vizLabel = \"ART+SPEC\"; }\n    else if (waMode == 1) { vizLabel = \"SPECTRUM\"; }\n    else { vizLabel = \"SCOPE\"; }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat && !lyricsOn;\n    bool specOn = activeAnim && waMode != 2;\n    bool waveOn = activeAnim && waMode == 2;\n    bool doStep = false;\n    float stepDt = 0.0333;\n    if (activeAnim) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n        doStep = true;\n    }\n    if (doStep) {\n        float fall = stepDt * 0.45;\n        if (specOn || specHot) {\n            bool anyS = false;\n            for (int i = 0; i < 16; i++) {\n                float raw = 0.0;\n                if (specOn) {\n                    int base = i * 4;\n                    float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                    raw = clamp(sqrt(max(s, 0.0)) * 1.12, 0.0, 1.0);\n                }\n                float bVal = specOn ? max(raw, specB[i] * 0.71) : specB[i] * 0.64;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - (specOn ? fall : 0.12));\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0) { anyS = true; }\n            }\n            specHot = anyS;\n        }\n        if (waveOn || waveHot) {\n            bool anyW = false;\n            for (int j = 0; j < 64; j++) {\n                float wVal = 0.0;\n                if (waveOn) {\n                    int wi = j * 9;\n                    wVal = clamp((waveL[wi] + waveR[wi]) * 0.65, -0.95, 0.95);\n                } else {\n                    wVal = waveBuf[j] * 0.52;\n                    if (abs(wVal) < 0.006) { wVal = 0.0; }\n                }\n                waveBuf[j] = wVal;\n                if (wVal != 0.0) { anyW = true; }\n            }\n            waveHot = anyW;\n        }\n    }\n}\n",
+  "program": "// Winamp Classic — Authentic 2-Module Stacked Winamp 2.x Rack (WINAMP Main Deck + WINAMP EQUALIZER 10-Band Rack + WINAMP PLAYLIST)\nstate bool lowBat;\nstate float fAcc;\nstate int waMode = 0;\nstate bool specHot;\nstate bool waveHot;\nstate float specB[16];\nstate float specP[16];\nstate float waveBuf[64];\n\nout color faceCol, midCol, shadowCol, hiCol, ridgeCol, ridgeHi;\nout color keyHi, keyFace, keyFoot, keyShadow, keyEdge, keyInk, keyActiveInk;\nout color lcdCol, lcdDim, plGreen, textInk, mutedInk, selBg, focusCol, linkChip;\nout string vizLabel, eqTitle;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.waVizP || e.node == nodes.waVizPS || e.node == nodes.waVizL || e.node == nodes.waVizLS) {\n        waMode = waMode == 0 ? 1 : 0;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Classic 2.x Indigo (#32324f)\n    faceCol = #32324f;\n    midCol = #484861;\n    shadowCol = #1b1b2b;\n    hiCol = #686883;\n    ridgeCol = #c7b070;\n    ridgeHi = #ffefa6;\n    keyHi = #f0ffff;\n    keyFace = #deeff1;\n    keyFoot = #d2dfe7;\n    keyShadow = #8e9cad;\n    keyEdge = #414f61;\n    keyInk = #1b1b2b;\n    keyActiveInk = #006400;\n    lcdCol = #00ff00;\n    lcdDim = #00c400;\n    plGreen = #00e000;\n    textInk = #dfe3ee;\n    mutedInk = #bcc0d0;\n    selBg = #0000c6;\n    focusCol = #ffefa6;\n\n    if (chassis > 0.5 && chassis < 1.5) {\n        // 1: Modern Slate\n        faceCol = #2c323e;\n        midCol = #414a5c;\n        shadowCol = #151922;\n        hiCol = #66738c;\n        ridgeCol = #88b0d8;\n        ridgeHi = #d0e8ff;\n        keyHi = #f4faff;\n        keyFace = #dbe6f0;\n        keyFoot = #c6d4e2;\n        keyShadow = #7f91a6;\n        keyEdge = #344154;\n        keyInk = #151922;\n        keyActiveInk = #005c38;\n        lcdCol = #00ff90;\n        lcdDim = #00c470;\n        plGreen = #00e880;\n        textInk = #e4ebf5;\n        mutedInk = #b6c2d4;\n        selBg = #16408c;\n        focusCol = #d0e8ff;\n    } else if (chassis > 1.5 && chassis < 2.5) {\n        // 2: Bento Dark\n        faceCol = #22242d;\n        midCol = #333746;\n        shadowCol = #0f1016;\n        hiCol = #5d657d;\n        ridgeCol = #cfa852;\n        ridgeHi = #ffe8a8;\n        keyHi = #eef3f7;\n        keyFace = #d2dbe3;\n        keyFoot = #bfc9d4;\n        keyShadow = #7d8794;\n        keyEdge = #2e3440;\n        keyInk = #111318;\n        keyActiveInk = #205c00;\n        lcdCol = #a4ff30;\n        lcdDim = #7bc422;\n        plGreen = #94ec24;\n        textInk = #e2e6f0;\n        mutedInk = #b0b6c6;\n        selBg = #222e7a;\n        focusCol = #ffe8a8;\n    } else if (chassis > 2.5) {\n        // 3: Amber Gold\n        faceCol = #3a2e22;\n        midCol = #544432;\n        shadowCol = #1c150e;\n        hiCol = #806a50;\n        ridgeCol = #e0a838;\n        ridgeHi = #ffe694;\n        keyHi = #fffaf0;\n        keyFace = #ede2ce;\n        keyFoot = #dfd0b6;\n        keyShadow = #99886e;\n        keyEdge = #473a2b;\n        keyInk = #1c150e;\n        keyActiveInk = #6e3600;\n        lcdCol = #ffbb18;\n        lcdDim = #cc9214;\n        plGreen = #f2ac14;\n        textInk = #f2e8d8;\n        mutedInk = #cbbba2;\n        selBg = #7c3800;\n        focusCol = #ffe694;\n    }\n    linkChip = skin.alpha(lcdCol, 0.22);\n\n    vizLabel = waMode == 0 ? \"SPEC\" : \"OSC\";\n    eqTitle = lyricsOn ? \"WINAMP LYRICS\" : \"WINAMP EQUALIZER\";\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat && !lyricsOn;\n    bool specOn = activeAnim;\n    bool waveOn = activeAnim && waMode == 1;\n    bool doStep = false;\n    float stepDt = 0.0333;\n    if (activeAnim) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n        doStep = true;\n    }\n    if (doStep) {\n        float fall = stepDt * 0.45;\n        if (specOn || specHot) {\n            bool anyS = false;\n            for (int i = 0; i < 16; i++) {\n                float raw = 0.0;\n                if (specOn) {\n                    int base = i * 4;\n                    float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                    raw = clamp(sqrt(max(s, 0.0)) * 1.14, 0.0, 1.0);\n                }\n                float bVal = specOn ? max(raw, specB[i] * 0.71) : specB[i] * 0.62;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - (specOn ? fall : 0.12));\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0) { anyS = true; }\n            }\n            specHot = anyS;\n        }\n        if (waveOn || waveHot) {\n            bool anyW = false;\n            for (int j = 0; j < 64; j++) {\n                float wVal = 0.0;\n                if (waveOn) {\n                    int wi = j * 9;\n                    wVal = clamp((waveL[wi] + waveR[wi]) * 0.65, -0.95, 0.95);\n                } else {\n                    wVal = waveBuf[j] * 0.52;\n                    if (abs(wVal) < 0.006) { wVal = 0.0; }\n                }\n                waveBuf[j] = wVal;\n                if (wVal != 0.0) { anyW = true; }\n            }\n            waveHot = anyW;\n        }\n    }\n}\n",
   "parts": {
     "waTitleStrip": {
       "with": { "title": "WINAMP", "gapW": 78, "showActions": 1, "rightMargin": 38 },
       "type": "box",
-      "style": { "height": 24, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 6 },
+      "style": { "height": 22, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 6 },
       "children": [
         {
           "type": "shader",
@@ -50,38 +58,75 @@
           "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
         },
         { "type": "box", "style": { "width": 20, "height": 16 } },
-        { "type": "text", "text": "$title", "font": "fonts/w95fa.otf", "case": "upper", "size": 12, "lineHeight": 16, "tracking": 1.4, "color": "=ridgeHi", "align": "center", "lines": 1 },
+        { "type": "text", "text": "$title", "font": "fonts/w95fa.otf", "case": "upper", "size": 11, "lineHeight": 15, "tracking": 1.4, "color": "=ridgeHi", "align": "center", "lines": 1 },
         {
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "gap": 3 },
           "children": [
             {
-              "type": "button",
-              "action": "close",
+              "type": "box",
               "when": "=!tv && $showActions > 0.5",
-              "label": "Close player",
-              "style": { "width": 24, "height": 18, "alignItems": "center", "justifyContent": "center" },
+              "style": { "width": 24, "height": 18 },
               "children": [
                 {
-                  "type": "shader",
-                  "shader": "wakey",
-                  "uniforms": {
-                    "mode": "=pressed ? 1.0 : 0.0",
-                    "active": 0,
-                    "hasLed": 0,
-                    "focused": "=hovered ? 1.0 : 0.0",
-                    "keyHi": "=keyHi",
-                    "keyFace": "=keyFace",
-                    "keyFoot": "=keyFoot",
-                    "keyShadow": "=keyShadow",
-                    "keyEdge": "=keyEdge",
-                    "wellBg": "#000000",
-                    "lcdCol": "=lcdCol",
-                    "focusCol": "=focusCol"
-                  },
-                  "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                  "type": "button",
+                  "when": "=uiSounds < 0.5",
+                  "action": "close",
+                  "label": "Close player",
+                  "style": { "width": 24, "height": 18, "alignItems": "center", "justifyContent": "center" },
+                  "children": [
+                    {
+                      "type": "shader",
+                      "shader": "wakey",
+                      "uniforms": {
+                        "mode": "=pressed ? 1.0 : 0.0",
+                        "active": 0,
+                        "hasLed": 0,
+                        "focused": "=hovered ? 1.0 : 0.0",
+                        "keyHi": "=keyHi",
+                        "keyFace": "=keyFace",
+                        "keyFoot": "=keyFoot",
+                        "keyShadow": "=keyShadow",
+                        "keyEdge": "=keyEdge",
+                        "wellBg": "#000000",
+                        "lcdCol": "=lcdCol",
+                        "focusCol": "=focusCol"
+                      },
+                      "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                    },
+                    { "type": "icon", "icon": "chevron-down", "color": "=keyInk", "style": { "width": 11, "height": 11 } }
+                  ]
                 },
-                { "type": "icon", "icon": "chevron-down", "color": "=keyInk", "style": { "width": 11, "height": 11 } }
+                {
+                  "type": "button",
+                  "when": "=uiSounds > 0.5",
+                  "action": "close",
+                  "label": "Close player",
+                  "sound": "sounds/waclick.wav",
+                  "style": { "width": 24, "height": 18, "alignItems": "center", "justifyContent": "center" },
+                  "children": [
+                    {
+                      "type": "shader",
+                      "shader": "wakey",
+                      "uniforms": {
+                        "mode": "=pressed ? 1.0 : 0.0",
+                        "active": 0,
+                        "hasLed": 0,
+                        "focused": "=hovered ? 1.0 : 0.0",
+                        "keyHi": "=keyHi",
+                        "keyFace": "=keyFace",
+                        "keyFoot": "=keyFoot",
+                        "keyShadow": "=keyShadow",
+                        "keyEdge": "=keyEdge",
+                        "wellBg": "#000000",
+                        "lcdCol": "=lcdCol",
+                        "focusCol": "=focusCol"
+                      },
+                      "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                    },
+                    { "type": "icon", "icon": "chevron-down", "color": "=keyInk", "style": { "width": 11, "height": 11 } }
+                  ]
+                }
               ]
             },
             { "type": "box", "when": "=tv || $showActions < 0.5", "style": { "width": 20, "height": 16 } }
@@ -91,251 +136,458 @@
     },
     "waIconKey": {
       "with": {
+        "act": "next",
+        "label": "Next",
         "glyph": "next",
-        "w": 42,
-        "h": 34,
-        "size": 15,
+        "w": 38,
+        "h": 30,
+        "size": 14,
         "hasLed": 0,
         "active": "0.0",
         "nudge": 0
       },
-      "type": "button",
-      "action": "$action",
-      "label": "$label",
-      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
-      "children": [
-        {
-          "type": "shader",
-          "shader": "wakey",
-          "uniforms": {
-            "mode": "=pressed || ($active) > 0.5 ? 1.0 : 0.0",
-            "active": "$active",
-            "hasLed": "$hasLed",
-            "focused": "=hovered ? 1.0 : 0.0",
-            "keyHi": "=keyHi",
-            "keyFace": "=keyFace",
-            "keyFoot": "=keyFoot",
-            "keyShadow": "=keyShadow",
-            "keyEdge": "=keyEdge",
-            "wellBg": "#000000",
-            "lcdCol": "=lcdCol",
-            "focusCol": "=focusCol"
-          },
-          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-        },
-        { "type": "icon", "icon": "$glyph", "color": "=($active) > 0.5 ? keyActiveInk : keyInk", "translateX": "$nudge", "style": { "width": "$size", "height": "$size" } }
-      ]
-    },
-    "waDualKey": {
-      "with": {
-        "glyph": "cast-off",
-        "glyphOn": "cast-on",
-        "cond": "false",
-        "w": 36,
-        "h": 30,
-        "size": 14,
-        "hasLed": 0,
-        "active": "0.0"
-      },
-      "type": "button",
-      "action": "$action",
-      "label": "$label",
-      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
-      "children": [
-        {
-          "type": "shader",
-          "shader": "wakey",
-          "uniforms": {
-            "mode": "=pressed || ($active) > 0.5 ? 1.0 : 0.0",
-            "active": "$active",
-            "hasLed": "$hasLed",
-            "focused": "=hovered ? 1.0 : 0.0",
-            "keyHi": "=keyHi",
-            "keyFace": "=keyFace",
-            "keyFoot": "=keyFoot",
-            "keyShadow": "=keyShadow",
-            "keyEdge": "=keyEdge",
-            "wellBg": "#000000",
-            "lcdCol": "=lcdCol",
-            "focusCol": "=focusCol"
-          },
-          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-        },
-        { "type": "icon", "icon": "$glyph", "when": "=!($cond)", "color": "=($active) > 0.5 ? keyActiveInk : keyInk", "style": { "width": "$size", "height": "$size" } },
-        { "type": "icon", "icon": "$glyphOn", "when": "=$cond", "color": "=($active) > 0.5 ? keyActiveInk : keyInk", "style": { "width": "$size", "height": "$size" } }
-      ]
-    },
-    "waLedTextKey": {
-      "with": { "text": "EQ", "w": 48, "h": 28, "hasLed": 1, "active": "0.0", "padLeft": 10, "padRight": 6 },
-      "type": "button",
-      "action": "$action",
-      "label": "$label",
-      "opacity": "=disabled ? 0.92 : 1.0",
-      "style": { "minWidth": "$w", "height": "$h", "paddingLeft": "$padLeft", "paddingRight": "$padRight", "alignItems": "center", "justifyContent": "center" },
-      "children": [
-        {
-          "type": "shader",
-          "shader": "wakey",
-          "uniforms": {
-            "mode": "=pressed ? 1.0 : 0.0",
-            "active": "$active",
-            "hasLed": "$hasLed",
-            "focused": "=hovered ? 1.0 : 0.0",
-            "keyHi": "=keyHi",
-            "keyFace": "=keyFace",
-            "keyFoot": "=keyFoot",
-            "keyShadow": "=keyShadow",
-            "keyEdge": "=keyEdge",
-            "wellBg": "#000000",
-            "lcdCol": "=lcdCol",
-            "focusCol": "=focusCol"
-          },
-          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-        },
-        { "type": "text", "text": "$text", "font": "fonts/w95fa.otf", "case": "upper", "size": 11, "lineHeight": 14, "tracking": 0.6, "color": "=keyInk", "lines": 1 }
-      ]
-    },
-    "waPlayKey": {
-      "type": "button",
-      "action": "toggle",
-      "buffering": "spinner",
-      "label": "Play or pause",
-      "style": { "width": 56, "height": 36, "alignItems": "center", "justifyContent": "center" },
-      "children": [
-        {
-          "type": "shader",
-          "shader": "wakey",
-          "uniforms": {
-            "mode": "=pressed ? 1.0 : 0.0",
-            "active": "=playing ? 1.0 : 0.0",
-            "hasLed": 1,
-            "focused": "=hovered ? 1.0 : 0.0",
-            "keyHi": "=keyHi",
-            "keyFace": "=keyFace",
-            "keyFoot": "=keyFoot",
-            "keyShadow": "=keyShadow",
-            "keyEdge": "=keyEdge",
-            "wellBg": "#000000",
-            "lcdCol": "=lcdCol",
-            "focusCol": "=focusCol"
-          },
-          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-        },
-        { "type": "icon", "icon": "pause", "color": "=playing || buffering ? keyActiveInk : keyInk", "opacity": "=playing || buffering ? 1.0 : 0.0", "style": { "position": "absolute", "width": 17, "height": 17 } },
-        { "type": "icon", "icon": "play", "color": "=keyInk", "opacity": "=playing || buffering ? 0.0 : 1.0", "translateX": 1.5, "style": { "position": "absolute", "width": 17, "height": 17 } }
-      ]
-    },
-    "waUtilBar": {
       "type": "box",
-      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 4 },
+      "style": { "width": "$w", "height": "$h" },
       "children": [
         {
-          "type": "box",
-          "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 3, "flexWrap": "wrap" },
+          "type": "button",
+          "when": "=uiSounds < 0.5",
+          "action": "$act",
+          "label": "$label",
+          "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
           "children": [
-            { "use": "waLedTextKey", "action": "menu", "with": { "text": "MENU", "label": "Menu", "w": 46, "hasLed": 0, "padLeft": 6, "padRight": 6 } },
-            { "use": "waLedTextKey", "action": "eq", "with": { "text": "EQ", "label": "Equalizer", "w": 38, "hasLed": 1, "active": "=eq ? 1.0 : 0.0" } },
-            { "use": "waLedTextKey", "action": "dj", "with": { "text": "DJ", "label": "Guest DJ", "w": 38, "hasLed": 1, "active": "=dj > 0.5 ? 1.0 : 0.0" } },
-            { "use": "waLedTextKey", "action": "lyrics", "with": { "text": "LYR", "label": "Lyrics", "w": 44, "hasLed": 1, "active": "=lyricsOn ? 1.0 : 0.0" } },
-            { "use": "waLedTextKey", "action": "signalPath", "when": "=quality > 0", "with": { "text": "PATH", "label": "Signal path", "w": 44, "hasLed": 0, "padLeft": 6, "padRight": 6 } }
+            {
+              "type": "shader",
+              "shader": "wakey",
+              "uniforms": {
+                "mode": "=pressed || ($active) > 0.5 ? 1.0 : 0.0",
+                "active": "$active",
+                "hasLed": "$hasLed",
+                "focused": "=hovered ? 1.0 : 0.0",
+                "keyHi": "=keyHi",
+                "keyFace": "=keyFace",
+                "keyFoot": "=keyFoot",
+                "keyShadow": "=keyShadow",
+                "keyEdge": "=keyEdge",
+                "wellBg": "#000000",
+                "lcdCol": "=lcdCol",
+                "focusCol": "=focusCol"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            { "type": "icon", "icon": "$glyph", "color": "=($active) > 0.5 ? keyActiveInk : keyInk", "translateX": "$nudge", "style": { "width": "$size", "height": "$size" } }
           ]
         },
         {
-          "type": "box",
-          "style": { "flexDirection": "row", "alignItems": "center", "gap": 3, "flexShrink": 0 },
+          "type": "button",
+          "when": "=uiSounds > 0.5",
+          "action": "$act",
+          "label": "$label",
+          "sound": "sounds/waclick.wav",
+          "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
           "children": [
-            { "use": "waDualKey", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 30, "h": 28, "size": 13, "active": "=casting ? 1.0 : 0.0" } },
-            { "use": "waIconKey", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 30, "h": 28, "size": 13, "active": "=rooms > 1 ? 1.0 : 0.0" } },
-            { "use": "waLedTextKey", "action": "queue", "when": "!tv", "with": { "text": "PL", "label": "Playlist", "w": 34, "hasLed": 0, "padLeft": 6, "padRight": 6 } }
+            {
+              "type": "shader",
+              "shader": "wakey",
+              "uniforms": {
+                "mode": "=pressed || ($active) > 0.5 ? 1.0 : 0.0",
+                "active": "$active",
+                "hasLed": "$hasLed",
+                "focused": "=hovered ? 1.0 : 0.0",
+                "keyHi": "=keyHi",
+                "keyFace": "=keyFace",
+                "keyFoot": "=keyFoot",
+                "keyShadow": "=keyShadow",
+                "keyEdge": "=keyEdge",
+                "wellBg": "#000000",
+                "lcdCol": "=lcdCol",
+                "focusCol": "=focusCol"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            { "type": "icon", "icon": "$glyph", "color": "=($active) > 0.5 ? keyActiveInk : keyInk", "translateX": "$nudge", "style": { "width": "$size", "height": "$size" } }
           ]
         }
       ]
     },
-    "waLcdDeck": {
+    "waDualKey": {
+      "with": {
+        "act": "cast",
+        "label": "Cast",
+        "glyph": "cast-off",
+        "glyphOn": "cast-on",
+        "cond": "false",
+        "w": 30,
+        "h": 26,
+        "size": 13,
+        "hasLed": 0,
+        "active": "0.0"
+      },
       "type": "box",
-      "style": { "padding": 6, "gap": 5 },
+      "style": { "width": "$w", "height": "$h" },
       "children": [
         {
-          "type": "shader",
-          "shader": "wakey",
-          "uniforms": {
-            "mode": 2,
-            "active": 0,
-            "hasLed": 0,
-            "focused": 0,
-            "keyHi": "=keyHi",
-            "keyFace": "=keyFace",
-            "keyFoot": "=keyFoot",
-            "keyShadow": "=keyShadow",
-            "keyEdge": "=keyEdge",
-            "wellBg": "#000000",
-            "lcdCol": "=lcdCol",
-            "focusCol": "=focusCol"
-          },
-          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+          "type": "button",
+          "when": "=uiSounds < 0.5",
+          "action": "$act",
+          "label": "$label",
+          "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "wakey",
+              "uniforms": {
+                "mode": "=pressed || ($active) > 0.5 ? 1.0 : 0.0",
+                "active": "$active",
+                "hasLed": "$hasLed",
+                "focused": "=hovered ? 1.0 : 0.0",
+                "keyHi": "=keyHi",
+                "keyFace": "=keyFace",
+                "keyFoot": "=keyFoot",
+                "keyShadow": "=keyShadow",
+                "keyEdge": "=keyEdge",
+                "wellBg": "#000000",
+                "lcdCol": "=lcdCol",
+                "focusCol": "=focusCol"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            { "type": "icon", "icon": "$glyph", "when": "=!($cond)", "color": "=($active) > 0.5 ? keyActiveInk : keyInk", "style": { "width": "$size", "height": "$size" } },
+            { "type": "icon", "icon": "$glyphOn", "when": "=$cond", "color": "=($active) > 0.5 ? keyActiveInk : keyInk", "style": { "width": "$size", "height": "$size" } }
+          ]
         },
         {
-          "type": "box",
-          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+          "type": "button",
+          "when": "=uiSounds > 0.5",
+          "action": "$act",
+          "label": "$label",
+          "sound": "sounds/waclick.wav",
+          "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
           "children": [
-            { "type": "text", "text": "{time}", "font": "fonts/dseg7-bold-italic.ttf", "size": 24, "lineHeight": 28, "tracking": 1.0, "color": "=lcdCol", "lines": 1, "style": { "minWidth": 84 } },
             {
-              "type": "box",
-              "style": { "flex": 1, "minWidth": 0, "paddingRight": 6, "gap": 2 },
-              "children": [
-                {
-                  "type": "box",
-                  "style": { "flexDirection": "row", "minWidth": 0 },
-                  "children": [
-                    { "type": "text", "text": "{title} - {artist}", "font": "mono", "size": 13, "lineHeight": 16, "color": "=lcdCol", "lines": 1, "scroll": "once", "style": { "flex": 1, "minWidth": 0, "paddingRight": 6 } }
-                  ]
-                },
-                { "type": "text", "text": "{albumYear}[ ({end})]", "font": "mono", "size": 11, "lineHeight": 14, "color": "=lcdDim", "lines": 1 }
-              ]
+              "type": "shader",
+              "shader": "wakey",
+              "uniforms": {
+                "mode": "=pressed || ($active) > 0.5 ? 1.0 : 0.0",
+                "active": "$active",
+                "hasLed": "$hasLed",
+                "focused": "=hovered ? 1.0 : 0.0",
+                "keyHi": "=keyHi",
+                "keyFace": "=keyFace",
+                "keyFoot": "=keyFoot",
+                "keyShadow": "=keyShadow",
+                "keyEdge": "=keyEdge",
+                "wellBg": "#000000",
+                "lcdCol": "=lcdCol",
+                "focusCol": "=focusCol"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
             },
-            { "type": "rating", "color": "=ridgeHi", "track": "=midCol", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
+            { "type": "icon", "icon": "$glyph", "when": "=!($cond)", "color": "=($active) > 0.5 ? keyActiveInk : keyInk", "style": { "width": "$size", "height": "$size" } },
+            { "type": "icon", "icon": "$glyphOn", "when": "=$cond", "color": "=($active) > 0.5 ? keyActiveInk : keyInk", "style": { "width": "$size", "height": "$size" } }
+          ]
+        }
+      ]
+    },
+    "waLedTextKey": {
+      "with": { "act": "eq", "label": "Equalizer", "text": "EQ", "w": 42, "h": 26, "hasLed": 1, "active": "0.0", "padLeft": 10, "padRight": 6 },
+      "type": "box",
+      "children": [
+        {
+          "type": "button",
+          "when": "=uiSounds < 0.5",
+          "action": "$act",
+          "label": "$label",
+          "opacity": "=disabled ? 0.92 : 1.0",
+          "style": { "minWidth": "$w", "height": "$h", "paddingLeft": "$padLeft", "paddingRight": "$padRight", "alignItems": "center", "justifyContent": "center" },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "wakey",
+              "uniforms": {
+                "mode": "=pressed ? 1.0 : 0.0",
+                "active": "$active",
+                "hasLed": "$hasLed",
+                "focused": "=hovered ? 1.0 : 0.0",
+                "keyHi": "=keyHi",
+                "keyFace": "=keyFace",
+                "keyFoot": "=keyFoot",
+                "keyShadow": "=keyShadow",
+                "keyEdge": "=keyEdge",
+                "wellBg": "#000000",
+                "lcdCol": "=lcdCol",
+                "focusCol": "=focusCol"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            { "type": "text", "text": "$text", "font": "fonts/w95fa.otf", "case": "upper", "size": 10, "lineHeight": 14, "tracking": 0.6, "color": "=keyInk", "lines": 1 }
+          ]
+        },
+        {
+          "type": "button",
+          "when": "=uiSounds > 0.5",
+          "action": "$act",
+          "label": "$label",
+          "sound": "sounds/waclick.wav",
+          "opacity": "=disabled ? 0.92 : 1.0",
+          "style": { "minWidth": "$w", "height": "$h", "paddingLeft": "$padLeft", "paddingRight": "$padRight", "alignItems": "center", "justifyContent": "center" },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "wakey",
+              "uniforms": {
+                "mode": "=pressed ? 1.0 : 0.0",
+                "active": "$active",
+                "hasLed": "$hasLed",
+                "focused": "=hovered ? 1.0 : 0.0",
+                "keyHi": "=keyHi",
+                "keyFace": "=keyFace",
+                "keyFoot": "=keyFoot",
+                "keyShadow": "=keyShadow",
+                "keyEdge": "=keyEdge",
+                "wellBg": "#000000",
+                "lcdCol": "=lcdCol",
+                "focusCol": "=focusCol"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            { "type": "text", "text": "$text", "font": "fonts/w95fa.otf", "case": "upper", "size": 10, "lineHeight": 14, "tracking": 0.6, "color": "=keyInk", "lines": 1 }
+          ]
+        }
+      ]
+    },
+    "waPlayKey": {
+      "with": { "w": 48, "h": 30 },
+      "type": "box",
+      "style": { "width": "$w", "height": "$h" },
+      "children": [
+        {
+          "type": "button",
+          "when": "=uiSounds < 0.5",
+          "action": "toggle",
+          "buffering": "spinner",
+          "label": "Play or pause",
+          "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "wakey",
+              "uniforms": {
+                "mode": "=pressed ? 1.0 : 0.0",
+                "active": "=playing ? 1.0 : 0.0",
+                "hasLed": 1,
+                "focused": "=hovered ? 1.0 : 0.0",
+                "keyHi": "=keyHi",
+                "keyFace": "=keyFace",
+                "keyFoot": "=keyFoot",
+                "keyShadow": "=keyShadow",
+                "keyEdge": "=keyEdge",
+                "wellBg": "#000000",
+                "lcdCol": "=lcdCol",
+                "focusCol": "=focusCol"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            { "type": "icon", "icon": "pause", "color": "=playing || buffering ? keyActiveInk : keyInk", "opacity": "=playing || buffering ? 1.0 : 0.0", "style": { "position": "absolute", "width": 16, "height": 16 } },
+            { "type": "icon", "icon": "play", "color": "=keyInk", "opacity": "=playing || buffering ? 0.0 : 1.0", "translateX": 1.4, "style": { "position": "absolute", "width": 16, "height": 16 } }
+          ]
+        },
+        {
+          "type": "button",
+          "when": "=uiSounds > 0.5",
+          "action": "toggle",
+          "buffering": "spinner",
+          "label": "Play or pause",
+          "sound": "sounds/waclick.wav",
+          "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "wakey",
+              "uniforms": {
+                "mode": "=pressed ? 1.0 : 0.0",
+                "active": "=playing ? 1.0 : 0.0",
+                "hasLed": 1,
+                "focused": "=hovered ? 1.0 : 0.0",
+                "keyHi": "=keyHi",
+                "keyFace": "=keyFace",
+                "keyFoot": "=keyFoot",
+                "keyShadow": "=keyShadow",
+                "keyEdge": "=keyEdge",
+                "wellBg": "#000000",
+                "lcdCol": "=lcdCol",
+                "focusCol": "=focusCol"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            { "type": "icon", "icon": "pause", "color": "=playing || buffering ? keyActiveInk : keyInk", "opacity": "=playing || buffering ? 1.0 : 0.0", "style": { "position": "absolute", "width": 16, "height": 16 } },
+            { "type": "icon", "icon": "play", "color": "=keyInk", "opacity": "=playing || buffering ? 0.0 : 1.0", "translateX": 1.4, "style": { "position": "absolute", "width": 16, "height": 16 } }
+          ]
+        }
+      ]
+    },
+    "waLcdScopeTap": {
+      "with": { "idSilent": "waVizP", "idSound": "waVizPS", "h": 30 },
+      "type": "box",
+      "style": { "flex": 1, "minWidth": 64, "height": "$h" },
+      "children": [
+        {
+          "type": "box",
+          "as": "$idSilent",
+          "when": "=uiSounds < 0.5",
+          "role": "button",
+          "label": "Toggle Spectrum or Oscilloscope",
+          "style": { "flex": 1, "width": "100%", "height": "$h", "padding": 2 },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "wascope",
+              "density": 1,
+              "data": { "bars": "specB", "peaks": "specP", "scope": "waveBuf" },
+              "uniforms": { "vizMode": "=waMode == 1 ? 2.0 : 0.0", "lcdCol": "=lcdCol" },
+              "style": { "flex": 1, "width": "100%", "height": "100%" }
+            }
           ]
         },
         {
           "type": "box",
-          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 6 },
+          "as": "$idSound",
+          "when": "=uiSounds > 0.5",
+          "role": "button",
+          "label": "Toggle Spectrum or Oscilloscope",
+          "sound": "sounds/waclick.wav",
+          "style": { "flex": 1, "width": "100%", "height": "$h", "padding": 2 },
           "children": [
             {
+              "type": "shader",
+              "shader": "wascope",
+              "density": 1,
+              "data": { "bars": "specB", "peaks": "specP", "scope": "waveBuf" },
+              "uniforms": { "vizMode": "=waMode == 1 ? 2.0 : 0.0", "lcdCol": "=lcdCol" },
+              "style": { "flex": 1, "width": "100%", "height": "100%" }
+            }
+          ]
+        }
+      ]
+    },
+    "waMainDeckUpper": {
+      "with": { "artSize": 92, "vizSilent": "waVizP", "vizSound": "waVizPS", "clockSize": 18, "scopeH": 30 },
+      "type": "box",
+      "style": { "flexDirection": "row", "alignItems": "center", "gap": 7 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "width": "$artSize", "height": "$artSize", "padding": 4, "flexShrink": 0, "alignItems": "center", "justifyContent": "center" },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "wakey",
+              "uniforms": {
+                "mode": 2,
+                "active": 0,
+                "hasLed": 0,
+                "focused": 0,
+                "keyHi": "=keyHi",
+                "keyFace": "=keyFace",
+                "keyFoot": "=keyFoot",
+                "keyShadow": "=keyShadow",
+                "keyEdge": "=keyEdge",
+                "wellBg": "#000000",
+                "lcdCol": "=lcdCol",
+                "focusCol": "=focusCol"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            { "type": "art", "contain": true, "containAlign": "center", "style": { "width": "100%", "height": "100%", "aspectRatio": 1 } }
+          ]
+        },
+        {
+          "type": "box",
+          "style": { "flex": 1, "minWidth": 0, "padding": 6, "gap": 4 },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "wakey",
+              "uniforms": {
+                "mode": 2,
+                "active": 0,
+                "hasLed": 0,
+                "focused": 0,
+                "keyHi": "=keyHi",
+                "keyFace": "=keyFace",
+                "keyFoot": "=keyFoot",
+                "keyShadow": "=keyShadow",
+                "keyEdge": "=keyEdge",
+                "wellBg": "#000000",
+                "lcdCol": "=lcdCol",
+                "focusCol": "=focusCol"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            {
               "type": "box",
-              "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "flexWrap": "wrap" },
+              "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
               "children": [
-                {
-                  "type": "box",
-                  "when": "=bitrate > 0",
-                  "fill": "#0a0d0a",
-                  "stroke": "=hiCol",
-                  "strokeWidth": 1,
-                  "style": { "paddingHorizontal": 5, "paddingVertical": 1 },
-                  "children": [
-                    { "type": "text", "text": "{bitrateValue}", "font": "mono", "size": 11, "lineHeight": 14, "color": "=lcdCol", "lines": 1 }
-                  ]
-                },
-                { "type": "text", "when": "=bitrate > 0", "text": "{bitrateUnit}", "font": "fonts/w95fa.otf", "size": 10, "lineHeight": 14, "color": "=textInk", "lines": 1 },
-                {
-                  "type": "box",
-                  "when": "=sampleRate > 0",
-                  "fill": "#0a0d0a",
-                  "stroke": "=hiCol",
-                  "strokeWidth": 1,
-                  "style": { "paddingHorizontal": 5, "paddingVertical": 1 },
-                  "children": [
-                    { "type": "text", "text": "{sampleRateValue}", "font": "mono", "size": 11, "lineHeight": 14, "color": "=lcdCol", "lines": 1 }
-                  ]
-                },
-                { "type": "text", "when": "=sampleRate > 0", "text": "{sampleRateUnit}", "font": "fonts/w95fa.otf", "size": 10, "lineHeight": 14, "color": "=textInk", "lines": 1 }
+                { "type": "text", "text": "{time}", "font": "fonts/silkscreen-bold.ttf", "size": "$clockSize", "lineHeight": 24, "tracking": 0.6, "color": "=lcdCol", "lines": 1, "style": { "minWidth": 72, "flexShrink": 0 } },
+                { "use": "waLcdScopeTap", "with": { "idSilent": "$vizSilent", "idSound": "$vizSound", "h": "$scopeH" } }
               ]
             },
             {
               "type": "box",
-              "style": { "flexDirection": "row", "alignItems": "center", "gap": 6, "flexShrink": 0 },
+              "style": { "gap": 1 },
               "children": [
-                { "type": "text", "text": "MONO", "font": "fonts/w95fa.otf", "size": 10, "lineHeight": 14, "color": "=channels == 1 ? lcdCol : hiCol", "lines": 1 },
-                { "type": "text", "text": "STEREO", "font": "fonts/w95fa.otf", "size": 10, "lineHeight": 14, "color": "=channels != 1 ? lcdCol : hiCol", "lines": 1 }
+                {
+                  "type": "box",
+                  "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
+                  "children": [
+                    { "type": "text", "when": "!tv", "text": "{title} - {artist}", "links": { "chip": "=linkChip", "radius": 0, "pad": 1, "hoverColor": "=ridgeHi" }, "font": "mono", "size": 12, "lineHeight": 16, "color": "=lcdCol", "lines": 1, "scroll": "once", "style": { "flex": 1, "minWidth": 0 } },
+                    { "type": "text", "when": "tv", "text": "{title} - {artist}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=lcdCol", "lines": 1, "scroll": "once", "style": { "flex": 1, "minWidth": 0 } },
+                    { "type": "rating", "color": "=ridgeHi", "track": "=midCol", "size": 8, "gap": 1, "style": { "flexShrink": 0 } }
+                  ]
+                },
+                { "type": "text", "when": "!tv", "text": "{albumYear}[ ({end})]", "links": { "chip": "=linkChip", "radius": 0, "pad": 1, "hoverColor": "=ridgeHi" }, "font": "mono", "size": 10, "lineHeight": 14, "color": "=lcdDim", "lines": 1 },
+                { "type": "text", "when": "tv", "text": "{albumYear}[ ({end})]", "font": "mono", "size": 10, "lineHeight": 14, "color": "=lcdDim", "lines": 1 }
+              ]
+            },
+            {
+              "type": "box",
+              "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 4 },
+              "children": [
+                {
+                  "type": "box",
+                  "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "flexWrap": "wrap" },
+                  "children": [
+                    {
+                      "type": "box",
+                      "when": "=bitrate > 0",
+                      "fill": "#0a0d0a",
+                      "stroke": "=hiCol",
+                      "strokeWidth": 1,
+                      "style": { "paddingHorizontal": 4, "paddingVertical": 1 },
+                      "children": [ { "type": "text", "text": "{bitrateValue}", "font": "mono", "size": 10, "lineHeight": 13, "color": "=lcdCol", "lines": 1 } ]
+                    },
+                    { "type": "text", "when": "=bitrate > 0", "text": "{bitrateUnit}", "font": "fonts/w95fa.otf", "size": 9, "lineHeight": 13, "color": "=textInk", "lines": 1 },
+                    {
+                      "type": "box",
+                      "when": "=sampleRate > 0",
+                      "fill": "#0a0d0a",
+                      "stroke": "=hiCol",
+                      "strokeWidth": 1,
+                      "style": { "paddingHorizontal": 4, "paddingVertical": 1 },
+                      "children": [ { "type": "text", "text": "{sampleRateValue}", "font": "mono", "size": 10, "lineHeight": 13, "color": "=lcdCol", "lines": 1 } ]
+                    },
+                    { "type": "text", "when": "=sampleRate > 0", "text": "{sampleRateUnit}", "font": "fonts/w95fa.otf", "size": 9, "lineHeight": 13, "color": "=textInk", "lines": 1 }
+                  ]
+                },
+                {
+                  "type": "box",
+                  "style": { "flexDirection": "row", "alignItems": "center", "gap": 5, "flexShrink": 0 },
+                  "children": [
+                    { "type": "text", "text": "{=vizLabel}", "font": "fonts/w95fa.otf", "size": 9, "lineHeight": 13, "color": "=ridgeHi", "lines": 1 },
+                    { "type": "text", "text": "MONO", "font": "fonts/w95fa.otf", "size": 9, "lineHeight": 13, "color": "=channels == 1 ? lcdCol : hiCol", "lines": 1 },
+                    { "type": "text", "text": "STEREO", "font": "fonts/w95fa.otf", "size": 9, "lineHeight": 13, "color": "=channels != 1 ? lcdCol : hiCol", "lines": 1 }
+                  ]
+                }
               ]
             }
           ]
@@ -344,7 +596,7 @@
     },
     "waSeekBar": {
       "type": "box",
-      "style": { "height": 24 },
+      "style": { "height": 20 },
       "children": [
         {
           "type": "shader",
@@ -364,26 +616,26 @@
         { "type": "seek", "focusRing": true, "color": "#00000000", "track": "#00000000", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } }
       ]
     },
-    "waTransportRow": {
+    "waTransportKeys": {
       "type": "box",
-      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 5 },
+      "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "flexShrink": 0 },
       "children": [
-        { "use": "waIconKey", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "w": 42, "h": 36, "size": 15 } },
-        { "use": "waPlayKey" },
-        { "use": "waIconKey", "action": "next", "with": { "glyph": "next", "label": "Next track", "w": 42, "h": 36, "size": 15 } },
-        { "use": "waLedTextKey", "action": "shuffle", "with": { "text": "SHUFFLE", "label": "Shuffle", "w": 72, "h": 36, "hasLed": 1, "active": "=shuffled ? 1.0 : 0.0" } },
-        { "use": "waLedTextKey", "action": "repeat", "with": { "text": "REPEAT", "label": "Repeat", "w": 68, "h": 36, "hasLed": 1, "active": "=repeat > 0 ? 1.0 : 0.0" } }
+        { "use": "waIconKey", "with": { "act": "prev", "glyph": "previous", "label": "Previous track", "w": 36, "h": 30, "size": 14 } },
+        { "use": "waPlayKey", "with": { "w": 46, "h": 30 } },
+        { "use": "waIconKey", "with": { "act": "next", "glyph": "next", "label": "Next track", "w": 36, "h": 30, "size": 14 } },
+        { "use": "waLedTextKey", "with": { "act": "shuffle", "text": "SHUFFLE", "label": "Shuffle", "w": 66, "h": 30, "hasLed": 1, "active": "=shuffled ? 1.0 : 0.0" } },
+        { "use": "waLedTextKey", "with": { "act": "repeat", "text": "REPEAT", "label": "Repeat", "w": 62, "h": 30, "hasLed": 1, "active": "=repeat > 0 ? 1.0 : 0.0" } }
       ]
     },
-    "waVolumeStrip": {
+    "waVolumeInline": {
       "type": "box",
       "when": "=!tv && volumeControl < 2",
-      "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
+      "style": { "flex": 1, "minWidth": 100, "height": 26, "flexDirection": "row", "alignItems": "center", "gap": 5 },
       "children": [
-        { "use": "waDualKey", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 34, "h": 26, "size": 13, "active": "=muted ? 1.0 : 0.0" } },
+        { "use": "waDualKey", "with": { "act": "mute", "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 30, "h": 26, "size": 13, "active": "=muted ? 1.0 : 0.0" } },
         {
           "type": "box",
-          "style": { "flex": 1, "height": 24 },
+          "style": { "flex": 1, "height": 22 },
           "children": [
             {
               "type": "shader",
@@ -403,259 +655,304 @@
             { "type": "volume", "focusRing": true, "color": "#00000000", "track": "#00000000", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } }
           ]
         },
-        { "type": "text", "text": "{=volume|percent}", "font": "mono", "size": 11, "lineHeight": 14, "color": "=lcdCol", "align": "right", "lines": 1, "style": { "minWidth": 36 } }
+        { "type": "text", "text": "{=volume|percent}", "font": "mono", "size": 10, "lineHeight": 14, "color": "=lcdCol", "align": "right", "lines": 1, "style": { "minWidth": 32, "flexShrink": 0 } }
       ]
     },
-    "waStatusStrip": {
+    "waUtilBar": {
       "type": "box",
-      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 6, "paddingVertical": 2, "gap": 8 },
+      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 4 },
       "children": [
-        { "type": "text", "text": "{app} · {format}", "when": "=quality > 0 || bitrate > 0", "font": "fonts/w95fa.otf", "case": "upper", "size": 10, "lineHeight": 14, "color": "=mutedInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
-        { "type": "text", "text": "{app}", "when": "=quality == 0 && bitrate == 0", "font": "fonts/w95fa.otf", "case": "upper", "size": 10, "lineHeight": 14, "color": "=mutedInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
-        { "type": "text", "text": "[{quality} · ]{=vizLabel}", "font": "fonts/w95fa.otf", "case": "upper", "size": 10, "lineHeight": 14, "color": "=ridgeHi", "align": "right", "lines": 1, "style": { "flexShrink": 0 } }
+        {
+          "type": "box",
+          "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 3, "flexWrap": "wrap" },
+          "children": [
+            { "use": "waLedTextKey", "with": { "act": "menu", "text": "MENU", "label": "Menu", "w": 44, "h": 24, "hasLed": 0, "padLeft": 6, "padRight": 6 } },
+            { "use": "waLedTextKey", "with": { "act": "eq", "text": "EQ", "label": "Equalizer", "w": 36, "h": 24, "hasLed": 1, "active": "=eq ? 1.0 : 0.0" } },
+            { "use": "waLedTextKey", "with": { "act": "dj", "text": "DJ", "label": "Guest DJ", "w": 36, "h": 24, "hasLed": 1, "active": "=dj > 0.5 ? 1.0 : 0.0" } },
+            { "use": "waLedTextKey", "when": "=lyricsControl < 2", "with": { "act": "lyrics", "text": "LYR", "label": "Lyrics", "w": 42, "h": 24, "hasLed": 1, "active": "=lyricsOn ? 1.0 : 0.0" } },
+            { "use": "waLedTextKey", "when": "=quality > 0", "with": { "act": "signalPath", "text": "PATH", "label": "Signal path", "w": 42, "h": 24, "hasLed": 0, "padLeft": 6, "padRight": 6 } }
+          ]
+        },
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "gap": 3, "flexShrink": 0 },
+          "children": [
+            { "use": "waDualKey", "when": "!tv", "with": { "act": "cast", "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 28, "h": 24, "size": 12, "active": "=casting ? 1.0 : 0.0" } },
+            { "use": "waIconKey", "when": "=!tv && mesh", "with": { "act": "speakers", "glyph": "speaker", "label": "Speakers", "w": 28, "h": 24, "size": 12, "active": "=rooms > 1 ? 1.0 : 0.0" } },
+            { "use": "waLedTextKey", "when": "!tv", "with": { "act": "queue", "text": "PL", "label": "Playlist", "w": 32, "h": 24, "hasLed": 0, "padLeft": 6, "padRight": 6 } }
+          ]
+        }
+      ]
+    },
+    "waEqRackModule": {
+      "type": "box",
+      "style": { "flex": 1, "minHeight": 116, "padding": 4, "gap": 4 },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "chassis",
+          "density": 1,
+          "uniforms": {
+            "faceCol": "=faceCol",
+            "midCol": "=midCol",
+            "shadowCol": "=shadowCol",
+            "hiCol": "=hiCol"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        { "use": "waTitleStrip", "with": { "title": "{=eqTitle}", "gapW": 156, "showActions": 0, "rightMargin": 6 } },
+        {
+          "type": "box",
+          "when": "=!lyricsOn",
+          "style": { "flex": 1, "minHeight": 0, "gap": 3, "paddingHorizontal": 3, "paddingBottom": 2 },
+          "children": [
+            {
+              "type": "box",
+              "when": "=height >= 440",
+              "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 6, "paddingHorizontal": 2 },
+              "children": [
+                {
+                  "type": "box",
+                  "style": { "flexDirection": "row", "alignItems": "center", "gap": 5 },
+                  "children": [
+                    { "type": "box", "fill": "=eq ? lcdCol : shadowCol", "stroke": "=hiCol", "strokeWidth": 1, "style": { "width": 8, "height": 8 } },
+                    { "type": "text", "text": "EQ {=eq ? \"ON\" : \"OFF\"}", "font": "fonts/w95fa.otf", "case": "upper", "size": 10, "lineHeight": 14, "color": "=eq ? lcdCol : mutedInk", "lines": 1 },
+                    { "type": "text", "text": "· 10-BAND GRAPHIC", "font": "fonts/w95fa.otf", "case": "upper", "size": 10, "lineHeight": 14, "color": "=mutedInk", "lines": 1 }
+                  ]
+                },
+                { "type": "text", "text": "{app}[ · {format}]", "font": "fonts/w95fa.otf", "case": "upper", "size": 10, "lineHeight": 14, "color": "=ridgeHi", "align": "right", "lines": 1, "style": { "flexShrink": 1, "minWidth": 0 } }
+              ]
+            },
+            {
+              "type": "box",
+              "style": { "flex": 1, "minHeight": 64, "width": "100%" },
+              "children": [
+                {
+                  "type": "button",
+                  "when": "=uiSounds < 0.5",
+                  "action": "eq",
+                  "label": "Open Equalizer",
+                  "style": { "flex": 1, "width": "100%", "height": "100%" },
+                  "children": [
+                    {
+                      "type": "shader",
+                      "shader": "waeq",
+                      "density": 1,
+                      "data": { "bars": "specB", "peaks": "specP" },
+                      "uniforms": {
+                        "eqOn": "=eq ? 1.0 : 0.0",
+                        "focused": "=hovered ? 1.0 : 0.0",
+                        "faceCol": "=faceCol",
+                        "midCol": "=midCol",
+                        "shadowCol": "=shadowCol",
+                        "hiCol": "=hiCol",
+                        "keyHi": "=keyHi",
+                        "keyFace": "=keyFace",
+                        "keyFoot": "=keyFoot",
+                        "keyShadow": "=keyShadow",
+                        "keyEdge": "=keyEdge",
+                        "lcdCol": "=lcdCol",
+                        "ridgeCol": "=ridgeCol",
+                        "ridgeHi": "=ridgeHi",
+                        "focusCol": "=focusCol"
+                      },
+                      "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "when": "=uiSounds > 0.5",
+                  "action": "eq",
+                  "label": "Open Equalizer",
+                  "sound": "sounds/waclick.wav",
+                  "style": { "flex": 1, "width": "100%", "height": "100%" },
+                  "children": [
+                    {
+                      "type": "shader",
+                      "shader": "waeq",
+                      "density": 1,
+                      "data": { "bars": "specB", "peaks": "specP" },
+                      "uniforms": {
+                        "eqOn": "=eq ? 1.0 : 0.0",
+                        "focused": "=hovered ? 1.0 : 0.0",
+                        "faceCol": "=faceCol",
+                        "midCol": "=midCol",
+                        "shadowCol": "=shadowCol",
+                        "hiCol": "=hiCol",
+                        "keyHi": "=keyHi",
+                        "keyFace": "=keyFace",
+                        "keyFoot": "=keyFoot",
+                        "keyShadow": "=keyShadow",
+                        "keyEdge": "=keyEdge",
+                        "lcdCol": "=lcdCol",
+                        "ridgeCol": "=ridgeCol",
+                        "ridgeHi": "=ridgeHi",
+                        "focusCol": "=focusCol"
+                      },
+                      "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "box",
+              "style": { "flexDirection": "row", "alignItems": "center", "paddingHorizontal": 6, "height": 14 },
+              "children": [
+                { "type": "text", "text": "PRE", "font": "fonts/w95fa.otf", "size": 9, "lineHeight": 12, "color": "=ridgeHi", "align": "center", "lines": 1, "style": { "width": "11%" } },
+                { "type": "box", "style": { "width": "4.5%" } },
+                {
+                  "type": "box",
+                  "style": { "flex": 1, "flexDirection": "row", "alignItems": "center" },
+                  "children": [
+                    { "type": "text", "text": "60", "font": "fonts/w95fa.otf", "size": 9, "lineHeight": 12, "color": "=mutedInk", "align": "center", "lines": 1, "style": { "flex": 1 } },
+                    { "type": "text", "text": "170", "font": "fonts/w95fa.otf", "size": 9, "lineHeight": 12, "color": "=mutedInk", "align": "center", "lines": 1, "style": { "flex": 1 } },
+                    { "type": "text", "text": "310", "font": "fonts/w95fa.otf", "size": 9, "lineHeight": 12, "color": "=mutedInk", "align": "center", "lines": 1, "style": { "flex": 1 } },
+                    { "type": "text", "text": "600", "font": "fonts/w95fa.otf", "size": 9, "lineHeight": 12, "color": "=mutedInk", "align": "center", "lines": 1, "style": { "flex": 1 } },
+                    { "type": "text", "text": "1K", "font": "fonts/w95fa.otf", "size": 9, "lineHeight": 12, "color": "=mutedInk", "align": "center", "lines": 1, "style": { "flex": 1 } },
+                    { "type": "text", "text": "3K", "font": "fonts/w95fa.otf", "size": 9, "lineHeight": 12, "color": "=mutedInk", "align": "center", "lines": 1, "style": { "flex": 1 } },
+                    { "type": "text", "text": "6K", "font": "fonts/w95fa.otf", "size": 9, "lineHeight": 12, "color": "=mutedInk", "align": "center", "lines": 1, "style": { "flex": 1 } },
+                    { "type": "text", "text": "12K", "font": "fonts/w95fa.otf", "size": 9, "lineHeight": 12, "color": "=mutedInk", "align": "center", "lines": 1, "style": { "flex": 1 } },
+                    { "type": "text", "text": "14K", "font": "fonts/w95fa.otf", "size": 9, "lineHeight": 12, "color": "=mutedInk", "align": "center", "lines": 1, "style": { "flex": 1 } },
+                    { "type": "text", "text": "16K", "font": "fonts/w95fa.otf", "size": 9, "lineHeight": 12, "color": "=mutedInk", "align": "center", "lines": 1, "style": { "flex": 1 } }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "box",
+          "when": "=lyricsOn",
+          "style": { "flex": 1, "width": "100%", "minHeight": 80, "padding": 10 },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "wakey",
+              "uniforms": {
+                "mode": 2,
+                "active": 0,
+                "hasLed": 0,
+                "focused": 0,
+                "keyHi": "=keyHi",
+                "keyFace": "=keyFace",
+                "keyFoot": "=keyFoot",
+                "keyShadow": "=keyShadow",
+                "keyEdge": "=keyEdge",
+                "wellBg": "#000000",
+                "lcdCol": "=lcdCol",
+                "focusCol": "=focusCol"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            { "type": "lyrics", "font": "mono", "size": 18, "color": "=lcdDim", "sung": "=lcdCol", "style": { "flex": 1, "width": "100%", "height": "100%" } }
+          ]
+        }
       ]
     }
   },
   "root": {
     "type": "box",
     "bleed": true,
-    "fill": "=faceCol",
+    "fill": "=shadowCol",
     "style": { "flex": 1 },
     "children": [
-      {
-        "type": "shader",
-        "shader": "chassis",
-        "bleed": true,
-        "fixed": true,
-        "density": 1,
-        "uniforms": {
-          "faceCol": "=faceCol",
-          "midCol": "=midCol",
-          "shadowCol": "=shadowCol",
-          "hiCol": "=hiCol"
-        },
-        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-      },
       {
         "when": "portrait",
         "type": "box",
         "safe": "both",
-        "style": { "flex": 1, "paddingHorizontal": 8, "paddingTop": 12, "paddingBottom": 6, "gap": 6 },
+        "style": { "flex": 1, "paddingHorizontal": 6, "paddingTop": 10, "paddingBottom": 6, "gap": 5 },
+        "styleTv": { "paddingHorizontal": 10, "paddingTop": 8, "paddingBottom": 8, "gap": 5 },
         "children": [
-          { "use": "waTitleStrip", "with": { "title": "WINAMP", "gapW": 78, "showActions": 1 } },
-          { "use": "waUtilBar" },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
+            "style": { "padding": 7, "gap": 8 },
+            "styleTv": { "padding": 5, "gap": 5 },
             "children": [
               {
+                "type": "shader",
+                "shader": "chassis",
+                "density": 1,
+                "uniforms": {
+                  "faceCol": "=faceCol",
+                  "midCol": "=midCol",
+                  "shadowCol": "=shadowCol",
+                  "hiCol": "=hiCol"
+                },
+                "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+              },
+              { "use": "waTitleStrip", "with": { "title": "WINAMP", "gapW": 78, "showActions": 1 } },
+              { "use": "waMainDeckUpper", "with": { "artSize": 118, "vizSilent": "waVizP", "vizSound": "waVizPS", "clockSize": 19, "scopeH": 44 } },
+              { "use": "waSeekBar" },
+              {
                 "type": "box",
-                "as": "waVizP",
-                "role": "button",
-                "label": "Cycle Winamp visualizer mode",
-                "when": "=!lyricsOn",
-                "style": { "flex": 1, "minHeight": 0, "width": "100%", "padding": 5, "gap": 4 },
-                "children": [
-                  {
-                    "type": "shader",
-                    "shader": "wakey",
-                    "uniforms": {
-                      "mode": 2,
-                      "active": 0,
-                      "hasLed": 0,
-                      "focused": "=hovered ? 1.0 : 0.0",
-                      "keyHi": "=keyHi",
-                      "keyFace": "=keyFace",
-                      "keyFoot": "=keyFoot",
-                      "keyShadow": "=keyShadow",
-                      "keyEdge": "=keyEdge",
-                      "wellBg": "#000000",
-                      "lcdCol": "=lcdCol",
-                      "focusCol": "=focusCol"
-                    },
-                    "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-                  },
-                  {
-                    "type": "box",
-                    "when": "=waMode == 0",
-                    "style": { "flex": 1, "minHeight": 0, "width": "100%", "gap": 4 },
-                    "children": [
-                      {
-                        "type": "box",
-                        "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
-                        "children": [
-                          { "type": "art", "contain": true, "containAlign": "center", "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1 } }
-                        ]
-                      },
-                      {
-                        "type": "shader",
-                        "shader": "wascope",
-                        "density": 1,
-                        "data": { "bars": "specB", "peaks": "specP", "scope": "waveBuf" },
-                        "uniforms": { "vizMode": 0, "lcdCol": "=lcdCol" },
-                        "style": { "width": "100%", "height": 42 }
-                      }
-                    ]
-                  },
-                  {
-                    "type": "shader",
-                    "shader": "wascope",
-                    "density": 1,
-                    "when": "=waMode > 0",
-                    "data": { "bars": "specB", "peaks": "specP", "scope": "waveBuf" },
-                    "uniforms": { "vizMode": "=float(waMode)", "lcdCol": "=lcdCol" },
-                    "style": { "flex": 1, "width": "100%", "height": "100%" }
-                  }
-                ]
+                "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 4 },
+                "children": [ { "use": "waTransportKeys" } ]
               },
               {
                 "type": "box",
-                "when": "=lyricsOn",
-                "style": { "flex": 1, "width": "100%", "height": "100%", "padding": 10 },
-                "children": [
-                  {
-                    "type": "shader",
-                    "shader": "wakey",
-                    "uniforms": {
-                      "mode": 2,
-                      "active": 0,
-                      "hasLed": 0,
-                      "focused": 0,
-                      "keyHi": "=keyHi",
-                      "keyFace": "=keyFace",
-                      "keyFoot": "=keyFoot",
-                      "keyShadow": "=keyShadow",
-                      "keyEdge": "=keyEdge",
-                      "wellBg": "#000000",
-                      "lcdCol": "=lcdCol",
-                      "focusCol": "=focusCol"
-                    },
-                    "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-                  },
-                  { "type": "lyrics", "font": "mono", "size": 19, "color": "=lcdDim", "sung": "=lcdCol", "style": { "flex": 1, "width": "100%", "height": "100%" } }
-                ]
-              }
+                "when": "=!tv && volumeControl < 2",
+                "style": { "flexDirection": "row", "alignItems": "center", "height": 26 },
+                "children": [ { "use": "waVolumeInline" } ]
+              },
+              { "use": "waUtilBar" }
             ]
           },
-          { "use": "waLcdDeck" },
-          { "use": "waSeekBar" },
-          { "use": "waTransportRow" },
-          { "use": "waVolumeStrip" },
-          { "use": "waStatusStrip" }
+          { "use": "waEqRackModule" }
         ]
       },
       {
         "when": "landscape",
         "type": "box",
         "safe": "both",
-        "style": { "flex": 1, "paddingHorizontal": 10, "paddingTop": 10, "paddingBottom": 6, "gap": 6 },
+        "style": { "flex": 1, "paddingHorizontal": 8, "paddingTop": 8, "paddingBottom": 6, "gap": 5 },
+        "styleTv": { "paddingHorizontal": 14, "paddingTop": 8, "paddingBottom": 8, "gap": 6 },
         "children": [
-          { "use": "waTitleStrip", "with": { "title": "WINAMP", "gapW": 78, "showActions": 1 } },
-          { "use": "waUtilBar" },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 12 },
+            "style": { "padding": 5, "gap": 5 },
             "children": [
               {
+                "type": "shader",
+                "shader": "chassis",
+                "density": 1,
+                "uniforms": {
+                  "faceCol": "=faceCol",
+                  "midCol": "=midCol",
+                  "shadowCol": "=shadowCol",
+                  "hiCol": "=hiCol"
+                },
+                "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+              },
+              { "use": "waTitleStrip", "with": { "title": "WINAMP", "gapW": 78, "showActions": 1 } },
+              { "use": "waMainDeckUpper", "with": { "artSize": 96, "vizSilent": "waVizL", "vizSound": "waVizLS", "clockSize": 20, "scopeH": 32 } },
+              { "use": "waSeekBar" },
+              {
                 "type": "box",
-                "as": "waVizL",
-                "role": "button",
-                "label": "Cycle Winamp visualizer mode",
-                "when": "=!lyricsOn",
-                "style": { "height": "100%", "maxWidth": "44%", "aspectRatio": 1, "padding": 5, "gap": 4, "flexShrink": 1 },
+                "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
                 "children": [
-                  {
-                    "type": "shader",
-                    "shader": "wakey",
-                    "uniforms": {
-                      "mode": 2,
-                      "active": 0,
-                      "hasLed": 0,
-                      "focused": "=hovered ? 1.0 : 0.0",
-                      "keyHi": "=keyHi",
-                      "keyFace": "=keyFace",
-                      "keyFoot": "=keyFoot",
-                      "keyShadow": "=keyShadow",
-                      "keyEdge": "=keyEdge",
-                      "wellBg": "#000000",
-                      "lcdCol": "=lcdCol",
-                      "focusCol": "=focusCol"
-                    },
-                    "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-                  },
+                  { "use": "waTransportKeys" },
+                  { "use": "waVolumeInline" },
                   {
                     "type": "box",
-                    "when": "=waMode == 0",
-                    "style": { "flex": 1, "minHeight": 0, "width": "100%", "gap": 4 },
+                    "style": { "flexDirection": "row", "alignItems": "center", "gap": 3, "flexShrink": 0 },
                     "children": [
-                      {
-                        "type": "box",
-                        "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
-                        "children": [
-                          { "type": "art", "contain": true, "containAlign": "center", "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1 } }
-                        ]
-                      },
-                      {
-                        "type": "shader",
-                        "shader": "wascope",
-                        "density": 1,
-                        "data": { "bars": "specB", "peaks": "specP", "scope": "waveBuf" },
-                        "uniforms": { "vizMode": 0, "lcdCol": "=lcdCol" },
-                        "style": { "width": "100%", "height": 38 }
-                      }
+                      { "use": "waLedTextKey", "with": { "act": "eq", "text": "EQ", "label": "Equalizer", "w": 36, "h": 26, "hasLed": 1, "active": "=eq ? 1.0 : 0.0" } },
+                      { "use": "waLedTextKey", "with": { "act": "dj", "text": "DJ", "label": "Guest DJ", "w": 36, "h": 26, "hasLed": 1, "active": "=dj > 0.5 ? 1.0 : 0.0" } },
+                      { "use": "waLedTextKey", "when": "=lyricsControl < 2", "with": { "act": "lyrics", "text": "LYR", "label": "Lyrics", "w": 40, "h": 26, "hasLed": 1, "active": "=lyricsOn ? 1.0 : 0.0" } },
+                      { "use": "waLedTextKey", "when": "=quality > 0", "with": { "act": "signalPath", "text": "PATH", "label": "Signal path", "w": 40, "h": 26, "hasLed": 0, "padLeft": 5, "padRight": 5 } },
+                      { "use": "waDualKey", "when": "!tv", "with": { "act": "cast", "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 28, "h": 26, "size": 12, "active": "=casting ? 1.0 : 0.0" } },
+                      { "use": "waIconKey", "when": "=!tv && mesh", "with": { "act": "speakers", "glyph": "speaker", "label": "Speakers", "w": 28, "h": 26, "size": 12, "active": "=rooms > 1 ? 1.0 : 0.0" } },
+                      { "use": "waLedTextKey", "when": "!tv", "with": { "act": "queue", "text": "PL", "label": "Playlist", "w": 30, "h": 26, "hasLed": 0, "padLeft": 5, "padRight": 5 } },
+                      { "use": "waLedTextKey", "with": { "act": "menu", "text": "MENU", "label": "Menu", "w": 42, "h": 26, "hasLed": 0, "padLeft": 5, "padRight": 5 } }
                     ]
-                  },
-                  {
-                    "type": "shader",
-                    "shader": "wascope",
-                    "density": 1,
-                    "when": "=waMode > 0",
-                    "data": { "bars": "specB", "peaks": "specP", "scope": "waveBuf" },
-                    "uniforms": { "vizMode": "=float(waMode)", "lcdCol": "=lcdCol" },
-                    "style": { "flex": 1, "width": "100%", "height": "100%" }
                   }
-                ]
-              },
-              {
-                "type": "box",
-                "when": "=lyricsOn",
-                "style": { "flex": 1, "height": "100%", "padding": 10 },
-                "children": [
-                  {
-                    "type": "shader",
-                    "shader": "wakey",
-                    "uniforms": {
-                      "mode": 2,
-                      "active": 0,
-                      "hasLed": 0,
-                      "focused": 0,
-                      "keyHi": "=keyHi",
-                      "keyFace": "=keyFace",
-                      "keyFoot": "=keyFoot",
-                      "keyShadow": "=keyShadow",
-                      "keyEdge": "=keyEdge",
-                      "wellBg": "#000000",
-                      "lcdCol": "=lcdCol",
-                      "focusCol": "=focusCol"
-                    },
-                    "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-                  },
-                  { "type": "lyrics", "font": "mono", "size": 20, "color": "=lcdDim", "sung": "=lcdCol", "style": { "flex": 1, "width": "100%", "height": "100%" } }
-                ]
-              },
-              {
-                "type": "box",
-                "style": { "flex": 1, "minWidth": 0, "gap": 8, "justifyContent": "center" },
-                "children": [
-                  { "use": "waLcdDeck" },
-                  { "use": "waSeekBar" },
-                  { "use": "waTransportRow" },
-                  { "use": "waVolumeStrip" }
                 ]
               }
             ]
           },
-          { "use": "waStatusStrip" }
+          { "use": "waEqRackModule" }
         ]
       },
       {
@@ -671,9 +968,9 @@
   },
   "below": {
     "type": "box",
-    "fill": "=faceCol",
-    "style": { "paddingHorizontal": 8, "paddingTop": 6, "paddingBottom": 14, "gap": 5 },
-    "styleBeside": { "flex": 1, "paddingHorizontal": 8, "paddingTop": 10, "paddingBottom": 14 },
+    "fill": "=shadowCol",
+    "style": { "paddingHorizontal": 6, "paddingTop": 5, "paddingBottom": 14, "gap": 5 },
+    "styleBeside": { "flex": 1, "paddingHorizontal": 6, "paddingTop": 8, "paddingBottom": 10 },
     "children": [
       {
         "type": "box",
@@ -692,7 +989,7 @@
               { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "mono", "size": 11, "lineHeight": 15, "color": "=lcdCol", "lines": 1 }
             ]
           },
-          { "use": "waIconKey", "action": "room", "with": { "glyph": "watch-together", "label": "Room", "w": 32, "h": 30, "size": 14 } },
+          { "use": "waIconKey", "with": { "act": "room", "glyph": "watch-together", "label": "Room", "w": 32, "h": 30, "size": 14 } },
           {
             "type": "box",
             "when": "=partyQr",
@@ -704,134 +1001,101 @@
           }
         ]
       },
-      { "use": "waTitleStrip", "with": { "title": "WINAMP PLAYLIST", "gapW": 146, "showActions": 0, "rightMargin": 6 } },
       {
         "type": "box",
-        "style": { "flex": 1, "minHeight": 0, "padding": 4 },
+        "style": { "flex": 1, "minHeight": 0, "padding": 4, "gap": 4 },
         "children": [
           {
             "type": "shader",
-            "shader": "wakey",
+            "shader": "chassis",
+            "density": 1,
             "uniforms": {
-              "mode": 2,
-              "active": 0,
-              "hasLed": 0,
-              "focused": 0,
-              "keyHi": "=keyHi",
-              "keyFace": "=keyFace",
-              "keyFoot": "=keyFoot",
-              "keyShadow": "=keyShadow",
-              "keyEdge": "=keyEdge",
-              "wellBg": "#000000",
-              "lcdCol": "=lcdCol",
-              "focusCol": "=focusCol"
+              "faceCol": "=faceCol",
+              "midCol": "=midCol",
+              "shadowCol": "=shadowCol",
+              "hiCol": "=hiCol"
             },
             "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
           },
+          { "use": "waTitleStrip", "with": { "title": "WINAMP PLAYLIST", "gapW": 146, "showActions": 0, "rightMargin": 6 } },
           {
             "type": "box",
-            "scrolls": true,
-            "follow": "current",
-            "style": { "padding": 2 },
-            "styleBeside": { "flex": 1, "minHeight": 0 },
+            "style": { "flex": 1, "minHeight": 0, "padding": 4 },
             "children": [
               {
-                "type": "repeat",
-                "of": "queue",
-                "from": -2,
-                "when": "=listenTogether == 0",
-                "item": {
-                  "type": "button",
-                  "action": "play",
-                  "fill": "#00000000",
-                  "stroke": "#00000000",
-                  "strokeWidth": 1,
-                  "current": { "fill": "#101830" },
-                  "hovered": { "fill": "=selBg", "stroke": "=focusCol" },
-                  "style": { "flexDirection": "row", "alignItems": "center", "height": 42, "paddingHorizontal": 6, "gap": 8 },
-                  "children": [
-                    { "type": "text", "text": "{=queuePosition > 0 ? queuePosition + item.rel : item.index + 1}.", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "current": { "color": "#ffffff" }, "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 28 } },
-                    {
-                      "type": "box",
-                      "style": { "flex": 1, "minWidth": 0, "gap": 1 },
-                      "children": [
-                        { "type": "text", "text": "{item.title}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "current": { "color": "#ffffff" }, "hovered": { "color": "#ffffff" }, "lines": 1 },
-                        { "type": "text", "text": "{item.artist}[ · {item.album}]", "font": "mono", "size": 11, "lineHeight": 14, "color": "=lcdDim", "current": { "color": "=ridgeHi" }, "hovered": { "color": "=ridgeHi" }, "lines": 1 }
-                      ]
-                    },
-                    { "type": "text", "text": "{item.duration}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "current": { "color": "#ffffff" }, "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 42 } }
-                  ]
-                }
-              },
-              {
-                "type": "repeat",
-                "of": "queue",
-                "from": "next",
-                "pool": false,
-                "when": "=listenTogether > 0",
-                "item": {
-                  "type": "button",
-                  "action": "play",
-                  "fill": "#00000000",
-                  "stroke": "#00000000",
-                  "strokeWidth": 1,
-                  "hovered": { "fill": "=selBg", "stroke": "=focusCol" },
-                  "style": { "flexDirection": "row", "alignItems": "center", "height": 48, "paddingHorizontal": 6, "gap": 8 },
-                  "children": [
-                    {
-                      "type": "box",
-                      "style": { "width": 32, "height": 32 },
-                      "children": [
-                        { "type": "art", "image": "item", "style": { "width": 32, "height": 32 } },
-                        { "type": "art", "image": "itemAddedBy", "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 14, "height": 14 } }
-                      ]
-                    },
-                    {
-                      "type": "box",
-                      "style": { "flex": 1, "minWidth": 0, "gap": 1 },
-                      "children": [
-                        { "type": "text", "text": "{item.title}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "hovered": { "color": "#ffffff" }, "lines": 1 },
-                        { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "mono", "size": 11, "lineHeight": 14, "color": "=lcdDim", "hovered": { "color": "=ridgeHi" }, "lines": 1 },
-                        { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "mono", "size": 11, "lineHeight": 14, "color": "=ridgeHi", "hovered": { "color": "#ffffff" }, "lines": 1 }
-                      ]
-                    },
-                    { "type": "text", "text": "{item.duration}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 42 } }
-                  ]
-                }
+                "type": "shader",
+                "shader": "wakey",
+                "uniforms": {
+                  "mode": 2,
+                  "active": 0,
+                  "hasLed": 0,
+                  "focused": 0,
+                  "keyHi": "=keyHi",
+                  "keyFace": "=keyFace",
+                  "keyFoot": "=keyFoot",
+                  "keyShadow": "=keyShadow",
+                  "keyEdge": "=keyEdge",
+                  "wellBg": "#000000",
+                  "lcdCol": "=lcdCol",
+                  "focusCol": "=focusCol"
+                },
+                "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
               },
               {
                 "type": "box",
-                "when": "=poolSongs > 0",
-                "style": { "marginTop": 6, "gap": 2 },
+                "scrolls": true,
+                "follow": "current",
+                "style": { "padding": 2 },
+                "styleBeside": { "flex": 1, "minHeight": 0 },
                 "children": [
                   {
-                    "type": "box",
-                    "fill": "=midCol",
-                    "style": { "flexDirection": "row", "justifyContent": "space-between", "paddingHorizontal": 6, "paddingVertical": 3 },
-                    "children": [
-                      { "type": "text", "text": "POOL", "font": "fonts/w95fa.otf", "size": 11, "lineHeight": 14, "color": "=ridgeHi", "lines": 1 },
-                      { "type": "text", "text": "{=poolSongs} waiting", "font": "mono", "size": 11, "lineHeight": 14, "color": "=textInk", "lines": 1 }
-                    ]
+                    "type": "repeat",
+                    "of": "queue",
+                    "from": -2,
+                    "when": "=listenTogether == 0",
+                    "item": {
+                      "type": "button",
+                      "action": "play",
+                      "fill": "#00000000",
+                      "stroke": "#00000000",
+                      "strokeWidth": 1,
+                      "current": { "fill": "#101830" },
+                      "hovered": { "fill": "=selBg", "stroke": "=focusCol" },
+                      "style": { "flexDirection": "row", "alignItems": "center", "height": 42, "paddingHorizontal": 6, "gap": 8 },
+                      "children": [
+                        { "type": "text", "text": "{=queuePosition > 0 ? queuePosition + item.rel : item.index + 1}.", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "current": { "color": "#ffffff" }, "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 28 } },
+                        {
+                          "type": "box",
+                          "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                          "children": [
+                            { "type": "text", "text": "{item.title}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "current": { "color": "#ffffff" }, "hovered": { "color": "#ffffff" }, "lines": 1 },
+                            { "type": "text", "text": "{item.artist}[ · {item.album}]", "font": "mono", "size": 11, "lineHeight": 14, "color": "=lcdDim", "current": { "color": "=ridgeHi" }, "hovered": { "color": "=ridgeHi" }, "lines": 1 }
+                          ]
+                        },
+                        { "type": "text", "text": "{item.duration}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "current": { "color": "#ffffff" }, "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+                      ]
+                    }
                   },
                   {
                     "type": "repeat",
                     "of": "queue",
-                    "from": "pool",
+                    "from": "next",
+                    "pool": false,
+                    "when": "=listenTogether > 0",
                     "item": {
                       "type": "button",
                       "action": "play",
-                      "opacity": 0.88,
                       "fill": "#00000000",
                       "stroke": "#00000000",
                       "strokeWidth": 1,
-                      "hovered": { "fill": "=selBg", "stroke": "=focusCol", "opacity": 1.0 },
-                      "style": { "flexDirection": "row", "alignItems": "center", "height": 46, "paddingHorizontal": 6, "gap": 8 },
+                      "hovered": { "fill": "=selBg", "stroke": "=focusCol" },
+                      "style": { "flexDirection": "row", "alignItems": "center", "height": 48, "paddingHorizontal": 6, "gap": 8 },
                       "children": [
                         {
                           "type": "box",
-                          "style": { "width": 30, "height": 30 },
+                          "style": { "width": 32, "height": 32 },
                           "children": [
-                            { "type": "art", "image": "item", "style": { "width": 30, "height": 30 } },
+                            { "type": "art", "image": "item", "style": { "width": 32, "height": 32 } },
                             { "type": "art", "image": "itemAddedBy", "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 14, "height": 14 } }
                           ]
                         },
@@ -847,6 +1111,57 @@
                         { "type": "text", "text": "{item.duration}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 42 } }
                       ]
                     }
+                  },
+                  {
+                    "type": "box",
+                    "when": "=poolSongs > 0",
+                    "style": { "marginTop": 6, "gap": 2 },
+                    "children": [
+                      {
+                        "type": "box",
+                        "fill": "=midCol",
+                        "style": { "flexDirection": "row", "justifyContent": "space-between", "paddingHorizontal": 6, "paddingVertical": 3 },
+                        "children": [
+                          { "type": "text", "text": "POOL", "font": "fonts/w95fa.otf", "size": 10, "lineHeight": 14, "color": "=ridgeHi", "lines": 1 },
+                          { "type": "text", "text": "{=poolSongs} tracks", "font": "mono", "size": 10, "lineHeight": 14, "color": "=lcdCol", "lines": 1 }
+                        ]
+                      },
+                      {
+                        "type": "repeat",
+                        "of": "queue",
+                        "from": "pool",
+                        "item": {
+                          "type": "button",
+                          "action": "play",
+                          "fill": "#00000000",
+                          "stroke": "#00000000",
+                          "strokeWidth": 1,
+                          "opacity": 0.85,
+                          "hovered": { "fill": "=selBg", "stroke": "=focusCol", "opacity": 1.0 },
+                          "style": { "flexDirection": "row", "alignItems": "center", "height": 46, "paddingHorizontal": 6, "gap": 8 },
+                          "children": [
+                            {
+                              "type": "box",
+                              "style": { "width": 30, "height": 30 },
+                              "children": [
+                                { "type": "art", "image": "item", "style": { "width": 30, "height": 30 } },
+                                { "type": "art", "image": "itemAddedBy", "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 13, "height": 13 } }
+                              ]
+                            },
+                            {
+                              "type": "box",
+                              "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                              "children": [
+                                { "type": "text", "text": "{item.title}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "hovered": { "color": "#ffffff" }, "lines": 1 },
+                                { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "mono", "size": 11, "lineHeight": 14, "color": "=lcdDim", "hovered": { "color": "=ridgeHi" }, "lines": 1 },
+                                { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "mono", "size": 11, "lineHeight": 14, "color": "=ridgeHi", "hovered": { "color": "#ffffff" }, "lines": 1 }
+                              ]
+                            },
+                            { "type": "text", "text": "{item.duration}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+                          ]
+                        }
+                      }
+                    ]
                   }
                 ]
               }

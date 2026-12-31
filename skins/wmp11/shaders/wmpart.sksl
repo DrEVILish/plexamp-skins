@@ -1,0 +1,118 @@
+uniform float2 resolution;
+uniform float edition;  // 0=Obsidian, 1=Sapphire, 2=Live Light, 3=Live Dark
+uniform shader image;
+
+float sdRBox(float2 q, float2 b, float r) {
+  float2 d = abs(q) - b + r;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+}
+
+// 2006 Vista WMP 11 / Aero floating CD jewel-case specular gleam + true mirrored obsidian-glass floor reflection.
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 lo = float2(0.5);
+  float2 hi = max(float2(w, h) - float2(0.5), lo);
+  bool isLiveLight = edition > 1.5 && edition < 2.5;
+  bool isSapphire = edition > 0.5 && edition < 1.5;
+  bool isLiveDark = edition > 2.5;
+
+  // Square jewel-case region centered horizontally, leaving ~17% glass reflection apron along the bottom.
+  float side = min(w * 0.88, h * 0.83);
+  float left = (w - side) * 0.5;
+  float top = max((h - side * 1.18) * 0.5, 2.0);
+  float bot = top + side;
+  float right = left + side;
+
+  float2 cBox = float2(left + side * 0.5, top + side * 0.5);
+  float rad = 4.0;
+  float dCase = sdRBox(p - cBox, float2(side * 0.5, side * 0.5), rad);
+  float inCase = smoothstep(0.75, -0.75, dCase);
+
+  // 1. Inside the floating jewel case: full uncropped 1:1 cover + 2006 Vista specular gleam & jewel spine.
+  if (inCase > 0.001) {
+    float2 uvC = clamp((p - float2(left, top)) / max(side, 1.0), 0.0, 1.0);
+    half4 rawS = image.eval(clamp(uvC * float2(w, h), lo, hi));
+    float sa = clamp(float(rawS.a), 0.0, 1.0);
+    float3 col = sa > 0.001 ? clamp(float3(rawS.rgb) / sa, 0.0, 1.0) : float3(0.06, 0.08, 0.12);
+
+    // Subtle clear polycarbonate CD jewel-case spine on the left 4.2% edge.
+    float spineMask = smoothstep(0.048, 0.038, uvC.x);
+    float spineRidges = (sin(p.y * 1.8) * 0.5 + 0.5) * 0.08;
+    float hingeLine = smoothstep(0.006, 0.001, abs(uvC.x - 0.044));
+    col = mix(col, mix(col, float3(0.92, 0.96, 1.0), 0.18) + spineRidges, spineMask * 0.55);
+    col = mix(col, float3(1.0), hingeLine * 0.36);
+
+    // Iconic 2006 Vista / WMP 11 diagonal glossy acrylic sweep across the upper-left jewel face!
+    float diag = uvC.x * 0.68 + uvC.y * 0.62;
+    float glossCut = smoothstep(0.56, 0.44, diag) * smoothstep(0.0, 0.48, 1.0 - uvC.y);
+    float glossAmt = isLiveLight ? 0.14 : 0.19;
+    col = mix(col, float3(0.94, 0.98, 1.0), glossCut * glossAmt);
+
+    // Crisp luminous top edge highlight & obsidian/crystal bezel rim.
+    float topEdge = smoothstep(3.0, 0.5, p.y - top) * 0.24;
+    col = mix(col, float3(1.0), topEdge);
+    if (dCase > -1.35) {
+      float3 rimC = isLiveLight ? float3(0.68, 0.78, 0.88) : (isSapphire ? float3(0.52, 0.82, 1.0) : float3(0.45, 0.70, 0.92));
+      col = mix(col, rimC, 0.72);
+    }
+
+    col = clamp(col, 0.0, 1.0);
+    float aCase = clamp(inCase * max(sa, 0.98), 0.0, 1.0);
+    return half4(half3(col) * half(aCase), half(aCase));
+  }
+
+  // 2. Outside jewel case: grounded contact shadow + true mirrored Vista obsidian-glass floor reflection!
+  float3 rgb = float3(0.0);
+  float a = 0.0;
+
+  // Subtle ambient drop shadow framing the floating case.
+  float shDist = sdRBox(p - (cBox + float2(0.0, 3.0)), float2(side * 0.5 + 1.0, side * 0.5 + 1.0), rad + 1.0);
+  float dropA = exp(-max(shDist, 0.0) * 0.18) * (isLiveLight ? 0.18 : 0.48);
+  float3 dropCol = isLiveLight ? float3(0.18, 0.28, 0.42) : float3(0.01, 0.02, 0.04);
+  rgb = dropCol * dropA;
+  a = dropA;
+
+  // Mirrored cover-art glass floor reflection directly beneath `bot`.
+  if (p.y >= bot - 0.5 && p.x >= left - 4.0 && p.x <= right + 4.0) {
+    float refH = max(h - bot, 1.0);
+    float refT = clamp((p.y - bot) / refH, 0.0, 1.0);
+    float xMask = smoothstep(left - 2.0, left + 4.0, p.x) * smoothstep(right + 2.0, right - 4.0, p.x);
+
+    // 3-tap horizontally softened mirror sample of the album art's lower edge!
+    float u = clamp((p.x - left) / max(side, 1.0), 0.0, 1.0);
+    float vRef = clamp(1.0 - (p.y - bot) / max(side, 1.0), 0.0, 1.0);
+    float blurX = max(side * 0.009, 1.5);
+    float2 spC = float2(u * w, vRef * h);
+    half4 r0 = image.eval(clamp(spC, lo, hi));
+    half4 r1 = image.eval(clamp(spC + float2(blurX, 0.0), lo, hi));
+    half4 r2 = image.eval(clamp(spC - float2(blurX, 0.0), lo, hi));
+    float4 rSamp = float4(r0) * 0.50 + (float4(r1) + float4(r2)) * 0.25;
+    float ra = clamp(rSamp.a, 0.0, 1.0);
+    float3 rCol = ra > 0.001 ? clamp(rSamp.rgb / ra, 0.0, 1.0) : float3(0.08, 0.14, 0.24);
+
+    // Quadratic glass Fresnel fade into the obsidian / Aero floor.
+    float falloff = (1.0 - refT) * (1.0 - refT);
+    float3 glassTint = isLiveLight
+      ? float3(0.84, 0.91, 0.97)
+      : (isSapphire ? float3(0.06, 0.16, 0.34) : (isLiveDark ? float3(0.06, 0.18, 0.28) : float3(0.04, 0.08, 0.14)));
+    float3 reflRgb = mix(rCol, glassTint, isLiveLight ? 0.36 : 0.32);
+    float reflA = falloff * xMask * ra * (isLiveLight ? 0.30 : 0.44);
+
+    // Grounded hairline horizon contact shadow & luminous Vista glass lip right at `bot`.
+    float lip = smoothstep(2.2, 0.2, abs(p.y - (bot + 0.8))) * xMask;
+    float3 lipCol = isLiveLight
+      ? float3(0.62, 0.76, 0.90)
+      : (isLiveDark ? float3(0.42, 0.86, 0.96) : float3(0.56, 0.84, 1.0));
+    float lipA = lip * (isLiveLight ? 0.38 : 0.54);
+
+    rgb = reflRgb * reflA + rgb * (1.0 - reflA);
+    a = clamp(reflA + a * (1.0 - reflA), 0.0, 1.0);
+
+    rgb = lipCol * lipA + rgb * (1.0 - lipA);
+    a = clamp(lipA + a * (1.0 - lipA), 0.0, 1.0);
+  }
+
+  rgb = clamp(rgb, float3(0.0), float3(a));
+  return half4(half3(rgb), half(a));
+}

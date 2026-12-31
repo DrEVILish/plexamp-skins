@@ -1,4 +1,5 @@
 uniform float2 resolution;
+uniform float compact;     // 1.0 = permanent compact live winged sonar strip, 0.0 = full Batcomputer sonar bay
 uniform float animT;
 uniform float bBeat;
 uniform float beacon;      // 1.0 = Gotham Bat-Signal Beacon Easter Egg
@@ -44,6 +45,83 @@ half4 main(float2 p) {
 
   float2 uv = p / float2(w, h);
   float3 col = vizBgCol.rgb;
+
+  // Compact mode: permanent live twin-winged 16-band mirrored sonar strip + radar sweep!
+  if (compact > 0.5) {
+    float padX = 10.0;
+    float iw = max(w - padX * 2.0, 20.0);
+    float ix = p.x - padX;
+
+    // Subtle sonar grid lines.
+    float gx = abs(mod(p.x - w * 0.5 + 14.0, 28.0) - 14.0);
+    float gy = abs(mod(p.y + 8.0, 16.0) - 8.0);
+    col += vizAcc2Col.rgb * max(smoothstep(0.7, 0.2, gx), smoothstep(0.7, 0.2, gy)) * 0.05;
+
+    // Soft Bat-Signal center emblem glow when beacon > 0.5.
+    if (beacon > 0.5) {
+      float2 cRel = (uv - float2(0.5, 0.5)) / float2(0.32, 0.65);
+      col += mix(vizAccCol.rgb, vizCoreCol.rgb, 0.25) * exp(-dot(cRel, cRel) * 2.2) * (0.14 + bBeat * 0.22);
+    }
+
+    // Sweeping vertical radar beam.
+    float sweepX = fract(animT * 0.18 + 0.18) * w;
+    float dxSweep = p.x - sweepX;
+    if (dxSweep > 0.0) { dxSweep -= w; }
+    float wake = exp(dxSweep / max(w * 0.12, 12.0)) * smoothstep(-w * 0.40, 0.0, dxSweep);
+    float beamLine = smoothstep(2.0, 0.35, abs(p.x - sweepX));
+    float sweepGain = isActive > 0.5 ? 1.0 : 0.25;
+    col += vizAcc2Col.rgb * (wake * 0.12 + beamLine * 0.42) * sweepGain;
+
+    // Twin-winged 16-band mirrored sonar spectrum inside compact strip.
+    float specTop = 6.0;
+    float specBot = h - 6.0;
+    float specH = max(specBot - specTop, 10.0);
+    if (ix >= 0.0 && ix <= iw && p.y >= specTop && p.y <= specBot) {
+      float halfW = iw * 0.5;
+      float fromCenter = abs(ix - halfW);
+      float spineGap = 3.0;
+      if (fromCenter >= spineGap) {
+        float wingW = max(halfW - spineGap, 8.0);
+        float wingX = fromCenter - spineGap;
+        float bands = 16.0;
+        float cellW = wingW / bands;
+        float bIdx = clamp(floor(wingX / cellW), 0.0, bands - 1.0);
+        float cellX = wingX - bIdx * cellW;
+        float wingEnv = 1.0 - (bIdx / 15.0) * 0.16;
+        float iy = specBot - p.y;
+        float normY = clamp(iy / max(specH * wingEnv, 4.0), 0.0, 1.0);
+
+        if (cellX < cellW * 0.74) {
+          float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+          float pk = clamp(peaks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+          float segMask = step(mod(iy, 3.5), 2.4);
+          float3 barCol = mix(vizAcc2Col.rgb, vizAccCol.rgb, smoothstep(0.0, 0.85, normY));
+          barCol = mix(barCol, vizCoreCol.rgb, smoothstep(0.72, 1.0, normY) * 0.48);
+
+          if (segMask > 0.5) {
+            if (normY <= lvl && lvl > 0.015) {
+              col = mix(col, barCol, 0.94);
+            } else if (iy <= specH * wingEnv) {
+              col = mix(col, borderCol.rgb * 0.42, 0.40);
+            }
+          }
+          float pkY = pk * specH * wingEnv;
+          if (pk > 0.03 && abs(iy - pkY) <= 1.35) {
+            col = vizCoreCol.rgb;
+          }
+        }
+      } else if (fromCenter < 0.9) {
+        col = mix(col, vizAccCol.rgb, 0.65);
+      }
+    }
+
+    float borderMask = smoothstep(1.8, 0.5, -sd);
+    float3 frameInk = mix(borderCol.rgb, vizAccCol.rgb, 0.42 + bBeat * 0.25);
+    col = mix(col, frameInk, borderMask * 0.92);
+    float a = clamp(mask, 0.0, 1.0);
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(a), half(a));
+  }
 
   // Angular stealth grid lines inside the Batcomputer sonar bay.
   float gx = abs(mod(p.x - w * 0.5 + 16.0, 32.0) - 16.0);

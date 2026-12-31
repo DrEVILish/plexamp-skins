@@ -1,0 +1,125 @@
+uniform float2 resolution;
+uniform float animT;
+uniform float bBeat;
+uniform float overdrive;
+uniform float constructLight;
+uniform float focused;
+uniform float4 bgCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 headCol;
+uniform float4 mutedCol;
+uniform shader bars;  // 32x1 specB
+uniform shader waveL; // 64x1 waveBufL
+
+float hash21(float2 q) {
+  return fract(sin(q.x * 127.1 + q.y * 311.7) * 43758.5453);
+}
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.00001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = bgCol.rgb;
+
+  // Faint CRT reticle baseline.
+  float midY = h * 0.45;
+  if (abs(p.y - midY) < 0.65) {
+    col = mix(col, borderCol.rgb, 0.28);
+  }
+
+  // 32-band segmented digital-rain spectrum columns.
+  float padX = 5.0;
+  float padY = 4.0;
+  float iw = max(w - padX * 2.0, 16.0);
+  float ih = max(h - padY * 2.0, 12.0);
+  float ix = p.x - padX;
+  float iy = p.y - padY;
+
+  if (ix >= 0.0 && ix < iw && iy >= 0.0 && iy <= ih) {
+    float colW = iw / 32.0;
+    float bIdx = clamp(floor(ix / colW), 0.0, 31.0);
+    float localX = ix - bIdx * colW;
+    float gap = max(1.4, colW * 0.24);
+
+    if (localX < colW - gap) {
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float fromBot = clamp((ih - iy) / ih, 0.0, 1.0);
+      float cellRows = clamp(floor(ih / 4.2), 6.0, 14.0);
+      float rowIdx = floor(fromBot * cellRows);
+      float rowFrac = fract(fromBot * cellRows);
+      float inCell = step(rowFrac, 0.72);
+
+      if (inCell > 0.5) {
+        float rowNorm = (rowIdx + 0.5) / cellRows;
+        float topRow = floor(lvl * cellRows);
+        if (lvl > 0.02 && rowIdx <= topRow) {
+          bool isTip = abs(rowIdx - topRow) < 0.5;
+          float3 cellCol = isTip
+            ? headCol.rgb
+            : mix(mutedCol.rgb, accentCol.rgb, clamp(rowNorm * 0.8 + 0.35 + overdrive * 0.2, 0.0, 1.0));
+          col = mix(col, cellCol, isTip ? 0.96 : 0.84);
+        } else {
+          // Subtle falling digital-rain spark ticks in unlit upper cells (driven purely by animT).
+          float seed = hash21(float2(bIdx, 11.3));
+          float dropRow = mod(seed * cellRows * 2.0 - animT * (2.5 + seed * 3.0 + overdrive * 1.5), cellRows * 2.0);
+          float dDrop = abs(rowIdx - dropRow);
+          float rainTick = dDrop < 1.0 ? 0.28 : 0.09;
+          col = mix(col, borderCol.rgb, rainTick);
+        }
+      }
+    }
+
+    // Crisp live phosphor oscilloscope trace across the spectrum bay.
+    float u = clamp(ix / iw, 0.0, 1.0);
+    float segW = iw / 63.0;
+    float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+    float iM = max(i0 - 1.0, 0.0);
+    float i1 = min(i0 + 1.0, 63.0);
+    float i2 = min(i0 + 2.0, 63.0);
+    float amp = ih * (overdrive > 0.5 ? 0.38 : 0.32);
+    float2 q = float2(ix, p.y);
+
+    float sM = clamp(waveL.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float s0 = clamp(waveL.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float s1 = clamp(waveL.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float s2 = clamp(waveL.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+
+    float2 ptM = float2(iM * segW, midY - sM * amp);
+    float2 pt0 = float2(i0 * segW, midY - s0 * amp);
+    float2 pt1 = float2(i1 * segW, midY - s1 * amp);
+    float2 pt2 = float2(i2 * segW, midY - s2 * amp);
+
+    float wDist = min(segDist(q, pt0, pt1), min(segDist(q, ptM, pt0), segDist(q, pt1, pt2)));
+    float wCore = smoothstep(1.65, 0.35, wDist);
+    float wHalo = smoothstep(5.0, 0.6, wDist) * (0.28 + 0.16 * bBeat);
+    if (constructLight > 0.5) {
+      col = mix(col, accentCol.rgb, clamp(wCore * 0.90 + wHalo * 0.35, 0.0, 1.0));
+    } else {
+      col += accentCol.rgb * (wCore * 0.72 + wHalo);
+      col += headCol.rgb * smoothstep(0.95, 0.0, wDist) * 0.58;
+    }
+  }
+
+  // Fine CRT scanlines on dark themes.
+  if (constructLight < 0.5) {
+    col *= (mod(p.y, 3.0) < 1.0 ? 0.90 : 1.0);
+  }
+
+  // Crisp hard-corner border (blazing phosphor on hover / TV focus).
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  float bw = focused > 0.05 ? 2.0 : 1.1;
+  if (edge < bw) {
+    col = focused > 0.05 ? headCol.rgb : borderCol.rgb;
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

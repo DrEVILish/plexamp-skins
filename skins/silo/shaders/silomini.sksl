@@ -1,0 +1,172 @@
+uniform float2 resolution;
+uniform float isLight;
+uniform float mazeOn;
+uniform float trackProg;
+uniform float bBeat;
+uniform float animT;
+uniform float4 stageBg;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform shader bars;      // 16x1 specB
+uniform shader chromaTex; // 12x1 chromaBuf
+uniform shader waveTex;   // 64x1 waveBuf
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.00001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = stageBg.rgb;
+
+  // Outer 1px diagnostic telemetry border.
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.0) {
+    return half4(half3(clamp(borderCol.rgb, 0.0, 1.0)), 1.0);
+  }
+
+  // Left compartment: Compact 12-Pitch Radial Cognitive Loop (+ miniature Maze when enabled).
+  float loopW = clamp(h * 1.18, 52.0, w * 0.34);
+
+  if (p.x < loopW) {
+    float2 ctr = float2(loopW * 0.5, h * 0.5);
+    float maxR = min(loopW, h) * 0.43;
+    float2 dv = p - ctr;
+    float r = length(dv);
+    float ang = atan(dv.y, dv.x);
+    float angN = (ang + 3.14159265) / 6.2831853;
+
+    float rIn = maxR * 0.46;
+    float rOut = maxR * 0.96;
+
+    // Crosshairs & calibration rings.
+    float crossM = max(smoothstep(0.75, 0.15, abs(dv.x)), smoothstep(0.75, 0.15, abs(dv.y))) * smoothstep(rOut + 2.0, rOut, r);
+    col = mix(col, borderCol.rgb, crossM * 0.25);
+    float ringG = max(smoothstep(0.95, 0.2, abs(r - rIn)), smoothstep(0.95, 0.2, abs(r - rOut)));
+    col = mix(col, borderCol.rgb, ringG * 0.55);
+
+    // 12-pitch chroma segments around cognitive ring.
+    if (r >= rIn - 1.5 && r <= rOut + 1.5) {
+      float cIdx = clamp(floor(angN * 12.0), 0.0, 11.0);
+      float cLoc = fract(angN * 12.0);
+      float gapM = smoothstep(0.08, 0.16, cLoc) * smoothstep(0.92, 0.84, cLoc);
+      float cVal = clamp(chromaTex.eval(float2(cIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float segTop = mix(rIn + 1.5, rOut - 1.0, 0.18 + cVal * 0.82);
+      float rM = smoothstep(rIn - 0.6, rIn + 0.6, r) * smoothstep(segTop + 0.9, segTop - 0.6, r);
+      float3 segC = mix(accentCol.rgb, accent2Col.rgb, cVal * 0.55);
+      if (isLight > 0.5) {
+        col = mix(col, segC, rM * gapM * (0.30 + cVal * 0.65));
+      } else {
+        col += segC * rM * gapM * (0.24 + cVal * 0.72);
+      }
+    }
+
+    // Center hub: Miniature Westworld Maze emblem when mazeOn, else rotating diagnostic sweep.
+    if (r <= rIn + 1.0) {
+      if (mazeOn > 0.5) {
+        float mGlow = 0.0;
+        for (int k = 0; k < 3; k++) {
+          float fk = float(k);
+          float rr = rIn * (0.30 + fk * 0.26);
+          float gate = mod(angN + fk * 0.33 + 0.15, 1.0);
+          float openM = smoothstep(0.08, 0.13, gate) * smoothstep(0.92, 0.87, gate);
+          float wM = smoothstep(1.3, 0.35, abs(r - rr)) * openM;
+          float lit = 0.45 + 0.55 * smoothstep((2.0 - fk) * 0.3, (2.0 - fk) * 0.3 + 0.2, trackProg);
+          mGlow = max(mGlow, wM * lit * (0.85 + bBeat * 0.25));
+        }
+        float centerDot = smoothstep(2.4, 0.7, r) * (0.65 + bBeat * 0.35);
+        float3 mCol = mix(accentCol.rgb, accent2Col.rgb, 0.45 + bBeat * 0.25);
+        if (isLight > 0.5) {
+          col = mix(col, mCol, clamp(mGlow + centerDot, 0.0, 1.0));
+        } else {
+          col += mCol * (mGlow + centerDot * 0.9);
+        }
+      } else {
+        float sweepAng = mod(ang - animT * 0.8 + 3.14159265, 6.2831853);
+        float sweepM = smoothstep(0.65, 0.0, sweepAng) * smoothstep(rIn, rIn * 0.15, r) * 0.24;
+        float dotM = smoothstep(2.3 + bBeat * 1.1, 0.7, r);
+        if (isLight > 0.5) {
+          col = mix(col, accentCol.rgb, sweepM + dotM * 0.85);
+        } else {
+          col += accentCol.rgb * (sweepM + dotM * 0.88);
+        }
+      }
+    }
+  } else if (abs(p.x - loopW) < 1.0) {
+    col = borderCol.rgb;
+  } else {
+    // Right compartment: Live EEG Biometric Waveform Trace + Subtle 16-Band Micro-Spectrum Floor.
+    float padX = 6.0;
+    float x0 = loopW + padX;
+    float x1 = w - padX;
+    float iw = max(x1 - x0, 16.0);
+    float ix = p.x - x0;
+    float midY = h * 0.46;
+
+    // Subtle clinical graticule grid.
+    float gStep = 18.0;
+    float gx = abs(mod(ix + gStep * 0.5, gStep) - gStep * 0.5);
+    float grid = max(smoothstep(0.75, 0.15, gx), smoothstep(0.75, 0.15, abs(p.y - midY)));
+    col = mix(col, borderCol.rgb, grid * (isLight > 0.5 ? 0.16 : 0.24));
+
+    if (ix >= 0.0 && ix <= iw) {
+      // Subtle 16-band harmonic floor along bottom 28% of EEG bay.
+      float floorH = h * 0.26;
+      float iyBot = (h - 3.0) - p.y;
+      if (iyBot >= 0.0 && iyBot <= floorH) {
+        float bands = 16.0;
+        float cw = iw / bands;
+        float bIdx = clamp(floor(ix / cw), 0.0, bands - 1.0);
+        float locX = ix - bIdx * cw;
+        if (locX < cw - max(1.5, cw * 0.26)) {
+          float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+          float frac = clamp(iyBot / max(floorH, 1.0), 0.0, 1.0);
+          if (frac <= lvl && lvl > 0.02) {
+            float3 bCol = mix(accentCol.rgb, accent2Col.rgb, frac * 0.6);
+            col = mix(col, bCol, isLight > 0.5 ? 0.34 : 0.30);
+          }
+        }
+      }
+
+      // Crisp 2D segDist EEG waveform trace.
+      float u = clamp(ix / iw, 0.0, 1.0);
+      float segW = iw / 63.0;
+      float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+      float iM = max(i0 - 1.0, 0.0);
+      float i1 = min(i0 + 1.0, 63.0);
+      float i2 = min(i0 + 2.0, 63.0);
+      float amp = h * 0.32;
+      float2 q = float2(ix, p.y);
+
+      float sM = clamp(waveTex.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+      float s0 = clamp(waveTex.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+      float s1 = clamp(waveTex.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+      float s2 = clamp(waveTex.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+
+      float2 ptM = float2(iM * segW, midY - sM * amp);
+      float2 pt0 = float2(i0 * segW, midY - s0 * amp);
+      float2 pt1 = float2(i1 * segW, midY - s1 * amp);
+      float2 pt2 = float2(i2 * segW, midY - s2 * amp);
+
+      float dWave = min(segDist(q, pt0, pt1), min(segDist(q, ptM, pt0), segDist(q, pt1, pt2)));
+      float core = smoothstep(1.65, 0.35, dWave);
+      float halo = smoothstep(4.8, 0.65, dWave) * 0.30;
+      float3 traceCol = mix(accentCol.rgb, accent2Col.rgb, clamp(bBeat * 0.55, 0.0, 0.65));
+      if (isLight > 0.5) {
+        col = mix(col, traceCol, clamp(core * 0.95 + halo * 0.55, 0.0, 1.0));
+      } else {
+        col += traceCol * (core * 0.95 + halo);
+        col += float3(0.92, 0.98, 0.96) * smoothstep(0.75, 0.0, dWave) * 0.42;
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

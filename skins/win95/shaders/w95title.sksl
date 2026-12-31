@@ -1,0 +1,14 @@
+uniform float2 resolution;
+uniform float4 titleCol;
+uniform float4 titleCol2;
+
+// Classic Windows 95 horizontal gradient window titlebar (#000080 -> #1084d0 in Standard).
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float u = clamp(p.x / w, 0.0, 1.0);
+  float3 c1 = clamp(titleCol.rgb, 0.0, 1.0);
+  float3 c2 = clamp(titleCol2.rgb, 0.0, 1.0);
+  float3 col = mix(c1, c2, u);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

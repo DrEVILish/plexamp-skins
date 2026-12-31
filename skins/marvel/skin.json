@@ -141,6 +141,13 @@
       ]
     },
     {
+      "key": "squareArt",
+      "type": "bool",
+      "label": "Square Cover Art",
+      "group": "Appearance",
+      "default": false
+    },
+    {
       "key": "jarvisOverdrive",
       "type": "bool",
       "label": "400% Power Overdrive",
@@ -149,7 +156,7 @@
       "default": false
     }
   ],
-  "program": "// Marvel HUD \u2014 Circular JARVIS Arc Reactor & Cerebro Polar Sonic HUD (30 Hero Protocols)\nstate bool lowBat;\nstate bool hudOn = true;\nstate bool hudHot;\nstate float fAcc;\nstate float animT;\nstate float bBeat, mBeat, tBeat;\nstate float pulsePhase, pulseAmp;\nstate float specB[24];\nstate float chromaS[12];\nstate float waveBufL[64];\nstate float waveBufR[64];\n\nout float isLight, isCerebro, overdriveOn, overdrivePulse, hudActive, odPhase, odAmp;\nout color bgTop, bgBot, surfaceCol, surface2Col, borderCol, hairlineCol;\nout color accentCol, accent2Col, coreCol, textInk, mutedInk, iconDim, onAccent;\nout color curRowBg, hoverRowBg, vizBgCol, vizAccCol, vizAcc2Col, vizCoreCol;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.hudBtnP || e.node == nodes.hudBtnL || e.node == nodes.arcStageP || e.node == nodes.arcStageB || e.node == nodes.arcStageL) {\n        hudOn = !hudOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Iron Man\n    isLight = 0.0; bgTop = #ff190b0c; bgBot = #ff0d0606; surfaceCol = #f0210e10; surface2Col = #ff2f1518; borderCol = #ff6e3530; hairlineCol = #ff471f20; accentCol = #fff5b82e; accent2Col = #ff4be3ff; coreCol = #fffffaf4; textInk = #fffff4e6; mutedInk = #ffd6b8a0; iconDim = #ffe2cab5; onAccent = #ff1a0c04; curRowBg = #ff4f2f1c; hoverRowBg = #ff322a2f; vizBgCol = #ff0e0607; vizAccCol = #fff5b82e; vizAcc2Col = #ff4be3ff; vizCoreCol = #fffffaf4;\n    if (hero > 0.5 && hero < 1.5) {\n        // 1: Iron Man Stealth\n        isLight = 0.0; bgTop = #ff14171c; bgBot = #ff0a0c0f; surfaceCol = #f01a1f26; surface2Col = #ff242b35; borderCol = #ff4a5566; hairlineCol = #ff2d3542; accentCol = #ffe5e9f0; accent2Col = #ffff5c5c; coreCol = #fff8fafc; textInk = #ffeef2f7; mutedInk = #ffa6b2c2; iconDim = #ffbcc5d2; onAccent = #ff101317; curRowBg = #ff3b424b; hoverRowBg = #ff40313a; vizBgCol = #ff0c0e11; vizAccCol = #ffe5e9f0; vizAcc2Col = #ffff5c5c; vizCoreCol = #fff8fafc;\n    }\n    else if (hero > 1.5 && hero < 2.5) {\n        // 2: Captain America\n        isLight = 1.0; bgTop = #ffeef2f7; bgBot = #ffe5ebf3; surfaceCol = #f7ffffff; surface2Col = #ffe3eaf2; borderCol = #ff9fb2c9; hairlineCol = #ffcdd8e6; accentCol = #ff143d7a; accent2Col = #ffb91c2c; coreCol = #ff0f1f36; textInk = #ff0f1f36; mutedInk = #ff3f5573; iconDim = #ff2e425e; onAccent = #ffffffff; curRowBg = #ffe5eaf0; hoverRowBg = #fff1f3f7; vizBgCol = #ff091321; vizAccCol = #ff5ea3cc; vizAcc2Col = #ffdd6e75; vizCoreCol = #fff2faff;\n    }\n    else if (hero > 2.5 && hero < 3.5) {\n        // 3: Cap Stealth\n        isLight = 0.0; bgTop = #ff0f1723; bgBot = #ff080c13; surfaceCol = #f0141f2e; surface2Col = #ff1d2c40; borderCol = #ff405775; hairlineCol = #ff283a52; accentCol = #ff8cb8eb; accent2Col = #ffc9d6e5; coreCol = #fff7fafd; textInk = #ffedf3fa; mutedInk = #ffa8bbd1; iconDim = #ffbdccdd; onAccent = #ff0b1624; curRowBg = #ff2f425b; hoverRowBg = #ff2e3d50; vizBgCol = #ff090e15; vizAccCol = #ff8cb8eb; vizAcc2Col = #ffc9d6e5; vizCoreCol = #fff7fafd;\n    }\n    else if (hero > 3.5 && hero < 4.5) {\n        // 4: Thor\n        isLight = 0.0; bgTop = #ff101722; bgBot = #ff080c12; surfaceCol = #f0161f2d; surface2Col = #ff212e42; borderCol = #ff4e6380; hairlineCol = #ff2d3d54; accentCol = #ff66d4ff; accent2Col = #fff0c24b; coreCol = #fff9fbfe; textInk = #fff0f5fc; mutedInk = #ffb0c2d9; iconDim = #ffc3d1e3; onAccent = #ff071924; curRowBg = #ff294259; hoverRowBg = #ff363d43; vizBgCol = #ff090e14; vizAccCol = #ff66d4ff; vizAcc2Col = #fff0c24b; vizCoreCol = #fff9fbfe;\n    }\n    else if (hero > 4.5 && hero < 5.5) {\n        // 5: Hulk\n        isLight = 0.0; bgTop = #ff0f1710; bgBot = #ff080c08; surfaceCol = #f0151f17; surface2Col = #ff1f2d22; borderCol = #ff44634a; hairlineCol = #ff2a3d2e; accentCol = #ff6ce05c; accent2Col = #ffb983ff; coreCol = #fff8fcf8; textInk = #ffeef9ef; mutedInk = #ffa6c4aa; iconDim = #ffbcd4bf; onAccent = #ff09170a; curRowBg = #ff284229; hoverRowBg = #ff33383f; vizBgCol = #ff090d09; vizAccCol = #ff6ce05c; vizAcc2Col = #ffb983ff; vizCoreCol = #fff8fcf8;\n    }\n    else if (hero > 5.5 && hero < 6.5) {\n        // 6: Bruce Banner\n        isLight = 1.0; bgTop = #fff3f6f4; bgBot = #ffe9f0eb; surfaceCol = #f7ffffff; surface2Col = #ffe7efe9; borderCol = #ffaec2b3; hairlineCol = #ffd3e0d6; accentCol = #ff226b36; accent2Col = #ff5b388c; coreCol = #ff16241a; textInk = #ff16241a; mutedInk = #ff465e4c; iconDim = #ff354a3a; onAccent = #ffffffff; curRowBg = #ffe7efe9; hoverRowBg = #fff2f6f3; vizBgCol = #ff0e1610; vizAccCol = #ff64b4b3; vizAcc2Col = #ffb27da4; vizCoreCol = #fff2faff;\n    }\n    else if (hero > 6.5 && hero < 7.5) {\n        // 7: Black Widow\n        isLight = 0.0; bgTop = #ff0e0e10; bgBot = #ff060608; surfaceCol = #f0141418; surface2Col = #ff1f1f25; borderCol = #ff4a3538; hairlineCol = #ff2d2224; accentCol = #ffff6872; accent2Col = #ffff858d; coreCol = #fffbfafa; textInk = #fff5f3f4; mutedInk = #ffb5adb0; iconDim = #ffc8c2c4; onAccent = #ff1a0507; curRowBg = #ff432930; hoverRowBg = #ff3c2c33; vizBgCol = #ff070709; vizAccCol = #ffff6872; vizAcc2Col = #ffff858d; vizCoreCol = #fffbfafa;\n    }\n    else if (hero > 7.5 && hero < 8.5) {\n        // 8: Hawkeye\n        isLight = 0.0; bgTop = #ff14131b; bgBot = #ff0b0a0e; surfaceCol = #f01b1924; surface2Col = #ff262333; borderCol = #ff554c73; hairlineCol = #ff332e45; accentCol = #ffba8fff; accent2Col = #ffe0c2ff; coreCol = #fffaf8fd; textInk = #fff2effa; mutedInk = #ffb6aed1; iconDim = #ffc8c2dd; onAccent = #ff140c24; curRowBg = #ff3d3454; hoverRowBg = #ff393347; vizBgCol = #ff0c0c10; vizAccCol = #ffba8fff; vizAcc2Col = #ffe0c2ff; vizCoreCol = #fffaf8fd;\n    }\n    else if (hero > 8.5 && hero < 9.5) {\n        // 9: Black Panther\n        isLight = 0.0; bgTop = #ff0e0c13; bgBot = #ff060609; surfaceCol = #f014121c; surface2Col = #ff1e1b2b; borderCol = #ff554478; hairlineCol = #ff2e2640; accentCol = #ffc084fc; accent2Col = #ffd4dce8; coreCol = #fffbfafe; textInk = #fff5f2fc; mutedInk = #ffb8aed1; iconDim = #ffcac2de; onAccent = #ff140821; curRowBg = #ff382c4c; hoverRowBg = #ff302e3e; vizBgCol = #ff07060a; vizAccCol = #ffc084fc; vizAcc2Col = #ffd4dce8; vizCoreCol = #fffbfafe;\n    }\n    else if (hero > 9.5 && hero < 10.5) {\n        // 10: Doctor Strange\n        isLight = 0.0; bgTop = #ff101322; bgBot = #ff080a12; surfaceCol = #f0161a2e; surface2Col = #ff212742; borderCol = #ff595c85; hairlineCol = #ff2f3454; accentCol = #fff5b942; accent2Col = #ff5ae0a0; coreCol = #fffcfaf7; textInk = #fff7f4eb; mutedInk = #ffbfbacc; iconDim = #ffd0cbd5; onAccent = #ff1a1103; curRowBg = #ff433e42; hoverRowBg = #ff273a4b; vizBgCol = #ff090b14; vizAccCol = #fff5b942; vizAcc2Col = #ff5ae0a0; vizCoreCol = #fffcfaf7;\n    }\n    else if (hero > 10.5 && hero < 11.5) {\n        // 11: Spider-Man\n        isLight = 0.0; bgTop = #ff10172b; bgBot = #ff080c17; surfaceCol = #f0151f38; surface2Col = #ff1f2d4f; borderCol = #ff526894; hairlineCol = #ff2b3d66; accentCol = #ffff868e; accent2Col = #ff66b2ff; coreCol = #fffbfcfe; textInk = #fff5f7fc; mutedInk = #ffb3c0db; iconDim = #ffc7d0e5; onAccent = #ff1a0406; curRowBg = #ff433655; hoverRowBg = #ff283e66; vizBgCol = #ff090e1a; vizAccCol = #ffff868e; vizAcc2Col = #ff66b2ff; vizCoreCol = #fffbfcfe;\n    }\n    else if (hero > 11.5 && hero < 12.5) {\n        // 12: Spider-Man Symbiote\n        isLight = 0.0; bgTop = #ff0c0c0e; bgBot = #ff050506; surfaceCol = #f0121216; surface2Col = #ff1c1c22; borderCol = #ff4a4a57; hairlineCol = #ff2a2a33; accentCol = #fff2f2f7; accent2Col = #ffa3a3b8; coreCol = #fffcfcfd; textInk = #fff7f7fa; mutedInk = #ffb4b4c2; iconDim = #ffc8c8d3; onAccent = #ff0a0a0d; curRowBg = #ff36363c; hoverRowBg = #ff2e2e36; vizBgCol = #ff060607; vizAccCol = #fff2f2f7; vizAcc2Col = #ffa3a3b8; vizCoreCol = #fffcfcfd;\n    }\n    else if (hero > 12.5 && hero < 13.5) {\n        // 13: Scarlet Witch\n        isLight = 0.0; bgTop = #ff190a10; bgBot = #ff0d0508; surfaceCol = #f0210e16; surface2Col = #ff301521; borderCol = #ff75334b; hairlineCol = #ff471e2d; accentCol = #ffff6490; accent2Col = #ffff8fb0; coreCol = #fffffafb; textInk = #fffff2f6; mutedInk = #ffd9b2bf; iconDim = #ffe4c5d0; onAccent = #ff1c040b; curRowBg = #ff512032; hoverRowBg = #ff4b2534; vizBgCol = #ff0e0609; vizAccCol = #ffff6490; vizAcc2Col = #ffff8fb0; vizCoreCol = #fffffafb;\n    }\n    else if (hero > 13.5 && hero < 14.5) {\n        // 14: Vision\n        isLight = 0.0; bgTop = #ff0b1a1a; bgBot = #ff050d0d; surfaceCol = #f0102424; surface2Col = #ff183333; borderCol = #ff3c6b6b; hairlineCol = #ff224242; accentCol = #fff5c842; accent2Col = #ff5ae0d2; coreCol = #fff8fdfd; textInk = #ffeefafa; mutedInk = #ffa3c9c9; iconDim = #ffbad8d8; onAccent = #ff1a1303; curRowBg = #ff334535; hoverRowBg = #ff1f4443; vizBgCol = #ff060e0e; vizAccCol = #fff5c842; vizAcc2Col = #ff5ae0d2; vizCoreCol = #fff8fdfd;\n    }\n    else if (hero > 14.5 && hero < 15.5) {\n        // 15: Ant-Man\n        isLight = 0.0; bgTop = #ff131215; bgBot = #ff0a090b; surfaceCol = #f01a181d; surface2Col = #ff26232b; borderCol = #ff5c474c; hairlineCol = #ff362b2e; accentCol = #ffff7575; accent2Col = #ff5ce1ff; coreCol = #fffbfafc; textInk = #fff5f3f7; mutedInk = #ffbdb5c2; iconDim = #ffcec8d2; onAccent = #ff1c0505; curRowBg = #ff492d34; hoverRowBg = #ff2b3640; vizBgCol = #ff0b0a0c; vizAccCol = #ffff7575; vizAcc2Col = #ff5ce1ff; vizCoreCol = #fffbfafc;\n    }\n    else if (hero > 15.5 && hero < 16.5) {\n        // 16: Wasp\n        isLight = 0.0; bgTop = #ff12110c; bgBot = #ff090806; surfaceCol = #f01a1811; surface2Col = #ff262319; borderCol = #ff635733; hairlineCol = #ff38321e; accentCol = #fff5c236; accent2Col = #ff7ddcff; coreCol = #fffdfcf7; textInk = #fffaf7ed; mutedInk = #ffc9c0a3; iconDim = #ffd8d0b9; onAccent = #ff1a1303; curRowBg = #ff3f361c; hoverRowBg = #ff2f3630; vizBgCol = #ff0a0906; vizAccCol = #fff5c236; vizAcc2Col = #ff7ddcff; vizCoreCol = #fffdfcf7;\n    }\n    else if (hero > 16.5 && hero < 17.5) {\n        // 17: Falcon\n        isLight = 0.0; bgTop = #ff141519; bgBot = #ff0a0b0d; surfaceCol = #f01a1c21; surface2Col = #ff252830; borderCol = #ff59484d; hairlineCol = #ff332c30; accentCol = #ffff7982; accent2Col = #ffd1d8e3; coreCol = #fffafbfc; textInk = #fff4f5f7; mutedInk = #ffb8bbc4; iconDim = #ffcaccd3; onAccent = #ff1f0507; curRowBg = #ff483039; hoverRowBg = #ff363a42; vizBgCol = #ff0c0c0e; vizAccCol = #ffff7982; vizAcc2Col = #ffd1d8e3; vizCoreCol = #fffafbfc;\n    }\n    else if (hero > 17.5 && hero < 18.5) {\n        // 18: Winter Soldier\n        isLight = 0.0; bgTop = #ff101419; bgBot = #ff080a0d; surfaceCol = #f0161b21; surface2Col = #ff212830; borderCol = #ff505c6b; hairlineCol = #ff2d3540; accentCol = #ffc8d4e3; accent2Col = #ffff5c67; coreCol = #fff8fafb; textInk = #ffeef2f6; mutedInk = #ffa8b4c2; iconDim = #ffbdc7d2; onAccent = #ff0d1014; curRowBg = #ff353d45; hoverRowBg = #ff3e2f37; vizBgCol = #ff090c0e; vizAccCol = #ffc8d4e3; vizAcc2Col = #ffff5c67; vizCoreCol = #fff8fafb;\n    }\n    else if (hero > 18.5 && hero < 19.5) {\n        // 19: War Machine\n        isLight = 0.0; bgTop = #ff121417; bgBot = #ff090a0c; surfaceCol = #f0181b1f; surface2Col = #ff24282e; borderCol = #ff545b66; hairlineCol = #ff30353d; accentCol = #fff59e0b; accent2Col = #ffff6161; coreCol = #fff9fafb; textInk = #fff0f2f5; mutedInk = #ffaeb4bd; iconDim = #ffc2c7ce; onAccent = #ff1a1002; curRowBg = #ff453b28; hoverRowBg = #ff402f35; vizBgCol = #ff0a0c0d; vizAccCol = #fff59e0b; vizAcc2Col = #ffff6161; vizCoreCol = #fff9fafb;\n    }\n    else if (hero > 19.5 && hero < 20.5) {\n        // 20: Captain Marvel\n        isLight = 0.0; bgTop = #ff0c1529; bgBot = #ff060a15; surfaceCol = #f0111d38; surface2Col = #ff1a2b52; borderCol = #ff4a6399; hairlineCol = #ff263963; accentCol = #ffffd43b; accent2Col = #ffff616d; coreCol = #fffafbff; textInk = #fff2f6ff; mutedInk = #ffaec0e3; iconDim = #ffc2d0eb; onAccent = #ff1a1303; curRowBg = #ff353f4f; hoverRowBg = #ff383256; vizBgCol = #ff060c18; vizAccCol = #ffffd43b; vizAcc2Col = #ffff616d; vizCoreCol = #fffafbff;\n    }\n    else if (hero > 20.5 && hero < 21.5) {\n        // 21: Nick Fury\n        isLight = 0.0; bgTop = #ff0d131a; bgBot = #ff060a0d; surfaceCol = #f0121a24; surface2Col = #ff1b2736; borderCol = #ff425873; hairlineCol = #ff253447; accentCol = #ff5cc8ff; accent2Col = #ffd4dfeb; coreCol = #fff7fafe; textInk = #ffedf4fc; mutedInk = #ffa2b7cf; iconDim = #ffb8c9dc; onAccent = #ff061824; curRowBg = #ff254156; hoverRowBg = #ff2e3948; vizBgCol = #ff070b0e; vizAccCol = #ff5cc8ff; vizAcc2Col = #ffd4dfeb; vizCoreCol = #fff7fafe;\n    }\n    else if (hero > 21.5 && hero < 22.5) {\n        // 22: Shang-Chi\n        isLight = 0.0; bgTop = #ff190d0c; bgBot = #ff0d0706; surfaceCol = #f0211210; surface2Col = #ff301b18; borderCol = #ff75463b; hairlineCol = #ff472923; accentCol = #fff5be3b; accent2Col = #ff5ce0a8; coreCol = #fffefbf7; textInk = #fffdf5eb; mutedInk = #ffd6bfb0; iconDim = #ffe2cfc2; onAccent = #ff1c1203; curRowBg = #ff482f1c; hoverRowBg = #ff342f26; vizBgCol = #ff0e0807; vizAccCol = #fff5be3b; vizAcc2Col = #ff5ce0a8; vizCoreCol = #fffefbf7;\n    }\n    else if (hero > 22.5 && hero < 23.5) {\n        // 23: She-Hulk\n        isLight = 1.0; bgTop = #fff4f2f7; bgBot = #ffece8f3; surfaceCol = #f7ffffff; surface2Col = #ffebe6f2; borderCol = #ffb5a6cc; hairlineCol = #ffd8cfe6; accentCol = #ff1e6e38; accent2Col = #ff6b32a8; coreCol = #ff1b1426; textInk = #ff1b1426; mutedInk = #ff4f4263; iconDim = #ff3d324e; onAccent = #ffffffff; curRowBg = #ffe6efe9; hoverRowBg = #fff2f6f3; vizBgCol = #ff110c18; vizAccCol = #ff62b5b3; vizAcc2Col = #ffb878b1; vizCoreCol = #fff2faff;\n    }\n    else if (hero > 23.5 && hero < 24.5) {\n        // 24: X-Men Classic\n        isLight = 0.0; bgTop = #ff0d1529; bgBot = #ff060b15; surfaceCol = #f0121d38; surface2Col = #ff1c2c52; borderCol = #ff4c679e; hairlineCol = #ff273b66; accentCol = #fff5c518; accent2Col = #ff66b8ff; coreCol = #fffafbff; textInk = #fff2f6ff; mutedInk = #ffaec2e6; iconDim = #ffc2d2ee; onAccent = #ff1a1303; curRowBg = #ff363e4b; hoverRowBg = #ff263e68; vizBgCol = #ff070c18; vizAccCol = #fff5c518; vizAcc2Col = #ff66b8ff; vizCoreCol = #fffafbff;\n    }\n    else if (hero > 24.5 && hero < 25.5) {\n        // 25: Wolverine\n        isLight = 0.0; bgTop = #ff17140c; bgBot = #ff0c0a06; surfaceCol = #f01f1b10; surface2Col = #ff2e2817; borderCol = #ff6e5d33; hairlineCol = #ff40371e; accentCol = #fff5c518; accent2Col = #ff66b2ff; coreCol = #fffefcf5; textInk = #fffcf7e8; mutedInk = #ffd1c5a3; iconDim = #ffded4b8; onAccent = #ff1a1303; curRowBg = #ff463b17; hoverRowBg = #ff353a35; vizBgCol = #ff0d0c07; vizAccCol = #fff5c518; vizAcc2Col = #ff66b2ff; vizCoreCol = #fffefcf5;\n    }\n    else if (hero > 25.5 && hero < 26.5) {\n        // 26: Cyclops\n        isLight = 0.0; bgTop = #ff0e1623; bgBot = #ff070b12; surfaceCol = #f0141e30; surface2Col = #ff1e2c47; borderCol = #ff4a628a; hairlineCol = #ff283957; accentCol = #ffff7f88; accent2Col = #fff5c518; coreCol = #fff9fbfe; textInk = #fff0f5fc; mutedInk = #ffaebfd9; iconDim = #ffc2cfe3; onAccent = #ff1f0406; curRowBg = #ff42344d; hoverRowBg = #ff343b42; vizBgCol = #ff080c14; vizAccCol = #ffff7f88; vizAcc2Col = #fff5c518; vizCoreCol = #fff9fbfe;\n    }\n    else if (hero > 26.5 && hero < 27.5) {\n        // 27: Storm\n        isLight = 0.0; bgTop = #ff12141a; bgBot = #ff090a0d; surfaceCol = #f0181c24; surface2Col = #ff242a36; borderCol = #ff576275; hairlineCol = #ff303745; accentCol = #ffe5eef7; accent2Col = #ff7ddcff; coreCol = #fffbfcfe; textInk = #fff5f8fc; mutedInk = #ffb5c0d1; iconDim = #ffc8d1de; onAccent = #ff0e1014; curRowBg = #ff3b424d; hoverRowBg = #ff2d3c4a; vizBgCol = #ff0a0c0e; vizAccCol = #ffe5eef7; vizAcc2Col = #ff7ddcff; vizCoreCol = #fffbfcfe;\n    }\n    else if (hero > 27.5 && hero < 28.5) {\n        // 28: Phoenix\n        isLight = 0.0; bgTop = #ff1c0e0a; bgBot = #ff0f0705; surfaceCol = #f026130d; surface2Col = #ff381c13; borderCol = #ff7d452e; hairlineCol = #ff4d281a; accentCol = #ffff9e2c; accent2Col = #ffffe042; coreCol = #fffffbf7; textInk = #fffff6eb; mutedInk = #ffdebda8; iconDim = #ffe8cebc; onAccent = #ff1c0d02; curRowBg = #ff583117; hoverRowBg = #ff4c3018; vizBgCol = #ff110806; vizAccCol = #ffff9e2c; vizAcc2Col = #ffffe042; vizCoreCol = #fffffbf7;\n    }\n    else if (hero > 28.5) {\n        // 29: Magneto\n        isLight = 0.0; bgTop = #ff190c19; bgBot = #ff0d060d; surfaceCol = #f0211021; surface2Col = #ff301830; borderCol = #ff733c63; hairlineCol = #ff45223b; accentCol = #ffe27bcc; accent2Col = #ffff6175; coreCol = #fffefafc; textInk = #fffcf2f8; mutedInk = #ffd4b4c9; iconDim = #ffe0c7d7; onAccent = #ff1a0516; curRowBg = #ff4c2648; hoverRowBg = #ff4b2139; vizBgCol = #ff0e070e; vizAccCol = #ffe27bcc; vizAcc2Col = #ffff6175; vizCoreCol = #fffefafc;\n    }\n\n    isCerebro = hero > 23.5 ? 1.0 : 0.0;\n    bool odEnabled = jarvisOverdrive > 0.5;\n    overdriveOn = odEnabled ? 1.0 : 0.0;\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activePlay = playing && !lowBat;\n    bool hudVisible = hudOn && !lyricsOn;\n    bool live = activePlay && hudVisible;\n    bool anyLive = activePlay && (hudVisible || odEnabled);\n\n    bool doStep = false;\n    float stepDt = dt;\n    if (anyLive) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n    }\n\n    if (anyLive && doStep) {\n        animT = mod(animT + stepDt, 628.3185);\n    }\n\n    overdrivePulse = odEnabled ? (activePlay ? floor((0.64 + 0.36 * sin(animT * 5.2)) * 32.0) / 32.0 : 1.0) : 0.0;\n\n    if ((live && doStep) || (!live && hudHot)) {\n        bool anyHot = false;\n        for (int i = 0; i < 24; i++) {\n            float raw = 0.0;\n            if (live) {\n                int bA = i * 2;\n                int bB = bA + 1;\n                int bC = min(bA + 2, 63);\n                float s = (spectrum[bA] + spectrum[bB] + spectrum[bC]) * 0.3333;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n            }\n            float bVal = live ? max(raw, specB[i] * 0.71) : specB[i] * 0.75;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            if (bVal > 0.0) { anyHot = true; }\n        }\n\n        for (int c = 0; c < 12; c++) {\n            float rawC = live ? clamp(sqrt(max(chroma[c], 0.0)) * 1.14, 0.0, 1.0) : 0.0;\n            float cVal = live ? max(rawC, chromaS[c] * 0.74) : chromaS[c] * 0.75;\n            if (cVal < 0.006) { cVal = 0.0; }\n            chromaS[c] = cVal;\n            if (cVal > 0.0) { anyHot = true; }\n        }\n\n        for (int j = 0; j < 64; j++) {\n            float wL = 0.0;\n            float wR = 0.0;\n            if (live) {\n                int wi = j * 9;\n                wL = clamp(waveL[wi] * 0.92, -0.95, 0.95);\n                wR = clamp(waveR[wi] * 0.92, -0.95, 0.95);\n            } else {\n                wL = waveBufL[j] * 0.72;\n                wR = waveBufR[j] * 0.72;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n            }\n            waveBufL[j] = wL;\n            waveBufR[j] = wR;\n            if (wL != 0.0 || wR != 0.0) { anyHot = true; }\n        }\n\n        float nextB = live ? (bass_beat ? 1.0 : bBeat * 0.71) : bBeat * 0.75;\n        float nextM = live ? (mid_beat ? 1.0 : mBeat * 0.71) : mBeat * 0.75;\n        float nextT = live ? (treb_beat ? 1.0 : tBeat * 0.71) : tBeat * 0.75;\n        if (nextB < 0.006) { nextB = 0.0; }\n        if (nextM < 0.006) { nextM = 0.0; }\n        if (nextT < 0.006) { nextT = 0.0; }\n        bBeat = nextB;\n        mBeat = nextM;\n        tBeat = nextT;\n        if (bBeat > 0.0 || mBeat > 0.0 || tBeat > 0.0) { anyHot = true; }\n\n        if (live && odEnabled) {\n            if (bass_beat || overload) {\n                pulsePhase = 0.0;\n                pulseAmp = 1.0;\n            } else if (pulseAmp > 0.0) {\n                pulsePhase = mod(pulsePhase + stepDt * 1.15, 1.0);\n                pulseAmp = pulseAmp * 0.83;\n                if (pulseAmp < 0.006) { pulseAmp = 0.0; }\n            }\n        } else {\n            pulseAmp = pulseAmp * 0.74;\n            if (pulseAmp < 0.006) { pulseAmp = 0.0; }\n        }\n        if (pulseAmp > 0.0) { anyHot = true; }\n\n        hudHot = anyHot;\n    }\n\n    hudActive = (live || hudHot) ? 1.0 : 0.0;\n    odPhase = pulsePhase;\n    odAmp = pulseAmp;\n}\n",
+  "program": "// Marvel HUD — Circular JARVIS Arc Reactor & Cerebro Polar Sonic HUD (30 Hero Protocols)\nstate bool lowBat;\nstate bool hudOn = false;\nstate bool hudHot;\nstate float fAcc;\nstate float animT;\nstate float bBeat, mBeat, tBeat;\nstate float pulsePhase, pulseAmp;\nstate float specB[24];\nstate float chromaS[12];\nstate float waveBufL[64];\nstate float waveBufR[64];\n\nout float isLight, isCerebro, overdriveOn, overdrivePulse, hudActive, odPhase, odAmp;\nout color bgTop, bgBot, surfaceCol, surface2Col, borderCol, hairlineCol;\nout color accentCol, accent2Col, coreCol, textInk, mutedInk, iconDim, onAccent;\nout color curRowBg, hoverRowBg, vizBgCol, vizAccCol, vizAcc2Col, vizCoreCol, linkChip;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.hudBtnP || e.node == nodes.hudBtnL || e.node == nodes.arcStageP || e.node == nodes.arcStageB || e.node == nodes.arcStageL || e.node == nodes.arcArtP || e.node == nodes.arcArtL) {\n        hudOn = !hudOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Iron Man\n    isLight = 0.0; bgTop = #ff190b0c; bgBot = #ff0d0606; surfaceCol = #f0210e10; surface2Col = #ff2f1518; borderCol = #ff6e3530; hairlineCol = #ff471f20; accentCol = #fff5b82e; accent2Col = #ff4be3ff; coreCol = #fffffaf4; textInk = #fffff4e6; mutedInk = #ffd6b8a0; iconDim = #ffe2cab5; onAccent = #ff1a0c04; curRowBg = #ff4f2f1c; hoverRowBg = #ff322a2f; vizBgCol = #ff0e0607; vizAccCol = #fff5b82e; vizAcc2Col = #ff4be3ff; vizCoreCol = #fffffaf4;\n    if (hero > 0.5 && hero < 1.5) {\n        // 1: Iron Man Stealth\n        isLight = 0.0; bgTop = #ff14171c; bgBot = #ff0a0c0f; surfaceCol = #f01a1f26; surface2Col = #ff242b35; borderCol = #ff4a5566; hairlineCol = #ff2d3542; accentCol = #ffe5e9f0; accent2Col = #ffff5c5c; coreCol = #fff8fafc; textInk = #ffeef2f7; mutedInk = #ffa6b2c2; iconDim = #ffbcc5d2; onAccent = #ff101317; curRowBg = #ff3b424b; hoverRowBg = #ff40313a; vizBgCol = #ff0c0e11; vizAccCol = #ffe5e9f0; vizAcc2Col = #ffff5c5c; vizCoreCol = #fff8fafc;\n    }\n    else if (hero > 1.5 && hero < 2.5) {\n        // 2: Captain America\n        isLight = 1.0; bgTop = #ffeef2f7; bgBot = #ffe5ebf3; surfaceCol = #f7ffffff; surface2Col = #ffe3eaf2; borderCol = #ff9fb2c9; hairlineCol = #ffcdd8e6; accentCol = #ff143d7a; accent2Col = #ffb91c2c; coreCol = #ff0f1f36; textInk = #ff0f1f36; mutedInk = #ff3f5573; iconDim = #ff2e425e; onAccent = #ffffffff; curRowBg = #ffe5eaf0; hoverRowBg = #fff1f3f7; vizBgCol = #ff091321; vizAccCol = #ff5ea3cc; vizAcc2Col = #ffdd6e75; vizCoreCol = #fff2faff;\n    }\n    else if (hero > 2.5 && hero < 3.5) {\n        // 3: Cap Stealth\n        isLight = 0.0; bgTop = #ff0f1723; bgBot = #ff080c13; surfaceCol = #f0141f2e; surface2Col = #ff1d2c40; borderCol = #ff405775; hairlineCol = #ff283a52; accentCol = #ff8cb8eb; accent2Col = #ffc9d6e5; coreCol = #fff7fafd; textInk = #ffedf3fa; mutedInk = #ffa8bbd1; iconDim = #ffbdccdd; onAccent = #ff0b1624; curRowBg = #ff2f425b; hoverRowBg = #ff2e3d50; vizBgCol = #ff090e15; vizAccCol = #ff8cb8eb; vizAcc2Col = #ffc9d6e5; vizCoreCol = #fff7fafd;\n    }\n    else if (hero > 3.5 && hero < 4.5) {\n        // 4: Thor\n        isLight = 0.0; bgTop = #ff101722; bgBot = #ff080c12; surfaceCol = #f0161f2d; surface2Col = #ff212e42; borderCol = #ff4e6380; hairlineCol = #ff2d3d54; accentCol = #ff66d4ff; accent2Col = #fff0c24b; coreCol = #fff9fbfe; textInk = #fff0f5fc; mutedInk = #ffb0c2d9; iconDim = #ffc3d1e3; onAccent = #ff071924; curRowBg = #ff294259; hoverRowBg = #ff363d43; vizBgCol = #ff090e14; vizAccCol = #ff66d4ff; vizAcc2Col = #fff0c24b; vizCoreCol = #fff9fbfe;\n    }\n    else if (hero > 4.5 && hero < 5.5) {\n        // 5: Hulk\n        isLight = 0.0; bgTop = #ff0f1710; bgBot = #ff080c08; surfaceCol = #f0151f17; surface2Col = #ff1f2d22; borderCol = #ff44634a; hairlineCol = #ff2a3d2e; accentCol = #ff6ce05c; accent2Col = #ffb983ff; coreCol = #fff8fcf8; textInk = #ffeef9ef; mutedInk = #ffa6c4aa; iconDim = #ffbcd4bf; onAccent = #ff09170a; curRowBg = #ff284229; hoverRowBg = #ff33383f; vizBgCol = #ff090d09; vizAccCol = #ff6ce05c; vizAcc2Col = #ffb983ff; vizCoreCol = #fff8fcf8;\n    }\n    else if (hero > 5.5 && hero < 6.5) {\n        // 6: Bruce Banner\n        isLight = 1.0; bgTop = #fff3f6f4; bgBot = #ffe9f0eb; surfaceCol = #f7ffffff; surface2Col = #ffe7efe9; borderCol = #ffaec2b3; hairlineCol = #ffd3e0d6; accentCol = #ff226b36; accent2Col = #ff5b388c; coreCol = #ff16241a; textInk = #ff16241a; mutedInk = #ff465e4c; iconDim = #ff354a3a; onAccent = #ffffffff; curRowBg = #ffe7efe9; hoverRowBg = #fff2f6f3; vizBgCol = #ff0e1610; vizAccCol = #ff64b4b3; vizAcc2Col = #ffb27da4; vizCoreCol = #fff2faff;\n    }\n    else if (hero > 6.5 && hero < 7.5) {\n        // 7: Black Widow\n        isLight = 0.0; bgTop = #ff0e0e10; bgBot = #ff060608; surfaceCol = #f0141418; surface2Col = #ff1f1f25; borderCol = #ff4a3538; hairlineCol = #ff2d2224; accentCol = #ffff6872; accent2Col = #ffff858d; coreCol = #fffbfafa; textInk = #fff5f3f4; mutedInk = #ffb5adb0; iconDim = #ffc8c2c4; onAccent = #ff1a0507; curRowBg = #ff432930; hoverRowBg = #ff3c2c33; vizBgCol = #ff070709; vizAccCol = #ffff6872; vizAcc2Col = #ffff858d; vizCoreCol = #fffbfafa;\n    }\n    else if (hero > 7.5 && hero < 8.5) {\n        // 8: Hawkeye\n        isLight = 0.0; bgTop = #ff14131b; bgBot = #ff0b0a0e; surfaceCol = #f01b1924; surface2Col = #ff262333; borderCol = #ff554c73; hairlineCol = #ff332e45; accentCol = #ffba8fff; accent2Col = #ffe0c2ff; coreCol = #fffaf8fd; textInk = #fff2effa; mutedInk = #ffb6aed1; iconDim = #ffc8c2dd; onAccent = #ff140c24; curRowBg = #ff3d3454; hoverRowBg = #ff393347; vizBgCol = #ff0c0c10; vizAccCol = #ffba8fff; vizAcc2Col = #ffe0c2ff; vizCoreCol = #fffaf8fd;\n    }\n    else if (hero > 8.5 && hero < 9.5) {\n        // 9: Black Panther\n        isLight = 0.0; bgTop = #ff0e0c13; bgBot = #ff060609; surfaceCol = #f014121c; surface2Col = #ff1e1b2b; borderCol = #ff554478; hairlineCol = #ff2e2640; accentCol = #ffc084fc; accent2Col = #ffd4dce8; coreCol = #fffbfafe; textInk = #fff5f2fc; mutedInk = #ffb8aed1; iconDim = #ffcac2de; onAccent = #ff140821; curRowBg = #ff382c4c; hoverRowBg = #ff302e3e; vizBgCol = #ff07060a; vizAccCol = #ffc084fc; vizAcc2Col = #ffd4dce8; vizCoreCol = #fffbfafe;\n    }\n    else if (hero > 9.5 && hero < 10.5) {\n        // 10: Doctor Strange\n        isLight = 0.0; bgTop = #ff101322; bgBot = #ff080a12; surfaceCol = #f0161a2e; surface2Col = #ff212742; borderCol = #ff595c85; hairlineCol = #ff2f3454; accentCol = #fff5b942; accent2Col = #ff5ae0a0; coreCol = #fffcfaf7; textInk = #fff7f4eb; mutedInk = #ffbfbacc; iconDim = #ffd0cbd5; onAccent = #ff1a1103; curRowBg = #ff433e42; hoverRowBg = #ff273a4b; vizBgCol = #ff090b14; vizAccCol = #fff5b942; vizAcc2Col = #ff5ae0a0; vizCoreCol = #fffcfaf7;\n    }\n    else if (hero > 10.5 && hero < 11.5) {\n        // 11: Spider-Man\n        isLight = 0.0; bgTop = #ff10172b; bgBot = #ff080c17; surfaceCol = #f0151f38; surface2Col = #ff1f2d4f; borderCol = #ff526894; hairlineCol = #ff2b3d66; accentCol = #ffff868e; accent2Col = #ff66b2ff; coreCol = #fffbfcfe; textInk = #fff5f7fc; mutedInk = #ffb3c0db; iconDim = #ffc7d0e5; onAccent = #ff1a0406; curRowBg = #ff433655; hoverRowBg = #ff283e66; vizBgCol = #ff090e1a; vizAccCol = #ffff868e; vizAcc2Col = #ff66b2ff; vizCoreCol = #fffbfcfe;\n    }\n    else if (hero > 11.5 && hero < 12.5) {\n        // 12: Spider-Man Symbiote\n        isLight = 0.0; bgTop = #ff0c0c0e; bgBot = #ff050506; surfaceCol = #f0121216; surface2Col = #ff1c1c22; borderCol = #ff4a4a57; hairlineCol = #ff2a2a33; accentCol = #fff2f2f7; accent2Col = #ffa3a3b8; coreCol = #fffcfcfd; textInk = #fff7f7fa; mutedInk = #ffb4b4c2; iconDim = #ffc8c8d3; onAccent = #ff0a0a0d; curRowBg = #ff36363c; hoverRowBg = #ff2e2e36; vizBgCol = #ff060607; vizAccCol = #fff2f2f7; vizAcc2Col = #ffa3a3b8; vizCoreCol = #fffcfcfd;\n    }\n    else if (hero > 12.5 && hero < 13.5) {\n        // 13: Scarlet Witch\n        isLight = 0.0; bgTop = #ff190a10; bgBot = #ff0d0508; surfaceCol = #f0210e16; surface2Col = #ff301521; borderCol = #ff75334b; hairlineCol = #ff471e2d; accentCol = #ffff6490; accent2Col = #ffff8fb0; coreCol = #fffffafb; textInk = #fffff2f6; mutedInk = #ffd9b2bf; iconDim = #ffe4c5d0; onAccent = #ff1c040b; curRowBg = #ff512032; hoverRowBg = #ff4b2534; vizBgCol = #ff0e0609; vizAccCol = #ffff6490; vizAcc2Col = #ffff8fb0; vizCoreCol = #fffffafb;\n    }\n    else if (hero > 13.5 && hero < 14.5) {\n        // 14: Vision\n        isLight = 0.0; bgTop = #ff0b1a1a; bgBot = #ff050d0d; surfaceCol = #f0102424; surface2Col = #ff183333; borderCol = #ff3c6b6b; hairlineCol = #ff224242; accentCol = #fff5c842; accent2Col = #ff5ae0d2; coreCol = #fff8fdfd; textInk = #ffeefafa; mutedInk = #ffa3c9c9; iconDim = #ffbad8d8; onAccent = #ff1a1303; curRowBg = #ff334535; hoverRowBg = #ff1f4443; vizBgCol = #ff060e0e; vizAccCol = #fff5c842; vizAcc2Col = #ff5ae0d2; vizCoreCol = #fff8fdfd;\n    }\n    else if (hero > 14.5 && hero < 15.5) {\n        // 15: Ant-Man\n        isLight = 0.0; bgTop = #ff131215; bgBot = #ff0a090b; surfaceCol = #f01a181d; surface2Col = #ff26232b; borderCol = #ff5c474c; hairlineCol = #ff362b2e; accentCol = #ffff7575; accent2Col = #ff5ce1ff; coreCol = #fffbfafc; textInk = #fff5f3f7; mutedInk = #ffbdb5c2; iconDim = #ffcec8d2; onAccent = #ff1c0505; curRowBg = #ff492d34; hoverRowBg = #ff2b3640; vizBgCol = #ff0b0a0c; vizAccCol = #ffff7575; vizAcc2Col = #ff5ce1ff; vizCoreCol = #fffbfafc;\n    }\n    else if (hero > 15.5 && hero < 16.5) {\n        // 16: Wasp\n        isLight = 0.0; bgTop = #ff12110c; bgBot = #ff090806; surfaceCol = #f01a1811; surface2Col = #ff262319; borderCol = #ff635733; hairlineCol = #ff38321e; accentCol = #fff5c236; accent2Col = #ff7ddcff; coreCol = #fffdfcf7; textInk = #fffaf7ed; mutedInk = #ffc9c0a3; iconDim = #ffd8d0b9; onAccent = #ff1a1303; curRowBg = #ff3f361c; hoverRowBg = #ff2f3630; vizBgCol = #ff0a0906; vizAccCol = #fff5c236; vizAcc2Col = #ff7ddcff; vizCoreCol = #fffdfcf7;\n    }\n    else if (hero > 16.5 && hero < 17.5) {\n        // 17: Falcon\n        isLight = 0.0; bgTop = #ff141519; bgBot = #ff0a0b0d; surfaceCol = #f01a1c21; surface2Col = #ff252830; borderCol = #ff59484d; hairlineCol = #ff332c30; accentCol = #ffff7982; accent2Col = #ffd1d8e3; coreCol = #fffafbfc; textInk = #fff4f5f7; mutedInk = #ffb8bbc4; iconDim = #ffcaccd3; onAccent = #ff1f0507; curRowBg = #ff483039; hoverRowBg = #ff363a42; vizBgCol = #ff0c0c0e; vizAccCol = #ffff7982; vizAcc2Col = #ffd1d8e3; vizCoreCol = #fffafbfc;\n    }\n    else if (hero > 17.5 && hero < 18.5) {\n        // 18: Winter Soldier\n        isLight = 0.0; bgTop = #ff101419; bgBot = #ff080a0d; surfaceCol = #f0161b21; surface2Col = #ff212830; borderCol = #ff505c6b; hairlineCol = #ff2d3540; accentCol = #ffc8d4e3; accent2Col = #ffff5c67; coreCol = #fff8fafb; textInk = #ffeef2f6; mutedInk = #ffa8b4c2; iconDim = #ffbdc7d2; onAccent = #ff0d1014; curRowBg = #ff353d45; hoverRowBg = #ff3e2f37; vizBgCol = #ff090c0e; vizAccCol = #ffc8d4e3; vizAcc2Col = #ffff5c67; vizCoreCol = #fff8fafb;\n    }\n    else if (hero > 18.5 && hero < 19.5) {\n        // 19: War Machine\n        isLight = 0.0; bgTop = #ff121417; bgBot = #ff090a0c; surfaceCol = #f0181b1f; surface2Col = #ff24282e; borderCol = #ff545b66; hairlineCol = #ff30353d; accentCol = #fff59e0b; accent2Col = #ffff6161; coreCol = #fff9fafb; textInk = #fff0f2f5; mutedInk = #ffaeb4bd; iconDim = #ffc2c7ce; onAccent = #ff1a1002; curRowBg = #ff453b28; hoverRowBg = #ff402f35; vizBgCol = #ff0a0c0d; vizAccCol = #fff59e0b; vizAcc2Col = #ffff6161; vizCoreCol = #fff9fafb;\n    }\n    else if (hero > 19.5 && hero < 20.5) {\n        // 20: Captain Marvel\n        isLight = 0.0; bgTop = #ff0c1529; bgBot = #ff060a15; surfaceCol = #f0111d38; surface2Col = #ff1a2b52; borderCol = #ff4a6399; hairlineCol = #ff263963; accentCol = #ffffd43b; accent2Col = #ffff616d; coreCol = #fffafbff; textInk = #fff2f6ff; mutedInk = #ffaec0e3; iconDim = #ffc2d0eb; onAccent = #ff1a1303; curRowBg = #ff353f4f; hoverRowBg = #ff383256; vizBgCol = #ff060c18; vizAccCol = #ffffd43b; vizAcc2Col = #ffff616d; vizCoreCol = #fffafbff;\n    }\n    else if (hero > 20.5 && hero < 21.5) {\n        // 21: Nick Fury\n        isLight = 0.0; bgTop = #ff0d131a; bgBot = #ff060a0d; surfaceCol = #f0121a24; surface2Col = #ff1b2736; borderCol = #ff425873; hairlineCol = #ff253447; accentCol = #ff5cc8ff; accent2Col = #ffd4dfeb; coreCol = #fff7fafe; textInk = #ffedf4fc; mutedInk = #ffa2b7cf; iconDim = #ffb8c9dc; onAccent = #ff061824; curRowBg = #ff254156; hoverRowBg = #ff2e3948; vizBgCol = #ff070b0e; vizAccCol = #ff5cc8ff; vizAcc2Col = #ffd4dfeb; vizCoreCol = #fff7fafe;\n    }\n    else if (hero > 21.5 && hero < 22.5) {\n        // 22: Shang-Chi\n        isLight = 0.0; bgTop = #ff190d0c; bgBot = #ff0d0706; surfaceCol = #f0211210; surface2Col = #ff301b18; borderCol = #ff75463b; hairlineCol = #ff472923; accentCol = #fff5be3b; accent2Col = #ff5ce0a8; coreCol = #fffefbf7; textInk = #fffdf5eb; mutedInk = #ffd6bfb0; iconDim = #ffe2cfc2; onAccent = #ff1c1203; curRowBg = #ff482f1c; hoverRowBg = #ff342f26; vizBgCol = #ff0e0807; vizAccCol = #fff5be3b; vizAcc2Col = #ff5ce0a8; vizCoreCol = #fffefbf7;\n    }\n    else if (hero > 22.5 && hero < 23.5) {\n        // 23: She-Hulk\n        isLight = 1.0; bgTop = #fff4f2f7; bgBot = #ffece8f3; surfaceCol = #f7ffffff; surface2Col = #ffebe6f2; borderCol = #ffb5a6cc; hairlineCol = #ffd8cfe6; accentCol = #ff1e6e38; accent2Col = #ff6b32a8; coreCol = #ff1b1426; textInk = #ff1b1426; mutedInk = #ff4f4263; iconDim = #ff3d324e; onAccent = #ffffffff; curRowBg = #ffe6efe9; hoverRowBg = #fff2f6f3; vizBgCol = #ff110c18; vizAccCol = #ff62b5b3; vizAcc2Col = #ffb878b1; vizCoreCol = #fff2faff;\n    }\n    else if (hero > 23.5 && hero < 24.5) {\n        // 24: X-Men Classic\n        isLight = 0.0; bgTop = #ff0d1529; bgBot = #ff060b15; surfaceCol = #f0121d38; surface2Col = #ff1c2c52; borderCol = #ff4c679e; hairlineCol = #ff273b66; accentCol = #fff5c518; accent2Col = #ff66b8ff; coreCol = #fffafbff; textInk = #fff2f6ff; mutedInk = #ffaec2e6; iconDim = #ffc2d2ee; onAccent = #ff1a1303; curRowBg = #ff363e4b; hoverRowBg = #ff263e68; vizBgCol = #ff070c18; vizAccCol = #fff5c518; vizAcc2Col = #ff66b8ff; vizCoreCol = #fffafbff;\n    }\n    else if (hero > 24.5 && hero < 25.5) {\n        // 25: Wolverine\n        isLight = 0.0; bgTop = #ff17140c; bgBot = #ff0c0a06; surfaceCol = #f01f1b10; surface2Col = #ff2e2817; borderCol = #ff6e5d33; hairlineCol = #ff40371e; accentCol = #fff5c518; accent2Col = #ff66b2ff; coreCol = #fffefcf5; textInk = #fffcf7e8; mutedInk = #ffd1c5a3; iconDim = #ffded4b8; onAccent = #ff1a1303; curRowBg = #ff463b17; hoverRowBg = #ff353a35; vizBgCol = #ff0d0c07; vizAccCol = #fff5c518; vizAcc2Col = #ff66b2ff; vizCoreCol = #fffefcf5;\n    }\n    else if (hero > 25.5 && hero < 26.5) {\n        // 26: Cyclops\n        isLight = 0.0; bgTop = #ff0e1623; bgBot = #ff070b12; surfaceCol = #f0141e30; surface2Col = #ff1e2c47; borderCol = #ff4a628a; hairlineCol = #ff283957; accentCol = #ffff7f88; accent2Col = #fff5c518; coreCol = #fff9fbfe; textInk = #fff0f5fc; mutedInk = #ffaebfd9; iconDim = #ffc2cfe3; onAccent = #ff1f0406; curRowBg = #ff42344d; hoverRowBg = #ff343b42; vizBgCol = #ff080c14; vizAccCol = #ffff7f88; vizAcc2Col = #fff5c518; vizCoreCol = #fff9fbfe;\n    }\n    else if (hero > 26.5 && hero < 27.5) {\n        // 27: Storm\n        isLight = 0.0; bgTop = #ff12141a; bgBot = #ff090a0d; surfaceCol = #f0181c24; surface2Col = #ff242a36; borderCol = #ff576275; hairlineCol = #ff303745; accentCol = #ffe5eef7; accent2Col = #ff7ddcff; coreCol = #fffbfcfe; textInk = #fff5f8fc; mutedInk = #ffb5c0d1; iconDim = #ffc8d1de; onAccent = #ff0e1014; curRowBg = #ff3b424d; hoverRowBg = #ff2d3c4a; vizBgCol = #ff0a0c0e; vizAccCol = #ffe5eef7; vizAcc2Col = #ff7ddcff; vizCoreCol = #fffbfcfe;\n    }\n    else if (hero > 27.5 && hero < 28.5) {\n        // 28: Phoenix\n        isLight = 0.0; bgTop = #ff1c0e0a; bgBot = #ff0f0705; surfaceCol = #f026130d; surface2Col = #ff381c13; borderCol = #ff7d452e; hairlineCol = #ff4d281a; accentCol = #ffff9e2c; accent2Col = #ffffe042; coreCol = #fffffbf7; textInk = #fffff6eb; mutedInk = #ffdebda8; iconDim = #ffe8cebc; onAccent = #ff1c0d02; curRowBg = #ff583117; hoverRowBg = #ff4c3018; vizBgCol = #ff110806; vizAccCol = #ffff9e2c; vizAcc2Col = #ffffe042; vizCoreCol = #fffffbf7;\n    }\n    else if (hero > 28.5) {\n        // 29: Magneto\n        isLight = 0.0; bgTop = #ff190c19; bgBot = #ff0d060d; surfaceCol = #f0211021; surface2Col = #ff301830; borderCol = #ff733c63; hairlineCol = #ff45223b; accentCol = #ffe27bcc; accent2Col = #ffff6175; coreCol = #fffefafc; textInk = #fffcf2f8; mutedInk = #ffd4b4c9; iconDim = #ffe0c7d7; onAccent = #ff1a0516; curRowBg = #ff4c2648; hoverRowBg = #ff4b2139; vizBgCol = #ff0e070e; vizAccCol = #ffe27bcc; vizAcc2Col = #ffff6175; vizCoreCol = #fffefafc;\n    }\n\n    linkChip = skin.alpha(accentCol, isLight > 0.5 ? 0.14 : 0.24);\n    isCerebro = hero > 23.5 ? 1.0 : 0.0;\n    bool odEnabled = jarvisOverdrive > 0.5;\n    overdriveOn = odEnabled ? 1.0 : 0.0;\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activePlay = playing && !lowBat;\n    bool hudVisible = hudOn && !lyricsOn;\n    bool live = activePlay && hudVisible;\n    bool anyLive = activePlay && (!lyricsOn || odEnabled);\n\n    bool doStep = false;\n    float stepDt = dt;\n    if (anyLive) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n    }\n\n    if (anyLive && doStep) {\n        animT = mod(animT + stepDt, 628.3185);\n    }\n\n    overdrivePulse = odEnabled ? (activePlay ? floor((0.64 + 0.36 * sin(animT * 5.2)) * 32.0) / 32.0 : 1.0) : 0.0;\n\n    if ((live && doStep) || (!live && hudHot)) {\n        bool anyHot = false;\n        for (int i = 0; i < 24; i++) {\n            float raw = 0.0;\n            if (live) {\n                int bA = i * 2;\n                int bB = bA + 1;\n                int bC = min(bA + 2, 63);\n                float s = (spectrum[bA] + spectrum[bB] + spectrum[bC]) * 0.3333;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n            }\n            float bVal = live ? max(raw, specB[i] * 0.71) : specB[i] * 0.60;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            if (bVal > 0.0) { anyHot = true; }\n        }\n\n        for (int c = 0; c < 12; c++) {\n            float rawC = live ? clamp(sqrt(max(chroma[c], 0.0)) * 1.14, 0.0, 1.0) : 0.0;\n            float cVal = live ? max(rawC, chromaS[c] * 0.74) : chromaS[c] * 0.60;\n            if (cVal < 0.006) { cVal = 0.0; }\n            chromaS[c] = cVal;\n            if (cVal > 0.0) { anyHot = true; }\n        }\n\n        for (int j = 0; j < 64; j++) {\n            float wL = 0.0;\n            float wR = 0.0;\n            if (live) {\n                int wi = j * 9;\n                wL = clamp(waveL[wi] * 0.92, -0.95, 0.95);\n                wR = clamp(waveR[wi] * 0.92, -0.95, 0.95);\n            } else {\n                wL = waveBufL[j] * 0.58;\n                wR = waveBufR[j] * 0.58;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n            }\n            waveBufL[j] = wL;\n            waveBufR[j] = wR;\n            if (wL != 0.0 || wR != 0.0) { anyHot = true; }\n        }\n\n        float nextB = live ? (bass_beat ? 1.0 : bBeat * 0.71) : bBeat * 0.60;\n        float nextM = live ? (mid_beat ? 1.0 : mBeat * 0.71) : mBeat * 0.60;\n        float nextT = live ? (treb_beat ? 1.0 : tBeat * 0.71) : tBeat * 0.60;\n        if (nextB < 0.006) { nextB = 0.0; }\n        if (nextM < 0.006) { nextM = 0.0; }\n        if (nextT < 0.006) { nextT = 0.0; }\n        bBeat = nextB;\n        mBeat = nextM;\n        tBeat = nextT;\n        if (bBeat > 0.0 || mBeat > 0.0 || tBeat > 0.0) { anyHot = true; }\n\n        if (live && odEnabled) {\n            if (bass_beat || overload) {\n                pulsePhase = 0.0;\n                pulseAmp = 1.0;\n            } else if (pulseAmp > 0.0) {\n                pulsePhase = mod(pulsePhase + stepDt * 1.15, 1.0);\n                pulseAmp = pulseAmp * 0.83;\n                if (pulseAmp < 0.006) { pulseAmp = 0.0; }\n            }\n        } else {\n            pulseAmp = pulseAmp * 0.58;\n            if (pulseAmp < 0.006) { pulseAmp = 0.0; }\n        }\n        if (pulseAmp > 0.0) { anyHot = true; }\n\n        hudHot = anyHot;\n    }\n\n    hudActive = (live || hudHot) ? 1.0 : 0.0;\n    odPhase = pulsePhase;\n    odAmp = pulseAmp;\n}\n",
   "parts": {
     "starkIconKey": {
       "with": {
@@ -206,7 +213,11 @@
             "height": "$size"
           }
         }
-      ]
+      ],
+      "styleTv": {
+        "minWidth": 34,
+        "minHeight": 34
+      }
     },
     "starkDualKey": {
       "with": {
@@ -279,7 +290,11 @@
             "height": "$size"
           }
         }
-      ]
+      ],
+      "styleTv": {
+        "minWidth": 34,
+        "minHeight": 34
+      }
     },
     "starkTextKey": {
       "with": {
@@ -338,7 +353,12 @@
           },
           "lines": 1
         }
-      ]
+      ],
+      "styleTv": {
+        "minWidth": 40,
+        "height": 34,
+        "paddingHorizontal": 7
+      }
     },
     "starkPlayKey": {
       "type": "button",
@@ -404,7 +424,11 @@
             "height": 19
           }
         }
-      ]
+      ],
+      "styleTv": {
+        "width": 64,
+        "height": 42
+      }
     },
     "starkHeader": {
       "type": "box",
@@ -929,7 +953,7 @@
                 "landscape",
                 "=quality > 0 || bitrate > 0"
               ],
-              "font": "fonts/sharetechmono-regular.ttf",
+              "font": "mono",
               "case": "upper",
               "size": 11,
               "lineHeight": 15,
@@ -946,7 +970,7 @@
                 "portrait",
                 "=quality > 0 || bitrate > 0"
               ],
-              "font": "fonts/sharetechmono-regular.ttf",
+              "font": "mono",
               "case": "upper",
               "size": 11,
               "lineHeight": 15,
@@ -1000,7 +1024,7 @@
             {
               "type": "text",
               "text": "ARC SURGE",
-              "font": "fonts/sharetechmono-regular.ttf",
+              "font": "mono",
               "case": "upper",
               "size": 10,
               "lineHeight": 14,
@@ -1173,6 +1197,29 @@
               "children": [
                 {
                   "type": "text",
+                  "when": "!tv",
+                  "text": "{title}",
+                  "links": {
+                    "chip": "=linkChip",
+                    "radius": 2,
+                    "pad": 2,
+                    "hoverColor": "=accentCol"
+                  },
+                  "font": "fonts/titilliumweb-bold.ttf",
+                  "case": "upper",
+                  "size": 16,
+                  "lineHeight": 20,
+                  "tracking": 0.4,
+                  "color": "=coreCol",
+                  "lines": 1,
+                  "style": {
+                    "flex": 1,
+                    "minWidth": 0
+                  }
+                },
+                {
+                  "type": "text",
+                  "when": "tv",
                   "text": "{title}",
                   "font": "fonts/titilliumweb-bold.ttf",
                   "case": "upper",
@@ -1200,6 +1247,25 @@
             },
             {
               "type": "text",
+              "when": "!tv",
+              "text": "{artist}",
+              "links": {
+                "chip": "=linkChip",
+                "radius": 2,
+                "pad": 2,
+                "hoverColor": "=coreCol"
+              },
+              "font": "fonts/chakrapetch-bold.ttf",
+              "case": "upper",
+              "size": 13,
+              "lineHeight": 17,
+              "tracking": 0.6,
+              "color": "=accentCol",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "tv",
               "text": "{artist}",
               "font": "fonts/chakrapetch-bold.ttf",
               "case": "upper",
@@ -1211,10 +1277,59 @@
             },
             {
               "type": "text",
-              "text": "{albumYear}[ \u00b7 TRK {queuePosition}/{queueLength}]",
-              "font": "fonts/sharetechmono-regular.ttf",
+              "when": "=!tv && queuePosition > 0 && queueLength > 1",
+              "text": "{albumYear} · TRK {queuePosition}/{queueLength}",
+              "links": {
+                "chip": "=linkChip",
+                "radius": 2,
+                "pad": 2,
+                "hoverColor": "=coreCol"
+              },
+              "font": "mono",
               "case": "upper",
-              "size": 11,
+              "size": 10,
+              "lineHeight": 14,
+              "tracking": 0.3,
+              "color": "=mutedInk",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "=tv && queuePosition > 0 && queueLength > 1",
+              "text": "{albumYear} · TRK {queuePosition}/{queueLength}",
+              "font": "mono",
+              "case": "upper",
+              "size": 10,
+              "lineHeight": 14,
+              "tracking": 0.3,
+              "color": "=mutedInk",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "=!tv && (queuePosition <= 0 || queueLength <= 1)",
+              "text": "{albumYear}",
+              "links": {
+                "chip": "=linkChip",
+                "radius": 2,
+                "pad": 2,
+                "hoverColor": "=coreCol"
+              },
+              "font": "mono",
+              "case": "upper",
+              "size": 10,
+              "lineHeight": 14,
+              "tracking": 0.3,
+              "color": "=mutedInk",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "=tv && (queuePosition <= 0 || queueLength <= 1)",
+              "text": "{albumYear}",
+              "font": "mono",
+              "case": "upper",
+              "size": 10,
               "lineHeight": 14,
               "tracking": 0.3,
               "color": "=mutedInk",
@@ -1225,6 +1340,9 @@
       ]
     },
     "starkSeek": {
+      "with": {
+        "seekId": "starkSeekP"
+      },
       "type": "box",
       "style": {
         "gap": 4
@@ -1233,14 +1351,22 @@
         {
           "type": "box",
           "style": {
-            "height": 20
+            "height": 26
+          },
+          "styleTv": {
+            "height": 28
           },
           "children": [
             {
               "type": "shader",
-              "shader": "starkbar",
+              "shader": "starkseek",
+              "density": 1,
+              "data": {
+                "print": "seekprint"
+              },
               "uniforms": {
                 "val": "=floor(progress * 400.0) / 400.0",
+                "lit": "=nodes.$seekId.hovered ? 1.0 : 0.0",
                 "trackCol": "=surface2Col",
                 "borderCol": "=borderCol",
                 "accentCol": "=accentCol",
@@ -1257,6 +1383,7 @@
             },
             {
               "type": "seek",
+              "as": "$seekId",
               "focusRing": true,
               "color": "#00000000",
               "track": "#00000000",
@@ -1282,9 +1409,9 @@
             {
               "type": "text",
               "text": "{time}",
-              "font": "fonts/sharetechmono-regular.ttf",
-              "size": 12,
-              "lineHeight": 16,
+              "font": "mono",
+              "size": 11,
+              "lineHeight": 15,
               "color": "=accentCol",
               "lines": 1,
               "style": {
@@ -1318,9 +1445,9 @@
             {
               "type": "text",
               "text": "{end}",
-              "font": "fonts/sharetechmono-regular.ttf",
-              "size": 12,
-              "lineHeight": 16,
+              "font": "mono",
+              "size": 11,
+              "lineHeight": 15,
               "color": "=mutedInk",
               "align": "right",
               "lines": 1,
@@ -1464,7 +1591,7 @@
         {
           "type": "text",
           "text": "{=volume|percent}",
-          "font": "fonts/sharetechmono-regular.ttf",
+          "font": "mono",
           "size": 10,
           "lineHeight": 14,
           "color": "=mutedInk",
@@ -1548,7 +1675,12 @@
                   },
                   "lines": 1
                 }
-              ]
+              ],
+              "styleTv": {
+                "minWidth": 44,
+                "height": 34,
+                "paddingHorizontal": 7
+              }
             },
             {
               "use": "starkTextKey",
@@ -1663,6 +1795,150 @@
           ]
         }
       ]
+    },
+    "arcArtLens": {
+      "type": "art",
+      "shader": "marvart",
+      "contain": true,
+      "containAlign": "center",
+      "uniforms": {
+        "squareArt": "=squareArt",
+        "isCerebro": "=isCerebro",
+        "isLight": "=isLight",
+        "overdrive": "=overdriveOn",
+        "surfaceCol": "=surfaceCol",
+        "borderCol": "=borderCol",
+        "accentCol": "=accentCol",
+        "accent2Col": "=accent2Col",
+        "coreCol": "=coreCol"
+      },
+      "style": {
+        "width": "100%",
+        "maxWidth": "100%",
+        "maxHeight": "100%",
+        "aspectRatio": 1
+      }
+    },
+    "jarvisCallout": {
+      "type": "box",
+      "style": {
+        "flexDirection": "row",
+        "alignItems": "center",
+        "justifyContent": "space-between",
+        "paddingHorizontal": 10,
+        "paddingVertical": 6,
+        "gap": 8
+      },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "starkframe",
+          "uniforms": {
+            "surfaceCol": "=surfaceCol",
+            "borderCol": "=borderCol",
+            "accentCol": "=accentCol",
+            "accent2Col": "=accent2Col",
+            "cutSize": 8.0
+          },
+          "style": {
+            "position": "absolute",
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+          }
+        },
+        {
+          "type": "box",
+          "style": {
+            "flexDirection": "row",
+            "alignItems": "center",
+            "gap": 6,
+            "flex": 1,
+            "minWidth": 0
+          },
+          "children": [
+            {
+              "type": "box",
+              "fill": "=playing ? accent2Col : accentCol",
+              "radius": 999,
+              "style": {
+                "width": 6,
+                "height": 6,
+                "flexShrink": 0
+              }
+            },
+            {
+              "type": "text",
+              "when": "=isCerebro < 0.5 && !hudOn",
+              "text": "J.A.R.V.I.S. // OPTICAL VISOR",
+              "font": "fonts/chakrapetch-bold.ttf",
+              "case": "upper",
+              "size": 10,
+              "lineHeight": 14,
+              "tracking": 0.9,
+              "color": "=accentCol",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "=isCerebro < 0.5 && hudOn",
+              "text": "J.A.R.V.I.S. // ARC REACTOR",
+              "font": "fonts/chakrapetch-bold.ttf",
+              "case": "upper",
+              "size": 10,
+              "lineHeight": 14,
+              "tracking": 0.9,
+              "color": "=accent2Col",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "=isCerebro > 0.5 && !hudOn",
+              "text": "CEREBRO // OPTICAL MATRIX",
+              "font": "fonts/chakrapetch-bold.ttf",
+              "case": "upper",
+              "size": 10,
+              "lineHeight": 14,
+              "tracking": 0.9,
+              "color": "=accentCol",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "=isCerebro > 0.5 && hudOn",
+              "text": "CEREBRO // PSYCHIC ARRAY",
+              "font": "fonts/chakrapetch-bold.ttf",
+              "case": "upper",
+              "size": 10,
+              "lineHeight": 14,
+              "tracking": 0.9,
+              "color": "=accent2Col",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "when": "=overdriveOn > 0.5",
+          "text": "PWR 400%",
+          "font": "mono",
+          "size": 10,
+          "lineHeight": 14,
+          "color": "=accent2Col",
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "when": "=overdriveOn <= 0.5",
+          "text": "PWR 100%",
+          "font": "mono",
+          "size": 10,
+          "lineHeight": 14,
+          "color": "=mutedInk",
+          "lines": 1
+        }
+      ]
     }
   },
   "root": {
@@ -1697,6 +1973,22 @@
         }
       },
       {
+        "type": "particles",
+        "count": 28,
+        "shape": "circle",
+        "bleed": true,
+        "fixed": true,
+        "when": "=playing && !lowBat && !lyricsOn",
+        "particle": "void item(int i, int n, out Particle p) {\n    float fi = float(i);\n    float h1 = fract(sin(fi * 127.1 + 19.3) * 43758.5453);\n    float h2 = fract(sin(fi * 269.5 + 47.1) * 43758.5453);\n    float h3 = fract(sin(fi * 419.2 + 83.7) * 43758.5453);\n    float driftX = (h3 > 0.5 ? 1.0 : -1.0) * (0.008 + 0.014 * h1);\n    float riseY = 0.010 + 0.016 * h3;\n    float x = fract(h1 + animT * driftX + sin(animT * 0.55 + fi * 1.9) * 0.012);\n    float y = fract(h2 - animT * riseY);\n    float fade = smoothstep(0.0, 0.12, y) * smoothstep(1.0, 0.86, y);\n    float twinkle = 0.56 + 0.44 * sin(animT * (1.8 + h2 * 2.2) + fi * 2.9);\n    p.x = x;\n    p.y = y;\n    p.size = 1.4 + 2.0 * h3;\n    float lightScale = isLight > 0.5 ? 0.55 : 1.0;\n    p.alpha = (0.24 + 0.40 * h1) * fade * twinkle * lightScale;\n    p.color = h3 > 0.72 ? coreCol : (h3 > 0.36 ? accent2Col : accentCol);\n}\n",
+        "style": {
+          "position": "absolute",
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        }
+      },
+      {
         "when": "portrait",
         "type": "box",
         "safe": "both",
@@ -1707,10 +1999,10 @@
           "paddingBottom": 8,
           "gap": 7
         },
-        "styleBeside": {
-          "paddingHorizontal": 10,
+        "styleTv": {
+          "paddingHorizontal": 18,
           "paddingTop": 10,
-          "paddingBottom": 8,
+          "paddingBottom": 10,
           "gap": 7
         },
         "children": [
@@ -1745,45 +2037,29 @@
                   },
                   {
                     "type": "box",
+                    "as": "arcArtP",
+                    "role": "button",
+                    "label": "Toggle Arc Reactor HUD visualizer",
                     "when": "=!lyricsOn && !hudOn",
+                    "stroke": "#00000000",
+                    "strokeWidth": 1.5,
+                    "radius": "=squareArt > 0.5 ? 4 : 999",
+                    "hovered": {
+                      "stroke": "=accentCol"
+                    },
+                    "transition": 0.14,
                     "style": {
                       "width": "100%",
                       "maxWidth": "100%",
                       "maxHeight": "100%",
                       "aspectRatio": 1,
-                      "padding": 7,
+                      "padding": 4,
                       "alignItems": "center",
                       "justifyContent": "center"
                     },
                     "children": [
                       {
-                        "type": "shader",
-                        "shader": "starkframe",
-                        "uniforms": {
-                          "surfaceCol": "=surfaceCol",
-                          "borderCol": "=borderCol",
-                          "accentCol": "=accentCol",
-                          "accent2Col": "=accent2Col",
-                          "cutSize": 14.0
-                        },
-                        "style": {
-                          "position": "absolute",
-                          "left": 0,
-                          "right": 0,
-                          "top": 0,
-                          "bottom": 0
-                        }
-                      },
-                      {
-                        "type": "art",
-                        "contain": true,
-                        "containAlign": "center",
-                        "style": {
-                          "flex": 1,
-                          "width": "100%",
-                          "height": "100%",
-                          "aspectRatio": 1
-                        }
+                        "use": "arcArtLens"
                       }
                     ]
                   },
@@ -1853,36 +2129,14 @@
                 "style": {
                   "width": 184,
                   "height": 184,
-                  "padding": 6,
-                  "flexShrink": 0
+                  "padding": 3,
+                  "flexShrink": 0,
+                  "alignItems": "center",
+                  "justifyContent": "center"
                 },
                 "children": [
                   {
-                    "type": "shader",
-                    "shader": "starkframe",
-                    "uniforms": {
-                      "surfaceCol": "=surfaceCol",
-                      "borderCol": "=borderCol",
-                      "accentCol": "=accentCol",
-                      "accent2Col": "=accent2Col",
-                      "cutSize": 12.0
-                    },
-                    "style": {
-                      "position": "absolute",
-                      "left": 0,
-                      "right": 0,
-                      "top": 0,
-                      "bottom": 0
-                    }
-                  },
-                  {
-                    "type": "art",
-                    "contain": true,
-                    "containAlign": "center",
-                    "style": {
-                      "flex": 1,
-                      "aspectRatio": 1
-                    }
+                    "use": "arcArtLens"
                   }
                 ]
               },
@@ -1953,7 +2207,10 @@
             ]
           },
           {
-            "use": "starkSeek"
+            "use": "starkSeek",
+            "with": {
+              "seekId": "starkSeekP"
+            }
           },
           {
             "use": "transportRow"
@@ -1975,9 +2232,15 @@
         "safe": "both",
         "style": {
           "flex": 1,
-          "paddingHorizontal": 14,
+          "paddingHorizontal": 16,
           "paddingTop": 12,
-          "paddingBottom": 8,
+          "paddingBottom": 10,
+          "gap": 9
+        },
+        "styleTv": {
+          "paddingHorizontal": 18,
+          "paddingTop": 10,
+          "paddingBottom": 10,
           "gap": 8
         },
         "children": [
@@ -1991,14 +2254,14 @@
               "minHeight": 0,
               "flexDirection": "row",
               "alignItems": "center",
-              "gap": 14
+              "gap": 16
             },
             "children": [
               {
                 "type": "box",
                 "when": "=!lyricsOn && hudOn",
                 "style": {
-                  "flex": 1,
+                  "flex": 44,
                   "height": "100%",
                   "minWidth": 200
                 },
@@ -2015,39 +2278,39 @@
                 "type": "box",
                 "when": "=!lyricsOn && !hudOn",
                 "style": {
+                  "flex": 44,
                   "height": "100%",
-                  "maxWidth": "44%",
-                  "aspectRatio": 1,
-                  "padding": 7,
-                  "flexShrink": 1
+                  "minWidth": 0,
+                  "alignItems": "center",
+                  "justifyContent": "center"
                 },
                 "children": [
                   {
-                    "type": "shader",
-                    "shader": "starkframe",
-                    "uniforms": {
-                      "surfaceCol": "=surfaceCol",
-                      "borderCol": "=borderCol",
-                      "accentCol": "=accentCol",
-                      "accent2Col": "=accent2Col",
-                      "cutSize": 14.0
+                    "type": "box",
+                    "as": "arcArtL",
+                    "role": "button",
+                    "label": "Toggle Arc Reactor HUD visualizer",
+                    "stroke": "#00000000",
+                    "strokeWidth": 1.5,
+                    "radius": "=squareArt > 0.5 ? 4 : 999",
+                    "hovered": {
+                      "stroke": "=accentCol"
                     },
+                    "transition": 0.14,
                     "style": {
-                      "position": "absolute",
-                      "left": 0,
-                      "right": 0,
-                      "top": 0,
-                      "bottom": 0
-                    }
-                  },
-                  {
-                    "type": "art",
-                    "contain": true,
-                    "containAlign": "center",
-                    "style": {
-                      "flex": 1,
-                      "aspectRatio": 1
-                    }
+                      "width": "100%",
+                      "maxWidth": "100%",
+                      "maxHeight": "100%",
+                      "aspectRatio": 1,
+                      "padding": 4,
+                      "alignItems": "center",
+                      "justifyContent": "center"
+                    },
+                    "children": [
+                      {
+                        "use": "arcArtLens"
+                      }
+                    ]
                   }
                 ]
               },
@@ -2055,7 +2318,7 @@
                 "type": "box",
                 "when": "=lyricsOn",
                 "style": {
-                  "flex": 1.1,
+                  "flex": 44,
                   "height": "100%",
                   "padding": 12
                 },
@@ -2095,17 +2358,23 @@
               {
                 "type": "box",
                 "style": {
-                  "flex": 1.1,
+                  "flex": 56,
                   "minWidth": 0,
-                  "gap": 8,
+                  "gap": 9,
                   "justifyContent": "center"
                 },
                 "children": [
                   {
+                    "use": "jarvisCallout"
+                  },
+                  {
                     "use": "starkMeta"
                   },
                   {
-                    "use": "starkSeek"
+                    "use": "starkSeek",
+                    "with": {
+                      "seekId": "starkSeekL"
+                    }
                   },
                   {
                     "use": "transportRow"
@@ -2308,7 +2577,7 @@
               {
                 "type": "text",
                 "text": "TIME",
-                "font": "fonts/sharetechmono-regular.ttf",
+                "font": "mono",
                 "case": "upper",
                 "size": 10,
                 "lineHeight": 14,
@@ -2386,7 +2655,7 @@
                     {
                       "type": "text",
                       "text": "{=queuePosition > 0 ? queuePosition + item.rel : item.index + 1}.",
-                      "font": "fonts/sharetechmono-regular.ttf",
+                      "font": "mono",
                       "size": 11,
                       "lineHeight": 15,
                       "color": "=mutedInk",
@@ -2437,7 +2706,7 @@
                         },
                         {
                           "type": "text",
-                          "text": "{item.artist}[ \u00b7 {item.album}]",
+                          "text": "{item.artist}[ · {item.album}]",
                           "font": "fonts/titilliumweb-regular.ttf",
                           "size": 11,
                           "lineHeight": 15,
@@ -2465,7 +2734,7 @@
                     {
                       "type": "text",
                       "text": "{item.duration}",
-                      "font": "fonts/sharetechmono-regular.ttf",
+                      "font": "mono",
                       "size": 11,
                       "lineHeight": 15,
                       "color": "=mutedInk",
@@ -2562,7 +2831,7 @@
                         },
                         {
                           "type": "text",
-                          "text": "{item.artist}[ \u00b7 {item.addedBy}'s pick]",
+                          "text": "{item.artist}[ · {item.addedBy}'s pick]",
                           "when": "=!item.addedByMe",
                           "font": "fonts/titilliumweb-regular.ttf",
                           "size": 11,
@@ -2572,7 +2841,7 @@
                         },
                         {
                           "type": "text",
-                          "text": "{item.artist} \u00b7 YOUR PICK",
+                          "text": "{item.artist} · YOUR PICK",
                           "when": "=item.addedByMe",
                           "font": "fonts/titilliumweb-regular.ttf",
                           "size": 11,
@@ -2585,7 +2854,7 @@
                     {
                       "type": "text",
                       "text": "{item.duration}",
-                      "font": "fonts/sharetechmono-regular.ttf",
+                      "font": "mono",
                       "size": 11,
                       "lineHeight": 15,
                       "color": "=mutedInk",
@@ -2634,7 +2903,7 @@
                       {
                         "type": "text",
                         "text": "{=poolSongs} TRACKS",
-                        "font": "fonts/sharetechmono-regular.ttf",
+                        "font": "mono",
                         "size": 10,
                         "lineHeight": 14,
                         "color": "=mutedInk",
@@ -2719,7 +2988,7 @@
                             },
                             {
                               "type": "text",
-                              "text": "{item.artist}[ \u00b7 {item.addedBy}'s pick]",
+                              "text": "{item.artist}[ · {item.addedBy}'s pick]",
                               "when": "=!item.addedByMe",
                               "font": "fonts/titilliumweb-regular.ttf",
                               "size": 11,
@@ -2729,7 +2998,7 @@
                             },
                             {
                               "type": "text",
-                              "text": "{item.artist} \u00b7 YOUR PICK",
+                              "text": "{item.artist} · YOUR PICK",
                               "when": "=item.addedByMe",
                               "font": "fonts/titilliumweb-regular.ttf",
                               "size": 11,
@@ -2742,7 +3011,7 @@
                         {
                           "type": "text",
                           "text": "{item.duration}",
-                          "font": "fonts/sharetechmono-regular.ttf",
+                          "font": "mono",
                           "size": 11,
                           "lineHeight": 15,
                           "color": "=mutedInk",
@@ -2763,5 +3032,6 @@
         ]
       }
     ]
-  }
+  },
+  "landscapeAt": 0.96
 }

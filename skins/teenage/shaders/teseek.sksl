@@ -1,45 +1,80 @@
 uniform float2 resolution;
 uniform float val;
-uniform float4 dotCol;
-uniform float4 keyHi;
-uniform float4 edgeCol;
-uniform float4 accentCol;
+uniform float focused;
+uniform float4 screenCol;
+uniform float4 tealCol;
+uniform float4 blueCol;
+uniform float4 greyCol;
+uniform float4 orangeCol;
+uniform float4 focusCol;
+uniform shader print;    // 64x1 seekprint[] loudness profile
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
 
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
   float vClamped = clamp(val, 0.0, 1.0);
-  float3 col = float3(0.0);
-  float a = 0.0;
+  float3 col = screenCol.rgb;
 
-  // Square-cut thin black OP-1 slider slot (5pt tall).
-  float slotH = 5.0;
-  float sTop = (h - slotH) * 0.5;
-  float sBot = sTop + slotH;
-  if (p.y >= sTop && p.y <= sBot) {
-    a = 1.0;
-    float u = clamp(p.x / w, 0.0, 1.0);
-    col = u <= vClamped ? accentCol.rgb : dotCol.rgb;
+  // Recessed OP-1 OLED 4-track tape-timeline strip.
+  float padX = 8.0;
+  float tw = max(w - padX * 2.0, 8.0);
+  float midY = h * 0.5;
+  float playX = padX + tw * vClamped;
+
+  // Top & bottom magnetic track lane hairlines.
+  if (p.x >= padX && p.x <= w - padX) {
+    if (abs(p.y - 2.0) < 0.55 || abs(p.y - (h - 2.0)) < 0.55) {
+      col = mix(col, greyCol.rgb, 0.25);
+    }
+    if (abs(p.y - midY) < 0.55) {
+      col = mix(col, p.x <= playX ? tealCol.rgb : greyCol.rgb, 0.45);
+    }
   }
 
-  // Small round white keycap thumb carrying the encoder's blue dot.
-  float thumbR = 7.5;
-  float tx = mix(thumbR + 1.0, max(w - thumbR - 1.0, thumbR + 1.0), vClamped);
-  float ty = h * 0.5;
-  float dSh = length(p - float2(tx, ty + 1.5));
-  float dTh = length(p - float2(tx, ty));
-  if (dSh <= thumbR + 0.6) {
-    a = 1.0;
-    col = edgeCol.rgb;
+  // Mirrored seekprint[] magnetic tape loudness waveform (64 crisp OP-1 vertical slices).
+  if (p.x >= padX && p.x <= w - padX && p.y >= 3.0 && p.y <= h - 3.0) {
+    float u = clamp((p.x - padX) / tw, 0.0, 1.0);
+    float loud = max(samplePrint(u), 0.06);
+    float halfAmp = max((h - 8.0) * 0.48, 2.0);
+    float dy = abs(p.y - midY);
+    float envH = loud * halfAmp;
+    float barGrid = step(fract(u * 64.0), 0.72);
+    if (barGrid > 0.5 && dy <= envH) {
+      bool playedSide = p.x <= playX;
+      float3 wCol = playedSide ? mix(blueCol.rgb, tealCol.rgb, smoothstep(0.0, envH, dy)) : greyCol.rgb * 0.46;
+      col = mix(col, wCol, playedSide ? 0.94 : 0.70);
+    }
   }
-  if (dTh <= thumbR) {
-    a = 1.0;
-    col = dTh > thumbR - 1.1 ? edgeCol.rgb : keyHi.rgb;
-    if (dTh < 2.6) {
-      col = accentCol.rgb;
+
+  // Iconic razor-sharp OP-1 Field orange vertical playhead tape cursor + top/bottom ticks.
+  float dx = abs(p.x - playX);
+  if (dx < 1.35 && p.y >= 1.5 && p.y <= h - 1.5) {
+    col = mix(col, orangeCol.rgb, smoothstep(1.35, 0.35, dx));
+  }
+  if (p.y <= 5.0 && dx < (5.0 - p.y) * 0.65 + 0.9) {
+    col = orangeCol.rgb;
+  }
+  if (p.y >= h - 5.0 && dx < (p.y - (h - 5.0)) * 0.65 + 0.9) {
+    col = orangeCol.rgb;
+  }
+
+  // Crisp TV / hover focus perimeter.
+  if (focused > 0.5) {
+    float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+    if (edge < 1.6) {
+      col = focusCol.rgb;
     }
   }
 
   col = clamp(col, 0.0, 1.0);
-  return half4(half3(col) * half(a), half(a));
+  return half4(half3(col), 1.0);
 }

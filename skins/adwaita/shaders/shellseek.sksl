@@ -1,61 +1,109 @@
 uniform float2 resolution;
 uniform float val;
+uniform float focused;
 uniform float4 trackCol;
 uniform float4 accentCol;
+uniform float4 accent2;
 uniform float4 thumbCol;
 uniform float4 borderCol;
 uniform float isFluent;
+uniform float isLight;
+uniform shader print; // 64x1 seekprint[] loudness profile
 
 float sdRoundBox(float2 pt, float2 b, float r) {
   float2 q = abs(pt) - b + float2(r);
   return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
 }
 
-// Clean GTK4 Adwaita / Win11 Fluent precision progress & volume slider
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+// Modern GNOME GTK4 / Windows 11 Fluent rounded pill-waveform seekprint[] scrubber
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
   float v = clamp(val, 0.0, 1.0);
-  float pad = 9.0;
-  float tw = max(w - pad * 2.0, 12.0);
+  float pad = 10.0;
+  float tw = max(w - pad * 2.0, 16.0);
   float midY = h * 0.5;
-  float trHalfH = isFluent > 0.5 ? 2.2 : 2.6;
+  float thumbX = pad + tw * v;
 
   float3 col = float3(0.0);
   float a = 0.0;
 
-  // Rounded hairline track
-  float dTrack = sdRoundBox(p - float2(w * 0.5, midY), float2(tw * 0.5, trHalfH), trHalfH);
-  float aTrack = smoothstep(0.8, -0.5, dTrack);
-  if (aTrack > 0.01) {
-    col = trackCol.rgb;
-    float fillX = pad + tw * v;
-    if (p.x <= fillX) {
-      col = accentCol.rgb;
+  // Modern rounded vertical waveform pills driven by seekprint[]
+  float ix = p.x - pad;
+  if (ix >= -2.0 && ix <= tw + 2.0) {
+    float barCount = clamp(floor(tw / 6.0), 28.0, 56.0);
+    float cellW = tw / barCount;
+    float idx = clamp(floor(ix / cellW), 0.0, barCount - 1.0);
+    float cx = pad + (idx + 0.5) * cellW;
+    float u = (idx + 0.5) / barCount;
+    float loud = samplePrint(u);
+
+    float pillHalfW = clamp(cellW * 0.28, 1.3, 2.2);
+    float minHalfH = isFluent > 0.5 ? 2.2 : 2.5;
+    float maxHalfH = max(h * 0.40, minHalfH + 2.0);
+    float halfH = mix(minHalfH, maxHalfH, clamp(loud * 0.92 + 0.08 * smoothstep(0.01, 0.06, loud), 0.0, 1.0));
+
+    float dPill = sdRoundBox(p - float2(cx, midY), float2(pillHalfW, halfH), pillHalfW);
+    float aPill = smoothstep(0.85, -0.45, dPill);
+    if (aPill > 0.01) {
+      float played = cx <= thumbX ? 1.0 : 0.0;
+      float vertT = clamp(abs(p.y - midY) / max(halfH, 1.0), 0.0, 1.0);
+      float3 playedCol = mix(accentCol.rgb, accent2.rgb, vertT * 0.45);
+      float3 idleCol = isLight > 0.5 ? mix(trackCol.rgb, borderCol.rgb, 0.25) : mix(trackCol.rgb, float3(0.55), 0.12);
+      col = played > 0.5 ? playedCol : idleCol;
+      a = aPill * (played > 0.5 ? 0.95 : (isLight > 0.5 ? 0.72 : 0.62));
     }
-    a = max(a, aTrack);
   }
 
-  // Clean elevated circular knob thumb
-  float thumbX = pad + tw * v;
-  float thumbR = isFluent > 0.5 ? 7.2 : 7.8;
-  float dSh = length(p - float2(thumbX, midY + 1.2));
-  float aSh = smoothstep(thumbR + 1.6, thumbR - 1.0, dSh) * 0.22;
-  col = mix(col, float3(0.0), aSh);
-  a = max(a, aSh);
+  // Subtle centerline connecting hairline for crisp pointer precision
+  float trHalfH = 1.25;
+  float dLine = sdRoundBox(p - float2(w * 0.5, midY), float2(tw * 0.5, trHalfH), trHalfH);
+  float aLine = smoothstep(0.75, -0.45, dLine) * 0.55;
+  if (aLine > 0.01 && a < aLine) {
+    float3 lCol = p.x <= thumbX ? accentCol.rgb : trackCol.rgb;
+    col = mix(col, lCol, aLine);
+    a = max(a, aLine);
+  }
+
+  // Clean elevated circular GTK4 / Fluent scrubber knob thumb
+  float thumbR = isFluent > 0.5 ? 7.4 : 8.0;
+  float dSh = length(p - float2(thumbX, midY + 1.4));
+  float aSh = smoothstep(thumbR + 1.8, thumbR - 1.0, dSh) * 0.24;
+  if (aSh > 0.01) {
+    col = mix(col, float3(0.0), aSh);
+    a = max(a, aSh);
+  }
 
   float dKnob = length(p - float2(thumbX, midY));
   float aKnob = smoothstep(thumbR + 0.6, thumbR - 0.6, dKnob);
   if (aKnob > 0.01) {
     float3 kCol = thumbCol.rgb;
-    if (dKnob > thumbR - 1.1) {
-      kCol = borderCol.rgb;
-    } else if (isFluent > 0.5 && dKnob < thumbR * 0.52) {
-      // Iconic Win11 Fluent accent inner dot on slider thumb
-      kCol = mix(thumbCol.rgb, accentCol.rgb, smoothstep(thumbR * 0.52, thumbR * 0.40, dKnob));
+    if (dKnob > thumbR - 1.2) {
+      kCol = focused > 0.5 ? accentCol.rgb : borderCol.rgb;
+    } else if (isFluent > 0.5 && dKnob < thumbR * 0.54) {
+      // Iconic Windows 11 Fluent accent inner dot on slider thumb
+      kCol = mix(thumbCol.rgb, accentCol.rgb, smoothstep(thumbR * 0.54, thumbR * 0.40, dKnob));
     }
     col = mix(col, kCol, aKnob);
     a = max(a, aKnob);
+  }
+
+  // Crisp focus ring on hover / TV focus
+  if (focused > 0.5) {
+    float fRing = smoothstep(1.7, 0.4, abs(dKnob - (thumbR + 2.2)));
+    if (fRing > 0.01) {
+      col = mix(col, accentCol.rgb, fRing * 0.85);
+      a = max(a, fRing * 0.85);
+    }
   }
 
   col = clamp(col, 0.0, 1.0);

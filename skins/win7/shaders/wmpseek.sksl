@@ -1,6 +1,16 @@
 uniform float2 resolution;
 uniform float progress;
 uniform float3 tintCol;
+uniform shader print; // 64x1 seekprint[] audio loudness contour
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
 
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
@@ -11,17 +21,39 @@ half4 main(float2 p) {
   float pad = 7.0;
   float trackL = pad;
   float trackR = max(w - pad, trackL + 1.0);
-  float xHead = trackL + clamp(progress, 0.0, 1.0) * (trackR - trackL);
+  float span = max(trackR - trackL, 1.0);
+  float xHead = trackL + clamp(progress, 0.0, 1.0) * span;
+
+  float3 tintHi = clamp(tintCol * 1.15 + float3(0.10), 0.0, 1.0);
+  float played = step(p.x, xHead);
+
+  // Subtle glowing mirrored Aero seekprint[] loudness contour behind the glass seek groove.
+  float3 waveCol = float3(0.0);
+  float waveA = 0.0;
+  if (p.x >= trackL && p.x <= trackR) {
+    float u = (p.x - trackL) / span;
+    float loud = samplePrint(u);
+    float maxH = max(mid - 2.2, 4.0);
+    float envH = trackHalf + loud * (maxH - trackHalf);
+    float dy = abs(p.y - mid);
+    float inWave = smoothstep(envH + 0.85, envH - 0.85, dy) * smoothstep(0.015, 0.08, loud);
+    float edgeLine = smoothstep(1.15, 0.15, abs(dy - envH)) * smoothstep(0.02, 0.10, loud);
+    float3 playedWave = mix(float3(0.32, 0.82, 1.0), tintHi, 0.40);
+    float3 idleWave = mix(float3(0.76, 0.88, 1.0), tintHi, 0.22);
+    float3 wRgb = played > 0.5 ? playedWave : idleWave;
+    float bodyA = inWave * (played > 0.5 ? 0.30 : 0.14);
+    float rimA = edgeLine * (played > 0.5 ? 0.58 : 0.24);
+    waveA = clamp(max(bodyA, rimA), 0.0, 0.65);
+    waveCol = clamp(mix(wRgb, float3(1.0), edgeLine * 0.35), 0.0, 1.0);
+  }
 
   // Slim translucent Aero glass groove.
   float r = trackHalf;
   float dx = max(max(trackL + r - p.x, p.x - (trackR - r)), 0.0);
-  float dy = abs(p.y - mid);
-  float dTrack = length(float2(dx, dy)) - r;
+  float dyT = abs(p.y - mid);
+  float dTrack = length(float2(dx, dyT)) - r;
   float inTrack = smoothstep(0.75, -0.75, dTrack);
 
-  float3 tintHi = clamp(tintCol * 1.15 + float3(0.10), 0.0, 1.0);
-  float played = step(p.x, xHead);
   float3 grooveCol = mix(float3(0.06, 0.12, 0.20), float3(0.24, 0.34, 0.46), clamp((p.y - (mid - trackHalf)) / (trackHalf * 2.0), 0.0, 1.0));
   float3 fillTop = mix(float3(0.56, 0.90, 1.0), tintHi, 0.40);
   float3 fillBot = mix(float3(0.14, 0.62, 0.98), tintCol * 0.95, 0.40);
@@ -33,6 +65,11 @@ half4 main(float2 p) {
     trackA = inTrack * 0.45;
   }
 
+  // Composite track over loudness contour (strictly premultiplied).
+  trackRgb = clamp(trackRgb, 0.0, 1.0);
+  float3 col = trackRgb * trackA + (waveCol * waveA) * (1.0 - trackA);
+  float a = clamp(trackA + waveA * (1.0 - trackA), 0.0, 1.0);
+
   // Luminous circular Aero bead playhead harmonized ~40% with tintCol.
   float hd = length(p - float2(xHead, mid));
   float beadR = 5.4;
@@ -42,14 +79,12 @@ half4 main(float2 p) {
   float3 beadCol = mix(float3(0.95, 0.99, 1.0), beadBot, smoothstep(-beadR, beadR, p.y - mid));
   if (hd > beadR - 1.2 && hd < beadR + 0.2) { beadCol = mix(float3(0.12, 0.36, 0.64), tintCol * 0.52, 0.40); }
 
-  trackRgb = clamp(trackRgb, 0.0, 1.0);
   beadCol = clamp(beadCol, 0.0, 1.0);
   float3 glowCol = mix(float3(0.38, 0.84, 1.0), tintHi, 0.40);
-  float3 col = trackRgb * trackA + glowCol * glow * (1.0 - trackA);
-  float a = clamp(trackA + glow * (1.0 - trackA), 0.0, 1.0);
+  col = col + glowCol * glow * (1.0 - a);
+  a = clamp(a + glow * (1.0 - a), 0.0, 1.0);
   col = beadCol * bead + col * (1.0 - bead);
   a = clamp(bead + a * (1.0 - bead), 0.0, 1.0);
-  col = clamp(col, 0.0, 1.0);
   col = clamp(col, float3(0.0), float3(a));
   return half4(half3(col), half(a));
 }

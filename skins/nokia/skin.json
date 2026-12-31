@@ -8,6 +8,7 @@
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
+  "landscapeAt": 0.96,
   "queueFade": 20,
   "queueBackdrop": "continue",
   "settings": [
@@ -37,29 +38,42 @@
       ]
     },
     {
+      "key": "colorArt",
+      "type": "bool",
+      "label": "Original Color Cover",
+      "group": "Appearance",
+      "default": false,
+      "description": "Displays unmodified full-color artwork instead of authentic 1-bit Nokia 3310 84x48 monochrome Bayer-dithered LCD bitmap graphics."
+    },
+    {
       "key": "snakeMode",
       "type": "bool",
       "label": "Snake II Sonic Mode",
       "group": "Easter Eggs",
       "default": false
+    },
+    {
+      "key": "uiSounds",
+      "type": "bool",
+      "label": "UI Sound Effects",
+      "default": false
     }
   ],
-  "program": "// Nokia 3310 — sculpted candy-bar Xpress-On shell, #84a94c monochrome green pixel LCD, live signal/battery meters, blue Navi bar, tactile 3x4 keypad & Snake II\nstate bool lowBat;\nstate float fAcc;\nstate float animT = 0.0;\nstate int lcdView = 0;\nstate float specB[12];\nstate bool meterHot;\nstate bool vizHot;\nstate float beatHold = 0.0;\nstate float mL = 0.0;\nstate float mR = 0.0;\n\nout color shellHi, shellLo, rimCol, speakerCol, ringCol, bezelCol;\nout color lcdBg, lcdDim, lcdInk;\nout color keyHi, keyLo, wellCol, keyInk, keySub, naviStripe, onActive, badgeBg, badgeInk, focusCol;\nout float activeMode, meterL, meterR, beatGlow;\nout string lcdTitle, modeTag;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.lcdModeP || e.node == nodes.lcdModeL || e.node == nodes.key6P || e.node == nodes.key6L) {\n        lcdView = lcdView >= 2 ? 0 : lcdView + 1;\n        skin.haptic(\"select\");\n    } else if (e.node == nodes.volDnP || e.node == nodes.volDnL) {\n        skin.setVolume(max(0.0, volume - 0.1));\n        skin.haptic(\"tick\");\n    } else if (e.node == nodes.volUpP || e.node == nodes.volUpL) {\n        skin.setVolume(min(1.0, volume + 0.1));\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // Authentic monochrome reflective #84a94c olive-green pixel LCD across all shells.\n    lcdBg = #84a94c;\n    lcdDim = #5e7a34;\n    lcdInk = #081004;\n\n    // 0: Classic Dark Navy (#1e2a3a + silver faceplate)\n    shellHi = #2b3a4f;\n    shellLo = #182230;\n    rimCol = #4d5f78;\n    speakerCol = #0c121a;\n    ringCol = #c6cacf;\n    bezelCol = #252e3d;\n    keyHi = #d4d8dd;\n    keyLo = #aeb4bc;\n    wellCol = #141c28;\n    keyInk = #121720;\n    keySub = #303a48;\n    naviStripe = #289be0;\n    onActive = #ffffff;\n    badgeBg = #141c28;\n    badgeInk = #e8edf2;\n    focusCol = #38b2ff;\n\n    if (shell > 0.5 && shell < 1.5) {\n        // 1: Arctic Silver (#b8c0c8 + charcoal bezel)\n        shellHi = #c8cfd6;\n        shellLo = #9fa8b2;\n        rimCol = #727b85;\n        speakerCol = #1e2228;\n        ringCol = #323740;\n        bezelCol = #1e222a;\n        keyHi = #dfe4ea;\n        keyLo = #b8c0c8;\n        wellCol = #3a404a;\n        keyInk = #12161d;\n        keySub = #343c47;\n        naviStripe = #1c7cd6;\n        onActive = #ffffff;\n        badgeBg = #1e222a;\n        badgeInk = #edf1f5;\n        focusCol = #1c7cd6;\n    } else if (shell > 1.5 && shell < 2.5) {\n        // 2: Xpress-On Red (#8a2028 + silver bezel)\n        shellHi = #9e2730;\n        shellLo = #6e151c;\n        rimCol = #c04852;\n        speakerCol = #26080b;\n        ringCol = #cacdd2;\n        bezelCol = #29181c;\n        keyHi = #dadce0;\n        keyLo = #b2b6bc;\n        wellCol = #3c0e13;\n        keyInk = #181214;\n        keySub = #3d3135;\n        naviStripe = #289be0;\n        onActive = #ffffff;\n        badgeBg = #260c10;\n        badgeInk = #f4eaec;\n        focusCol = #38b2ff;\n    } else if (shell > 2.5) {\n        // 3: Xpress-On Yellow (#c8a020 + charcoal bezel)\n        shellHi = #d8b02e;\n        shellLo = #a88314;\n        rimCol = #7c600e;\n        speakerCol = #241c08;\n        ringCol = #2d2f34;\n        bezelCol = #1c1d20;\n        keyHi = #e2ded2;\n        keyLo = #beb8a8;\n        wellCol = #3c3210;\n        keyInk = #18150c;\n        keySub = #3f3822;\n        naviStripe = #1d76cc;\n        onActive = #ffffff;\n        badgeBg = #1c1d20;\n        badgeInk = #f4edd6;\n        focusCol = #1d76cc;\n    }\n\n    // Resolve LCD view: snakeMode setting promotes default stage to Snake II Sonic Mode.\n    if (lcdView == 1) {\n        activeMode = 1.0;\n    } else if (lcdView == 2 || (snakeMode > 0.5 && lcdView == 0)) {\n        activeMode = 2.0;\n    } else {\n        activeMode = 0.0;\n    }\n\n    if (lyricsOn) {\n        lcdTitle = \"LYRICS\";\n        modeTag = \"LYR\";\n    } else if (activeMode >= 1.5) {\n        lcdTitle = \"SNAKE II\";\n        modeTag = \"SNK\";\n    } else if (activeMode >= 0.5) {\n        lcdTitle = \"EQ-12\";\n        modeTag = \"EQ\";\n    } else {\n        lcdTitle = \"3310\";\n        modeTag = \"ART\";\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool lcdActive = playing && !lowBat && !lyricsOn;\n    bool vizOn = lcdActive && activeMode >= 0.5;\n    if (lcdActive) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            float stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            if (activeMode >= 1.5) {\n                animT = mod(animT + stepDt, 628.3185);\n            }\n            bool anyM = false;\n            float rawL = clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0);\n            float rawR = clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0);\n            mL = max(rawL, mL * 0.74);\n            if (mL < 0.006) { mL = 0.0; } else { anyM = true; }\n            mR = max(rawR, mR * 0.74);\n            if (mR < 0.006) { mR = 0.0; } else { anyM = true; }\n            meterHot = anyM;\n            if (vizOn || vizHot) {\n                bool anyV = false;\n                float tBeat = (vizOn && bass_beat) ? 1.0 : 0.0;\n                beatHold = vizOn ? max(tBeat, beatHold * 0.72) : beatHold * 0.64;\n                if (beatHold < 0.006) { beatHold = 0.0; } else { anyV = true; }\n                for (int i = 0; i < 12; i++) {\n                    float rawS = 0.0;\n                    if (vizOn) {\n                        int base = i * 5;\n                        float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3] + spectrum[base + 4]) * 0.20;\n                        rawS = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n                    }\n                    float bVal = vizOn ? max(rawS, specB[i] * 0.71) : specB[i] * 0.64;\n                    if (bVal < 0.006) { bVal = 0.0; }\n                    specB[i] = bVal;\n                    if (bVal > 0.0) { anyV = true; }\n                }\n                vizHot = anyV;\n            }\n        }\n    } else {\n        fAcc = 0.032;\n        if (meterHot) {\n            bool anyM = false;\n            mL = mL * 0.64;\n            if (mL < 0.006) { mL = 0.0; } else { anyM = true; }\n            mR = mR * 0.64;\n            if (mR < 0.006) { mR = 0.0; } else { anyM = true; }\n            meterHot = anyM;\n        }\n        if (vizHot) {\n            bool anyV = false;\n            beatHold = beatHold * 0.64;\n            if (beatHold < 0.006) { beatHold = 0.0; } else { anyV = true; }\n            for (int i = 0; i < 12; i++) {\n                float bVal = specB[i] * 0.64;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                if (bVal > 0.0) { anyV = true; }\n            }\n            vizHot = anyV;\n        }\n    }\n    meterL = floor(mL * 32.0) / 32.0;\n    meterR = floor(mR * 32.0) / 32.0;\n    beatGlow = floor(beatHold * 32.0) / 32.0;\n}\n",
+  "program": "// Nokia 3310 — sculpted candy-bar Xpress-On shell, #84a94c monochrome green 1-bit Bayer pixel LCD, live signal/battery towers, arched blue-stripe Navi key, C & Up-Down rocker, 3x4 keypad & Snake II\nstate bool lowBat;\nstate float fAcc;\nstate float animT = 0.0;\nstate int lcdView = 0;\nstate float specB[12];\nstate bool meterHot;\nstate bool vizHot;\nstate float beatHold = 0.0;\nstate float mL = 0.0;\nstate float mR = 0.0;\n\nout color shellHi, shellLo, rimCol, speakerCol, ringCol, bezelCol;\nout color lcdBg, lcdDim, lcdInk, lcdPixel, linkChip;\nout color keyHi, keyLo, wellCol, keyInk, keySub, naviStripe, onActive, badgeBg, badgeInk, focusCol;\nout float activeMode, meterL, meterR, beatGlow;\nout string lcdTitle, modeTag;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.volDnP || e.node == nodes.volDnL) {\n        skin.setVolume(max(0.0, volume - 0.1));\n        skin.haptic(\"tick\");\n    } else if (e.node == nodes.volUpP || e.node == nodes.volUpL) {\n        skin.setVolume(min(1.0, volume + 0.1));\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // Authentic monochrome reflective #84a94c olive-green pixel LCD & #1b2814 dark-pixel ink across all shells.\n    lcdBg = #84a94c;\n    lcdDim = #5e7a34;\n    lcdInk = #081004;\n    lcdPixel = #1b2814;\n    linkChip = #361b2814;\n\n    // 0: Classic Dark Navy (#1e2a3a + silver faceplate)\n    shellHi = #2b3a4f;\n    shellLo = #182230;\n    rimCol = #4d5f78;\n    speakerCol = #0c121a;\n    ringCol = #c6cacf;\n    bezelCol = #252e3d;\n    keyHi = #d4d8dd;\n    keyLo = #aeb4bc;\n    wellCol = #141c28;\n    keyInk = #121720;\n    keySub = #303a48;\n    naviStripe = #289be0;\n    onActive = #ffffff;\n    badgeBg = #141c28;\n    badgeInk = #e8edf2;\n    focusCol = #38b2ff;\n\n    if (shell > 0.5 && shell < 1.5) {\n        // 1: Arctic Silver (#b8c0c8 + charcoal bezel)\n        shellHi = #c8cfd6;\n        shellLo = #9fa8b2;\n        rimCol = #727b85;\n        speakerCol = #1e2228;\n        ringCol = #323740;\n        bezelCol = #1e222a;\n        keyHi = #dfe4ea;\n        keyLo = #b8c0c8;\n        wellCol = #3a404a;\n        keyInk = #12161d;\n        keySub = #343c47;\n        naviStripe = #1c7cd6;\n        onActive = #ffffff;\n        badgeBg = #1e222a;\n        badgeInk = #edf1f5;\n        focusCol = #1c7cd6;\n    } else if (shell > 1.5 && shell < 2.5) {\n        // 2: Xpress-On Red (#8a2028 + silver bezel)\n        shellHi = #9e2730;\n        shellLo = #6e151c;\n        rimCol = #c04852;\n        speakerCol = #26080b;\n        ringCol = #cacdd2;\n        bezelCol = #29181c;\n        keyHi = #dadce0;\n        keyLo = #b2b6bc;\n        wellCol = #3c0e13;\n        keyInk = #181214;\n        keySub = #3d3135;\n        naviStripe = #289be0;\n        onActive = #ffffff;\n        badgeBg = #260c10;\n        badgeInk = #f4eaec;\n        focusCol = #38b2ff;\n    } else if (shell > 2.5) {\n        // 3: Xpress-On Yellow (#c8a020 + charcoal bezel)\n        shellHi = #d8b02e;\n        shellLo = #a88314;\n        rimCol = #7c600e;\n        speakerCol = #241c08;\n        ringCol = #2d2f34;\n        bezelCol = #1c1d20;\n        keyHi = #e2ded2;\n        keyLo = #beb8a8;\n        wellCol = #3c3210;\n        keyInk = #18150c;\n        keySub = #3f3822;\n        naviStripe = #1d76cc;\n        onActive = #ffffff;\n        badgeBg = #1c1d20;\n        badgeInk = #f4edd6;\n        focusCol = #1d76cc;\n    }\n\n    // Resolve LCD view: snakeMode setting promotes default stage to Snake II Sonic Mode.\n    if (lcdView == 1) {\n        activeMode = 1.0;\n    } else if (lcdView == 2 || (snakeMode > 0.5 && lcdView == 0)) {\n        activeMode = 2.0;\n    } else {\n        activeMode = 0.0;\n    }\n\n    if (lyricsOn) {\n        lcdTitle = \"LYRICS\";\n        modeTag = \"LYR\";\n    } else if (activeMode >= 1.5) {\n        lcdTitle = \"SNAKE II\";\n        modeTag = \"SNK\";\n    } else if (activeMode >= 0.5) {\n        lcdTitle = \"EQ-12\";\n        modeTag = \"EQ\";\n    } else {\n        lcdTitle = \"3310\";\n        modeTag = \"ART\";\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool lcdActive = playing && !lowBat && !lyricsOn;\n    bool vizOn = lcdActive && activeMode >= 0.5;\n    if (lcdActive) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            float stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            if (activeMode >= 1.5) {\n                animT = mod(animT + stepDt, 628.3185);\n            }\n            bool anyM = false;\n            float rawL = clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0);\n            float rawR = clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0);\n            mL = max(rawL, mL * 0.74);\n            if (mL < 0.006) { mL = 0.0; } else { anyM = true; }\n            mR = max(rawR, mR * 0.74);\n            if (mR < 0.006) { mR = 0.0; } else { anyM = true; }\n            meterHot = anyM;\n            if (vizOn || vizHot) {\n                bool anyV = false;\n                float tBeat = (vizOn && bass_beat) ? 1.0 : 0.0;\n                beatHold = vizOn ? max(tBeat, beatHold * 0.72) : beatHold * 0.64;\n                if (beatHold < 0.006) { beatHold = 0.0; } else { anyV = true; }\n                for (int i = 0; i < 12; i++) {\n                    float rawS = 0.0;\n                    if (vizOn) {\n                        int base = i * 5;\n                        float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3] + spectrum[base + 4]) * 0.20;\n                        rawS = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n                    }\n                    float bVal = vizOn ? max(rawS, specB[i] * 0.71) : specB[i] * 0.64;\n                    if (bVal < 0.006) { bVal = 0.0; }\n                    specB[i] = bVal;\n                    if (bVal > 0.0) { anyV = true; }\n                }\n                vizHot = anyV;\n            }\n        }\n    } else {\n        fAcc = 0.032;\n        if (meterHot) {\n            bool anyM = false;\n            mL = mL * 0.64;\n            if (mL < 0.006) { mL = 0.0; } else { anyM = true; }\n            mR = mR * 0.64;\n            if (mR < 0.006) { mR = 0.0; } else { anyM = true; }\n            meterHot = anyM;\n        }\n        if (vizHot) {\n            bool anyV = false;\n            beatHold = beatHold * 0.64;\n            if (beatHold < 0.006) { beatHold = 0.0; } else { anyV = true; }\n            for (int i = 0; i < 12; i++) {\n                float bVal = specB[i] * 0.64;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                if (bVal > 0.0) { anyV = true; }\n            }\n            vizHot = anyV;\n        }\n    }\n    meterL = floor(mL * 32.0) / 32.0;\n    meterR = floor(mR * 32.0) / 32.0;\n    beatGlow = floor(beatHold * 32.0) / 32.0;\n}\n",
   "parts": {
-    "nkUtilIcon": {
+    "nkUtilIconFace": {
       "with": {
         "glyph": "queue",
-        "w": 28,
-        "h": 24,
         "size": 13,
         "active": "0.0"
       },
-      "type": "button",
-      "action": "$action",
-      "label": "$label",
+      "type": "box",
       "style": {
-        "width": "$w",
-        "height": "$h",
+        "position": "absolute",
+        "left": 0,
+        "right": 0,
+        "top": 0,
+        "bottom": 0,
         "alignItems": "center",
         "justifyContent": "center"
       },
@@ -98,22 +112,83 @@
         }
       ]
     },
-    "nkUtilDual": {
+    "nkUtilIcon": {
       "with": {
-        "glyph": "cast-off",
-        "glyphOn": "cast-on",
-        "cond": "false",
+        "act": "queue",
+        "glyph": "queue",
+        "label": "Action",
         "w": 28,
         "h": 24,
         "size": 13,
         "active": "0.0"
       },
-      "type": "button",
-      "action": "$action",
-      "label": "$label",
+      "type": "box",
       "style": {
-        "width": "$w",
-        "height": "$h",
+        "flexShrink": 0
+      },
+      "children": [
+        {
+          "type": "button",
+          "when": "=uiSounds < 0.5",
+          "action": "$act",
+          "label": "$label",
+          "style": {
+            "width": "$w",
+            "height": "$h",
+            "alignItems": "center",
+            "justifyContent": "center"
+          },
+          "children": [
+            {
+              "use": "nkUtilIconFace",
+              "with": {
+                "glyph": "$glyph",
+                "size": "$size",
+                "active": "$active"
+              }
+            }
+          ]
+        },
+        {
+          "type": "button",
+          "when": "=uiSounds > 0.5",
+          "action": "$act",
+          "sound": "sounds/nkkey.wav",
+          "label": "$label",
+          "style": {
+            "width": "$w",
+            "height": "$h",
+            "alignItems": "center",
+            "justifyContent": "center"
+          },
+          "children": [
+            {
+              "use": "nkUtilIconFace",
+              "with": {
+                "glyph": "$glyph",
+                "size": "$size",
+                "active": "$active"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "nkUtilDualFace": {
+      "with": {
+        "glyph": "cast-off",
+        "glyphOn": "cast-on",
+        "cond": "false",
+        "size": 13,
+        "active": "0.0"
+      },
+      "type": "box",
+      "style": {
+        "position": "absolute",
+        "left": 0,
+        "right": 0,
+        "top": 0,
+        "bottom": 0,
         "alignItems": "center",
         "justifyContent": "center"
       },
@@ -163,6 +238,74 @@
         }
       ]
     },
+    "nkUtilDual": {
+      "with": {
+        "act": "cast",
+        "glyph": "cast-off",
+        "glyphOn": "cast-on",
+        "cond": "false",
+        "label": "Action",
+        "w": 28,
+        "h": 24,
+        "size": 13,
+        "active": "0.0"
+      },
+      "type": "box",
+      "style": {
+        "flexShrink": 0
+      },
+      "children": [
+        {
+          "type": "button",
+          "when": "=uiSounds < 0.5",
+          "action": "$act",
+          "label": "$label",
+          "style": {
+            "width": "$w",
+            "height": "$h",
+            "alignItems": "center",
+            "justifyContent": "center"
+          },
+          "children": [
+            {
+              "use": "nkUtilDualFace",
+              "with": {
+                "glyph": "$glyph",
+                "glyphOn": "$glyphOn",
+                "cond": "$cond",
+                "size": "$size",
+                "active": "$active"
+              }
+            }
+          ]
+        },
+        {
+          "type": "button",
+          "when": "=uiSounds > 0.5",
+          "action": "$act",
+          "sound": "sounds/nkkey.wav",
+          "label": "$label",
+          "style": {
+            "width": "$w",
+            "height": "$h",
+            "alignItems": "center",
+            "justifyContent": "center"
+          },
+          "children": [
+            {
+              "use": "nkUtilDualFace",
+              "with": {
+                "glyph": "$glyph",
+                "glyphOn": "$glyphOn",
+                "cond": "$cond",
+                "size": "$size",
+                "active": "$active"
+              }
+            }
+          ]
+        }
+      ]
+    },
     "nkTopBar": {
       "type": "box",
       "style": {
@@ -208,9 +351,9 @@
           "children": [
             {
               "use": "nkUtilDual",
-              "action": "cast",
               "when": "!tv",
               "with": {
+                "act": "cast",
                 "glyph": "cast-off",
                 "glyphOn": "cast-on",
                 "cond": "casting",
@@ -223,9 +366,9 @@
             },
             {
               "use": "nkUtilIcon",
-              "action": "speakers",
               "when": "=!tv && mesh",
               "with": {
+                "act": "speakers",
                 "glyph": "speaker",
                 "label": "Speakers",
                 "w": 28,
@@ -236,9 +379,9 @@
             },
             {
               "use": "nkUtilIcon",
-              "action": "queue",
               "when": "!tv",
               "with": {
+                "act": "queue",
                 "glyph": "queue",
                 "label": "Queue",
                 "w": 28,
@@ -248,9 +391,9 @@
             },
             {
               "use": "nkUtilIcon",
-              "action": "close",
               "when": "!tv",
               "with": {
+                "act": "close",
                 "glyph": "chevron-down",
                 "label": "Close player",
                 "w": 28,
@@ -263,9 +406,6 @@
       ]
     },
     "nkLcdHeader": {
-      "with": {
-        "modeAs": "lcdModeP"
-      },
       "type": "box",
       "style": {
         "width": "100%"
@@ -313,9 +453,47 @@
                   "lines": 1
                 },
                 {
-                  "type": "box",
-                  "as": "$modeAs",
-                  "role": "button",
+                  "type": "button",
+                  "when": "=uiSounds < 0.5",
+                  "action": "cycle:lcdView=3",
+                  "haptic": "select",
+                  "label": "Cycle LCD display between Art, 12-band EQ, and Snake II",
+                  "fill": "=lcdInk",
+                  "stroke": "=lcdInk",
+                  "strokeWidth": 1,
+                  "hovered": {
+                    "fill": "=lcdDim",
+                    "stroke": "=focusCol"
+                  },
+                  "style": {
+                    "minWidth": 34,
+                    "height": 18,
+                    "paddingHorizontal": 5,
+                    "alignItems": "center",
+                    "justifyContent": "center"
+                  },
+                  "styleTv": {
+                    "minWidth": 42,
+                    "height": 24
+                  },
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "{=modeTag}",
+                      "font": "fonts/silkscreen-bold.ttf",
+                      "size": 11,
+                      "lineHeight": 14,
+                      "color": "=lcdBg",
+                      "lines": 1
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "when": "=uiSounds > 0.5",
+                  "action": "cycle:lcdView=3",
+                  "haptic": "select",
+                  "sound": "sounds/nkkey.wav",
                   "label": "Cycle LCD display between Art, 12-band EQ, and Snake II",
                   "fill": "=lcdInk",
                   "stroke": "=lcdInk",
@@ -357,6 +535,135 @@
           "style": {
             "width": "100%",
             "height": 2
+          }
+        }
+      ]
+    },
+    "nkLcdArt": {
+      "type": "art",
+      "shader": "nkart",
+      "contain": true,
+      "containAlign": "center",
+      "stroke": "=lcdInk",
+      "strokeWidth": 2,
+      "uniforms": {
+        "lcdBg": "=lcdBg",
+        "lcdDim": "=lcdDim",
+        "lcdPixel": "=lcdPixel",
+        "rawColor": "=colorArt > 0.5 ? 1.0 : 0.0"
+      },
+      "style": {
+        "width": "100%",
+        "maxWidth": "100%",
+        "maxHeight": "100%",
+        "aspectRatio": 1
+      }
+    },
+    "nkLcdMeta": {
+      "with": {
+        "titleSize": 20,
+        "titleLh": 22,
+        "artistSize": 11,
+        "artistLh": 15,
+        "albumSize": 11,
+        "albumLh": 14,
+        "starSize": 9
+      },
+      "type": "box",
+      "style": {
+        "flex": 1,
+        "minWidth": 0,
+        "gap": 3,
+        "justifyContent": "center"
+      },
+      "children": [
+        {
+          "type": "text",
+          "when": "!tv",
+          "text": "{title}",
+          "links": {
+            "chip": "=linkChip",
+            "radius": 0,
+            "pad": 2,
+            "hoverColor": "=lcdInk"
+          },
+          "font": "fonts/jersey15-regular.ttf",
+          "size": "$titleSize",
+          "lineHeight": "$titleLh",
+          "color": "=lcdInk",
+          "lines": 1,
+          "scroll": "once"
+        },
+        {
+          "type": "text",
+          "when": "tv",
+          "text": "{title}",
+          "font": "fonts/jersey15-regular.ttf",
+          "size": "$titleSize",
+          "lineHeight": "$titleLh",
+          "color": "=lcdInk",
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "when": "!tv",
+          "text": "{artist}",
+          "links": {
+            "chip": "=linkChip",
+            "radius": 0,
+            "pad": 2,
+            "hoverColor": "=lcdInk"
+          },
+          "font": "fonts/silkscreen-bold.ttf",
+          "size": "$artistSize",
+          "lineHeight": "$artistLh",
+          "color": "=lcdInk",
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "when": "tv",
+          "text": "{artist}",
+          "font": "fonts/silkscreen-bold.ttf",
+          "size": "$artistSize",
+          "lineHeight": "$artistLh",
+          "color": "=lcdInk",
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "when": "!tv",
+          "text": "{albumYear}",
+          "links": {
+            "chip": "=linkChip",
+            "radius": 0,
+            "pad": 2,
+            "hoverColor": "=lcdInk"
+          },
+          "font": "fonts/silkscreen-regular.ttf",
+          "size": "$albumSize",
+          "lineHeight": "$albumLh",
+          "color": "=lcdInk",
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "when": "tv",
+          "text": "{albumYear}",
+          "font": "fonts/silkscreen-regular.ttf",
+          "size": "$albumSize",
+          "lineHeight": "$albumLh",
+          "color": "=lcdInk",
+          "lines": 1
+        },
+        {
+          "type": "rating",
+          "color": "=lcdInk",
+          "track": "=lcdDim",
+          "size": "$starSize",
+          "gap": 2,
+          "style": {
+            "marginTop": 2
           }
         }
       ]
@@ -449,28 +756,25 @@
         }
       ]
     },
-    "nkNumKey": {
+    "nkNumKeyFace": {
       "with": {
         "num": "1",
         "sub": "PREV",
         "tilt": 0,
         "active": "0.0"
       },
-      "type": "button",
-      "action": "$action",
-      "label": "$label",
+      "type": "box",
       "style": {
-        "flex": 1,
-        "minWidth": 0,
-        "height": 34,
+        "position": "absolute",
+        "left": 0,
+        "right": 0,
+        "top": 0,
+        "bottom": 0,
         "flexDirection": "row",
         "alignItems": "center",
         "justifyContent": "center",
         "gap": 4,
         "paddingHorizontal": 4
-      },
-      "styleTv": {
-        "height": 28
       },
       "children": [
         {
@@ -516,12 +820,139 @@
         }
       ]
     },
+    "nkNumKey": {
+      "with": {
+        "act": "prev",
+        "num": "1",
+        "sub": "PREV",
+        "label": "Key",
+        "tilt": 0,
+        "active": "0.0",
+        "op": "1.0"
+      },
+      "type": "box",
+      "style": {
+        "flex": 1,
+        "minWidth": 0,
+        "height": 34
+      },
+      "styleTv": {
+        "height": 28
+      },
+      "children": [
+        {
+          "type": "button",
+          "when": "=uiSounds < 0.5",
+          "action": "$act",
+          "label": "$label",
+          "opacity": "$op",
+          "style": {
+            "width": "100%",
+            "height": "100%"
+          },
+          "children": [
+            {
+              "use": "nkNumKeyFace",
+              "with": {
+                "num": "$num",
+                "sub": "$sub",
+                "tilt": "$tilt",
+                "active": "$active"
+              }
+            }
+          ]
+        },
+        {
+          "type": "button",
+          "when": "=uiSounds > 0.5",
+          "action": "$act",
+          "sound": "sounds/nkkey.wav",
+          "label": "$label",
+          "opacity": "$op",
+          "style": {
+            "width": "100%",
+            "height": "100%"
+          },
+          "children": [
+            {
+              "use": "nkNumKeyFace",
+              "with": {
+                "num": "$num",
+                "sub": "$sub",
+                "tilt": "$tilt",
+                "active": "$active"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "nkLyricsKey": {
+      "type": "box",
+      "style": {
+        "flex": 1,
+        "minWidth": 0,
+        "height": 34
+      },
+      "styleTv": {
+        "height": 28
+      },
+      "children": [
+        {
+          "type": "button",
+          "when": "=uiSounds < 0.5",
+          "action": "lyrics",
+          "keepPlace": true,
+          "opacity": "=disabled ? 0.65 : 1.0",
+          "label": "8: Lyrics",
+          "style": {
+            "width": "100%",
+            "height": "100%"
+          },
+          "children": [
+            {
+              "use": "nkNumKeyFace",
+              "with": {
+                "num": "8",
+                "sub": "LYR",
+                "tilt": 0,
+                "active": "=lyricsOn ? 1.0 : 0.0"
+              }
+            }
+          ]
+        },
+        {
+          "type": "button",
+          "when": "=uiSounds > 0.5",
+          "action": "lyrics",
+          "keepPlace": true,
+          "sound": "sounds/nkkey.wav",
+          "opacity": "=disabled ? 0.65 : 1.0",
+          "label": "8: Lyrics",
+          "style": {
+            "width": "100%",
+            "height": "100%"
+          },
+          "children": [
+            {
+              "use": "nkNumKeyFace",
+              "with": {
+                "num": "8",
+                "sub": "LYR",
+                "tilt": 0,
+                "active": "=lyricsOn ? 1.0 : 0.0"
+              }
+            }
+          ]
+        }
+      ]
+    },
     "nkCustomKey": {
       "with": {
-        "keyAs": "key6P",
-        "num": "6",
-        "sub": "SNAK",
-        "tilt": 1,
+        "keyAs": "volDnP",
+        "num": "*",
+        "sub": "VOL-",
+        "tilt": -1,
         "active": "0.0"
       },
       "type": "box",
@@ -585,6 +1016,163 @@
         }
       ]
     },
+    "nkCKeyFace": {
+      "type": "box",
+      "style": {
+        "position": "absolute",
+        "left": 0,
+        "right": 0,
+        "top": 0,
+        "bottom": 0,
+        "alignItems": "center",
+        "justifyContent": "center"
+      },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "nokiakey",
+          "uniforms": {
+            "keyHi": "=keyHi",
+            "keyLo": "=keyLo",
+            "wellCol": "=wellCol",
+            "naviStripe": "=naviStripe",
+            "focusCol": "=focusCol",
+            "kind": 2,
+            "tilt": -1,
+            "down": "=pressed ? 1.0 : 0.0",
+            "active": "0.0",
+            "focused": "=hovered ? 1.0 : 0.0"
+          },
+          "style": {
+            "position": "absolute",
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+          }
+        },
+        {
+          "type": "text",
+          "text": "C",
+          "font": "fonts/silkscreen-bold.ttf",
+          "size": 13,
+          "lineHeight": 15,
+          "color": "=keyInk",
+          "lines": 1
+        }
+      ]
+    },
+    "nkNaviKeyFace": {
+      "type": "box",
+      "style": {
+        "position": "absolute",
+        "left": 0,
+        "right": 0,
+        "top": 0,
+        "bottom": 0,
+        "paddingTop": 5,
+        "alignItems": "center",
+        "justifyContent": "center"
+      },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "nokiakey",
+          "uniforms": {
+            "keyHi": "=keyHi",
+            "keyLo": "=keyLo",
+            "wellCol": "=wellCol",
+            "naviStripe": "=naviStripe",
+            "focusCol": "=focusCol",
+            "kind": 1,
+            "tilt": 0,
+            "down": "=pressed ? 1.0 : 0.0",
+            "active": "=playing ? 1.0 : 0.0",
+            "focused": "=hovered ? 1.0 : 0.0"
+          },
+          "style": {
+            "position": "absolute",
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+          }
+        },
+        {
+          "type": "icon",
+          "icon": "pause",
+          "color": "=keyInk",
+          "opacity": "=playing || buffering ? 1.0 : 0.0",
+          "style": {
+            "position": "absolute",
+            "width": 15,
+            "height": 15
+          }
+        },
+        {
+          "type": "icon",
+          "icon": "play",
+          "color": "=keyInk",
+          "opacity": "=playing || buffering ? 0.0 : 1.0",
+          "translateX": 1.2,
+          "style": {
+            "position": "absolute",
+            "width": 15,
+            "height": 15
+          }
+        }
+      ]
+    },
+    "nkRockerFace": {
+      "with": {
+        "glyph": "previous",
+        "tilt": -1
+      },
+      "type": "box",
+      "style": {
+        "position": "absolute",
+        "left": 0,
+        "right": 0,
+        "top": 0,
+        "bottom": 0,
+        "alignItems": "center",
+        "justifyContent": "center"
+      },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "nokiakey",
+          "uniforms": {
+            "keyHi": "=keyHi",
+            "keyLo": "=keyLo",
+            "wellCol": "=wellCol",
+            "naviStripe": "=naviStripe",
+            "focusCol": "=focusCol",
+            "kind": 3,
+            "tilt": "$tilt",
+            "down": "=pressed ? 1.0 : 0.0",
+            "active": "0.0",
+            "focused": "=hovered ? 1.0 : 0.0"
+          },
+          "style": {
+            "position": "absolute",
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+          }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyph",
+          "color": "=keyInk",
+          "style": {
+            "width": 14,
+            "height": 14
+          }
+        }
+      ]
+    },
     "nkNaviRow": {
       "type": "box",
       "style": {
@@ -594,211 +1182,205 @@
       },
       "children": [
         {
-          "type": "button",
-          "action": "menu",
-          "label": "C / Menu",
+          "type": "box",
           "style": {
             "width": 44,
             "height": 32,
-            "alignItems": "center",
-            "justifyContent": "center"
+            "flexShrink": 0
           },
           "styleTv": {
             "height": 26
           },
           "children": [
             {
-              "type": "shader",
-              "shader": "nokiakey",
-              "uniforms": {
-                "keyHi": "=keyHi",
-                "keyLo": "=keyLo",
-                "wellCol": "=wellCol",
-                "naviStripe": "=naviStripe",
-                "focusCol": "=focusCol",
-                "kind": 2,
-                "tilt": 0,
-                "down": "=pressed ? 1.0 : 0.0",
-                "active": "0.0",
-                "focused": "=hovered ? 1.0 : 0.0"
-              },
+              "type": "button",
+              "when": "=uiSounds < 0.5",
+              "action": "menu",
+              "label": "C / Menu",
               "style": {
-                "position": "absolute",
-                "left": 0,
-                "right": 0,
-                "top": 0,
-                "bottom": 0
-              }
+                "width": "100%",
+                "height": "100%"
+              },
+              "children": [
+                {
+                  "use": "nkCKeyFace"
+                }
+              ]
             },
             {
-              "type": "text",
-              "text": "C",
-              "font": "fonts/silkscreen-bold.ttf",
-              "size": 13,
-              "lineHeight": 15,
-              "color": "=keyInk",
-              "lines": 1
+              "type": "button",
+              "when": "=uiSounds > 0.5",
+              "action": "menu",
+              "sound": "sounds/nkkey.wav",
+              "label": "C / Menu",
+              "style": {
+                "width": "100%",
+                "height": "100%"
+              },
+              "children": [
+                {
+                  "use": "nkCKeyFace"
+                }
+              ]
             }
           ]
         },
         {
-          "type": "button",
-          "action": "toggle",
-          "buffering": "spinner",
-          "label": "Navi key: Play or pause",
+          "type": "box",
           "style": {
             "flex": 1,
             "minWidth": 0,
-            "height": 34,
-            "paddingTop": 5,
-            "alignItems": "center",
-            "justifyContent": "center"
+            "height": 36
           },
           "styleTv": {
-            "height": 28
+            "height": 30
           },
           "children": [
             {
-              "type": "shader",
-              "shader": "nokiakey",
-              "uniforms": {
-                "keyHi": "=keyHi",
-                "keyLo": "=keyLo",
-                "wellCol": "=wellCol",
-                "naviStripe": "=naviStripe",
-                "focusCol": "=focusCol",
-                "kind": 1,
-                "tilt": 0,
-                "down": "=pressed ? 1.0 : 0.0",
-                "active": "=playing ? 1.0 : 0.0",
-                "focused": "=hovered ? 1.0 : 0.0"
+              "type": "button",
+              "when": "=uiSounds < 0.5",
+              "action": "toggle",
+              "buffering": "spinner",
+              "label": "Arched Navi key: Play or pause",
+              "style": {
+                "width": "100%",
+                "height": "100%"
               },
-              "style": {
-                "position": "absolute",
-                "left": 0,
-                "right": 0,
-                "top": 0,
-                "bottom": 0
-              }
+              "children": [
+                {
+                  "use": "nkNaviKeyFace"
+                }
+              ]
             },
             {
-              "type": "icon",
-              "icon": "pause",
-              "color": "=keyInk",
-              "opacity": "=playing || buffering ? 1.0 : 0.0",
+              "type": "button",
+              "when": "=uiSounds > 0.5",
+              "action": "toggle",
+              "buffering": "spinner",
+              "sound": "sounds/nkkey.wav",
+              "label": "Arched Navi key: Play or pause",
               "style": {
-                "position": "absolute",
-                "width": 15,
-                "height": 15
-              }
-            },
-            {
-              "type": "icon",
-              "icon": "play",
-              "color": "=keyInk",
-              "opacity": "=playing || buffering ? 0.0 : 1.0",
-              "translateX": 1.2,
-              "style": {
-                "position": "absolute",
-                "width": 15,
-                "height": 15
-              }
+                "width": "100%",
+                "height": "100%"
+              },
+              "children": [
+                {
+                  "use": "nkNaviKeyFace"
+                }
+              ]
             }
           ]
         },
         {
-          "type": "button",
-          "action": "prev",
-          "label": "Previous track",
+          "type": "box",
           "style": {
-            "width": 36,
-            "height": 32,
+            "flexDirection": "row",
             "alignItems": "center",
-            "justifyContent": "center"
-          },
-          "styleTv": {
-            "height": 26
+            "gap": 3,
+            "flexShrink": 0
           },
           "children": [
             {
-              "type": "shader",
-              "shader": "nokiakey",
-              "uniforms": {
-                "keyHi": "=keyHi",
-                "keyLo": "=keyLo",
-                "wellCol": "=wellCol",
-                "naviStripe": "=naviStripe",
-                "focusCol": "=focusCol",
-                "kind": 2,
-                "tilt": 0,
-                "down": "=pressed ? 1.0 : 0.0",
-                "active": "0.0",
-                "focused": "=hovered ? 1.0 : 0.0"
-              },
+              "type": "box",
               "style": {
-                "position": "absolute",
-                "left": 0,
-                "right": 0,
-                "top": 0,
-                "bottom": 0
-              }
+                "width": 36,
+                "height": 32
+              },
+              "styleTv": {
+                "height": 26
+              },
+              "children": [
+                {
+                  "type": "button",
+                  "when": "=uiSounds < 0.5",
+                  "action": "prev",
+                  "label": "Up / Previous track",
+                  "style": {
+                    "width": "100%",
+                    "height": "100%"
+                  },
+                  "children": [
+                    {
+                      "use": "nkRockerFace",
+                      "with": {
+                        "glyph": "previous",
+                        "tilt": -1
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "when": "=uiSounds > 0.5",
+                  "action": "prev",
+                  "sound": "sounds/nkkey.wav",
+                  "label": "Up / Previous track",
+                  "style": {
+                    "width": "100%",
+                    "height": "100%"
+                  },
+                  "children": [
+                    {
+                      "use": "nkRockerFace",
+                      "with": {
+                        "glyph": "previous",
+                        "tilt": -1
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
-              "type": "icon",
-              "icon": "previous",
-              "color": "=keyInk",
+              "type": "box",
               "style": {
-                "width": 14,
-                "height": 14
-              }
-            }
-          ]
-        },
-        {
-          "type": "button",
-          "action": "next",
-          "label": "Next track",
-          "style": {
-            "width": 36,
-            "height": 32,
-            "alignItems": "center",
-            "justifyContent": "center"
-          },
-          "styleTv": {
-            "height": 26
-          },
-          "children": [
-            {
-              "type": "shader",
-              "shader": "nokiakey",
-              "uniforms": {
-                "keyHi": "=keyHi",
-                "keyLo": "=keyLo",
-                "wellCol": "=wellCol",
-                "naviStripe": "=naviStripe",
-                "focusCol": "=focusCol",
-                "kind": 2,
-                "tilt": 0,
-                "down": "=pressed ? 1.0 : 0.0",
-                "active": "0.0",
-                "focused": "=hovered ? 1.0 : 0.0"
+                "width": 36,
+                "height": 32
               },
-              "style": {
-                "position": "absolute",
-                "left": 0,
-                "right": 0,
-                "top": 0,
-                "bottom": 0
-              }
-            },
-            {
-              "type": "icon",
-              "icon": "next",
-              "color": "=keyInk",
-              "style": {
-                "width": 14,
-                "height": 14
-              }
+              "styleTv": {
+                "height": 26
+              },
+              "children": [
+                {
+                  "type": "button",
+                  "when": "=uiSounds < 0.5",
+                  "action": "next",
+                  "label": "Down / Next track",
+                  "style": {
+                    "width": "100%",
+                    "height": "100%"
+                  },
+                  "children": [
+                    {
+                      "use": "nkRockerFace",
+                      "with": {
+                        "glyph": "next",
+                        "tilt": 1
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "when": "=uiSounds > 0.5",
+                  "action": "next",
+                  "sound": "sounds/nkkey.wav",
+                  "label": "Down / Next track",
+                  "style": {
+                    "width": "100%",
+                    "height": "100%"
+                  },
+                  "children": [
+                    {
+                      "use": "nkRockerFace",
+                      "with": {
+                        "glyph": "next",
+                        "tilt": 1
+                      }
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }
@@ -806,7 +1388,6 @@
     },
     "nkKeypad": {
       "with": {
-        "k6As": "key6P",
         "vdAs": "volDnP",
         "vuAs": "volUpP"
       },
@@ -827,8 +1408,8 @@
           "children": [
             {
               "use": "nkNumKey",
-              "action": "prev",
               "with": {
+                "act": "prev",
                 "num": "1",
                 "sub": "PREV",
                 "label": "1: Previous track",
@@ -837,8 +1418,8 @@
             },
             {
               "use": "nkNumKey",
-              "action": "toggle",
               "with": {
+                "act": "toggle",
                 "num": "2",
                 "sub": "PLAY",
                 "label": "2: Play or pause",
@@ -848,8 +1429,8 @@
             },
             {
               "use": "nkNumKey",
-              "action": "next",
               "with": {
+                "act": "next",
                 "num": "3",
                 "sub": "NEXT",
                 "label": "3: Next track",
@@ -867,20 +1448,20 @@
           "children": [
             {
               "use": "nkNumKey",
-              "action": "shuffle",
               "with": {
+                "act": "shuffle",
                 "num": "4",
                 "sub": "SHUF",
                 "label": "4: Shuffle",
                 "tilt": -1,
-                "active": "=shuffled ? 1.0 : 0.0"
-              },
-              "opacity": "=disabled ? 0.8 : 1.0"
+                "active": "=shuffled ? 1.0 : 0.0",
+                "op": "=disabled ? 0.8 : 1.0"
+              }
             },
             {
               "use": "nkNumKey",
-              "action": "repeat",
               "with": {
+                "act": "repeat",
                 "num": "5",
                 "sub": "REPT",
                 "label": "5: Repeat",
@@ -889,12 +1470,12 @@
               }
             },
             {
-              "use": "nkCustomKey",
+              "use": "nkNumKey",
               "with": {
-                "keyAs": "$k6As",
+                "act": "cycle:lcdView=3",
                 "num": "6",
                 "sub": "SNAK",
-                "label": "6: Cycle LCD EQ and Snake II",
+                "label": "6: Cycle LCD Art, EQ and Snake II",
                 "tilt": 1,
                 "active": "=activeMode >= 0.5 ? 1.0 : 0.0"
               }
@@ -910,8 +1491,8 @@
           "children": [
             {
               "use": "nkNumKey",
-              "action": "eq",
               "with": {
+                "act": "eq",
                 "num": "7",
                 "sub": "EQ",
                 "label": "7: Equalizer",
@@ -920,22 +1501,12 @@
               }
             },
             {
-              "use": "nkNumKey",
-              "action": "lyrics",
-              "keepPlace": true,
-              "opacity": "=disabled ? 0.65 : 1.0",
-              "with": {
-                "num": "8",
-                "sub": "LYR",
-                "label": "8: Lyrics",
-                "tilt": 0,
-                "active": "=lyricsOn ? 1.0 : 0.0"
-              }
+              "use": "nkLyricsKey"
             },
             {
               "use": "nkNumKey",
-              "action": "dj",
               "with": {
+                "act": "dj",
                 "num": "9",
                 "sub": "DJ",
                 "label": "9: Guest DJ",
@@ -965,9 +1536,9 @@
             },
             {
               "use": "nkNumKey",
-              "action": "nextAlbum",
               "when": "=tv || volumeControl >= 2",
               "with": {
+                "act": "nextAlbum",
                 "num": "*",
                 "sub": "ALB+",
                 "label": "Star: Next album",
@@ -976,8 +1547,8 @@
             },
             {
               "use": "nkNumKey",
-              "action": "menu",
               "with": {
+                "act": "menu",
                 "num": "0",
                 "sub": "MENU",
                 "label": "0: Menu",
@@ -997,9 +1568,9 @@
             },
             {
               "use": "nkNumKey",
-              "action": "signalPath",
               "when": "=tv || volumeControl >= 2",
               "with": {
+                "act": "signalPath",
                 "num": "#",
                 "sub": "SIG",
                 "label": "Hash: Signal path",
@@ -1052,8 +1623,9 @@
           "gap": 7
         },
         "styleTv": {
+          "paddingHorizontal": 14,
           "paddingTop": 10,
-          "paddingBottom": 6,
+          "paddingBottom": 8,
           "gap": 5
         },
         "children": [
@@ -1111,10 +1683,7 @@
                 },
                 "children": [
                   {
-                    "use": "nkLcdHeader",
-                    "with": {
-                      "modeAs": "lcdModeP"
-                    }
+                    "use": "nkLcdHeader"
                   },
                   {
                     "type": "box",
@@ -1146,67 +1715,21 @@
                         },
                         "children": [
                           {
-                            "type": "art",
-                            "contain": true,
-                            "containAlign": "center",
-                            "stroke": "=lcdInk",
-                            "strokeWidth": 2,
-                            "style": {
-                              "width": "100%",
-                              "maxWidth": "100%",
-                              "maxHeight": "100%",
-                              "aspectRatio": 1
-                            }
+                            "use": "nkLcdArt"
                           }
                         ]
                       },
                       {
-                        "type": "box",
-                        "style": {
-                          "flex": 1,
-                          "minWidth": 0,
-                          "gap": 3,
-                          "justifyContent": "center"
-                        },
-                        "children": [
-                          {
-                            "type": "text",
-                            "text": "{title}",
-                            "font": "fonts/jersey15-regular.ttf",
-                            "size": 20,
-                            "lineHeight": 22,
-                            "color": "=lcdInk",
-                            "lines": 1
-                          },
-                          {
-                            "type": "text",
-                            "text": "{artist}",
-                            "font": "fonts/silkscreen-bold.ttf",
-                            "size": 11,
-                            "lineHeight": 15,
-                            "color": "=lcdInk",
-                            "lines": 1
-                          },
-                          {
-                            "type": "text",
-                            "text": "{albumYear}",
-                            "font": "fonts/silkscreen-regular.ttf",
-                            "size": 11,
-                            "lineHeight": 14,
-                            "color": "=lcdInk",
-                            "lines": 1
-                          },
-                          {
-                            "type": "rating",
-                            "color": "=lcdInk",
-                            "track": "=lcdDim",
-                            "size": 9,
-                            "gap": 2,
-                            "style": {
-                              "marginTop": 2
-                            }
-                          }
-                        ]
+                        "use": "nkLcdMeta",
+                        "with": {
+                          "titleSize": 20,
+                          "titleLh": 22,
+                          "artistSize": 11,
+                          "artistLh": 15,
+                          "albumSize": 11,
+                          "albumLh": 14,
+                          "starSize": 9
+                        }
                       }
                     ]
                   },
@@ -1321,7 +1844,6 @@
           {
             "use": "nkKeypad",
             "with": {
-              "k6As": "key6P",
               "vdAs": "volDnP",
               "vuAs": "volUpP"
             }
@@ -1334,9 +1856,15 @@
         "safe": "both",
         "style": {
           "flex": 1,
-          "paddingHorizontal": 12,
+          "paddingHorizontal": 14,
           "paddingTop": 20,
           "paddingBottom": 8,
+          "gap": 8
+        },
+        "styleTv": {
+          "paddingHorizontal": 20,
+          "paddingTop": 14,
+          "paddingBottom": 10,
           "gap": 8
         },
         "children": [
@@ -1399,10 +1927,7 @@
                     },
                     "children": [
                       {
-                        "use": "nkLcdHeader",
-                        "with": {
-                          "modeAs": "lcdModeL"
-                        }
+                        "use": "nkLcdHeader"
                       },
                       {
                         "type": "box",
@@ -1411,82 +1936,45 @@
                           "flex": 1,
                           "minHeight": 0,
                           "width": "100%",
-                          "paddingHorizontal": 18,
-                          "paddingVertical": 4,
-                          "flexDirection": "row",
+                          "paddingHorizontal": 16,
+                          "paddingVertical": 6,
+                          "flexDirection": "column",
                           "alignItems": "center",
-                          "gap": 12
+                          "justifyContent": "center",
+                          "gap": 10
                         },
                         "children": [
                           {
                             "type": "box",
                             "style": {
-                              "height": "100%",
-                              "maxWidth": "46%",
+                              "width": "72%",
+                              "maxWidth": 180,
+                              "maxHeight": 180,
                               "aspectRatio": 1,
                               "alignItems": "center",
-                              "justifyContent": "center"
+                              "justifyContent": "center",
+                              "flexShrink": 1
                             },
                             "children": [
                               {
-                                "type": "art",
-                                "contain": true,
-                                "containAlign": "center",
-                                "stroke": "=lcdInk",
-                                "strokeWidth": 2,
-                                "style": {
-                                  "width": "100%",
-                                  "maxWidth": "100%",
-                                  "maxHeight": "100%",
-                                  "aspectRatio": 1
-                                }
+                                "use": "nkLcdArt"
                               }
                             ]
                           },
                           {
                             "type": "box",
-                            "style": {
-                              "flex": 1,
-                              "minWidth": 0,
-                              "gap": 4,
-                              "justifyContent": "center"
-                            },
+                            "style": { "width": "100%", "height": 76, "flexShrink": 0 },
                             "children": [
                               {
-                                "type": "text",
-                                "text": "{title}",
-                                "font": "fonts/jersey15-regular.ttf",
-                                "size": 24,
-                                "lineHeight": 26,
-                                "color": "=lcdInk",
-                                "lines": 1
-                              },
-                              {
-                                "type": "text",
-                                "text": "{artist}",
-                                "font": "fonts/silkscreen-bold.ttf",
-                                "size": 12,
-                                "lineHeight": 16,
-                                "color": "=lcdInk",
-                                "lines": 1
-                              },
-                              {
-                                "type": "text",
-                                "text": "{albumYear}",
-                                "font": "fonts/silkscreen-regular.ttf",
-                                "size": 11,
-                                "lineHeight": 15,
-                                "color": "=lcdInk",
-                                "lines": 1
-                              },
-                              {
-                                "type": "rating",
-                                "color": "=lcdInk",
-                                "track": "=lcdDim",
-                                "size": 10,
-                                "gap": 2,
-                                "style": {
-                                  "marginTop": 2
+                                "use": "nkLcdMeta",
+                                "with": {
+                                  "titleSize": 22,
+                                  "titleLh": 24,
+                                  "artistSize": 12,
+                                  "artistLh": 16,
+                                  "albumSize": 11,
+                                  "albumLh": 15,
+                                  "starSize": 10
                                 }
                               }
                             ]
@@ -1601,7 +2089,7 @@
               {
                 "type": "box",
                 "style": {
-                  "width": 252,
+                  "width": 264,
                   "justifyContent": "center",
                   "gap": 8,
                   "flexShrink": 0
@@ -1613,7 +2101,6 @@
                   {
                     "use": "nkKeypad",
                     "with": {
-                      "k6As": "key6L",
                       "vdAs": "volDnL",
                       "vuAs": "volUpL"
                     }
@@ -1719,8 +2206,8 @@
           },
           {
             "use": "nkUtilIcon",
-            "action": "room",
             "with": {
+              "act": "room",
               "glyph": "watch-together",
               "label": "Room",
               "w": 32,

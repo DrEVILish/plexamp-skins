@@ -8,7 +8,7 @@ half4 main(float2 p) {
   float h = max(resolution.y, 1.0);
   float3 col = surfaceCol.rgb;
 
-  // Flat 1px outline (zero radius).
+  // Flat 1px industrial bulkhead outline (zero radius).
   float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
   if (edge < 1.1) { col = lineCol.rgb; }
 
@@ -16,6 +16,17 @@ half4 main(float2 p) {
   float tl = (p.x < 10.0 && p.y < 2.2) || (p.y < 10.0 && p.x < 2.2) ? 1.0 : 0.0;
   float br = (p.x > w - 10.0 && p.y > h - 2.2) || (p.y > h - 10.0 && p.x > w - 2.2) ? 1.0 : 0.0;
   if (max(tl, br) > 0.5) { col = accentCol.rgb; }
+
+  // Subtle machined bulkhead rivets near top-right and bottom-left corners.
+  float r1 = length(p - float2(w - 6.0, 6.0));
+  float r2 = length(p - float2(6.0, h - 6.0));
+  float rMin = min(r1, r2);
+  if (rMin < 2.2) {
+    col = mix(col, lineCol.rgb * 1.15, smoothstep(2.2, 1.1, rMin) * 0.72);
+    if (rMin < 0.9) {
+      col = mix(col, surfaceCol.rgb * 0.45, 0.75);
+    }
+  }
 
   col = clamp(col, 0.0, 1.0);
   return half4(half3(col), 1.0);

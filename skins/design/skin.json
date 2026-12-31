@@ -8,6 +8,7 @@
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
+  "landscapeAt": 0.96,
   "queueFade": 20,
   "queueBackdrop": "continue",
   "settings": [
@@ -49,7 +50,7 @@
       "default": false
     }
   ],
-  "program": "// Design Studio — 20 curated design-system palettes (Catppuccin, Neobrutalism, Editorial, Material You, Minimal, Tokie, Baize, Haight) with adaptive surface shaders, 20-band Typographic Sonic Analyzer & Swiss Print Registration Marks.\nstate bool lowBat;\nstate bool vizOn;\nstate bool vizHot;\nstate bool waveHot;\nstate bool bgHot;\nstate float fAcc;\nstate float animT = 0.0;\nstate float sBass = 0.0;\nstate float sChromaR = 0.45;\nstate float sChromaG = 0.55;\nstate float sChromaB = 0.85;\nstate float specB[20];\nstate float peakB[20];\nstate float waveLBuf[64];\nstate float waveRBuf[64];\n\nout color bgCol, cardCol, barCol, btnCol, btnHoverCol, borderCol, trackCol;\nout color textInk, mutedInk, accentCol, accent2, accentText, onAccent, rowCurBg, chromaCol;\nout float styleKind, isLight, useSerif, cardRad, btnRad, borderW, bassOut;\nout string sysBadge, modeBadge;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.dsVizP || e.node == nodes.dsVizL || e.node == nodes.dsArtP || e.node == nodes.dsArtL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Catppuccin Mocha (default)\n    bgCol = #11111b;\n    cardCol = #1e1e2e;\n    barCol = #181825;\n    btnCol = #313244;\n    btnHoverCol = #45475a;\n    borderCol = #45475a;\n    trackCol = #45475a;\n    textInk = #cdd6f4;\n    mutedInk = #a6adc8;\n    accentCol = #cba6f7;\n    accent2 = #89b4fa;\n    accentText = #d8bcf9;\n    onAccent = #11111b;\n    rowCurBg = #2b2942;\n    styleKind = 0.0;\n    isLight = 0.0;\n    useSerif = 0.0;\n    cardRad = 10.0;\n    btnRad = 8.0;\n    borderW = 1.0;\n    sysBadge = \"CATPPUCCIN MOCHA\";\n\n    if (system > 0.5 && system < 1.5) {\n        // 1: Catppuccin Latte\n        bgCol = #e6e9ef; cardCol = #eff1f5; barCol = #dce0e8; btnCol = #dce0e8; btnHoverCol = #ccd0da;\n        borderCol = #9ca0b0; trackCol = #bcc0cc; textInk = #434660; mutedInk = #5c5f77;\n        accentCol = #7236c7; accent2 = #1e66f5; accentText = #642cb5; onAccent = #ffffff; rowCurBg = #e2daf2;\n        styleKind = 0.0; isLight = 1.0; useSerif = 0.0; cardRad = 10.0; btnRad = 8.0; borderW = 1.0;\n        sysBadge = \"CATPPUCCIN LATTE\";\n    } else if (system > 1.5 && system < 2.5) {\n        // 2: Catppuccin Frappe\n        bgCol = #232634; cardCol = #303446; barCol = #292c3c; btnCol = #414559; btnHoverCol = #51576d;\n        borderCol = #51576d; trackCol = #51576d; textInk = #c6d0f5; mutedInk = #b5bfe2;\n        accentCol = #ca9ee6; accent2 = #8caaee; accentText = #d8b5ee; onAccent = #232634; rowCurBg = #3d3954;\n        styleKind = 0.0; isLight = 0.0; useSerif = 0.0; cardRad = 10.0; btnRad = 8.0; borderW = 1.0;\n        sysBadge = \"CATPPUCCIN FRAPPE\";\n    } else if (system > 2.5 && system < 3.5) {\n        // 3: Catppuccin Macchiato\n        bgCol = #181926; cardCol = #24273a; barCol = #1e2030; btnCol = #363a4f; btnHoverCol = #494d64;\n        borderCol = #494d64; trackCol = #494d64; textInk = #cad3f5; mutedInk = #b8c0e0;\n        accentCol = #c6a0f6; accent2 = #8aadf4; accentText = #d4b6f8; onAccent = #181926; rowCurBg = #322f4b;\n        styleKind = 0.0; isLight = 0.0; useSerif = 0.0; cardRad = 10.0; btnRad = 8.0; borderW = 1.0;\n        sysBadge = \"CATPPUCCIN MACCHIATO\";\n    } else if (system > 3.5 && system < 4.5) {\n        // 4: Neobrutalism Light\n        bgCol = #fff9e6; cardCol = #ffffff; barCol = #facc15; btnCol = #f4efe0; btnHoverCol = #ffe78a;\n        borderCol = #111111; trackCol = #ded7c3; textInk = #111111; mutedInk = #454545;\n        accentCol = #1d4ed8; accent2 = #db2777; accentText = #1a44bd; onAccent = #ffffff; rowCurBg = #fff0a8;\n        styleKind = 1.0; isLight = 1.0; useSerif = 0.0; cardRad = 2.0; btnRad = 2.0; borderW = 2.0;\n        sysBadge = \"NEOBRUTALISM\";\n    } else if (system > 4.5 && system < 5.5) {\n        // 5: Neobrutalism Dark\n        bgCol = #121212; cardCol = #1c1c1c; barCol = #1c1c1c; btnCol = #282828; btnHoverCol = #3a3a3a;\n        borderCol = #f5f5f5; trackCol = #3d3d3d; textInk = #fafafa; mutedInk = #c4c4c4;\n        accentCol = #facc15; accent2 = #f472b6; accentText = #facc15; onAccent = #111111; rowCurBg = #332e14;\n        styleKind = 1.0; isLight = 0.0; useSerif = 0.0; cardRad = 2.0; btnRad = 2.0; borderW = 2.0;\n        sysBadge = \"NEOBRUTAL DARK\";\n    } else if (system > 5.5 && system < 6.5) {\n        // 6: Neobrutalism Raygun\n        bgCol = #d6d4cc; cardCol = #e4e2da; barCol = #c8f000; btnCol = #cbc8be; btnHoverCol = #b8b5aa;\n        borderCol = #111111; trackCol = #b5b2a6; textInk = #111111; mutedInk = #43413b;\n        accentCol = #c8f000; accent2 = #b81d18; accentText = #465400; onAccent = #111111; rowCurBg = #dce89a;\n        styleKind = 1.0; isLight = 1.0; useSerif = 0.0; cardRad = 0.0; btnRad = 0.0; borderW = 2.0;\n        sysBadge = \"RAY GUN ZINE\";\n    } else if (system > 6.5 && system < 7.5) {\n        // 7: Editorial Paper\n        bgCol = #f7f6f2; cardCol = #ffffff; barCol = #ffffff; btnCol = #f0eee8; btnHoverCol = #e2dfd7;\n        borderCol = #c9c5ba; trackCol = #dcd8ce; textInk = #161614; mutedInk = #57544c;\n        accentCol = #1d4e89; accent2 = #8c2d19; accentText = #1d4e89; onAccent = #ffffff; rowCurBg = #eaeef5;\n        styleKind = 2.0; isLight = 1.0; useSerif = 1.0; cardRad = 2.0; btnRad = 2.0; borderW = 1.0;\n        sysBadge = \"EDITORIAL PAPER\";\n    } else if (system > 7.5 && system < 8.5) {\n        // 8: Editorial Sepia\n        bgCol = #f2e8d5; cardCol = #fbf5e9; barCol = #fbf5e9; btnCol = #eae0cc; btnHoverCol = #dfd3bc;\n        borderCol = #b8a78b; trackCol = #d9ccb4; textInk = #2a2118; mutedInk = #5c4d3c;\n        accentCol = #6e3b1e; accent2 = #2f5d50; accentText = #6e3b1e; onAccent = #ffffff; rowCurBg = #ece0cc;\n        styleKind = 2.0; isLight = 1.0; useSerif = 1.0; cardRad = 2.0; btnRad = 2.0; borderW = 1.0;\n        sysBadge = \"EDITORIAL SEPIA\";\n    } else if (system > 8.5 && system < 9.5) {\n        // 9: Editorial Dark\n        bgCol = #141413; cardCol = #1d1d1b; barCol = #1d1d1b; btnCol = #272623; btnHoverCol = #363430;\n        borderCol = #4c4a43; trackCol = #3d3b36; textInk = #f0ede6; mutedInk = #b3aea3;\n        accentCol = #8cb8f0; accent2 = #e09172; accentText = #9bc2f4; onAccent = #0f1722; rowCurBg = #28303b;\n        styleKind = 2.0; isLight = 0.0; useSerif = 1.0; cardRad = 2.0; btnRad = 2.0; borderW = 1.0;\n        sysBadge = \"NIGHT INK\";\n    } else if (system > 9.5 && system < 10.5) {\n        // 10: Editorial Swiss\n        bgCol = #f1eee7; cardCol = #f7f4ee; barCol = #f1eee7; btnCol = #e7e3da; btnHoverCol = #dbd6cb;\n        borderCol = #141311; trackCol = #ccc7bc; textInk = #111111; mutedInk = #4a4843;\n        accentCol = #cc291d; accent2 = #111111; accentText = #9c1a11; onAccent = #ffffff; rowCurBg = #f2dfdc;\n        styleKind = 2.0; isLight = 1.0; useSerif = 0.0; cardRad = 0.0; btnRad = 0.0; borderW = 1.5;\n        sysBadge = \"SWISS GRID\";\n    } else if (system > 10.5 && system < 11.5) {\n        // 11: Editorial Washi\n        bgCol = #1d1b19; cardCol = #25221f; barCol = #181614; btnCol = #2f2b27; btnHoverCol = #3d3832;\n        borderCol = #635b50; trackCol = #454038; textInk = #f1ebdd; mutedInk = #b5ac9a;\n        accentCol = #e2cf98; accent2 = #e05a4d; accentText = #efe1b8; onAccent = #1d1b19; rowCurBg = #363129;\n        styleKind = 2.0; isLight = 0.0; useSerif = 1.0; cardRad = 2.0; btnRad = 2.0; borderW = 1.0;\n        sysBadge = \"WASHI PAPER\";\n    } else if (system > 11.5 && system < 12.5) {\n        // 12: Material You\n        bgCol = #fafafa; cardCol = #ffffff; barCol = #f3eefc; btnCol = #f0ebf8; btnHoverCol = #e2d9f3;\n        borderCol = #d6cce8; trackCol = #dcd6e8; textInk = #212121; mutedInk = #5c5c63;\n        accentCol = #6200ee; accent2 = #018786; accentText = #5300cc; onAccent = #ffffff; rowCurBg = #ece2fc;\n        styleKind = 0.0; isLight = 1.0; useSerif = 0.0; cardRad = 14.0; btnRad = 999.0; borderW = 1.0;\n        sysBadge = \"MATERIAL YOU\";\n    } else if (system > 12.5 && system < 13.5) {\n        // 13: Minimal Light\n        bgCol = #fafafa; cardCol = #ffffff; barCol = #ffffff; btnCol = #f4f4f5; btnHoverCol = #e4e4e7;\n        borderCol = #c8c8cf; trackCol = #d4d4d8; textInk = #09090b; mutedInk = #52525b;\n        accentCol = #18181b; accent2 = #3f3f46; accentText = #18181b; onAccent = #fafafa; rowCurBg = #ececef;\n        styleKind = 2.0; isLight = 1.0; useSerif = 0.0; cardRad = 6.0; btnRad = 6.0; borderW = 1.0;\n        sysBadge = \"MINIMAL LIGHT\";\n    } else if (system > 13.5 && system < 14.5) {\n        // 14: Minimal Dark\n        bgCol = #09090b; cardCol = #121215; barCol = #121215; btnCol = #1c1c21; btnHoverCol = #2c2c34;\n        borderCol = #3a3a44; trackCol = #32323c; textInk = #fafafa; mutedInk = #a8a8b2;\n        accentCol = #f4f4f5; accent2 = #a1a1aa; accentText = #f4f4f5; onAccent = #09090b; rowCurBg = #25252d;\n        styleKind = 2.0; isLight = 0.0; useSerif = 0.0; cardRad = 6.0; btnRad = 6.0; borderW = 1.0;\n        sysBadge = \"MINIMAL DARK\";\n    } else if (system > 14.5 && system < 15.5) {\n        // 15: Tokie Atelier\n        bgCol = #0b0a09; cardCol = #1b1a18; barCol = #161412; btnCol = #26231f; btnHoverCol = #342f28;\n        borderCol = #6b5b3e; trackCol = #3d3527; textInk = #ede4d1; mutedInk = #b8a88a;\n        accentCol = #d6b25e; accent2 = #ecd492; accentText = #ebd08c; onAccent = #1b1408; rowCurBg = #302a1f;\n        styleKind = 3.0; isLight = 0.0; useSerif = 1.0; cardRad = 6.0; btnRad = 6.0; borderW = 1.0;\n        sysBadge = \"TOKIE ATELIER\";\n    } else if (system > 15.5 && system < 16.5) {\n        // 16: Baize Emerald\n        bgCol = #0c2419; cardCol = #123625; barCol = #0f2d1f; btnCol = #194731; btnHoverCol = #235c40;\n        borderCol = #5e9174; trackCol = #295941; textInk = #efe6d2; mutedInk = #b6cbbd;\n        accentCol = #e0b958; accent2 = #c99d3b; accentText = #f0d284; onAccent = #0c2419; rowCurBg = #1f543a;\n        styleKind = 4.0; isLight = 0.0; useSerif = 1.0; cardRad = 6.0; btnRad = 6.0; borderW = 1.0;\n        sysBadge = \"BAIZE EMERALD\";\n    } else if (system > 16.5 && system < 17.5) {\n        // 17: Baize Crimson\n        bgCol = #1a0b0d; cardCol = #2b1215; barCol = #230e11; btnCol = #3b191e; btnHoverCol = #502229;\n        borderCol = #8a5058; trackCol = #54282e; textInk = #efe6d2; mutedInk = #d1b6b9;\n        accentCol = #e6c163; accent2 = #c99d3b; accentText = #f3d88e; onAccent = #1a0b0d; rowCurBg = #471f25;\n        styleKind = 4.0; isLight = 0.0; useSerif = 1.0; cardRad = 6.0; btnRad = 6.0; borderW = 1.0;\n        sysBadge = \"BAIZE CRIMSON\";\n    } else if (system > 17.5 && system < 18.5) {\n        // 18: Haight Sunset\n        bgCol = #1d0728; cardCol = #2a0a3a; barCol = #230831; btnCol = #3a104f; btnHoverCol = #4e1869;\n        borderCol = #9657b8; trackCol = #52206b; textInk = #fff0c8; mutedInk = #d8bce3;\n        accentCol = #ff8c24; accent2 = #ffd15c; accentText = #ffb46e; onAccent = #1d0728; rowCurBg = #44165c;\n        styleKind = 5.0; isLight = 0.0; useSerif = 1.0; cardRad = 10.0; btnRad = 10.0; borderW = 1.5;\n        sysBadge = \"HAIGHT SUNSET\";\n    } else if (system >= 18.5) {\n        // 19: Haight Electric\n        bgCol = #170826; cardCol = #230d38; barCol = #1d0a30; btnCol = #32144f; btnHoverCol = #461d6e;\n        borderCol = #9b59cf; trackCol = #4a2270; textInk = #fff0c8; mutedInk = #dbc0eb;\n        accentCol = #ff66c4; accent2 = #c8f042; accentText = #ffa6dc; onAccent = #170826; rowCurBg = #3d1861;\n        styleKind = 5.0; isLight = 0.0; useSerif = 1.0; cardRad = 10.0; btnRad = 10.0; borderW = 1.5;\n        sysBadge = \"HAIGHT ELECTRIC\";\n    }\n\n    if (lyricsOn) { modeBadge = \"LYRICS\"; }\n    else if (vizOn) { modeBadge = \"ANALYZER\"; }\n    else { modeBadge = \"FOLIO\"; }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat;\n    bool eqActive = activeAnim && !lyricsOn;\n    bool scopeActive = activeAnim && vizOn && !lyricsOn;\n    bool regActive = activeAnim && gridOverlay > 0.5;\n    bool bgPulseActive = regActive && styleKind > 4.5;\n    bool anyLive = eqActive || regActive;\n\n    bool doStep = false;\n    float stepDt = dt;\n    if (anyLive) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n    }\n\n    if (regActive && doStep) {\n        animT = mod(animT + stepDt, 628.3185);\n    }\n\n    if ((eqActive && doStep) || (!eqActive && vizHot)) {\n        bool anyV = false;\n        float fall = stepDt * 0.42;\n        for (int i = 0; i < 20; i++) {\n            float raw = 0.0;\n            float rawPk = 0.0;\n            if (eqActive) {\n                int base = i * 3;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2]) * 0.3333;\n                float pMax = max(max(peaks[base], peaks[base + 1]), peaks[base + 2]);\n                raw = clamp(sqrt(max(s, 0.0)) * 1.14, 0.0, 1.0);\n                rawPk = clamp(sqrt(max(pMax, 0.0)) * 1.14, 0.0, 1.0);\n            }\n            float bVal = eqActive ? max(raw, specB[i] * 0.71) : specB[i] * 0.76;\n            float pVal = eqActive ? max(max(rawPk, bVal), peakB[i] - fall) : peakB[i] * 0.78;\n            if (bVal < 0.006) { bVal = 0.0; }\n            if (pVal < 0.006) { pVal = 0.0; }\n            specB[i] = bVal;\n            peakB[i] = pVal;\n            if (bVal > 0.0 || pVal > 0.0) { anyV = true; }\n        }\n        vizHot = anyV;\n    }\n\n    if ((scopeActive && doStep) || (!scopeActive && waveHot)) {\n        bool anyW = false;\n        for (int j = 0; j < 64; j++) {\n            float wL = 0.0;\n            float wR = 0.0;\n            if (scopeActive) {\n                int wi = j * 9;\n                wL = clamp(waveL[wi] * 0.86, -0.95, 0.95);\n                wR = clamp(waveR[wi] * 0.86, -0.95, 0.95);\n            } else {\n                wL = waveLBuf[j] * 0.72;\n                wR = waveRBuf[j] * 0.72;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n            }\n            waveLBuf[j] = wL;\n            waveRBuf[j] = wR;\n            if (wL != 0.0 || wR != 0.0) { anyW = true; }\n        }\n        waveHot = anyW;\n    }\n\n    // Dominant harmonic hue & backdrop bass pulse ONLY when gridOverlay > 0.5 so designbg stays 100% static by default.\n    if (regActive && doStep) {\n        float sumW = 0.001;\n        float accR = 0.0;\n        float accG = 0.0;\n        float accB = 0.0;\n        for (int k = 0; k < 12; k++) {\n            float wv = max(chroma[k], 0.0);\n            float ang = float(k) * 0.523599;\n            accR += wv * (0.55 + 0.45 * cos(ang));\n            accG += wv * (0.55 + 0.45 * cos(ang - 2.0944));\n            accB += wv * (0.55 + 0.45 * cos(ang - 4.1888));\n            sumW += wv;\n        }\n        if (sumW > 0.04) {\n            float tR = clamp(accR / sumW, 0.18, 1.0);\n            float tG = clamp(accG / sumW, 0.18, 1.0);\n            float tB = clamp(accB / sumW, 0.18, 1.0);\n            sChromaR = mix(sChromaR, tR, 0.33);\n            sChromaG = mix(sChromaG, tG, 0.33);\n            sChromaB = mix(sChromaB, tB, 0.33);\n        }\n    }\n\n    if ((bgPulseActive && doStep) || (!bgPulseActive && bgHot)) {\n        float rBass = bgPulseActive ? clamp((bass_beat ? 0.90 : 0.0) + clamp(levelL + levelR, 0.0, 1.0) * 0.40, 0.0, 1.0) : 0.0;\n        sBass = max(rBass, sBass * 0.74);\n        if (sBass < 0.006) { sBass = 0.0; bgHot = false; } else { bgHot = true; }\n    }\n\n    if (gridOverlay > 0.5) {\n        bassOut = styleKind > 4.5 ? floor(sBass * 32.0) / 32.0 : 0.0;\n        chromaCol = skin.rgb(floor(sChromaR * 25.0) / 25.0, floor(sChromaG * 25.0) / 25.0, floor(sChromaB * 25.0) / 25.0);\n    } else {\n        bassOut = 0.0;\n        chromaCol = accentCol;\n    }\n}\n",
+  "program": "// Design Studio — Swiss Exhibition Poster Spread & 20 Curated Design-System Palettes with Adaptive Surfaces, Typographic Sonic Analyzer & Swiss Print Registration Marks\nstate bool lowBat;\nstate bool vizOn;\nstate bool vizHot;\nstate bool waveHot;\nstate bool bgHot;\nstate float fAcc;\nstate float animT = 0.0;\nstate float sBass = 0.0;\nstate float sChromaR = 0.45;\nstate float sChromaG = 0.55;\nstate float sChromaB = 0.85;\nstate float specB[20];\nstate float peakB[20];\nstate float waveLBuf[64];\nstate float waveRBuf[64];\n\nout color bgCol, cardCol, barCol, btnCol, btnHoverCol, borderCol, trackCol;\nout color textInk, mutedInk, accentCol, accent2, accentText, onAccent, rowCurBg, chromaCol, linkChip;\nout float styleKind, isLight, useSerif, cardRad, btnRad, borderW, bassOut;\nout string sysBadge, modeBadge;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.dsVizP || e.node == nodes.dsVizL || e.node == nodes.dsArtP || e.node == nodes.dsArtL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Catppuccin Mocha (default)\n    bgCol = #ff11111b;\n    cardCol = #ff1e1e2e;\n    barCol = #ff181825;\n    btnCol = #ff313244;\n    btnHoverCol = #ff45475a;\n    borderCol = #ff45475a;\n    trackCol = #ff45475a;\n    textInk = #ffcdd6f4;\n    mutedInk = #ffa6adc8;\n    accentCol = #ffcba6f7;\n    accent2 = #ff89b4fa;\n    accentText = #ffd8bcf9;\n    onAccent = #ff11111b;\n    rowCurBg = #ff2b2942;\n    styleKind = 0.0;\n    isLight = 0.0;\n    useSerif = 0.0;\n    cardRad = 10.0;\n    btnRad = 8.0;\n    borderW = 1.0;\n    sysBadge = \"CATPPUCCIN MOCHA\";\n\n    if (system > 0.5 && system < 1.5) {\n        // 1: Catppuccin Latte\n        bgCol = #ffe6e9ef; cardCol = #ffeff1f5; barCol = #ffdce0e8; btnCol = #ffdce0e8; btnHoverCol = #ffccd0da;\n        borderCol = #ff9ca0b0; trackCol = #ffbcc0cc; textInk = #ff434660; mutedInk = #ff5c5f77;\n        accentCol = #ff7236c7; accent2 = #ff1e66f5; accentText = #ff642cb5; onAccent = #ffffffff; rowCurBg = #ffe2daf2;\n        styleKind = 0.0; isLight = 1.0; useSerif = 0.0; cardRad = 10.0; btnRad = 8.0; borderW = 1.0;\n        sysBadge = \"CATPPUCCIN LATTE\";\n    } else if (system > 1.5 && system < 2.5) {\n        // 2: Catppuccin Frappe\n        bgCol = #ff232634; cardCol = #ff303446; barCol = #ff292c3c; btnCol = #ff414559; btnHoverCol = #ff51576d;\n        borderCol = #ff51576d; trackCol = #ff51576d; textInk = #ffc6d0f5; mutedInk = #ffb5bfe2;\n        accentCol = #ffca9ee6; accent2 = #ff8caaee; accentText = #ffd8b5ee; onAccent = #ff232634; rowCurBg = #ff3d3954;\n        styleKind = 0.0; isLight = 0.0; useSerif = 0.0; cardRad = 10.0; btnRad = 8.0; borderW = 1.0;\n        sysBadge = \"CATPPUCCIN FRAPPE\";\n    } else if (system > 2.5 && system < 3.5) {\n        // 3: Catppuccin Macchiato\n        bgCol = #ff181926; cardCol = #ff24273a; barCol = #ff1e2030; btnCol = #ff363a4f; btnHoverCol = #ff494d64;\n        borderCol = #ff494d64; trackCol = #ff494d64; textInk = #ffcad3f5; mutedInk = #ffb8c0e0;\n        accentCol = #ffc6a0f6; accent2 = #ff8aadf4; accentText = #ffd4b6f8; onAccent = #ff181926; rowCurBg = #ff322f4b;\n        styleKind = 0.0; isLight = 0.0; useSerif = 0.0; cardRad = 10.0; btnRad = 8.0; borderW = 1.0;\n        sysBadge = \"CATPPUCCIN MACCHIATO\";\n    } else if (system > 3.5 && system < 4.5) {\n        // 4: Neobrutalism Light\n        bgCol = #fffff9e6; cardCol = #ffffffff; barCol = #fffacc15; btnCol = #fff4efe0; btnHoverCol = #ffffe78a;\n        borderCol = #ff111111; trackCol = #ffded7c3; textInk = #ff111111; mutedInk = #ff454545;\n        accentCol = #ff1d4ed8; accent2 = #ffdb2777; accentText = #ff1a44bd; onAccent = #ffffffff; rowCurBg = #fffff0a8;\n        styleKind = 1.0; isLight = 1.0; useSerif = 0.0; cardRad = 2.0; btnRad = 2.0; borderW = 2.0;\n        sysBadge = \"NEOBRUTALISM\";\n    } else if (system > 4.5 && system < 5.5) {\n        // 5: Neobrutalism Dark\n        bgCol = #ff121212; cardCol = #ff1c1c1c; barCol = #ff1c1c1c; btnCol = #ff282828; btnHoverCol = #ff3a3a3a;\n        borderCol = #fff5f5f5; trackCol = #ff3d3d3d; textInk = #fffafafa; mutedInk = #ffc4c4c4;\n        accentCol = #fffacc15; accent2 = #fff472b6; accentText = #fffacc15; onAccent = #ff111111; rowCurBg = #ff332e14;\n        styleKind = 1.0; isLight = 0.0; useSerif = 0.0; cardRad = 2.0; btnRad = 2.0; borderW = 2.0;\n        sysBadge = \"NEOBRUTAL DARK\";\n    } else if (system > 5.5 && system < 6.5) {\n        // 6: Neobrutalism Raygun\n        bgCol = #ffd6d4cc; cardCol = #ffe4e2da; barCol = #ffc8f000; btnCol = #ffcbc8be; btnHoverCol = #ffb8b5aa;\n        borderCol = #ff111111; trackCol = #ffb5b2a6; textInk = #ff111111; mutedInk = #ff43413b;\n        accentCol = #ffc8f000; accent2 = #ffff6b57; accentText = #ff465400; onAccent = #ff111111; rowCurBg = #ffdce89a;\n        styleKind = 1.0; isLight = 1.0; useSerif = 0.0; cardRad = 0.0; btnRad = 0.0; borderW = 2.0;\n        sysBadge = \"RAY GUN ZINE\";\n    } else if (system > 6.5 && system < 7.5) {\n        // 7: Editorial Paper\n        bgCol = #fff7f6f2; cardCol = #ffffffff; barCol = #ffffffff; btnCol = #fff0eee8; btnHoverCol = #ffe2dfd7;\n        borderCol = #ffc9c5ba; trackCol = #ffdcd8ce; textInk = #ff161614; mutedInk = #ff57544c;\n        accentCol = #ff1d4e89; accent2 = #ff8c2d19; accentText = #ff1d4e89; onAccent = #ffffffff; rowCurBg = #ffeaeef5;\n        styleKind = 2.0; isLight = 1.0; useSerif = 1.0; cardRad = 2.0; btnRad = 2.0; borderW = 1.0;\n        sysBadge = \"EDITORIAL PAPER\";\n    } else if (system > 7.5 && system < 8.5) {\n        // 8: Editorial Sepia\n        bgCol = #fff2e8d5; cardCol = #fffbf5e9; barCol = #fffbf5e9; btnCol = #ffeae0cc; btnHoverCol = #ffdfd3bc;\n        borderCol = #ffb8a78b; trackCol = #ffd9ccb4; textInk = #ff2a2118; mutedInk = #ff5c4d3c;\n        accentCol = #ff6e3b1e; accent2 = #ff2f5d50; accentText = #ff6e3b1e; onAccent = #ffffffff; rowCurBg = #ffece0cc;\n        styleKind = 2.0; isLight = 1.0; useSerif = 1.0; cardRad = 2.0; btnRad = 2.0; borderW = 1.0;\n        sysBadge = \"EDITORIAL SEPIA\";\n    } else if (system > 8.5 && system < 9.5) {\n        // 9: Editorial Dark\n        bgCol = #ff141413; cardCol = #ff1d1d1b; barCol = #ff1d1d1b; btnCol = #ff272623; btnHoverCol = #ff363430;\n        borderCol = #ff4c4a43; trackCol = #ff3d3b36; textInk = #fff0ede6; mutedInk = #ffb3aea3;\n        accentCol = #ff8cb8f0; accent2 = #ffe09172; accentText = #ff9bc2f4; onAccent = #ff0f1722; rowCurBg = #ff28303b;\n        styleKind = 2.0; isLight = 0.0; useSerif = 1.0; cardRad = 2.0; btnRad = 2.0; borderW = 1.0;\n        sysBadge = \"NIGHT INK\";\n    } else if (system > 9.5 && system < 10.5) {\n        // 10: Editorial Swiss\n        bgCol = #fff1eee7; cardCol = #fff7f4ee; barCol = #fff1eee7; btnCol = #ffe7e3da; btnHoverCol = #ffdbd6cb;\n        borderCol = #ff141311; trackCol = #ffccc7bc; textInk = #ff111111; mutedInk = #ff4a4843;\n        accentCol = #ffcc291d; accent2 = #ff111111; accentText = #ff9c1a11; onAccent = #ffffffff; rowCurBg = #fff2dfdc;\n        styleKind = 2.0; isLight = 1.0; useSerif = 0.0; cardRad = 0.0; btnRad = 0.0; borderW = 1.5;\n        sysBadge = \"SWISS GRID\";\n    } else if (system > 10.5 && system < 11.5) {\n        // 11: Editorial Washi\n        bgCol = #ff1d1b19; cardCol = #ff25221f; barCol = #ff181614; btnCol = #ff2f2b27; btnHoverCol = #ff3d3832;\n        borderCol = #ff635b50; trackCol = #ff454038; textInk = #fff1ebdd; mutedInk = #ffb5ac9a;\n        accentCol = #ffe2cf98; accent2 = #ffe05a4d; accentText = #ffefe1b8; onAccent = #ff1d1b19; rowCurBg = #ff363129;\n        styleKind = 2.0; isLight = 0.0; useSerif = 1.0; cardRad = 2.0; btnRad = 2.0; borderW = 1.0;\n        sysBadge = \"WASHI PAPER\";\n    } else if (system > 11.5 && system < 12.5) {\n        // 12: Material You\n        bgCol = #fffafafa; cardCol = #ffffffff; barCol = #fff3eefc; btnCol = #fff0ebf8; btnHoverCol = #ffe2d9f3;\n        borderCol = #ffd6cce8; trackCol = #ffdcd6e8; textInk = #ff212121; mutedInk = #ff5c5c63;\n        accentCol = #ff6200ee; accent2 = #ff007877; accentText = #ff5300cc; onAccent = #ffffffff; rowCurBg = #ffece2fc;\n        styleKind = 0.0; isLight = 1.0; useSerif = 0.0; cardRad = 14.0; btnRad = 999.0; borderW = 1.0;\n        sysBadge = \"MATERIAL YOU\";\n    } else if (system > 12.5 && system < 13.5) {\n        // 13: Minimal Light\n        bgCol = #fffafafa; cardCol = #ffffffff; barCol = #ffffffff; btnCol = #fff4f4f5; btnHoverCol = #ffe4e4e7;\n        borderCol = #ffc8c8cf; trackCol = #ffd4d4d8; textInk = #ff09090b; mutedInk = #ff52525b;\n        accentCol = #ff18181b; accent2 = #ff3f3f46; accentText = #ff18181b; onAccent = #fffafafa; rowCurBg = #ffececef;\n        styleKind = 2.0; isLight = 1.0; useSerif = 0.0; cardRad = 6.0; btnRad = 6.0; borderW = 1.0;\n        sysBadge = \"MINIMAL LIGHT\";\n    } else if (system > 13.5 && system < 14.5) {\n        // 14: Minimal Dark\n        bgCol = #ff09090b; cardCol = #ff121215; barCol = #ff121215; btnCol = #ff1c1c21; btnHoverCol = #ff2c2c34;\n        borderCol = #ff3a3a44; trackCol = #ff32323c; textInk = #fffafafa; mutedInk = #ffa8a8b2;\n        accentCol = #fff4f4f5; accent2 = #ffa1a1aa; accentText = #fff4f4f5; onAccent = #ff09090b; rowCurBg = #ff25252d;\n        styleKind = 2.0; isLight = 0.0; useSerif = 0.0; cardRad = 6.0; btnRad = 6.0; borderW = 1.0;\n        sysBadge = \"MINIMAL DARK\";\n    } else if (system > 14.5 && system < 15.5) {\n        // 15: Tokie Atelier\n        bgCol = #ff0b0a09; cardCol = #ff1b1a18; barCol = #ff161412; btnCol = #ff26231f; btnHoverCol = #ff342f28;\n        borderCol = #ff6b5b3e; trackCol = #ff3d3527; textInk = #ffede4d1; mutedInk = #ffb8a88a;\n        accentCol = #ffd6b25e; accent2 = #ffecd492; accentText = #ffebd08c; onAccent = #ff1b1408; rowCurBg = #ff302a1f;\n        styleKind = 3.0; isLight = 0.0; useSerif = 1.0; cardRad = 6.0; btnRad = 6.0; borderW = 1.0;\n        sysBadge = \"TOKIE ATELIER\";\n    } else if (system > 15.5 && system < 16.5) {\n        // 16: Baize Emerald\n        bgCol = #ff0c2419; cardCol = #ff123625; barCol = #ff0f2d1f; btnCol = #ff194731; btnHoverCol = #ff235c40;\n        borderCol = #ff5e9174; trackCol = #ff295941; textInk = #ffefe6d2; mutedInk = #ffb6cbbd;\n        accentCol = #ffe0b958; accent2 = #ffc99d3b; accentText = #fff0d284; onAccent = #ff0c2419; rowCurBg = #ff1f543a;\n        styleKind = 4.0; isLight = 0.0; useSerif = 1.0; cardRad = 6.0; btnRad = 6.0; borderW = 1.0;\n        sysBadge = \"BAIZE EMERALD\";\n    } else if (system > 16.5 && system < 17.5) {\n        // 17: Baize Crimson\n        bgCol = #ff1a0b0d; cardCol = #ff2b1215; barCol = #ff230e11; btnCol = #ff3b191e; btnHoverCol = #ff502229;\n        borderCol = #ff8a5058; trackCol = #ff54282e; textInk = #ffefe6d2; mutedInk = #ffd1b6b9;\n        accentCol = #ffe6c163; accent2 = #ffc99d3b; accentText = #fff3d88e; onAccent = #ff1a0b0d; rowCurBg = #ff471f25;\n        styleKind = 4.0; isLight = 0.0; useSerif = 1.0; cardRad = 6.0; btnRad = 6.0; borderW = 1.0;\n        sysBadge = \"BAIZE CRIMSON\";\n    } else if (system > 17.5 && system < 18.5) {\n        // 18: Haight Sunset\n        bgCol = #ff1d0728; cardCol = #ff2a0a3a; barCol = #ff230831; btnCol = #ff3a104f; btnHoverCol = #ff4e1869;\n        borderCol = #ff9657b8; trackCol = #ff52206b; textInk = #fffff0c8; mutedInk = #ffd8bce3;\n        accentCol = #ffff8c24; accent2 = #ffffd15c; accentText = #ffffb46e; onAccent = #ff1d0728; rowCurBg = #ff44165c;\n        styleKind = 5.0; isLight = 0.0; useSerif = 1.0; cardRad = 10.0; btnRad = 10.0; borderW = 1.5;\n        sysBadge = \"HAIGHT SUNSET\";\n    } else if (system >= 18.5) {\n        // 19: Haight Electric\n        bgCol = #ff170826; cardCol = #ff230d38; barCol = #ff1d0a30; btnCol = #ff32144f; btnHoverCol = #ff461d6e;\n        borderCol = #ff9b59cf; trackCol = #ff4a2270; textInk = #fffff0c8; mutedInk = #ffdbc0eb;\n        accentCol = #ffff66c4; accent2 = #ffc8f042; accentText = #ffffa6dc; onAccent = #ff170826; rowCurBg = #ff3d1861;\n        styleKind = 5.0; isLight = 0.0; useSerif = 1.0; cardRad = 10.0; btnRad = 10.0; borderW = 1.5;\n        sysBadge = \"HAIGHT ELECTRIC\";\n    }\n\n    linkChip = skin.alpha(accentCol, isLight > 0.5 ? 0.14 : 0.24);\n\n    if (lyricsOn) { modeBadge = \"LYRICS\"; }\n    else if (vizOn) { modeBadge = \"ANALYZER\"; }\n    else { modeBadge = \"FOLIO\"; }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat;\n    bool eqActive = activeAnim && !lyricsOn;\n    bool scopeActive = activeAnim && vizOn && !lyricsOn;\n    bool regActive = activeAnim && gridOverlay > 0.5;\n    bool bgPulseActive = regActive && styleKind > 4.5;\n    bool anyLive = eqActive || regActive;\n\n    bool doStep = false;\n    float stepDt = dt;\n    if (anyLive) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n    }\n\n    if (regActive && doStep) {\n        animT = mod(animT + stepDt, 628.3185);\n    }\n\n    if ((eqActive && doStep) || (!eqActive && vizHot)) {\n        bool anyV = false;\n        float fall = stepDt * 0.42;\n        for (int i = 0; i < 20; i++) {\n            float raw = 0.0;\n            float rawPk = 0.0;\n            if (eqActive) {\n                int base = i * 3;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2]) * 0.3333;\n                float pMax = max(max(peaks[base], peaks[base + 1]), peaks[base + 2]);\n                raw = clamp(sqrt(max(s, 0.0)) * 1.14, 0.0, 1.0);\n                rawPk = clamp(sqrt(max(pMax, 0.0)) * 1.14, 0.0, 1.0);\n            }\n            float bVal = eqActive ? max(raw, specB[i] * 0.71) : specB[i] * 0.62;\n            float pVal = eqActive ? max(max(rawPk, bVal), peakB[i] - fall) : peakB[i] * 0.62;\n            if (bVal < 0.006) { bVal = 0.0; }\n            if (pVal < 0.006) { pVal = 0.0; }\n            specB[i] = bVal;\n            peakB[i] = pVal;\n            if (bVal > 0.0 || pVal > 0.0) { anyV = true; }\n        }\n        vizHot = anyV;\n    }\n\n    if ((scopeActive && doStep) || (!scopeActive && waveHot)) {\n        bool anyW = false;\n        for (int j = 0; j < 64; j++) {\n            float wL = 0.0;\n            float wR = 0.0;\n            if (scopeActive) {\n                int wi = j * 9;\n                wL = clamp(waveL[wi] * 0.86, -0.95, 0.95);\n                wR = clamp(waveR[wi] * 0.86, -0.95, 0.95);\n            } else {\n                wL = waveLBuf[j] * 0.58;\n                wR = waveRBuf[j] * 0.58;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n            }\n            waveLBuf[j] = wL;\n            waveRBuf[j] = wR;\n            if (wL != 0.0 || wR != 0.0) { anyW = true; }\n        }\n        waveHot = anyW;\n    }\n\n    if (regActive && doStep) {\n        float sumW = 0.001;\n        float accR = 0.0;\n        float accG = 0.0;\n        float accB = 0.0;\n        for (int k = 0; k < 12; k++) {\n            float wv = max(chroma[k], 0.0);\n            float ang = float(k) * 0.523599;\n            accR += wv * (0.55 + 0.45 * cos(ang));\n            accG += wv * (0.55 + 0.45 * cos(ang - 2.0944));\n            accB += wv * (0.55 + 0.45 * cos(ang - 4.1888));\n            sumW += wv;\n        }\n        if (sumW > 0.04) {\n            float tR = clamp(accR / sumW, 0.18, 1.0);\n            float tG = clamp(accG / sumW, 0.18, 1.0);\n            float tB = clamp(accB / sumW, 0.18, 1.0);\n            sChromaR = mix(sChromaR, tR, 0.33);\n            sChromaG = mix(sChromaG, tG, 0.33);\n            sChromaB = mix(sChromaB, tB, 0.33);\n        }\n    }\n\n    if ((bgPulseActive && doStep) || (!bgPulseActive && bgHot)) {\n        float rBass = bgPulseActive ? clamp((bass_beat ? 0.90 : 0.0) + clamp(levelL + levelR, 0.0, 1.0) * 0.40, 0.0, 1.0) : 0.0;\n        sBass = max(rBass, sBass * (bgPulseActive ? 0.74 : 0.62));\n        if (sBass < 0.006) { sBass = 0.0; bgHot = false; } else { bgHot = true; }\n    }\n\n    if (gridOverlay > 0.5) {\n        bassOut = styleKind > 4.5 ? floor(sBass * 32.0) / 32.0 : 0.0;\n        chromaCol = skin.rgb(floor(sChromaR * 25.0) / 25.0, floor(sChromaG * 25.0) / 25.0, floor(sChromaB * 25.0) / 25.0);\n    } else {\n        bassOut = 0.0;\n        chromaCol = accentCol;\n    }\n}\n",
   "parts": {
     "dsCardBg": {
       "with": { "litExpr": "0.0" },
@@ -67,15 +68,24 @@
       },
       "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
     },
-    "dsIconBtn": {
-      "with": {
-        "glyph": "next",
-        "w": 36,
-        "h": 34,
-        "size": 15,
-        "active": "0.0",
-        "nudge": 0
+    "dsPlateBg": {
+      "with": { "litExpr": "0.0" },
+      "type": "shader",
+      "shader": "designplate",
+      "uniforms": {
+        "styleKind": "=styleKind",
+        "isLight": "=isLight",
+        "cardRad": "=cardRad",
+        "lit": "$litExpr",
+        "cardCol": "=cardCol",
+        "borderCol": "=borderCol",
+        "accentCol": "=accentCol",
+        "accent2": "=accent2"
       },
+      "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+    },
+    "dsIconBtn": {
+      "with": { "glyph": "next", "w": 36, "h": 34, "size": 15, "active": "0.0", "nudge": 0 },
       "type": "button",
       "action": "$action",
       "label": "$label",
@@ -87,20 +97,13 @@
       "hovered": { "fill": "=($active) > 0.5 ? accent2 : btnHoverCol", "stroke": "=accentCol" },
       "transition": 0.14,
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "styleTv": { "minWidth": 34, "minHeight": 34 },
       "children": [
         { "type": "icon", "icon": "$glyph", "color": "=($active) > 0.5 ? onAccent : textInk", "translateX": "$nudge", "style": { "width": "$size", "height": "$size" } }
       ]
     },
     "dsDualBtn": {
-      "with": {
-        "glyph": "cast-off",
-        "glyphOn": "cast-on",
-        "cond": "false",
-        "w": 34,
-        "h": 32,
-        "size": 14,
-        "active": "0.0"
-      },
+      "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "false", "w": 34, "h": 32, "size": 14, "active": "0.0" },
       "type": "button",
       "action": "$action",
       "label": "$label",
@@ -112,18 +115,14 @@
       "hovered": { "fill": "=($active) > 0.5 ? accent2 : btnHoverCol", "stroke": "=accentCol" },
       "transition": 0.14,
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "styleTv": { "minWidth": 34, "minHeight": 34 },
       "children": [
         { "type": "icon", "icon": "$glyph", "when": "=!($cond)", "color": "=($active) > 0.5 ? onAccent : textInk", "style": { "width": "$size", "height": "$size" } },
         { "type": "icon", "icon": "$glyphOn", "when": "=$cond", "color": "=($active) > 0.5 ? onAccent : textInk", "style": { "width": "$size", "height": "$size" } }
       ]
     },
     "dsTextBtn": {
-      "with": {
-        "text": "Key",
-        "w": 32,
-        "h": 28,
-        "active": "0.0"
-      },
+      "with": { "text": "Key", "w": 32, "h": 28, "active": "0.0" },
       "type": "button",
       "action": "$action",
       "label": "$label",
@@ -135,6 +134,7 @@
       "hovered": { "fill": "=($active) > 0.5 ? accent2 : btnHoverCol", "stroke": "=accentCol" },
       "transition": 0.14,
       "style": { "minWidth": "$w", "height": "$h", "paddingHorizontal": 6, "alignItems": "center", "justifyContent": "center" },
+      "styleTv": { "minWidth": 40, "height": 34, "paddingHorizontal": 8 },
       "children": [
         { "type": "text", "text": "$text", "font": "fonts/spacemono-regular.ttf", "size": 10, "lineHeight": 13, "color": "=($active) > 0.5 ? onAccent : textInk", "lines": 1 }
       ]
@@ -152,6 +152,7 @@
       "hovered": { "fill": "=accent2", "stroke": "=textInk", "scale": 1.05 },
       "transition": 0.14,
       "style": { "width": 52, "height": 46, "alignItems": "center", "justifyContent": "center" },
+      "styleTv": { "width": 58, "height": 48 },
       "children": [
         { "type": "icon", "icon": "pause", "color": "=onAccent", "opacity": "=playing || buffering ? 1.0 : 0.0", "style": { "position": "absolute", "width": 22, "height": 22 } },
         { "type": "icon", "icon": "play", "color": "=onAccent", "opacity": "=playing || buffering ? 0.0 : 1.0", "translateX": 1.6, "style": { "position": "absolute", "width": 22, "height": 22 } }
@@ -183,6 +184,7 @@
               "hovered": { "fill": "=vizOn && !lyricsOn ? accent2 : btnHoverCol", "stroke": "=accentCol" },
               "transition": 0.14,
               "style": { "minWidth": 34, "height": 28, "paddingHorizontal": 6, "alignItems": "center", "justifyContent": "center" },
+              "styleTv": { "minWidth": 42, "height": 34, "paddingHorizontal": 8 },
               "children": [
                 { "type": "text", "text": "VIZ", "when": "=!vizOn || lyricsOn", "font": "fonts/spacemono-regular.ttf", "size": 10, "lineHeight": 13, "color": "=textInk", "lines": 1 },
                 { "type": "text", "text": "ART", "when": "=vizOn && !lyricsOn", "font": "fonts/spacemono-regular.ttf", "size": 10, "lineHeight": 13, "color": "=onAccent", "lines": 1 }
@@ -199,7 +201,7 @@
           "when": "landscape",
           "style": { "marginHorizontal": 6, "flexShrink": 1 },
           "children": [
-            { "type": "text", "text": "{=sysBadge}", "when": "=useSerif > 0.5", "font": "fonts/imfellenglishsc-regular.ttf", "size": 13, "lineHeight": 16, "tracking": 1.0, "color": "=textInk", "lines": 1 },
+            { "type": "text", "text": "{=sysBadge}", "when": "=useSerif > 0.5", "font": "serif", "size": 15, "lineHeight": 18, "tracking": 1.1, "color": "=textInk", "lines": 1 },
             { "type": "text", "text": "{=sysBadge}", "when": "=useSerif <= 0.5", "font": "fonts/archivo-bold.ttf", "size": 11, "lineHeight": 16, "tracking": 0.9, "color": "=textInk", "lines": 1 }
           ]
         },
@@ -216,17 +218,83 @@
       ]
     },
     "dsMetaBlock": {
+      "with": { "serifSz": 23, "serifLh": 28, "sansSz": 19, "sansLh": 24 },
       "type": "box",
-      "style": { "gap": 2 },
+      "style": { "gap": 3 },
       "children": [
-        { "type": "text", "text": "{title}", "font": "fonts/archivo-bold.ttf", "size": 18, "lineHeight": 23, "color": "=textInk", "lines": 1, "scroll": "once" },
-        { "type": "text", "text": "{artist}[ · {albumYear}]", "font": "fonts/notosans-regular.ttf", "size": 13, "lineHeight": 18, "color": "=mutedInk", "lines": 1 },
+        {
+          "type": "text",
+          "when": "=!tv && useSerif > 0.5",
+          "text": "{title}",
+          "links": { "chip": "=linkChip", "radius": 3, "pad": 2, "hoverColor": "=accentText" },
+          "font": "serif",
+          "size": "$serifSz",
+          "lineHeight": "$serifLh",
+          "color": "=textInk",
+          "lines": 1,
+          "scroll": "once"
+        },
+        {
+          "type": "text",
+          "when": "=tv && useSerif > 0.5",
+          "text": "{title}",
+          "font": "serif",
+          "size": "$serifSz",
+          "lineHeight": "$serifLh",
+          "color": "=textInk",
+          "lines": 1,
+          "scroll": "once"
+        },
+        {
+          "type": "text",
+          "when": "=!tv && useSerif <= 0.5",
+          "text": "{title}",
+          "links": { "chip": "=linkChip", "radius": 3, "pad": 2, "hoverColor": "=accentText" },
+          "font": "fonts/archivo-bold.ttf",
+          "size": "$sansSz",
+          "lineHeight": "$sansLh",
+          "color": "=textInk",
+          "lines": 1,
+          "scroll": "once"
+        },
+        {
+          "type": "text",
+          "when": "=tv && useSerif <= 0.5",
+          "text": "{title}",
+          "font": "fonts/archivo-bold.ttf",
+          "size": "$sansSz",
+          "lineHeight": "$sansLh",
+          "color": "=textInk",
+          "lines": 1,
+          "scroll": "once"
+        },
+        {
+          "type": "text",
+          "when": "!tv",
+          "text": "{artist}[ · {albumYear}]",
+          "links": { "chip": "=linkChip", "radius": 3, "pad": 2, "hoverColor": "=accentText" },
+          "font": "fonts/notosans-regular.ttf",
+          "size": 13,
+          "lineHeight": 18,
+          "color": "=mutedInk",
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "when": "tv",
+          "text": "{artist}[ · {albumYear}]",
+          "font": "fonts/notosans-regular.ttf",
+          "size": 13,
+          "lineHeight": 18,
+          "color": "=mutedInk",
+          "lines": 1
+        },
         {
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8, "paddingTop": 2 },
           "children": [
             { "type": "text", "text": "{format}", "when": "=quality > 0 || bitrate > 0", "font": "fonts/spacemono-regular.ttf", "size": 10, "lineHeight": 14, "color": "=mutedInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
-            { "type": "text", "text": "{=sysBadge}", "when": "=quality == 0 && bitrate == 0 && useSerif > 0.5", "font": "fonts/imfellenglishsc-regular.ttf", "size": 11, "lineHeight": 14, "tracking": 0.6, "color": "=mutedInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "text": "{=sysBadge}", "when": "=quality == 0 && bitrate == 0 && useSerif > 0.5", "font": "serif", "size": 13, "lineHeight": 15, "tracking": 0.6, "color": "=mutedInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
             { "type": "text", "text": "{=sysBadge}", "when": "=quality == 0 && bitrate == 0 && useSerif <= 0.5", "font": "fonts/spacemono-regular.ttf", "size": 10, "lineHeight": 14, "color": "=mutedInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
             { "type": "rating", "color": "=accentCol", "track": "=trackCol", "size": 9, "gap": 2, "style": { "flexShrink": 0 } },
             { "type": "text", "text": "{=modeBadge}", "font": "fonts/spacemono-regular.ttf", "size": 10, "lineHeight": 14, "color": "=accentText", "align": "right", "lines": 1, "style": { "flexShrink": 0 } }
@@ -278,13 +346,17 @@
       "children": [
         {
           "type": "box",
-          "style": { "height": 22 },
+          "style": { "height": 26 },
+          "styleTv": { "height": 28 },
           "children": [
             {
               "type": "shader",
               "shader": "designseek",
+              "density": 1,
+              "data": { "print": "seekprint" },
               "uniforms": {
                 "styleKind": "=styleKind",
+                "showPrint": 1.0,
                 "val": "=floor(progress * 400.0) / 400.0",
                 "lit": "=nodes.$seekId.hovered ? 1.0 : 0.0",
                 "trackCol": "=trackCol",
@@ -333,8 +405,11 @@
             {
               "type": "shader",
               "shader": "designseek",
+              "density": 1,
+              "data": { "print": "seekprint" },
               "uniforms": {
                 "styleKind": "=styleKind",
+                "showPrint": 0.0,
                 "val": "=muted ? 0.0 : floor(volume * 100.0) / 100.0",
                 "lit": "=nodes.$volId.hovered ? 1.0 : 0.0",
                 "trackCol": "=trackCol",
@@ -384,8 +459,7 @@
         "type": "box",
         "safe": "both",
         "style": { "flex": 1, "paddingHorizontal": 16, "paddingTop": 16, "paddingBottom": 24, "gap": 10 },
-        "styleTv": { "paddingTop": 10 },
-        "styleBeside": { "paddingHorizontal": 16, "paddingTop": 10, "paddingBottom": 24, "gap": 8 },
+        "styleTv": { "paddingHorizontal": 18, "paddingTop": 10, "paddingBottom": 16, "gap": 8 },
         "children": [
           { "use": "dsHeaderBar", "with": { "vizId": "dsVizP" } },
           {
@@ -399,9 +473,9 @@
                 "role": "button",
                 "label": "Toggle Typographic Sonic Analyzer",
                 "when": "=!lyricsOn",
-                "style": { "flex": 1, "minHeight": 0, "width": "100%", "paddingTop": 10, "paddingLeft": 10, "paddingRight": 12, "paddingBottom": 12, "alignItems": "center", "justifyContent": "center" },
+                "style": { "flex": 1, "minHeight": 0, "width": "100%", "paddingTop": 12, "paddingLeft": 12, "paddingRight": 14, "paddingBottom": 14, "alignItems": "center", "justifyContent": "center" },
                 "children": [
-                  { "use": "dsCardBg", "with": { "litExpr": "=hovered ? 1.0 : 0.0" } },
+                  { "use": "dsPlateBg", "with": { "litExpr": "=hovered ? 1.0 : 0.0" } },
                   {
                     "type": "art",
                     "when": "=!vizOn",
@@ -437,21 +511,20 @@
             "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 14 },
             "children": [
               {
-                "type": "art",
+                "type": "box",
                 "when": "=!lyricsOn && !vizOn",
-                "contain": true,
-                "containAlign": "center",
-                "radius": "=cardRad",
-                "stroke": "=borderCol",
-                "strokeWidth": "=borderW",
-                "style": { "width": 184, "height": 184, "maxHeight": 200, "aspectRatio": 1, "flexShrink": 0 }
+                "style": { "width": 184, "height": 184, "paddingTop": 10, "paddingLeft": 10, "paddingRight": 12, "paddingBottom": 12, "flexShrink": 0, "alignItems": "center", "justifyContent": "center" },
+                "children": [
+                  { "use": "dsPlateBg" },
+                  { "type": "art", "contain": true, "containAlign": "center", "radius": "=cardRad > 4.0 ? cardRad - 4.0 : 0.0", "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1 } }
+                ]
               },
               {
                 "type": "box",
                 "when": "=!lyricsOn && vizOn",
                 "style": { "width": 184, "height": 184, "paddingTop": 8, "paddingLeft": 8, "paddingRight": 10, "paddingBottom": 10, "flexShrink": 0 },
                 "children": [
-                  { "use": "dsCardBg" },
+                  { "use": "dsPlateBg" },
                   { "use": "dsFullViz" }
                 ]
               },
@@ -494,56 +567,93 @@
         "when": "landscape",
         "type": "box",
         "safe": "both",
-        "style": { "flex": 1, "paddingHorizontal": 16, "paddingTop": 16, "paddingBottom": 24, "gap": 10 },
-        "styleTv": { "paddingTop": 10 },
+        "style": { "flex": 1, "paddingHorizontal": 18, "paddingTop": 16, "paddingBottom": 24, "gap": 12 },
+        "styleTv": { "paddingHorizontal": 18, "paddingTop": 10, "paddingBottom": 16, "gap": 10 },
         "children": [
           { "use": "dsHeaderBar", "with": { "vizId": "dsVizL" } },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 16 },
+            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "stretch", "gap": 18 },
             "children": [
               {
                 "type": "box",
-                "as": "dsArtL",
-                "role": "button",
-                "label": "Toggle Typographic Sonic Analyzer",
                 "when": "=!lyricsOn",
-                "style": { "height": "100%", "maxWidth": "44%", "aspectRatio": 1, "paddingTop": 10, "paddingLeft": 10, "paddingRight": 12, "paddingBottom": 12, "alignItems": "center", "justifyContent": "center", "flexShrink": 1 },
+                "style": { "flex": 46, "minWidth": 0, "paddingTop": 14, "paddingLeft": 14, "paddingRight": 18, "paddingBottom": 14, "gap": 8 },
                 "children": [
-                  { "use": "dsCardBg", "with": { "litExpr": "=hovered ? 1.0 : 0.0" } },
-                  {
-                    "type": "art",
-                    "when": "=!vizOn",
-                    "contain": true,
-                    "containAlign": "center",
-                    "radius": "=cardRad > 4.0 ? cardRad - 4.0 : 0.0",
-                    "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1 }
-                  },
+                  { "use": "dsPlateBg" },
                   {
                     "type": "box",
-                    "when": "=vizOn",
-                    "radius": "=cardRad > 4.0 ? cardRad - 4.0 : 0.0",
-                    "clip": true,
-                    "style": { "flex": 1, "width": "100%", "height": "100%" },
-                    "children": [ { "use": "dsFullViz" } ]
+                    "as": "dsArtL",
+                    "role": "button",
+                    "label": "Toggle Typographic Sonic Analyzer",
+                    "stroke": "#00000000",
+                    "strokeWidth": 1.5,
+                    "hovered": { "stroke": "=accentCol" },
+                    "transition": 0.14,
+                    "style": { "flex": 1, "minHeight": 0, "width": "100%", "padding": 4, "alignItems": "center", "justifyContent": "center" },
+                    "children": [
+                      {
+                        "type": "art",
+                        "when": "=!vizOn",
+                        "contain": true,
+                        "containAlign": "center",
+                        "radius": "=cardRad > 4.0 ? cardRad - 4.0 : 0.0",
+                        "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1 }
+                      },
+                      {
+                        "type": "box",
+                        "when": "=vizOn",
+                        "radius": "=cardRad > 4.0 ? cardRad - 4.0 : 0.0",
+                        "clip": true,
+                        "style": { "flex": 1, "width": "100%", "height": "100%" },
+                        "children": [ { "use": "dsFullViz" } ]
+                      }
+                    ]
+                  },
+                  { "type": "box", "fill": "=borderCol", "opacity": 0.45, "style": { "height": 1 } },
+                  {
+                    "type": "box",
+                    "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+                    "children": [
+                      { "type": "text", "text": "CAT. NO. {queuePosition}/{queueLength}", "when": "=queuePosition > 0 && queueLength > 1", "font": "fonts/spacemono-regular.ttf", "size": 9, "lineHeight": 13, "color": "=mutedInk", "lines": 1 },
+                      { "type": "text", "text": "CAT. NO. 01 // FOLIO", "when": "=queuePosition <= 0 || queueLength <= 1", "font": "fonts/spacemono-regular.ttf", "size": 9, "lineHeight": 13, "color": "=mutedInk", "lines": 1 },
+                      { "type": "text", "text": "{format}", "when": "=quality > 0 || bitrate > 0", "font": "fonts/spacemono-regular.ttf", "size": 9, "lineHeight": 13, "color": "=accentText", "align": "right", "lines": 1, "style": { "flexShrink": 1 } },
+                      { "type": "text", "text": "{=sysBadge}", "when": "=quality == 0 && bitrate == 0", "font": "fonts/spacemono-regular.ttf", "size": 9, "lineHeight": 13, "color": "=accentText", "align": "right", "lines": 1, "style": { "flexShrink": 1 } }
+                    ]
                   }
                 ]
               },
               {
                 "type": "box",
                 "when": "=lyricsOn",
-                "style": { "flex": 1, "height": "100%", "paddingTop": 14, "paddingLeft": 14, "paddingRight": 16, "paddingBottom": 16 },
+                "style": { "flex": 46, "height": "100%", "paddingTop": 14, "paddingLeft": 14, "paddingRight": 18, "paddingBottom": 16 },
                 "children": [
-                  { "use": "dsCardBg" },
+                  { "use": "dsPlateBg" },
                   { "type": "lyrics", "font": "fonts/notosans-semibold.ttf", "size": 21, "color": "=mutedInk", "sung": "=accentText", "style": { "flex": 1, "width": "100%", "height": "100%" } }
                 ]
               },
               {
                 "type": "box",
-                "style": { "flex": 1, "minWidth": 0, "paddingTop": 14, "paddingLeft": 16, "paddingRight": 18, "paddingBottom": 16, "gap": 9, "justifyContent": "center" },
+                "style": { "flex": 54, "minWidth": 0, "paddingTop": 16, "paddingLeft": 18, "paddingRight": 20, "paddingBottom": 18, "gap": 10, "justifyContent": "space-between" },
                 "children": [
                   { "use": "dsCardBg" },
-                  { "use": "dsMetaBlock" },
+                  {
+                    "type": "box",
+                    "style": { "gap": 8 },
+                    "children": [
+                      {
+                        "type": "box",
+                        "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+                        "children": [
+                          { "type": "text", "text": "EXHIBITION // {=sysBadge}", "when": "=useSerif <= 0.5", "font": "fonts/spacemono-regular.ttf", "size": 9, "lineHeight": 13, "tracking": 0.6, "color": "=accentText", "lines": 1 },
+                          { "type": "text", "text": "EXHIBITION · {=sysBadge}", "when": "=useSerif > 0.5", "font": "serif", "size": 14, "lineHeight": 16, "tracking": 0.8, "color": "=accentText", "lines": 1 },
+                          { "type": "text", "text": "{=modeBadge}", "font": "fonts/spacemono-regular.ttf", "size": 9, "lineHeight": 13, "color": "=mutedInk", "lines": 1 }
+                        ]
+                      },
+                      { "type": "box", "fill": "=borderCol", "opacity": 0.55, "style": { "height": 1 } },
+                      { "use": "dsMetaBlock", "with": { "serifSz": 27, "serifLh": 32, "sansSz": 22, "sansLh": 27 } }
+                    ]
+                  },
                   { "use": "dsMiniViz" },
                   { "use": "dsSeekBlock", "with": { "seekId": "dsSeekL" } },
                   { "use": "dsTransport" },
@@ -590,7 +700,7 @@
           {
             "type": "box",
             "when": "=partyQr",
-            "fill": "#ffffff",
+            "fill": "#ffffffff",
             "stroke": "=borderCol",
             "strokeWidth": 1,
             "radius": 4,
@@ -607,9 +717,9 @@
         "radius": "=cardRad",
         "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 10, "paddingVertical": 6 },
         "children": [
-          { "type": "text", "text": "INDEX // QUEUE", "when": "=listenTogether == 0 && useSerif > 0.5", "font": "fonts/imfellenglishsc-regular.ttf", "size": 13, "lineHeight": 16, "tracking": 1.0, "color": "=textInk", "lines": 1 },
+          { "type": "text", "text": "INDEX // QUEUE", "when": "=listenTogether == 0 && useSerif > 0.5", "font": "serif", "size": 15, "lineHeight": 18, "tracking": 1.0, "color": "=textInk", "lines": 1 },
           { "type": "text", "text": "INDEX // QUEUE", "when": "=listenTogether == 0 && useSerif <= 0.5", "font": "fonts/archivo-bold.ttf", "size": 11, "lineHeight": 16, "tracking": 0.9, "color": "=textInk", "lines": 1 },
-          { "type": "text", "text": "INDEX // UP NEXT", "when": "=listenTogether > 0 && useSerif > 0.5", "font": "fonts/imfellenglishsc-regular.ttf", "size": 13, "lineHeight": 16, "tracking": 1.0, "color": "=textInk", "lines": 1 },
+          { "type": "text", "text": "INDEX // UP NEXT", "when": "=listenTogether > 0 && useSerif > 0.5", "font": "serif", "size": 15, "lineHeight": 18, "tracking": 1.0, "color": "=textInk", "lines": 1 },
           { "type": "text", "text": "INDEX // UP NEXT", "when": "=listenTogether > 0 && useSerif <= 0.5", "font": "fonts/archivo-bold.ttf", "size": 11, "lineHeight": 16, "tracking": 0.9, "color": "=textInk", "lines": 1 },
           { "type": "text", "text": "{queuePosition} of {queueLength}", "when": "=queuePosition > 0 && queueLength > 1", "font": "fonts/spacemono-regular.ttf", "size": 10, "lineHeight": 16, "color": "=mutedInk", "lines": 1 }
         ]
@@ -643,12 +753,7 @@
                   "transition": 0.14,
                   "style": { "flexDirection": "row", "alignItems": "center", "height": 50, "paddingHorizontal": 8, "gap": 8 },
                   "children": [
-                    {
-                      "type": "box",
-                      "fill": "=item.current ? accentCol : #00000000",
-                      "radius": 999,
-                      "style": { "width": 3, "height": 18, "flexShrink": 0 }
-                    },
+                    { "type": "box", "fill": "=item.current ? accentCol : #00000000", "radius": 999, "style": { "width": 3, "height": 18, "flexShrink": 0 } },
                     { "type": "text", "text": "{=queuePosition > 0 ? queuePosition + item.rel : item.index + 1}.", "font": "fonts/spacemono-regular.ttf", "size": 10, "lineHeight": 14, "color": "=mutedInk", "current": { "color": "=accentText" }, "align": "right", "lines": 1, "style": { "minWidth": 22 } },
                     { "type": "art", "image": "item", "radius": "=cardRad > 4.0 ? 6 : 2", "style": { "width": 34, "height": 34, "flexShrink": 0 } },
                     {

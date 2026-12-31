@@ -50,6 +50,12 @@
       "label": "Falling Blocks LCD",
       "group": "Easter Eggs",
       "default": false
+    },
+    {
+      "key": "uiSounds",
+      "type": "bool",
+      "label": "UI Sound Effects",
+      "default": false
     }
   ],
   "program": "// Game Boy — molded DMG-01/Pocket/Light handheld console, 4-shade dot-matrix LCD, Cross D-Pad, magenta A/B, slanted SELECT/START, Falling Blocks LCD\nstate bool lowBat;\nstate float fAcc;\nstate float animT = 0.0;\nstate int lcdView = 0;\nstate float specB[16];\nstate float waveBuf[64];\nstate bool vizHot;\nstate bool waveHot;\nstate float beatHold = 0.0;\nstate float mL = 0.0;\nstate float mR = 0.0;\n\nout color shellHi, shellLo, grooveCol, slotCol, lensCol, lensHi, stripeA, stripeB;\nout color gb0, gb1, gb2, gb3, dpadCol, dpadEdge, dpadInk;\nout color abCol, abEdge, abInk, pillCol, pillEdge, shellInk, shellMuted, focusCol;\nout float activeMode, meterL, meterR, beatGlow;\nout string lcdBadge, modeLabel;\n\nvoid main() {\n    // 0: DMG-01 Classic (warm grey shell, magenta A/B, 4-shade olive LCD)\n    shellHi = #dad7cc;\n    shellLo = #c2beb2;\n    grooveCol = #938f82;\n    slotCol = #3d3b35;\n    lensCol = #585c66;\n    lensHi = #6c707a;\n    stripeA = #8b1e4c;\n    stripeB = #243478;\n    gb0 = #cadc9f;\n    gb1 = #8bac0f;\n    gb2 = #306230;\n    gb3 = #0f380f;\n    dpadCol = #23262b;\n    dpadEdge = #0f1114;\n    dpadInk = #e8eaee;\n    abCol = #8b1e4c;\n    abEdge = #4b0d28;\n    abInk = #ffffff;\n    pillCol = #5b5f6a;\n    pillEdge = #32353c;\n    shellInk = #202854;\n    shellMuted = #3d4354;\n    focusCol = #1f6fd1;\n\n    if (model > 0.5 && model < 1.5) {\n        // 1: Game Boy Pocket (silver-grey shell, crisp monochrome silver-olive LCD)\n        shellHi = #d2d6da;\n        shellLo = #b4b9bf;\n        grooveCol = #828890;\n        slotCol = #34383e;\n        lensCol = #30343a;\n        lensHi = #434850;\n        stripeA = #8c2438;\n        stripeB = #304c74;\n        gb0 = #d6dad2;\n        gb1 = #9ba196;\n        gb2 = #4a5046;\n        gb3 = #181c16;\n        dpadCol = #1d2024;\n        dpadEdge = #0b0d0f;\n        dpadInk = #f0f2f5;\n        abCol = #252930;\n        abEdge = #0e1014;\n        abInk = #ffffff;\n        pillCol = #4d525b;\n        pillEdge = #282b31;\n        shellInk = #1b1f26;\n        shellMuted = #3d434d;\n        focusCol = #1f6fd1;\n    } else if (model > 1.5) {\n        // 2: Game Boy Light (MGL-001: metallic champagne-gold shell, authentic Indiglo EL cyan-teal backlight)\n        shellHi = #dad0ae;\n        shellLo = #bcb089;\n        grooveCol = #877b58;\n        slotCol = #353022;\n        lensCol = #30343a;\n        lensHi = #444952;\n        stripeA = #8c2438;\n        stripeB = #284472;\n        gb0 = #98f0dc;\n        gb1 = #4ab5a6;\n        gb2 = #175c5b;\n        gb3 = #062126;\n        dpadCol = #20242a;\n        dpadEdge = #0c0e12;\n        dpadInk = #edf5f3;\n        abCol = #262b33;\n        abEdge = #101318;\n        abInk = #f0faf8;\n        pillCol = #505660;\n        pillEdge = #282c32;\n        shellInk = #1e2636;\n        shellMuted = #424854;\n        focusCol = #1d64c8;\n    }\n\n    // Resolve LCD view: tetrisMode setting promotes default stage to Falling Blocks LCD.\n    if (lcdView == 1) {\n        activeMode = 1.0;\n    } else if (lcdView == 2 || (tetrisMode > 0.5 && lcdView == 0)) {\n        activeMode = 2.0;\n    } else {\n        activeMode = 0.0;\n    }\n\n    if (lyricsOn) {\n        lcdBadge = \"LYRICS\";\n        modeLabel = \"LYR\";\n    } else if (activeMode >= 1.5) {\n        lcdBadge = \"BLOCKS\";\n        modeLabel = \"BLK\";\n    } else if (activeMode >= 0.5) {\n        lcdBadge = \"CHIPTUNE\";\n        modeLabel = \"WAV\";\n    } else {\n        lcdBadge = \"DMG-01\";\n        modeLabel = \"ART\";\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool lcdActive = playing && !lowBat && !lyricsOn;\n    bool scopeActive = lcdActive && activeMode >= 0.5 && activeMode < 1.5;\n    bool blocksActive = lcdActive && activeMode >= 1.5;\n    if (lcdActive) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            float stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            if (blocksActive) {\n                animT = mod(animT + stepDt, 628.3185);\n            }\n            bool anyHot = false;\n            float rawL = clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0);\n            float rawR = clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0);\n            mL = max(rawL, mL * 0.74);\n            if (mL < 0.006) { mL = 0.0; } else { anyHot = true; }\n            mR = max(rawR, mR * 0.74);\n            if (mR < 0.006) { mR = 0.0; } else { anyHot = true; }\n            float tBeat = bass_beat ? 1.0 : 0.0;\n            beatHold = max(tBeat, beatHold * 0.72);\n            if (beatHold < 0.006) { beatHold = 0.0; } else { anyHot = true; }\n            for (int i = 0; i < 16; i++) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                float rawS = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n                float bVal = max(rawS, specB[i] * 0.71);\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                if (bVal > 0.0) { anyHot = true; }\n            }\n            if (scopeActive || waveHot) {\n                bool anyW = false;\n                for (int j = 0; j < 64; j++) {\n                    float wVal = 0.0;\n                    if (scopeActive) {\n                        int wi = j * 9;\n                        wVal = clamp((waveL[wi] + waveR[wi]) * 0.68, -0.95, 0.95);\n                    } else {\n                        wVal = waveBuf[j] * 0.52;\n                        if (abs(wVal) < 0.006) { wVal = 0.0; }\n                    }\n                    waveBuf[j] = wVal;\n                    if (wVal != 0.0) { anyW = true; }\n                }\n                waveHot = anyW;\n                if (anyW) { anyHot = true; }\n            }\n            vizHot = anyHot;\n        }\n    } else {\n        fAcc = 0.032;\n        if (vizHot) {\n            bool anyHot = false;\n            mL = mL * 0.64;\n            if (mL < 0.006) { mL = 0.0; } else { anyHot = true; }\n            mR = mR * 0.64;\n            if (mR < 0.006) { mR = 0.0; } else { anyHot = true; }\n            beatHold = beatHold * 0.64;\n            if (beatHold < 0.006) { beatHold = 0.0; } else { anyHot = true; }\n            for (int i = 0; i < 16; i++) {\n                float bVal = specB[i] * 0.64;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                if (bVal > 0.0) { anyHot = true; }\n            }\n            if (waveHot) {\n                bool anyW = false;\n                for (int j = 0; j < 64; j++) {\n                    float wVal = waveBuf[j] * 0.52;\n                    if (abs(wVal) < 0.006) { wVal = 0.0; }\n                    waveBuf[j] = wVal;\n                    if (wVal != 0.0) { anyW = true; }\n                }\n                waveHot = anyW;\n                if (anyW) { anyHot = true; }\n            }\n            vizHot = anyHot;\n        }\n    }\n    meterL = floor(mL * 32.0) / 32.0;\n    meterR = floor(mR * 32.0) / 32.0;\n    beatGlow = floor(beatHold * 32.0) / 32.0;\n}\n",
@@ -64,7 +70,6 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "sound": "sounds/gbclick.wav",
       "opacity": "=disabled ? 0.72 : 1.0",
       "style": {
         "minWidth": "$w",
@@ -117,7 +122,6 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "sound": "sounds/gbclick.wav",
       "opacity": "=disabled ? 0.72 : 1.0",
       "style": {
         "width": "$w",
@@ -171,7 +175,6 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "sound": "sounds/gbclick.wav",
       "opacity": "=disabled ? 0.72 : 1.0",
       "style": {
         "width": "$w",
@@ -223,6 +226,293 @@
         }
       ]
     },
+    "gbLcdModeBtn": {
+      "type": "button",
+      "action": "cycle:lcdView=3",
+      "haptic": "tap",
+      "label": "Cycle LCD display between Art, Chiptune Scope, and Falling Blocks",
+      "fill": "=gb0",
+      "stroke": "=gb2",
+      "strokeWidth": 1,
+      "hovered": {
+        "fill": "=gb1",
+        "stroke": "=focusCol"
+      },
+      "style": {
+        "minWidth": 36,
+        "height": 18,
+        "paddingHorizontal": 5,
+        "alignItems": "center",
+        "justifyContent": "center"
+      },
+      "styleTv": {
+        "minWidth": 44,
+        "height": 24
+      },
+      "children": [
+        {
+          "type": "text",
+          "text": "{=modeLabel}",
+          "font": "fonts/silkscreen-bold.ttf",
+          "size": 11,
+          "lineHeight": 14,
+          "color": "=gb3",
+          "lines": 1
+        }
+      ]
+    },
+    "gbDpadKey": {
+      "with": {
+        "arm": 34,
+        "glyph": "next",
+        "active": "0.0"
+      },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "opacity": "=disabled ? 0.72 : 1.0",
+      "style": {
+        "width": "$arm",
+        "height": "$arm",
+        "alignItems": "center",
+        "justifyContent": "center"
+      },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "gbctrl",
+          "uniforms": {
+            "capCol": "=dpadCol",
+            "edgeCol": "=dpadEdge",
+            "accentCol": "=abCol",
+            "focusCol": "=focusCol",
+            "kind": 0,
+            "down": "=pressed ? 1.0 : 0.0",
+            "active": "$active",
+            "focused": "=hovered ? 1.0 : 0.0"
+          },
+          "style": {
+            "position": "absolute",
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+          }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyph",
+          "color": "=dpadInk",
+          "style": {
+            "width": 14,
+            "height": 14
+          }
+        }
+      ]
+    },
+    "gbDpadRepeatKey": {
+      "with": {
+        "arm": 34
+      },
+      "type": "button",
+      "action": "repeat",
+      "label": "Repeat",
+      "opacity": "=disabled ? 0.72 : 1.0",
+      "style": {
+        "width": "$arm",
+        "height": "$arm",
+        "alignItems": "center",
+        "justifyContent": "center"
+      },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "gbctrl",
+          "uniforms": {
+            "capCol": "=dpadCol",
+            "edgeCol": "=dpadEdge",
+            "accentCol": "=abCol",
+            "focusCol": "=focusCol",
+            "kind": 0,
+            "down": "=pressed ? 1.0 : 0.0",
+            "active": "=repeat > 0 ? 1.0 : 0.0",
+            "focused": "=hovered ? 1.0 : 0.0"
+          },
+          "style": {
+            "position": "absolute",
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+          }
+        },
+        {
+          "type": "icon",
+          "icon": "repeat",
+          "when": "=repeat != 1",
+          "color": "=dpadInk",
+          "style": {
+            "width": 14,
+            "height": 14
+          }
+        },
+        {
+          "type": "icon",
+          "icon": "repeat-one",
+          "when": "=repeat == 1",
+          "color": "=dpadInk",
+          "style": {
+            "width": 14,
+            "height": 14
+          }
+        }
+      ]
+    },
+    "gbBtnB": {
+      "with": {
+        "sz": 50
+      },
+      "type": "button",
+      "action": "cycle:lcdView=3",
+      "haptic": "tap",
+      "label": "B button: cycle LCD mode",
+      "style": {
+        "width": "$sz",
+        "height": "$sz",
+        "alignItems": "center",
+        "justifyContent": "center"
+      },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "gbctrl",
+          "uniforms": {
+            "capCol": "=abCol",
+            "edgeCol": "=abEdge",
+            "accentCol": "=abCol",
+            "focusCol": "=focusCol",
+            "kind": 1,
+            "down": "=pressed ? 1.0 : 0.0",
+            "active": "=activeMode >= 0.5 ? 1.0 : 0.0",
+            "focused": "=hovered ? 1.0 : 0.0"
+          },
+          "style": {
+            "position": "absolute",
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+          }
+        },
+        {
+          "type": "text",
+          "text": "VIZ",
+          "font": "fonts/silkscreen-bold.ttf",
+          "size": 11,
+          "lineHeight": 14,
+          "color": "=abInk",
+          "lines": 1
+        }
+      ]
+    },
+    "gbBtnA": {
+      "with": {
+        "sz": 50
+      },
+      "type": "button",
+      "action": "toggle",
+      "buffering": "spinner",
+      "label": "A button: play or pause",
+      "style": {
+        "width": "$sz",
+        "height": "$sz",
+        "alignItems": "center",
+        "justifyContent": "center"
+      },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "gbctrl",
+          "uniforms": {
+            "capCol": "=abCol",
+            "edgeCol": "=abEdge",
+            "accentCol": "=abCol",
+            "focusCol": "=focusCol",
+            "kind": 1,
+            "down": "=pressed ? 1.0 : 0.0",
+            "active": "=playing ? 1.0 : 0.0",
+            "focused": "=hovered ? 1.0 : 0.0"
+          },
+          "style": {
+            "position": "absolute",
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+          }
+        },
+        {
+          "type": "icon",
+          "icon": "pause",
+          "color": "=abInk",
+          "opacity": "=playing || buffering ? 1.0 : 0.0",
+          "style": {
+            "position": "absolute",
+            "width": 17,
+            "height": 17
+          }
+        },
+        {
+          "type": "icon",
+          "icon": "play",
+          "color": "=abInk",
+          "opacity": "=playing || buffering ? 0.0 : 1.0",
+          "translateX": 1.4,
+          "style": {
+            "position": "absolute",
+            "width": 17,
+            "height": 17
+          }
+        }
+      ]
+    },
+    "gbPillBtn": {
+      "with": {
+        "active": "0.0"
+      },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "style": {
+        "width": 58,
+        "height": 36,
+        "alignItems": "center",
+        "justifyContent": "center"
+      },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "gbctrl",
+          "uniforms": {
+            "capCol": "=pillCol",
+            "edgeCol": "=pillEdge",
+            "accentCol": "=abCol",
+            "focusCol": "=focusCol",
+            "kind": 2,
+            "down": "=pressed ? 1.0 : 0.0",
+            "active": "$active",
+            "focused": "=hovered ? 1.0 : 0.0"
+          },
+          "style": {
+            "position": "absolute",
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+          }
+        }
+      ]
+    },
     "gbTopBar": {
       "type": "box",
       "style": {
@@ -245,6 +535,20 @@
             {
               "use": "gbUtilText",
               "action": "dj",
+              "when": "=uiSounds < 0.5",
+              "with": {
+                "text": "DJ",
+                "label": "Guest DJ",
+                "w": 32,
+                "h": 26,
+                "active": "=dj > 0.5 ? 1.0 : 0.0"
+              }
+            },
+            {
+              "use": "gbUtilText",
+              "action": "dj",
+              "when": "=uiSounds > 0.5",
+              "sound": "sounds/gbclick.wav",
               "with": {
                 "text": "DJ",
                 "label": "Guest DJ",
@@ -256,6 +560,20 @@
             {
               "use": "gbUtilText",
               "action": "eq",
+              "when": "=uiSounds < 0.5",
+              "with": {
+                "text": "EQ",
+                "label": "Equalizer",
+                "w": 32,
+                "h": 26,
+                "active": "=eq ? 1.0 : 0.0"
+              }
+            },
+            {
+              "use": "gbUtilText",
+              "action": "eq",
+              "when": "=uiSounds > 0.5",
+              "sound": "sounds/gbclick.wav",
               "with": {
                 "text": "EQ",
                 "label": "Equalizer",
@@ -267,6 +585,20 @@
             {
               "use": "gbUtilText",
               "action": "lyrics",
+              "when": "=uiSounds < 0.5",
+              "with": {
+                "text": "LYR",
+                "label": "Lyrics",
+                "w": 38,
+                "h": 26,
+                "active": "=lyricsOn ? 1.0 : 0.0"
+              }
+            },
+            {
+              "use": "gbUtilText",
+              "action": "lyrics",
+              "when": "=uiSounds > 0.5",
+              "sound": "sounds/gbclick.wav",
               "with": {
                 "text": "LYR",
                 "label": "Lyrics",
@@ -278,7 +610,19 @@
             {
               "use": "gbUtilText",
               "action": "signalPath",
-              "when": "=quality > 0",
+              "when": "=quality > 0 && uiSounds < 0.5",
+              "with": {
+                "text": "SIG",
+                "label": "Signal path",
+                "w": 36,
+                "h": 26
+              }
+            },
+            {
+              "use": "gbUtilText",
+              "action": "signalPath",
+              "when": "=quality > 0 && uiSounds > 0.5",
+              "sound": "sounds/gbclick.wav",
               "with": {
                 "text": "SIG",
                 "label": "Signal path",
@@ -300,7 +644,23 @@
             {
               "use": "gbUtilDual",
               "action": "cast",
-              "when": "!tv",
+              "when": "=!tv && uiSounds < 0.5",
+              "with": {
+                "glyph": "cast-off",
+                "glyphOn": "cast-on",
+                "cond": "casting",
+                "label": "Cast",
+                "w": 28,
+                "h": 26,
+                "size": 13,
+                "active": "=casting ? 1.0 : 0.0"
+              }
+            },
+            {
+              "use": "gbUtilDual",
+              "action": "cast",
+              "when": "=!tv && uiSounds > 0.5",
+              "sound": "sounds/gbclick.wav",
               "with": {
                 "glyph": "cast-off",
                 "glyphOn": "cast-on",
@@ -315,7 +675,21 @@
             {
               "use": "gbUtilIcon",
               "action": "speakers",
-              "when": "=!tv && mesh",
+              "when": "=!tv && mesh && uiSounds < 0.5",
+              "with": {
+                "glyph": "speaker",
+                "label": "Speakers",
+                "w": 28,
+                "h": 26,
+                "size": 13,
+                "active": "=rooms > 1 ? 1.0 : 0.0"
+              }
+            },
+            {
+              "use": "gbUtilIcon",
+              "action": "speakers",
+              "when": "=!tv && mesh && uiSounds > 0.5",
+              "sound": "sounds/gbclick.wav",
               "with": {
                 "glyph": "speaker",
                 "label": "Speakers",
@@ -328,7 +702,20 @@
             {
               "use": "gbUtilIcon",
               "action": "queue",
-              "when": "!tv",
+              "when": "=!tv && uiSounds < 0.5",
+              "with": {
+                "glyph": "queue",
+                "label": "Queue",
+                "w": 28,
+                "h": 26,
+                "size": 13
+              }
+            },
+            {
+              "use": "gbUtilIcon",
+              "action": "queue",
+              "when": "=!tv && uiSounds > 0.5",
+              "sound": "sounds/gbclick.wav",
               "with": {
                 "glyph": "queue",
                 "label": "Queue",
@@ -340,7 +727,21 @@
             {
               "use": "gbUtilIcon",
               "action": "close",
-              "when": "!tv",
+              "when": "=!tv && uiSounds < 0.5",
+              "opacity": 1,
+              "with": {
+                "glyph": "chevron-down",
+                "label": "Close player",
+                "w": 28,
+                "h": 26,
+                "size": 13
+              }
+            },
+            {
+              "use": "gbUtilIcon",
+              "action": "close",
+              "when": "=!tv && uiSounds > 0.5",
+              "sound": "sounds/gbclick.wav",
               "opacity": 1,
               "with": {
                 "glyph": "chevron-down",
@@ -397,40 +798,13 @@
               "lines": 1
             },
             {
-              "type": "button",
-              "action": "cycle:lcdView=3",
-              "haptic": "tap",
-              "sound": "sounds/gbclick.wav",
-              "label": "Cycle LCD display between Art, Chiptune Scope, and Falling Blocks",
-              "fill": "=gb0",
-              "stroke": "=gb2",
-              "strokeWidth": 1,
-              "hovered": {
-                "fill": "=gb1",
-                "stroke": "=focusCol"
-              },
-              "style": {
-                "minWidth": 36,
-                "height": 18,
-                "paddingHorizontal": 5,
-                "alignItems": "center",
-                "justifyContent": "center"
-              },
-              "styleTv": {
-                "minWidth": 44,
-                "height": 24
-              },
-              "children": [
-                {
-                  "type": "text",
-                  "text": "{=modeLabel}",
-                  "font": "fonts/silkscreen-bold.ttf",
-                  "size": 11,
-                  "lineHeight": 14,
-                  "color": "=gb3",
-                  "lines": 1
-                }
-              ]
+              "use": "gbLcdModeBtn",
+              "when": "=uiSounds < 0.5"
+            },
+            {
+              "use": "gbLcdModeBtn",
+              "when": "=uiSounds > 0.5",
+              "sound": "sounds/gbclick.wav"
             }
           ]
         }
@@ -549,49 +923,27 @@
           },
           "children": [
             {
-              "type": "button",
+              "use": "gbDpadKey",
               "action": "shuffle",
-              "label": "Shuffle",
+              "when": "=uiSounds < 0.5",
+              "with": {
+                "arm": "$arm",
+                "glyph": "shuffle",
+                "label": "Shuffle",
+                "active": "=shuffled ? 1.0 : 0.0"
+              }
+            },
+            {
+              "use": "gbDpadKey",
+              "action": "shuffle",
+              "when": "=uiSounds > 0.5",
               "sound": "sounds/gbclick.wav",
-              "opacity": "=disabled ? 0.72 : 1.0",
-              "style": {
-                "width": "$arm",
-                "height": "$arm",
-                "alignItems": "center",
-                "justifyContent": "center"
-              },
-              "children": [
-                {
-                  "type": "shader",
-                  "shader": "gbctrl",
-                  "uniforms": {
-                    "capCol": "=dpadCol",
-                    "edgeCol": "=dpadEdge",
-                    "accentCol": "=abCol",
-                    "focusCol": "=focusCol",
-                    "kind": 0,
-                    "down": "=pressed ? 1.0 : 0.0",
-                    "active": "=shuffled ? 1.0 : 0.0",
-                    "focused": "=hovered ? 1.0 : 0.0"
-                  },
-                  "style": {
-                    "position": "absolute",
-                    "left": 0,
-                    "right": 0,
-                    "top": 0,
-                    "bottom": 0
-                  }
-                },
-                {
-                  "type": "icon",
-                  "icon": "shuffle",
-                  "color": "=dpadInk",
-                  "style": {
-                    "width": 14,
-                    "height": 14
-                  }
-                }
-              ]
+              "with": {
+                "arm": "$arm",
+                "glyph": "shuffle",
+                "label": "Shuffle",
+                "active": "=shuffled ? 1.0 : 0.0"
+              }
             }
           ]
         },
@@ -604,49 +956,25 @@
           },
           "children": [
             {
-              "type": "button",
+              "use": "gbDpadKey",
               "action": "prev",
-              "label": "Previous track",
+              "when": "=uiSounds < 0.5",
+              "with": {
+                "arm": "$arm",
+                "glyph": "previous",
+                "label": "Previous track"
+              }
+            },
+            {
+              "use": "gbDpadKey",
+              "action": "prev",
+              "when": "=uiSounds > 0.5",
               "sound": "sounds/gbclick.wav",
-              "opacity": "=disabled ? 0.72 : 1.0",
-              "style": {
-                "width": "$arm",
-                "height": "$arm",
-                "alignItems": "center",
-                "justifyContent": "center"
-              },
-              "children": [
-                {
-                  "type": "shader",
-                  "shader": "gbctrl",
-                  "uniforms": {
-                    "capCol": "=dpadCol",
-                    "edgeCol": "=dpadEdge",
-                    "accentCol": "=abCol",
-                    "focusCol": "=focusCol",
-                    "kind": 0,
-                    "down": "=pressed ? 1.0 : 0.0",
-                    "active": "0.0",
-                    "focused": "=hovered ? 1.0 : 0.0"
-                  },
-                  "style": {
-                    "position": "absolute",
-                    "left": 0,
-                    "right": 0,
-                    "top": 0,
-                    "bottom": 0
-                  }
-                },
-                {
-                  "type": "icon",
-                  "icon": "previous",
-                  "color": "=dpadInk",
-                  "style": {
-                    "width": 14,
-                    "height": 14
-                  }
-                }
-              ]
+              "with": {
+                "arm": "$arm",
+                "glyph": "previous",
+                "label": "Previous track"
+              }
             },
             {
               "type": "box",
@@ -672,49 +1000,25 @@
               ]
             },
             {
-              "type": "button",
+              "use": "gbDpadKey",
               "action": "next",
-              "label": "Next track",
+              "when": "=uiSounds < 0.5",
+              "with": {
+                "arm": "$arm",
+                "glyph": "next",
+                "label": "Next track"
+              }
+            },
+            {
+              "use": "gbDpadKey",
+              "action": "next",
+              "when": "=uiSounds > 0.5",
               "sound": "sounds/gbclick.wav",
-              "opacity": "=disabled ? 0.72 : 1.0",
-              "style": {
-                "width": "$arm",
-                "height": "$arm",
-                "alignItems": "center",
-                "justifyContent": "center"
-              },
-              "children": [
-                {
-                  "type": "shader",
-                  "shader": "gbctrl",
-                  "uniforms": {
-                    "capCol": "=dpadCol",
-                    "edgeCol": "=dpadEdge",
-                    "accentCol": "=abCol",
-                    "focusCol": "=focusCol",
-                    "kind": 0,
-                    "down": "=pressed ? 1.0 : 0.0",
-                    "active": "0.0",
-                    "focused": "=hovered ? 1.0 : 0.0"
-                  },
-                  "style": {
-                    "position": "absolute",
-                    "left": 0,
-                    "right": 0,
-                    "top": 0,
-                    "bottom": 0
-                  }
-                },
-                {
-                  "type": "icon",
-                  "icon": "next",
-                  "color": "=dpadInk",
-                  "style": {
-                    "width": 14,
-                    "height": 14
-                  }
-                }
-              ]
+              "with": {
+                "arm": "$arm",
+                "glyph": "next",
+                "label": "Next track"
+              }
             }
           ]
         },
@@ -726,60 +1030,19 @@
           },
           "children": [
             {
-              "type": "button",
-              "action": "repeat",
-              "label": "Repeat",
+              "use": "gbDpadRepeatKey",
+              "when": "=uiSounds < 0.5",
+              "with": {
+                "arm": "$arm"
+              }
+            },
+            {
+              "use": "gbDpadRepeatKey",
+              "when": "=uiSounds > 0.5",
               "sound": "sounds/gbclick.wav",
-              "opacity": "=disabled ? 0.72 : 1.0",
-              "style": {
-                "width": "$arm",
-                "height": "$arm",
-                "alignItems": "center",
-                "justifyContent": "center"
-              },
-              "children": [
-                {
-                  "type": "shader",
-                  "shader": "gbctrl",
-                  "uniforms": {
-                    "capCol": "=dpadCol",
-                    "edgeCol": "=dpadEdge",
-                    "accentCol": "=abCol",
-                    "focusCol": "=focusCol",
-                    "kind": 0,
-                    "down": "=pressed ? 1.0 : 0.0",
-                    "active": "=repeat > 0 ? 1.0 : 0.0",
-                    "focused": "=hovered ? 1.0 : 0.0"
-                  },
-                  "style": {
-                    "position": "absolute",
-                    "left": 0,
-                    "right": 0,
-                    "top": 0,
-                    "bottom": 0
-                  }
-                },
-                {
-                  "type": "icon",
-                  "icon": "repeat",
-                  "when": "=repeat != 1",
-                  "color": "=dpadInk",
-                  "style": {
-                    "width": 14,
-                    "height": 14
-                  }
-                },
-                {
-                  "type": "icon",
-                  "icon": "repeat-one",
-                  "when": "=repeat == 1",
-                  "color": "=dpadInk",
-                  "style": {
-                    "width": 14,
-                    "height": 14
-                  }
-                }
-              ]
+              "with": {
+                "arm": "$arm"
+              }
             }
           ]
         }
@@ -805,49 +1068,19 @@
           },
           "children": [
             {
-              "type": "button",
-              "action": "cycle:lcdView=3",
-              "haptic": "tap",
+              "use": "gbBtnB",
+              "when": "=uiSounds < 0.5",
+              "with": {
+                "sz": "$sz"
+              }
+            },
+            {
+              "use": "gbBtnB",
+              "when": "=uiSounds > 0.5",
               "sound": "sounds/gbclick.wav",
-              "label": "B button: cycle LCD mode",
-              "style": {
-                "width": "$sz",
-                "height": "$sz",
-                "alignItems": "center",
-                "justifyContent": "center"
-              },
-              "children": [
-                {
-                  "type": "shader",
-                  "shader": "gbctrl",
-                  "uniforms": {
-                    "capCol": "=abCol",
-                    "edgeCol": "=abEdge",
-                    "accentCol": "=abCol",
-                    "focusCol": "=focusCol",
-                    "kind": 1,
-                    "down": "=pressed ? 1.0 : 0.0",
-                    "active": "=activeMode >= 0.5 ? 1.0 : 0.0",
-                    "focused": "=hovered ? 1.0 : 0.0"
-                  },
-                  "style": {
-                    "position": "absolute",
-                    "left": 0,
-                    "right": 0,
-                    "top": 0,
-                    "bottom": 0
-                  }
-                },
-                {
-                  "type": "text",
-                  "text": "VIZ",
-                  "font": "fonts/silkscreen-bold.ttf",
-                  "size": 11,
-                  "lineHeight": 14,
-                  "color": "=abInk",
-                  "lines": 1
-                }
-              ]
+              "with": {
+                "sz": "$sz"
+              }
             },
             {
               "type": "text",
@@ -869,63 +1102,19 @@
           },
           "children": [
             {
-              "type": "button",
-              "action": "toggle",
-              "buffering": "spinner",
+              "use": "gbBtnA",
+              "when": "=uiSounds < 0.5",
+              "with": {
+                "sz": "$sz"
+              }
+            },
+            {
+              "use": "gbBtnA",
+              "when": "=uiSounds > 0.5",
               "sound": "sounds/gbclick.wav",
-              "label": "A button: play or pause",
-              "style": {
-                "width": "$sz",
-                "height": "$sz",
-                "alignItems": "center",
-                "justifyContent": "center"
-              },
-              "children": [
-                {
-                  "type": "shader",
-                  "shader": "gbctrl",
-                  "uniforms": {
-                    "capCol": "=abCol",
-                    "edgeCol": "=abEdge",
-                    "accentCol": "=abCol",
-                    "focusCol": "=focusCol",
-                    "kind": 1,
-                    "down": "=pressed ? 1.0 : 0.0",
-                    "active": "=playing ? 1.0 : 0.0",
-                    "focused": "=hovered ? 1.0 : 0.0"
-                  },
-                  "style": {
-                    "position": "absolute",
-                    "left": 0,
-                    "right": 0,
-                    "top": 0,
-                    "bottom": 0
-                  }
-                },
-                {
-                  "type": "icon",
-                  "icon": "pause",
-                  "color": "=abInk",
-                  "opacity": "=playing || buffering ? 1.0 : 0.0",
-                  "style": {
-                    "position": "absolute",
-                    "width": 17,
-                    "height": 17
-                  }
-                },
-                {
-                  "type": "icon",
-                  "icon": "play",
-                  "color": "=abInk",
-                  "opacity": "=playing || buffering ? 0.0 : 1.0",
-                  "translateX": 1.4,
-                  "style": {
-                    "position": "absolute",
-                    "width": 17,
-                    "height": 17
-                  }
-                }
-              ]
+              "with": {
+                "sz": "$sz"
+              }
             },
             {
               "type": "text",
@@ -961,40 +1150,25 @@
           },
           "children": [
             {
-              "type": "button",
+              "use": "gbPillBtn",
               "action": "cycle:lcdView=3",
               "haptic": "tap",
+              "when": "=uiSounds < 0.5",
+              "with": {
+                "label": "Select: cycle LCD display mode",
+                "active": "=activeMode >= 0.5 ? 1.0 : 0.0"
+              }
+            },
+            {
+              "use": "gbPillBtn",
+              "action": "cycle:lcdView=3",
+              "haptic": "tap",
+              "when": "=uiSounds > 0.5",
               "sound": "sounds/gbclick.wav",
-              "label": "Select: cycle LCD display mode",
-              "style": {
-                "width": 58,
-                "height": 36,
-                "alignItems": "center",
-                "justifyContent": "center"
-              },
-              "children": [
-                {
-                  "type": "shader",
-                  "shader": "gbctrl",
-                  "uniforms": {
-                    "capCol": "=pillCol",
-                    "edgeCol": "=pillEdge",
-                    "accentCol": "=abCol",
-                    "focusCol": "=focusCol",
-                    "kind": 2,
-                    "down": "=pressed ? 1.0 : 0.0",
-                    "active": "=activeMode >= 0.5 ? 1.0 : 0.0",
-                    "focused": "=hovered ? 1.0 : 0.0"
-                  },
-                  "style": {
-                    "position": "absolute",
-                    "left": 0,
-                    "right": 0,
-                    "top": 0,
-                    "bottom": 0
-                  }
-                }
-              ]
+              "with": {
+                "label": "Select: cycle LCD display mode",
+                "active": "=activeMode >= 0.5 ? 1.0 : 0.0"
+              }
             },
             {
               "type": "text",
@@ -1015,39 +1189,21 @@
           },
           "children": [
             {
-              "type": "button",
+              "use": "gbPillBtn",
               "action": "menu",
+              "when": "=uiSounds < 0.5",
+              "with": {
+                "label": "Start: open player menu"
+              }
+            },
+            {
+              "use": "gbPillBtn",
+              "action": "menu",
+              "when": "=uiSounds > 0.5",
               "sound": "sounds/gbclick.wav",
-              "label": "Start: open player menu",
-              "style": {
-                "width": 58,
-                "height": 36,
-                "alignItems": "center",
-                "justifyContent": "center"
-              },
-              "children": [
-                {
-                  "type": "shader",
-                  "shader": "gbctrl",
-                  "uniforms": {
-                    "capCol": "=pillCol",
-                    "edgeCol": "=pillEdge",
-                    "accentCol": "=abCol",
-                    "focusCol": "=focusCol",
-                    "kind": 2,
-                    "down": "=pressed ? 1.0 : 0.0",
-                    "active": "0.0",
-                    "focused": "=hovered ? 1.0 : 0.0"
-                  },
-                  "style": {
-                    "position": "absolute",
-                    "left": 0,
-                    "right": 0,
-                    "top": 0,
-                    "bottom": 0
-                  }
-                }
-              ]
+              "with": {
+                "label": "Start: open player menu"
+              }
             },
             {
               "type": "text",
@@ -1074,6 +1230,23 @@
         {
           "use": "gbUtilDual",
           "action": "mute",
+          "when": "=uiSounds < 0.5",
+          "with": {
+            "glyph": "volume-high",
+            "glyphOn": "volume-mute",
+            "cond": "muted",
+            "label": "Mute",
+            "w": 30,
+            "h": 24,
+            "size": 13,
+            "active": "=muted ? 1.0 : 0.0"
+          }
+        },
+        {
+          "use": "gbUtilDual",
+          "action": "mute",
+          "when": "=uiSounds > 0.5",
+          "sound": "sounds/gbclick.wav",
           "with": {
             "glyph": "volume-high",
             "glyphOn": "volume-mute",
@@ -2045,6 +2218,20 @@
           {
             "use": "gbUtilIcon",
             "action": "room",
+            "when": "=uiSounds < 0.5",
+            "with": {
+              "glyph": "watch-together",
+              "label": "Room",
+              "w": 32,
+              "h": 30,
+              "size": 14
+            }
+          },
+          {
+            "use": "gbUtilIcon",
+            "action": "room",
+            "when": "=uiSounds > 0.5",
+            "sound": "sounds/gbclick.wav",
             "with": {
               "glyph": "watch-together",
               "label": "Room",

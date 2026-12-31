@@ -4,7 +4,7 @@ uniform float4 botCol;
 uniform float4 borderCol;
 uniform float4 accentCol;
 uniform float4 focusCol;
-uniform float kind;      // 0 = curved beveled pill blade button, 1 = dark glass console panel
+uniform float kind;      // 0 = curved pill blade button, 1 = dark glass console panel, 2 = Xbox A/B/X/Y controller face-button pill
 uniform float active;    // 1 = active neon trim / underline
 uniform float down;      // 1 = pressed
 uniform float focused;   // 1 = hovered / TV focus
@@ -19,12 +19,83 @@ half4 main(float2 p) {
   float h = max(resolution.y, 1.0);
   float2 hs = float2(w, h) * 0.5;
   float2 rel = p - hs;
-  float rad = kind > 0.5 ? 8.0 : min(h * 0.42, 12.0);
+
+  if (kind > 1.5) {
+    // Kind 2: Authentic Xbox Controller Face-Button Pill (glossy acrylic A/B/X/Y jewel orb on left + brushed dark glass pill)
+    float rad = h * 0.48;
+    float d = sdRoundBox(rel, hs - float2(0.8), rad);
+    float a = smoothstep(0.8, -0.6, d);
+    float grad = clamp(p.y / h, 0.0, 1.0);
+
+    float3 face = grad < 0.48
+      ? mix(topCol.rgb * 1.08, topCol.rgb * 0.90, grad / 0.48)
+      : mix(botCol.rgb * 0.90, botCol.rgb * 1.06, (grad - 0.48) / 0.52);
+
+    if (active > 0.5) {
+      face = mix(face, accentCol.rgb * 0.38, 0.45);
+    }
+    if (down > 0.5) {
+      face *= 0.85;
+    }
+
+    // Subtle top chrome sheen
+    if (p.y < 2.2 && d < -1.0) {
+      face = mix(face, float3(1.0), 0.14);
+    }
+
+    // Outer chrome rim (lights up in button's jewel color when active!)
+    if (d > -1.3) {
+      face = active > 0.5 ? accentCol.rgb : borderCol.rgb;
+    }
+
+    // Glossy 3D spherical Xbox controller jewel button orb anchored on the left end of the pill
+    float orbR = max(h * 0.36, 7.5);
+    float2 orbC = float2(h * 0.50, h * 0.50);
+    float2 dv = p - orbC;
+    float r = length(dv);
+
+    // Subtle jewel ambient glow bleeding onto adjacent pill housing
+    float spill = exp(-((r - orbR) * (r - orbR)) * 0.09) * (active > 0.5 ? 0.36 : 0.18);
+    face += accentCol.rgb * spill;
+
+    // Metallic bezel socket around the acrylic jewel
+    float aRing = smoothstep(orbR + 1.6, orbR + 0.3, r);
+    if (aRing > 0.01) {
+      float3 bezel = mix(float3(0.08, 0.09, 0.10), float3(0.55, 0.58, 0.60), smoothstep(orbR, -orbR, dv.y));
+      face = mix(face, bezel, aRing * 0.85);
+    }
+
+    // 3D acrylic dome jewel (deep base + luminous lower caustic + crisp overhead specular highlight)
+    float aOrb = smoothstep(orbR + 0.5, orbR - 0.6, r);
+    if (aOrb > 0.01) {
+      float2 n = dv / max(orbR, 1.0);
+      float z = sqrt(max(1.0 - dot(n, n), 0.0));
+      float3 jCol = accentCol.rgb * (0.48 + 0.56 * z);
+      // Lower internal caustic bounce like real translucent Xbox buttons
+      float caustic = exp(-dot(n - float2(0.0, 0.48), n - float2(0.0, 0.48)) * 3.8) * (active > 0.5 ? 0.55 : 0.36);
+      jCol += mix(accentCol.rgb, float3(1.0), 0.45) * caustic;
+      // Top glossy acrylic highlight ellipse
+      float2 spD = (n - float2(-0.18, -0.44)) / float2(0.52, 0.30);
+      float spec = smoothstep(1.0, 0.15, length(spD)) * 0.62;
+      jCol = mix(jCol, float3(1.0), spec);
+      face = mix(face, jCol, aOrb);
+    }
+
+    if (focused > 0.5 && abs(d + 1.0) < 1.8) {
+      face = focusCol.rgb;
+      a = 1.0;
+    }
+
+    face = clamp(face, 0.0, 1.0);
+    return half4(half3(face) * half(a), half(a));
+  }
+
+  float rad = kind > 0.5 ? 9.0 : min(h * 0.44, 13.0);
   float d = sdRoundBox(rel, hs - float2(0.8), rad);
   float a = smoothstep(0.8, -0.6, d);
 
   float grad = clamp(p.y / h, 0.0, 1.0);
-  // Two-step 2002 Xbox/XBMC glossy dark-glass split bevel
+  // Two-step glossy dark-glass console bevel
   float3 face = grad < 0.48
     ? mix(topCol.rgb * 1.12, topCol.rgb * 0.94, grad / 0.48)
     : mix(botCol.rgb * 0.92, botCol.rgb * 1.08, (grad - 0.48) / 0.52);

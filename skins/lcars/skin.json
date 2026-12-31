@@ -39,9 +39,15 @@
         { "value": 4, "label": "Gray Alert" },
         { "value": 5, "label": "Black Alert" }
       ]
+    },
+    {
+      "key": "uiSounds",
+      "type": "bool",
+      "label": "UI Sound Effects",
+      "default": false
     }
   ],
-  "program": "// LCARS — aligned with ftl-themes/themes/lcars & references/lcars/RESEARCH.md\n// Canonical Okuda elbows, 3-size Antonio ramp (28/20/14), interactive 47-TEL subspace analyzer & tap-to-cycle alert banner.\nstate bool lowBat;\nstate float fAcc;\nstate bool telOn;\nstate bool telHot;\nstate float alertOverride;\nstate float mL, mR;\nstate float domB = -1.0;\nstate float specB[16];\nstate float specP[16];\nstate float waveLBuf[64];\nstate float waveRBuf[64];\nout color accent, frameCol, titleCol, peach, tan, lavender, periwinkle, ink, trackOff, dangerCol;\nout color onAccent, onFrame, onPeach, onTan, onLav, onPeri, onDanger;\nout string bannerTitle;\nout float meterL, meterR, domBand;\n\ncolor inkFor(color bg) {\n    return skin.contrast(bg, #000000) >= skin.contrast(bg, #ffffff) ? #000000 : #ffffff;\n}\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.telBtnP || t.node == nodes.telBtnB || t.node == nodes.telBtnL) {\n        telOn = !telOn;\n        skin.haptic(\"tick\");\n    } else if (t.node == nodes.alertBannerP || t.node == nodes.alertBannerB || t.node == nodes.alertBannerL) {\n        alertOverride = mod(alertOverride + 1.0, 4.0);\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // Classic TNG (canonical Okuda palette)\n    color eFrame = #ff9900;\n    color ePeach = #ff9966;\n    color eLav = #cc99cc;\n    color ePeri = #9999ff;\n    color eAccent = #ff9900;\n    color eTan = #ffcc99;\n    color eInk = #ffcc99;\n    color eTitle = #ff9900;\n    color eDanger = #cc6666;\n    string bTitle = \"LCARS 47\";\n\n    if (era > 0.5 && era < 1.5) {\n        // Voyager / DS9 (thelcars.com Voyager palette)\n        eFrame = #cc9966;\n        ePeach = #e98181;\n        eLav = #828cad;\n        ePeri = #70b5ff;\n        eAccent = #ffbb33;\n        eTan = #ffe1ca;\n        eInk = #ffe1ca;\n        eTitle = #ffbb33;\n        eDanger = #ff3300;\n    } else if (era > 1.5) {\n        // Picard (2399): exact thelcars.com slate structure, cyan active/selected, orange-red accents\n        eFrame = #9ea5ba;\n        ePeach = #e7442a;\n        eLav = #6d748c;\n        ePeri = #37a6d1;\n        eAccent = #41c4f7;\n        eTan = #d2d5df;\n        eInk = #f3f4f7;\n        eTitle = #f3f4f7;\n        eDanger = #ff6753;\n    }\n\n    float effAlert = alertOverride > 0.5 ? alertOverride : alert;\n    if (effAlert > 0.5 && effAlert < 1.5) {\n        eFrame = #ff4d4d;\n        ePeach = #ff3300;\n        eLav = #d44d4d;\n        ePeri = #ff6666;\n        eAccent = #ff3300;\n        eTan = #ff9999;\n        eInk = #ff9999;\n        eTitle = #ff4d4d;\n        eDanger = #ff3300;\n        bTitle = \"RED ALERT\";\n    } else if (effAlert > 1.5 && effAlert < 2.5) {\n        eFrame = #ffcc33;\n        ePeach = #ff9900;\n        eLav = #e6a825;\n        ePeri = #ffaa33;\n        eAccent = #ffcc33;\n        eTan = #ffe080;\n        eInk = #ffcc99;\n        eTitle = #ffcc33;\n        bTitle = \"YELLOW ALERT\";\n    } else if (effAlert > 2.5 && effAlert < 3.5) {\n        eFrame = #55aaff;\n        ePeach = #3b82e6;\n        eLav = #4088dd;\n        ePeri = #77bbff;\n        eAccent = #55aaff;\n        eTan = #99ccff;\n        eInk = #99ccff;\n        eTitle = #55aaff;\n        bTitle = \"BLUE ALERT\";\n    } else if (effAlert > 3.5 && effAlert < 4.5) {\n        eFrame = #a8a8a8;\n        ePeach = #8e8e8e;\n        eLav = #767676;\n        ePeri = #bcbcbc;\n        eAccent = #e0e0e0;\n        eTan = #cccccc;\n        eInk = #e6e6e6;\n        eTitle = #e6e6e6;\n        eDanger = #b8b8b8;\n        bTitle = \"GRAY ALERT\";\n    } else if (effAlert > 4.5) {\n        // Black Alert (Spore Drive): obsidian framing with Starlight telemetry & crimson hazard accent\n        eFrame = #323642;\n        ePeach = #262932;\n        eLav = #20232b;\n        ePeri = #8a92a8;\n        eAccent = #d93848;\n        eTan = #e4e6ec;\n        eInk = #f0f2f6;\n        eTitle = #f0f2f6;\n        eDanger = #ff4d5a;\n        bTitle = \"BLACK ALERT\";\n    }\n\n    frameCol = eFrame;\n    peach = ePeach;\n    lavender = eLav;\n    periwinkle = ePeri;\n    accent = eAccent;\n    tan = eTan;\n    ink = eInk;\n    titleCol = eTitle;\n    dangerCol = eDanger;\n    bannerTitle = bTitle;\n    trackOff = effAlert > 4.5 ? #24262e : skin.mixc(#000000, eLav, 0.24);\n\n    onFrame = inkFor(eFrame);\n    onPeach = inkFor(ePeach);\n    onLav = inkFor(eLav);\n    onPeri = inkFor(ePeri);\n    onAccent = inkFor(eAccent);\n    onTan = inkFor(eTan);\n    onDanger = inkFor(eDanger);\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    bool activeAnim = playing && !lowBat;\n    bool telActive = activeAnim && telOn && !lyricsOn;\n    bool doStep = false;\n    float stepDt = 0.0333;\n    if (activeAnim) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n        doStep = true;\n    }\n    if (doStep) {\n        if (activeAnim) {\n            float rawL = clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0);\n            float rawR = clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0);\n            mL = max(rawL, mL * 0.77);\n            if (mL < 0.006) { mL = 0.0; }\n            mR = max(rawR, mR * 0.77);\n            if (mR < 0.006) { mR = 0.0; }\n        } else if (mL > 0.0 || mR > 0.0) {\n            mL = mL * 0.77;\n            if (mL < 0.006) { mL = 0.0; }\n            mR = mR * 0.77;\n            if (mR < 0.006) { mR = 0.0; }\n        }\n        if (telActive) {\n            float fall = stepDt * 0.45;\n            float bestV = 0.02;\n            float bestIdx = -1.0;\n            for (int i = 0; i < 16; i++) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                float raw = clamp(sqrt(max(s, 0.0)) * 1.15, 0.0, 1.0);\n                float bVal = max(raw, specB[i] * 0.67);\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - fall);\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (bVal > bestV) {\n                    bestV = bVal;\n                    bestIdx = float(i);\n                }\n            }\n            domB = bestIdx;\n            for (int j = 0; j < 64; j++) {\n                int wi = j * 9;\n                waveLBuf[j] = clamp(waveL[wi] * 0.95, -0.95, 0.95);\n                waveRBuf[j] = clamp(waveR[wi] * 0.95, -0.95, 0.95);\n            }\n            telHot = true;\n        } else if (telHot) {\n            bool anyHot = false;\n            float bestV = 0.02;\n            float bestIdx = -1.0;\n            for (int i = 0; i < 16; i++) {\n                float bVal = specB[i] * 0.61;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = specP[i] - 0.14;\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0 || bVal > 0.0) { anyHot = true; }\n                if (bVal > bestV) {\n                    bestV = bVal;\n                    bestIdx = float(i);\n                }\n            }\n            for (int j = 0; j < 64; j++) {\n                float wl = waveLBuf[j] * 0.52;\n                if (abs(wl) < 0.006) { wl = 0.0; }\n                waveLBuf[j] = wl;\n                float wr = waveRBuf[j] * 0.52;\n                if (abs(wr) < 0.006) { wr = 0.0; }\n                waveRBuf[j] = wr;\n                if (wl != 0.0 || wr != 0.0) { anyHot = true; }\n            }\n            domB = anyHot ? bestIdx : -1.0;\n            telHot = anyHot;\n        } else {\n            domB = -1.0;\n        }\n    }\n    domBand = domB;\n    meterL = floor(mL * 32.0) / 32.0;\n    meterR = floor(mR * 32.0) / 32.0;\n}\n",
+  "program": "// LCARS — aligned with ftl-themes/themes/lcars & references/lcars/RESEARCH.md\n// Canonical Okuda elbows, 3-size Antonio ramp (28/20/14), interactive 47-TEL subspace analyzer & tap-to-cycle alert banner.\nstate bool lowBat;\nstate float fAcc;\nstate bool telOn;\nstate bool telHot;\nstate float alertOverride;\nstate float mL, mR;\nstate float domB = -1.0;\nstate float specB[16];\nstate float specP[16];\nstate float waveLBuf[64];\nstate float waveRBuf[64];\nout color accent, frameCol, titleCol, peach, tan, lavender, periwinkle, ink, trackOff, dangerCol;\nout color onAccent, onFrame, onPeach, onTan, onLav, onPeri, onDanger;\nout string bannerTitle;\nout float meterL, meterR, domBand;\n\ncolor inkFor(color bg) {\n    return skin.contrast(bg, #000000) >= skin.contrast(bg, #ffffff) ? #000000 : #ffffff;\n}\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.telBtnP || t.node == nodes.telBtnPS || t.node == nodes.telBtnB || t.node == nodes.telBtnBS || t.node == nodes.telBtnL || t.node == nodes.telBtnLS) {\n        telOn = !telOn;\n        skin.haptic(\"tick\");\n    } else if (t.node == nodes.alertBannerP || t.node == nodes.alertBannerPS || t.node == nodes.alertBannerB || t.node == nodes.alertBannerBS || t.node == nodes.alertBannerL || t.node == nodes.alertBannerLS) {\n        alertOverride = mod(alertOverride + 1.0, 4.0);\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // Classic TNG (canonical Okuda palette)\n    color eFrame = #ff9900;\n    color ePeach = #ff9966;\n    color eLav = #cc99cc;\n    color ePeri = #9999ff;\n    color eAccent = #ff9900;\n    color eTan = #ffcc99;\n    color eInk = #ffcc99;\n    color eTitle = #ff9900;\n    color eDanger = #cc6666;\n    string bTitle = \"LCARS 47\";\n\n    if (era > 0.5 && era < 1.5) {\n        // Voyager / DS9 (thelcars.com Voyager palette)\n        eFrame = #cc9966;\n        ePeach = #e98181;\n        eLav = #828cad;\n        ePeri = #70b5ff;\n        eAccent = #ffbb33;\n        eTan = #ffe1ca;\n        eInk = #ffe1ca;\n        eTitle = #ffbb33;\n        eDanger = #ff3300;\n    } else if (era > 1.5) {\n        // Picard (2399): exact thelcars.com slate structure, cyan active/selected, orange-red accents\n        eFrame = #9ea5ba;\n        ePeach = #e7442a;\n        eLav = #6d748c;\n        ePeri = #37a6d1;\n        eAccent = #41c4f7;\n        eTan = #d2d5df;\n        eInk = #f3f4f7;\n        eTitle = #f3f4f7;\n        eDanger = #ff6753;\n    }\n\n    float effAlert = alertOverride > 0.5 ? alertOverride : alert;\n    if (effAlert > 0.5 && effAlert < 1.5) {\n        eFrame = #ff4d4d;\n        ePeach = #ff3300;\n        eLav = #d44d4d;\n        ePeri = #ff6666;\n        eAccent = #ff3300;\n        eTan = #ff9999;\n        eInk = #ff9999;\n        eTitle = #ff4d4d;\n        eDanger = #ff3300;\n        bTitle = \"RED ALERT\";\n    } else if (effAlert > 1.5 && effAlert < 2.5) {\n        eFrame = #ffcc33;\n        ePeach = #ff9900;\n        eLav = #e6a825;\n        ePeri = #ffaa33;\n        eAccent = #ffcc33;\n        eTan = #ffe080;\n        eInk = #ffcc99;\n        eTitle = #ffcc33;\n        bTitle = \"YELLOW ALERT\";\n    } else if (effAlert > 2.5 && effAlert < 3.5) {\n        eFrame = #55aaff;\n        ePeach = #3b82e6;\n        eLav = #4088dd;\n        ePeri = #77bbff;\n        eAccent = #55aaff;\n        eTan = #99ccff;\n        eInk = #99ccff;\n        eTitle = #55aaff;\n        bTitle = \"BLUE ALERT\";\n    } else if (effAlert > 3.5 && effAlert < 4.5) {\n        eFrame = #a8a8a8;\n        ePeach = #8e8e8e;\n        eLav = #767676;\n        ePeri = #bcbcbc;\n        eAccent = #e0e0e0;\n        eTan = #cccccc;\n        eInk = #e6e6e6;\n        eTitle = #e6e6e6;\n        eDanger = #b8b8b8;\n        bTitle = \"GRAY ALERT\";\n    } else if (effAlert > 4.5) {\n        // Black Alert (Spore Drive): obsidian framing with Starlight telemetry & crimson hazard accent\n        eFrame = #323642;\n        ePeach = #262932;\n        eLav = #20232b;\n        ePeri = #8a92a8;\n        eAccent = #d93848;\n        eTan = #e4e6ec;\n        eInk = #f0f2f6;\n        eTitle = #f0f2f6;\n        eDanger = #ff4d5a;\n        bTitle = \"BLACK ALERT\";\n    }\n\n    frameCol = eFrame;\n    peach = ePeach;\n    lavender = eLav;\n    periwinkle = ePeri;\n    accent = eAccent;\n    tan = eTan;\n    ink = eInk;\n    titleCol = eTitle;\n    dangerCol = eDanger;\n    bannerTitle = bTitle;\n    trackOff = effAlert > 4.5 ? #24262e : skin.mixc(#000000, eLav, 0.24);\n\n    onFrame = inkFor(eFrame);\n    onPeach = inkFor(ePeach);\n    onLav = inkFor(eLav);\n    onPeri = inkFor(ePeri);\n    onAccent = inkFor(eAccent);\n    onTan = inkFor(eTan);\n    onDanger = inkFor(eDanger);\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    bool activeAnim = playing && !lowBat;\n    bool telActive = activeAnim && telOn && !lyricsOn;\n    bool doStep = false;\n    float stepDt = 0.0333;\n    if (activeAnim) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n        doStep = true;\n    }\n    if (doStep) {\n        if (activeAnim) {\n            float rawL = clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0);\n            float rawR = clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0);\n            mL = max(rawL, mL * 0.77);\n            if (mL < 0.006) { mL = 0.0; }\n            mR = max(rawR, mR * 0.77);\n            if (mR < 0.006) { mR = 0.0; }\n        } else if (mL > 0.0 || mR > 0.0) {\n            mL = mL * 0.77;\n            if (mL < 0.006) { mL = 0.0; }\n            mR = mR * 0.77;\n            if (mR < 0.006) { mR = 0.0; }\n        }\n        if (telActive) {\n            float fall = stepDt * 0.45;\n            float bestV = 0.02;\n            float bestIdx = -1.0;\n            for (int i = 0; i < 16; i++) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                float raw = clamp(sqrt(max(s, 0.0)) * 1.15, 0.0, 1.0);\n                float bVal = max(raw, specB[i] * 0.67);\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - fall);\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (bVal > bestV) {\n                    bestV = bVal;\n                    bestIdx = float(i);\n                }\n            }\n            domB = bestIdx;\n            for (int j = 0; j < 64; j++) {\n                int wi = j * 9;\n                waveLBuf[j] = clamp(waveL[wi] * 0.95, -0.95, 0.95);\n                waveRBuf[j] = clamp(waveR[wi] * 0.95, -0.95, 0.95);\n            }\n            telHot = true;\n        } else if (telHot) {\n            bool anyHot = false;\n            float bestV = 0.02;\n            float bestIdx = -1.0;\n            for (int i = 0; i < 16; i++) {\n                float bVal = specB[i] * 0.61;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = specP[i] - 0.14;\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0 || bVal > 0.0) { anyHot = true; }\n                if (bVal > bestV) {\n                    bestV = bVal;\n                    bestIdx = float(i);\n                }\n            }\n            for (int j = 0; j < 64; j++) {\n                float wl = waveLBuf[j] * 0.52;\n                if (abs(wl) < 0.006) { wl = 0.0; }\n                waveLBuf[j] = wl;\n                float wr = waveRBuf[j] * 0.52;\n                if (abs(wr) < 0.006) { wr = 0.0; }\n                waveRBuf[j] = wr;\n                if (wl != 0.0 || wr != 0.0) { anyHot = true; }\n            }\n            domB = anyHot ? bestIdx : -1.0;\n            telHot = anyHot;\n        } else {\n            domB = -1.0;\n        }\n    }\n    domBand = domB;\n    meterL = floor(mL * 32.0) / 32.0;\n    meterR = floor(mR * 32.0) / 32.0;\n}\n",
   "parts": {
     "capBar": {
       "with": { "col": "=frameCol", "ends": 0, "w": 22, "h": 14 },
@@ -55,7 +61,6 @@
       "type": "button",
       "label": "$label",
       "action": "$action",
-      "sound": "sounds/chirp.wav",
       "fill": "=disabled ? trackOff : ($bg)",
       "opacity": "=disabled ? 1.0 : 1.0",
       "radius": 0,
@@ -71,7 +76,6 @@
       "type": "button",
       "label": "$label",
       "action": "$action",
-      "sound": "sounds/chirp.wav",
       "fill": "=disabled ? trackOff : ($bg)",
       "opacity": "=disabled ? 1.0 : 1.0",
       "radius": 0,
@@ -87,7 +91,6 @@
       "type": "button",
       "label": "$label",
       "action": "$action",
-      "sound": "sounds/chirp.wav",
       "opacity": "=disabled ? 1.0 : 1.0",
       "style": { "flex": 1.05, "height": "$h", "alignItems": "center", "justifyContent": "center", "paddingRight": 4 },
       "children": [
@@ -101,7 +104,6 @@
       "type": "button",
       "label": "$label",
       "action": "$action",
-      "sound": "sounds/chirp.wav",
       "fill": "=disabled ? trackOff : ($bg)",
       "opacity": "=disabled ? 1.0 : 1.0",
       "radius": 0,
@@ -118,7 +120,6 @@
       "type": "button",
       "label": "$label",
       "action": "$action",
-      "sound": "sounds/chirp.wav",
       "opacity": "=disabled ? 1.0 : 1.0",
       "style": { "flex": 1.05, "minWidth": "$minW", "maxWidth": "$maxW", "height": "$h", "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 5, "paddingRight": 10 },
       "children": [
@@ -134,7 +135,6 @@
       "action": "toggle",
       "buffering": "spinner",
       "label": "Play or pause",
-      "sound": "sounds/chirp.wav",
       "fill": "=disabled ? trackOff : accent",
       "opacity": "=disabled ? 1.0 : 1.0",
       "radius": 0,
@@ -167,7 +167,6 @@
       "type": "button",
       "label": "$label",
       "action": "$action",
-      "sound": "sounds/chirp.wav",
       "opacity": "=disabled ? 1.0 : 1.0",
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
@@ -181,7 +180,6 @@
       "type": "button",
       "label": "$label",
       "action": "$action",
-      "sound": "sounds/chirp.wav",
       "fill": "$bg",
       "radius": 0,
       "transition": 0.12,
@@ -196,7 +194,6 @@
       "type": "button",
       "label": "$label",
       "action": "$action",
-      "sound": "sounds/chirp.wav",
       "fill": "$bg",
       "radius": 0,
       "transition": 0.12,
@@ -211,7 +208,6 @@
       "type": "button",
       "label": "$label",
       "action": "$action",
-      "sound": "sounds/chirp.wav",
       "style": { "minWidth": "$w", "height": "$h", "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 7, "paddingLeft": 8, "paddingBottom": 3 },
       "children": [
         { "type": "shader", "shader": "cap", "uniforms": { "col": "$bg", "hoverCol": "=tan", "lit": "=hovered ? 1.0 : 0.0", "ends": "$ends" }, "transition": { "uniforms": { "lit": 0.12 } }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
@@ -223,7 +219,6 @@
       "type": "button",
       "label": "$label",
       "action": "$action",
-      "sound": "sounds/chirp.wav",
       "fill": "$bg",
       "radius": 0,
       "transition": 0.12,
@@ -239,7 +234,6 @@
       "action": "toggle",
       "buffering": "spinner",
       "label": "Play or pause",
-      "sound": "sounds/chirp.wav",
       "fill": "=disabled ? trackOff : accent",
       "opacity": "=disabled ? 1.0 : 1.0",
       "radius": 0,
@@ -251,17 +245,70 @@
         { "type": "icon", "icon": "play", "color": "=disabled ? ink : onAccent", "hovered": { "color": "=onTan" }, "opacity": "=playing || buffering ? 0.0 : 1.0", "translateX": 1.6, "style": { "position": "absolute", "width": 20, "height": 20 } }
       ]
     },
+    "telPhoneBtn": {
+      "type": "box",
+      "role": "button",
+      "label": "Subspace telemetry",
+      "fill": "=telOn ? accent : periwinkle",
+      "transition": 0.12,
+      "hovered": { "fill": "=tan" },
+      "style": { "flex": 1, "height": 30, "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 5, "paddingBottom": 3 },
+      "children": [
+        { "type": "text", "text": "TEL", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 16, "tracking": 0.2, "color": "=telOn ? onAccent : onPeri", "hovered": { "color": "=onTan" }, "lines": 1 }
+      ]
+    },
+    "telRailBtn": {
+      "with": { "w": 76, "h": 34 },
+      "type": "box",
+      "role": "button",
+      "label": "Subspace telemetry",
+      "fill": "=telOn ? accent : periwinkle",
+      "transition": 0.12,
+      "hovered": { "fill": "=tan" },
+      "style": { "width": "$w", "flex": 1, "minHeight": 20, "maxHeight": "$h", "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 6, "paddingBottom": 3 },
+      "children": [
+        { "type": "text", "text": "47-TEL", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 16, "tracking": 0.3, "color": "=telOn ? onAccent : onPeri", "hovered": { "color": "=onTan" }, "lines": 1 }
+      ]
+    },
+    "alertBannerBtn": {
+      "with": { "track": 0.3 },
+      "type": "box",
+      "role": "button",
+      "label": "Cycle alert status",
+      "fill": "#00000000",
+      "transition": 0.12,
+      "hovered": { "fill": "=skin.alpha(tan, 0.28)" },
+      "style": { "height": 28, "minWidth": 88, "paddingHorizontal": 4, "justifyContent": "center", "alignItems": "flex-end" },
+      "children": [
+        { "type": "text", "text": "{=bannerTitle}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 28, "lineHeight": 28, "tracking": "$track", "color": "=titleCol", "hovered": { "color": "=tan" }, "lines": 1 }
+      ]
+    },
+    "lcarsCloseBtn": {
+      "type": "button",
+      "action": "close",
+      "label": "Close player",
+      "style": { "width": 36, "height": 28, "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        { "type": "shader", "shader": "cap", "uniforms": { "col": "=peach", "hoverCol": "=tan", "lit": "=hovered ? 1.0 : 0.0", "ends": 2 }, "transition": { "uniforms": { "lit": 0.12 } }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
+        { "type": "icon", "icon": "chevron-down", "color": "=onPeach", "hovered": { "color": "=onTan" }, "style": { "width": 14, "height": 14 } }
+      ]
+    },
     "lowerSweep": {
       "with": { "h": 40 },
       "type": "box",
       "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "height": "$h" },
       "children": [
         { "type": "box", "fill": "=frameCol", "style": { "flex": 1, "minWidth": 18, "height": "$h" } },
-        { "use": "barKey", "action": "shuffle", "with": { "glyph": "shuffle", "text": "SHUF", "label": "Shuffle", "size": 15, "minW": 56, "maxW": 84, "h": "$h", "bg": "=shuffled ? accent : periwinkle", "fg": "=shuffled ? onAccent : onPeri" } },
-        { "use": "barKey", "action": "prev", "with": { "glyph": "previous", "text": "PREV", "label": "Previous track", "size": 16, "minW": 58, "maxW": 84, "h": "$h", "bg": "=lavender", "fg": "=onLav" } },
-        { "use": "barPlayKey", "with": { "h": "$h" } },
-        { "use": "barKey", "action": "next", "with": { "glyph": "next", "text": "NEXT", "label": "Next track", "size": 16, "minW": 58, "maxW": 84, "h": "$h", "bg": "=lavender", "fg": "=onLav" } },
-        { "use": "barCapDualKey", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "text": "REP", "label": "Repeat", "size": 15, "minW": 62, "maxW": 90, "h": "$h", "ends": 2, "bg": "=repeat > 0 ? accent : peach", "fg": "=repeat > 0 ? onAccent : onPeach" } }
+        { "use": "barKey", "action": "shuffle", "when": "=uiSounds < 0.5", "with": { "glyph": "shuffle", "text": "SHUF", "label": "Shuffle", "size": 15, "minW": 56, "maxW": 84, "h": "$h", "bg": "=shuffled ? accent : periwinkle", "fg": "=shuffled ? onAccent : onPeri" } },
+        { "use": "barKey", "action": "shuffle", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "glyph": "shuffle", "text": "SHUF", "label": "Shuffle", "size": 15, "minW": 56, "maxW": 84, "h": "$h", "bg": "=shuffled ? accent : periwinkle", "fg": "=shuffled ? onAccent : onPeri" } },
+        { "use": "barKey", "action": "prev", "when": "=uiSounds < 0.5", "with": { "glyph": "previous", "text": "PREV", "label": "Previous track", "size": 16, "minW": 58, "maxW": 84, "h": "$h", "bg": "=lavender", "fg": "=onLav" } },
+        { "use": "barKey", "action": "prev", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "glyph": "previous", "text": "PREV", "label": "Previous track", "size": 16, "minW": 58, "maxW": 84, "h": "$h", "bg": "=lavender", "fg": "=onLav" } },
+        { "use": "barPlayKey", "when": "=uiSounds < 0.5", "with": { "h": "$h" } },
+        { "use": "barPlayKey", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "h": "$h" } },
+        { "use": "barKey", "action": "next", "when": "=uiSounds < 0.5", "with": { "glyph": "next", "text": "NEXT", "label": "Next track", "size": 16, "minW": 58, "maxW": 84, "h": "$h", "bg": "=lavender", "fg": "=onLav" } },
+        { "use": "barKey", "action": "next", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "glyph": "next", "text": "NEXT", "label": "Next track", "size": 16, "minW": 58, "maxW": 84, "h": "$h", "bg": "=lavender", "fg": "=onLav" } },
+        { "use": "barCapDualKey", "action": "repeat", "when": "=uiSounds < 0.5", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "text": "REP", "label": "Repeat", "size": 15, "minW": 62, "maxW": 90, "h": "$h", "ends": 2, "bg": "=repeat > 0 ? accent : peach", "fg": "=repeat > 0 ? onAccent : onPeach" } },
+        { "use": "barCapDualKey", "action": "repeat", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "text": "REP", "label": "Repeat", "size": 15, "minW": 62, "maxW": 90, "h": "$h", "ends": 2, "bg": "=repeat > 0 ? accent : peach", "fg": "=repeat > 0 ? onAccent : onPeach" } }
       ]
     },
     "lowerSweepPhone": {
@@ -269,11 +316,16 @@
       "style": { "flexDirection": "row", "alignItems": "flex-end", "gap": 4, "height": 50 },
       "children": [
         { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 1, "barH": 40, "railW": 24, "innerR": 6 }, "style": { "width": 34, "height": 50 } },
-        { "use": "phoneBarKey", "action": "shuffle", "with": { "glyph": "shuffle", "label": "Shuffle", "size": 17, "h": 40, "bg": "=shuffled ? accent : periwinkle", "fg": "=shuffled ? onAccent : onPeri" } },
-        { "use": "phoneBarKey", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "size": 18, "h": 40, "bg": "=lavender", "fg": "=onLav" } },
-        { "use": "playToggle" },
-        { "use": "phoneBarKey", "action": "next", "with": { "glyph": "next", "label": "Next track", "size": 18, "h": 40, "bg": "=lavender", "fg": "=onLav" } },
-        { "use": "phoneCapDualKey", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "size": 17, "h": 40, "ends": 2, "bg": "=repeat > 0 ? accent : peach", "fg": "=repeat > 0 ? onAccent : onPeach" } }
+        { "use": "phoneBarKey", "action": "shuffle", "when": "=uiSounds < 0.5", "with": { "glyph": "shuffle", "label": "Shuffle", "size": 17, "h": 40, "bg": "=shuffled ? accent : periwinkle", "fg": "=shuffled ? onAccent : onPeri" } },
+        { "use": "phoneBarKey", "action": "shuffle", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "glyph": "shuffle", "label": "Shuffle", "size": 17, "h": 40, "bg": "=shuffled ? accent : periwinkle", "fg": "=shuffled ? onAccent : onPeri" } },
+        { "use": "phoneBarKey", "action": "prev", "when": "=uiSounds < 0.5", "with": { "glyph": "previous", "label": "Previous track", "size": 18, "h": 40, "bg": "=lavender", "fg": "=onLav" } },
+        { "use": "phoneBarKey", "action": "prev", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "glyph": "previous", "label": "Previous track", "size": 18, "h": 40, "bg": "=lavender", "fg": "=onLav" } },
+        { "use": "playToggle", "when": "=uiSounds < 0.5" },
+        { "use": "playToggle", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav" },
+        { "use": "phoneBarKey", "action": "next", "when": "=uiSounds < 0.5", "with": { "glyph": "next", "label": "Next track", "size": 18, "h": 40, "bg": "=lavender", "fg": "=onLav" } },
+        { "use": "phoneBarKey", "action": "next", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "glyph": "next", "label": "Next track", "size": 18, "h": 40, "bg": "=lavender", "fg": "=onLav" } },
+        { "use": "phoneCapDualKey", "action": "repeat", "when": "=uiSounds < 0.5", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "size": 17, "h": 40, "ends": 2, "bg": "=repeat > 0 ? accent : peach", "fg": "=repeat > 0 ? onAccent : onPeach" } },
+        { "use": "phoneCapDualKey", "action": "repeat", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "size": 17, "h": 40, "ends": 2, "bg": "=repeat > 0 ? accent : peach", "fg": "=repeat > 0 ? onAccent : onPeach" } }
       ]
     },
     "telemetryPanel": {
@@ -373,7 +425,8 @@
       "when": "=!tv && volumeControl < 2",
       "style": { "flexDirection": "row", "alignItems": "center", "gap": 4 },
       "children": [
-        { "use": "capDualKey", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "size": 14, "w": 38, "h": 24, "ends": 1, "bg": "=muted ? dangerCol : lavender", "fg": "=muted ? onDanger : onLav" } },
+        { "use": "capDualKey", "action": "mute", "when": "=uiSounds < 0.5", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "size": 14, "w": 38, "h": 24, "ends": 1, "bg": "=muted ? dangerCol : lavender", "fg": "=muted ? onDanger : onLav" } },
+        { "use": "capDualKey", "action": "mute", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "size": 14, "w": 38, "h": 24, "ends": 1, "bg": "=muted ? dangerCol : lavender", "fg": "=muted ? onDanger : onLav" } },
         {
           "type": "box",
           "style": { "flex": 1, "height": 24, "justifyContent": "center" },
@@ -398,58 +451,50 @@
       "type": "box",
       "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "height": 30 },
       "children": [
-        { "use": "stripCapTagKey", "action": "dj", "with": { "text": "DJ", "label": "Guest DJ", "ends": 1, "w": 44, "h": 30, "bg": "=dj > 0.5 ? accent : lavender", "fg": "=dj > 0.5 ? onAccent : onLav" } },
-        { "use": "stripTagKey", "action": "eq", "with": { "text": "EQ", "label": "Equalizer", "h": 30, "bg": "=eq ? accent : lavender", "fg": "=eq ? onAccent : onLav" } },
-        { "use": "stripTagKey", "action": "lyrics", "with": { "text": "LYR", "label": "Lyrics", "h": 30, "bg": "=lyricsOn ? accent : lavender", "fg": "=lyricsOn ? onAccent : onLav" } },
-        {
-          "type": "box",
-          "as": "telBtnP",
-          "role": "button",
-          "label": "Subspace telemetry",
-          "sound": "sounds/chirp.wav",
-          "fill": "=telOn ? accent : periwinkle",
-          "transition": 0.12,
-          "hovered": { "fill": "=tan" },
-          "style": { "flex": 1, "height": 30, "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 5, "paddingBottom": 3 },
-          "children": [
-            { "type": "text", "text": "TEL", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 16, "tracking": 0.2, "color": "=telOn ? onAccent : onPeri", "hovered": { "color": "=onTan" }, "lines": 1 }
-          ]
-        },
-        { "use": "stripTagKey", "action": "signalPath", "when": "=quality > 0", "with": { "text": "SIG", "label": "Signal path", "h": 30, "bg": "=periwinkle", "fg": "=onPeri" } },
-        { "use": "stripDualKey", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 32, "h": 30, "size": 14, "bg": "=casting ? accent : peach", "fg": "=casting ? onAccent : onPeach" } },
-        { "use": "blockKey", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 32, "h": 30, "size": 14, "bg": "=rooms > 1 ? accent : peach", "fg": "=rooms > 1 ? onAccent : onPeach" } },
-        { "use": "blockKey", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue", "w": 32, "h": 30, "size": 14, "bg": "=periwinkle", "fg": "=onPeri" } },
-        { "use": "stripCapTagKey", "action": "menu", "with": { "text": "MENU", "label": "Menu", "ends": 2, "w": 46, "h": 30, "bg": "=peach", "fg": "=onPeach" } }
+        { "use": "stripCapTagKey", "action": "dj", "when": "=uiSounds < 0.5", "with": { "text": "DJ", "label": "Guest DJ", "ends": 1, "w": 44, "h": 30, "bg": "=dj > 0.5 ? accent : lavender", "fg": "=dj > 0.5 ? onAccent : onLav" } },
+        { "use": "stripCapTagKey", "action": "dj", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "text": "DJ", "label": "Guest DJ", "ends": 1, "w": 44, "h": 30, "bg": "=dj > 0.5 ? accent : lavender", "fg": "=dj > 0.5 ? onAccent : onLav" } },
+        { "use": "stripTagKey", "action": "eq", "when": "=uiSounds < 0.5", "with": { "text": "EQ", "label": "Equalizer", "h": 30, "bg": "=eq ? accent : lavender", "fg": "=eq ? onAccent : onLav" } },
+        { "use": "stripTagKey", "action": "eq", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "text": "EQ", "label": "Equalizer", "h": 30, "bg": "=eq ? accent : lavender", "fg": "=eq ? onAccent : onLav" } },
+        { "use": "stripTagKey", "action": "lyrics", "when": "=uiSounds < 0.5", "with": { "text": "LYR", "label": "Lyrics", "h": 30, "bg": "=lyricsOn ? accent : lavender", "fg": "=lyricsOn ? onAccent : onLav" } },
+        { "use": "stripTagKey", "action": "lyrics", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "text": "LYR", "label": "Lyrics", "h": 30, "bg": "=lyricsOn ? accent : lavender", "fg": "=lyricsOn ? onAccent : onLav" } },
+        { "use": "telPhoneBtn", "as": "telBtnP", "when": "=uiSounds < 0.5" },
+        { "use": "telPhoneBtn", "as": "telBtnPS", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav" },
+        { "use": "stripTagKey", "action": "signalPath", "when": "=quality > 0 && uiSounds < 0.5", "with": { "text": "SIG", "label": "Signal path", "h": 30, "bg": "=periwinkle", "fg": "=onPeri" } },
+        { "use": "stripTagKey", "action": "signalPath", "when": "=quality > 0 && uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "text": "SIG", "label": "Signal path", "h": 30, "bg": "=periwinkle", "fg": "=onPeri" } },
+        { "use": "stripDualKey", "action": "cast", "when": "=!tv && uiSounds < 0.5", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 32, "h": 30, "size": 14, "bg": "=casting ? accent : peach", "fg": "=casting ? onAccent : onPeach" } },
+        { "use": "stripDualKey", "action": "cast", "when": "=!tv && uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 32, "h": 30, "size": 14, "bg": "=casting ? accent : peach", "fg": "=casting ? onAccent : onPeach" } },
+        { "use": "blockKey", "action": "speakers", "when": "=!tv && mesh && uiSounds < 0.5", "with": { "glyph": "speaker", "label": "Speakers", "w": 32, "h": 30, "size": 14, "bg": "=rooms > 1 ? accent : peach", "fg": "=rooms > 1 ? onAccent : onPeach" } },
+        { "use": "blockKey", "action": "speakers", "when": "=!tv && mesh && uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "glyph": "speaker", "label": "Speakers", "w": 32, "h": 30, "size": 14, "bg": "=rooms > 1 ? accent : peach", "fg": "=rooms > 1 ? onAccent : onPeach" } },
+        { "use": "blockKey", "action": "queue", "when": "=!tv && uiSounds < 0.5", "with": { "glyph": "queue", "label": "Queue", "w": 32, "h": 30, "size": 14, "bg": "=periwinkle", "fg": "=onPeri" } },
+        { "use": "blockKey", "action": "queue", "when": "=!tv && uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "glyph": "queue", "label": "Queue", "w": 32, "h": 30, "size": 14, "bg": "=periwinkle", "fg": "=onPeri" } },
+        { "use": "stripCapTagKey", "action": "menu", "when": "=uiSounds < 0.5", "with": { "text": "MENU", "label": "Menu", "ends": 2, "w": 46, "h": 30, "bg": "=peach", "fg": "=onPeach" } },
+        { "use": "stripCapTagKey", "action": "menu", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "text": "MENU", "label": "Menu", "ends": 2, "w": 46, "h": 30, "bg": "=peach", "fg": "=onPeach" } }
       ]
     },
     "railButtons": {
-      "with": { "w": 76, "h": 34, "telId": "telBtnL" },
+      "with": { "w": 76, "h": 34, "telId": "telBtnL", "telIdS": "telBtnLS" },
       "type": "box",
       "style": { "flex": 1, "minHeight": 0, "gap": 4 },
       "children": [
-        { "use": "railKey", "action": "dj", "with": { "text": "01-DJ", "label": "Guest DJ", "w": "$w", "h": "$h", "bg": "=dj > 0.5 ? accent : lavender", "fg": "=dj > 0.5 ? onAccent : onLav" } },
-        { "use": "railKey", "action": "eq", "with": { "text": "17-EQ", "label": "Equalizer", "w": "$w", "h": "$h", "bg": "=eq ? accent : lavender", "fg": "=eq ? onAccent : onLav" } },
-        { "use": "railKey", "action": "lyrics", "with": { "text": "14-LYR", "label": "Lyrics", "w": "$w", "h": "$h", "bg": "=lyricsOn ? accent : lavender", "fg": "=lyricsOn ? onAccent : onLav" } },
-        {
-          "type": "box",
-          "as": "$telId",
-          "role": "button",
-          "label": "Subspace telemetry",
-          "sound": "sounds/chirp.wav",
-          "fill": "=telOn ? accent : periwinkle",
-          "transition": 0.12,
-          "hovered": { "fill": "=tan" },
-          "style": { "width": "$w", "flex": 1, "minHeight": 20, "maxHeight": "$h", "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 6, "paddingBottom": 3 },
-          "children": [
-            { "type": "text", "text": "47-TEL", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 16, "tracking": 0.3, "color": "=telOn ? onAccent : onPeri", "hovered": { "color": "=onTan" }, "lines": 1 }
-          ]
-        },
-        { "use": "railKey", "action": "signalPath", "when": "=quality > 0", "with": { "text": "88-SIG", "label": "Signal path", "w": "$w", "h": "$h", "bg": "=periwinkle", "fg": "=onPeri" } },
-        { "use": "railKey", "action": "cast", "when": "!tv", "with": { "text": "22-CST", "label": "Cast", "w": "$w", "h": 30, "bg": "=casting ? accent : peach", "fg": "=casting ? onAccent : onPeach" } },
-        { "use": "railKey", "action": "speakers", "when": "=!tv && mesh", "with": { "text": "31-SPK", "label": "Speakers", "w": "$w", "h": 30, "bg": "=rooms > 1 ? accent : peach", "fg": "=rooms > 1 ? onAccent : onPeach" } },
-        { "use": "railKey", "action": "queue", "when": "!tv", "with": { "text": "64-QUE", "label": "Queue", "w": "$w", "h": 30, "bg": "=periwinkle", "fg": "=onPeri" } },
+        { "use": "railKey", "action": "dj", "when": "=uiSounds < 0.5", "with": { "text": "01-DJ", "label": "Guest DJ", "w": "$w", "h": "$h", "bg": "=dj > 0.5 ? accent : lavender", "fg": "=dj > 0.5 ? onAccent : onLav" } },
+        { "use": "railKey", "action": "dj", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "text": "01-DJ", "label": "Guest DJ", "w": "$w", "h": "$h", "bg": "=dj > 0.5 ? accent : lavender", "fg": "=dj > 0.5 ? onAccent : onLav" } },
+        { "use": "railKey", "action": "eq", "when": "=uiSounds < 0.5", "with": { "text": "17-EQ", "label": "Equalizer", "w": "$w", "h": "$h", "bg": "=eq ? accent : lavender", "fg": "=eq ? onAccent : onLav" } },
+        { "use": "railKey", "action": "eq", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "text": "17-EQ", "label": "Equalizer", "w": "$w", "h": "$h", "bg": "=eq ? accent : lavender", "fg": "=eq ? onAccent : onLav" } },
+        { "use": "railKey", "action": "lyrics", "when": "=uiSounds < 0.5", "with": { "text": "14-LYR", "label": "Lyrics", "w": "$w", "h": "$h", "bg": "=lyricsOn ? accent : lavender", "fg": "=lyricsOn ? onAccent : onLav" } },
+        { "use": "railKey", "action": "lyrics", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "text": "14-LYR", "label": "Lyrics", "w": "$w", "h": "$h", "bg": "=lyricsOn ? accent : lavender", "fg": "=lyricsOn ? onAccent : onLav" } },
+        { "use": "telRailBtn", "as": "$telId", "when": "=uiSounds < 0.5", "with": { "w": "$w", "h": "$h" } },
+        { "use": "telRailBtn", "as": "$telIdS", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "w": "$w", "h": "$h" } },
+        { "use": "railKey", "action": "signalPath", "when": "=quality > 0 && uiSounds < 0.5", "with": { "text": "88-SIG", "label": "Signal path", "w": "$w", "h": "$h", "bg": "=periwinkle", "fg": "=onPeri" } },
+        { "use": "railKey", "action": "signalPath", "when": "=quality > 0 && uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "text": "88-SIG", "label": "Signal path", "w": "$w", "h": "$h", "bg": "=periwinkle", "fg": "=onPeri" } },
+        { "use": "railKey", "action": "cast", "when": "=!tv && uiSounds < 0.5", "with": { "text": "22-CST", "label": "Cast", "w": "$w", "h": 30, "bg": "=casting ? accent : peach", "fg": "=casting ? onAccent : onPeach" } },
+        { "use": "railKey", "action": "cast", "when": "=!tv && uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "text": "22-CST", "label": "Cast", "w": "$w", "h": 30, "bg": "=casting ? accent : peach", "fg": "=casting ? onAccent : onPeach" } },
+        { "use": "railKey", "action": "speakers", "when": "=!tv && mesh && uiSounds < 0.5", "with": { "text": "31-SPK", "label": "Speakers", "w": "$w", "h": 30, "bg": "=rooms > 1 ? accent : peach", "fg": "=rooms > 1 ? onAccent : onPeach" } },
+        { "use": "railKey", "action": "speakers", "when": "=!tv && mesh && uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "text": "31-SPK", "label": "Speakers", "w": "$w", "h": 30, "bg": "=rooms > 1 ? accent : peach", "fg": "=rooms > 1 ? onAccent : onPeach" } },
+        { "use": "railKey", "action": "queue", "when": "=!tv && uiSounds < 0.5", "with": { "text": "64-QUE", "label": "Queue", "w": "$w", "h": 30, "bg": "=periwinkle", "fg": "=onPeri" } },
+        { "use": "railKey", "action": "queue", "when": "=!tv && uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "text": "64-QUE", "label": "Queue", "w": "$w", "h": 30, "bg": "=periwinkle", "fg": "=onPeri" } },
         { "type": "box", "when": "=height >= 450", "fill": "=periwinkle", "style": { "width": "$w", "flex": 1, "minHeight": 16, "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 6, "paddingBottom": 3 }, "children": [ { "type": "text", "text": "04-92", "font": "fonts/antonio-regular.ttf", "size": 14, "lineHeight": 16, "color": "=onPeri", "lines": 1 } ] },
-        { "use": "railKey", "action": "menu", "with": { "text": "99-MNU", "label": "Menu", "w": "$w", "h": 36, "bg": "=peach", "fg": "=onPeach" } }
+        { "use": "railKey", "action": "menu", "when": "=uiSounds < 0.5", "with": { "text": "99-MNU", "label": "Menu", "w": "$w", "h": 36, "bg": "=peach", "fg": "=onPeach" } },
+        { "use": "railKey", "action": "menu", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "text": "99-MNU", "label": "Menu", "w": "$w", "h": 36, "bg": "=peach", "fg": "=onPeach" } }
       ]
     }
   },
@@ -483,32 +528,10 @@
                 "children": [
                   { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 0, "barH": 14, "railW": 24, "innerR": 6 }, "style": { "width": 34, "height": 28 } },
                   { "type": "box", "fill": "=frameCol", "style": { "flex": 1, "height": 14 } },
-                  {
-                    "type": "box",
-                    "as": "alertBannerP",
-                    "role": "button",
-                    "label": "Cycle alert status",
-                    "sound": "sounds/chirp.wav",
-                    "fill": "#00000000",
-                    "transition": 0.12,
-                    "hovered": { "fill": "=skin.alpha(tan, 0.28)" },
-                    "style": { "height": 28, "minWidth": 88, "paddingHorizontal": 4, "justifyContent": "center", "alignItems": "flex-end" },
-                    "children": [
-                      { "type": "text", "text": "{=bannerTitle}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 28, "lineHeight": 28, "tracking": 0.3, "color": "=titleCol", "hovered": { "color": "=tan" }, "lines": 1 }
-                    ]
-                  },
-                  {
-                    "type": "button",
-                    "action": "close",
-                    "when": "!tv",
-                    "label": "Close player",
-                    "sound": "sounds/chirp.wav",
-                    "style": { "width": 36, "height": 28, "alignItems": "center", "justifyContent": "center" },
-                    "children": [
-                      { "type": "shader", "shader": "cap", "uniforms": { "col": "=peach", "hoverCol": "=tan", "lit": "=hovered ? 1.0 : 0.0", "ends": 2 }, "transition": { "uniforms": { "lit": 0.12 } }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
-                      { "type": "icon", "icon": "chevron-down", "color": "=onPeach", "hovered": { "color": "=onTan" }, "style": { "width": 14, "height": 14 } }
-                    ]
-                  },
+                  { "use": "alertBannerBtn", "as": "alertBannerP", "when": "=uiSounds < 0.5", "with": { "track": 0.3 } },
+                  { "use": "alertBannerBtn", "as": "alertBannerPS", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "track": 0.3 } },
+                  { "use": "lcarsCloseBtn", "when": "=!tv && uiSounds < 0.5" },
+                  { "use": "lcarsCloseBtn", "when": "=!tv && uiSounds > 0.5", "sound": "sounds/chirp.wav" },
                   { "use": "capBar", "when": "tv", "with": { "col": "=peach", "ends": 2, "w": 20, "h": 14 } }
                 ]
               },
@@ -538,7 +561,7 @@
                 "style": { "width": 76, "gap": 4 },
                 "children": [
                   { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 0, "barH": 16, "railW": 62, "innerR": 12 }, "style": { "height": 34 } },
-                  { "use": "railButtons", "with": { "w": 62, "h": 32, "telId": "telBtnB" } },
+                  { "use": "railButtons", "with": { "w": 62, "h": 32, "telId": "telBtnB", "telIdS": "telBtnBS" } },
                   { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 1, "barH": 38, "railW": 62, "innerR": 12 }, "style": { "height": 52 } }
                 ]
               },
@@ -551,20 +574,8 @@
                     "style": { "flexDirection": "row", "alignItems": "flex-start", "gap": 4, "height": 28 },
                     "children": [
                       { "type": "box", "fill": "=frameCol", "style": { "flex": 1, "height": 16 } },
-                      {
-                        "type": "box",
-                        "as": "alertBannerB",
-                        "role": "button",
-                        "label": "Cycle alert status",
-                        "sound": "sounds/chirp.wav",
-                        "fill": "#00000000",
-                        "transition": 0.12,
-                        "hovered": { "fill": "=skin.alpha(tan, 0.28)" },
-                        "style": { "height": 28, "minWidth": 88, "paddingHorizontal": 4, "justifyContent": "center", "alignItems": "flex-end" },
-                        "children": [
-                          { "type": "text", "text": "{=bannerTitle}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 28, "lineHeight": 28, "tracking": 0.3, "color": "=titleCol", "hovered": { "color": "=tan" }, "lines": 1 }
-                        ]
-                      },
+                      { "use": "alertBannerBtn", "as": "alertBannerB", "when": "=uiSounds < 0.5", "with": { "track": 0.3 } },
+                      { "use": "alertBannerBtn", "as": "alertBannerBS", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "track": 0.3 } },
                       { "use": "capBar", "with": { "col": "=peach", "ends": 2, "w": 18, "h": 16 } }
                     ]
                   },
@@ -604,7 +615,7 @@
             "style": { "width": 96, "gap": 4 },
             "children": [
               { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 0, "barH": 20, "railW": 76, "innerR": 16 }, "style": { "height": 44 } },
-              { "use": "railButtons", "with": { "w": 76, "h": 34, "telId": "telBtnL" } },
+              { "use": "railButtons", "with": { "w": 76, "h": 34, "telId": "telBtnL", "telIdS": "telBtnLS" } },
               { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 1, "barH": 40, "railW": 76, "innerR": 16 }, "style": { "height": 56 } }
             ]
           },
@@ -618,32 +629,10 @@
                 "children": [
                   { "type": "box", "fill": "=frameCol", "style": { "flex": 1, "height": 20 } },
                   { "type": "text", "text": "{format}", "font": "fonts/antonio-regular.ttf", "size": 14, "lineHeight": 20, "color": "=periwinkle", "lines": 1, "when": "=quality > 0 || bitrate > 0" },
-                  {
-                    "type": "box",
-                    "as": "alertBannerL",
-                    "role": "button",
-                    "label": "Cycle alert status",
-                    "sound": "sounds/chirp.wav",
-                    "fill": "#00000000",
-                    "transition": 0.12,
-                    "hovered": { "fill": "=skin.alpha(tan, 0.28)" },
-                    "style": { "height": 28, "minWidth": 88, "paddingHorizontal": 4, "justifyContent": "center", "alignItems": "flex-end" },
-                    "children": [
-                      { "type": "text", "text": "{=bannerTitle}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 28, "lineHeight": 28, "tracking": 0.4, "color": "=titleCol", "hovered": { "color": "=tan" }, "lines": 1 }
-                    ]
-                  },
-                  {
-                    "type": "button",
-                    "action": "close",
-                    "when": "!tv",
-                    "label": "Close player",
-                    "sound": "sounds/chirp.wav",
-                    "style": { "width": 36, "height": 28, "alignItems": "center", "justifyContent": "center" },
-                    "children": [
-                      { "type": "shader", "shader": "cap", "uniforms": { "col": "=peach", "hoverCol": "=tan", "lit": "=hovered ? 1.0 : 0.0", "ends": 2 }, "transition": { "uniforms": { "lit": 0.12 } }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
-                      { "type": "icon", "icon": "chevron-down", "color": "=onPeach", "hovered": { "color": "=onTan" }, "style": { "width": 14, "height": 14 } }
-                    ]
-                  },
+                  { "use": "alertBannerBtn", "as": "alertBannerL", "when": "=uiSounds < 0.5", "with": { "track": 0.4 } },
+                  { "use": "alertBannerBtn", "as": "alertBannerLS", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "track": 0.4 } },
+                  { "use": "lcarsCloseBtn", "when": "=!tv && uiSounds < 0.5" },
+                  { "use": "lcarsCloseBtn", "when": "=!tv && uiSounds > 0.5", "sound": "sounds/chirp.wav" },
                   { "use": "capBar", "when": "tv", "with": { "col": "=peach", "ends": 2, "w": 22, "h": 20 } }
                 ]
               },
@@ -693,7 +682,8 @@
               { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 16, "color": "=periwinkle", "lines": 1 }
             ]
           },
-          { "use": "blockKey", "action": "room", "with": { "glyph": "watch-together", "label": "Room", "size": 16, "w": 38, "h": 34, "bg": "=lavender", "fg": "=onLav" } },
+          { "use": "blockKey", "action": "room", "when": "=uiSounds < 0.5", "with": { "glyph": "watch-together", "label": "Room", "size": 16, "w": 38, "h": 34, "bg": "=lavender", "fg": "=onLav" } },
+          { "use": "blockKey", "action": "room", "when": "=uiSounds > 0.5", "sound": "sounds/chirp.wav", "with": { "glyph": "watch-together", "label": "Room", "size": 16, "w": 38, "h": 34, "bg": "=lavender", "fg": "=onLav" } },
           { "type": "box", "when": "=partyQr", "fill": "#ffffff", "style": { "padding": 3 }, "children": [ { "type": "art", "image": "partyQr", "style": { "width": 48, "height": 48 } } ] }
         ]
       },

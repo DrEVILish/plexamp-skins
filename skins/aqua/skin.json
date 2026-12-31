@@ -8,6 +8,7 @@
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
+  "landscapeAt": 0.96,
   "queueBackdrop": "continue",
   "queueFade": 20,
   "settings": [
@@ -35,7 +36,7 @@
       "default": false
     }
   ],
-  "program": "// Aqua & iMac G3 — Mac OS X pinstripe & brushed chrome, iMac G3 translucent ribbed candy shell, recessed iTunes LCD pill, lickable gel buttons, real sonic Jelly Visualizer & Liquid Gel Beat Shimmer.\nstate bool lowBat;\nstate bool vizOn;\nstate bool eqHot;\nstate bool scopeHot;\nstate bool genieHot;\nstate float fAcc;\nstate float animT;\nstate float shimmerE;\nstate float beatE;\nstate float chR = 0.20;\nstate float chG = 0.62;\nstate float chB = 0.98;\nstate float specB[16];\nstate float specP[16];\nstate float waveLBuf[64];\nstate float waveRBuf[64];\n\nout color bgFallback, panelBg, panelBorder, textInk, mutedInk, accent, accentText, lcdInk, lcdMuted;\nout color btnIconInk, btnActiveInk, zebraOdd, zebraEven, selectBg, selectHoverBg, queueBorder, headerInk;\nout color chromaCol;\nout float topBandH, botBandY;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.aquaVizP || t.node == nodes.aquaVizL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Mac OS X Aqua Blue (default)\n    bgFallback = #ececec;\n    panelBg = #f4f4f4;\n    panelBorder = #b8b8b8;\n    textInk = #1c1c1e;\n    mutedInk = #505258;\n    accent = #2680eb;\n    accentText = #1b56a0;\n    lcdInk = #1d2417;\n    lcdMuted = #46503c;\n    btnIconInk = #1c1c1e;\n    btnActiveInk = #ffffff;\n    zebraOdd = #ffffff;\n    zebraEven = #edf3fe;\n    selectBg = #2a68c4;\n    selectHoverBg = #1f56b0;\n    queueBorder = #b8bcc4;\n    headerInk = #24262a;\n\n    if (flavor > 0.5 && flavor < 1.5) {\n        // 1: Aqua Graphite\n        bgFallback = #e6e7e9;\n        panelBg = #f0f1f3;\n        panelBorder = #b2b5bc;\n        accent = #6b7684;\n        accentText = #3e4752;\n        lcdInk = #1c221e;\n        lcdMuted = #464e4a;\n        zebraEven = #eef1f5;\n        selectBg = #566270;\n        selectHoverBg = #434e5c;\n    } else if (flavor > 1.5 && flavor < 2.5) {\n        // 2: iMac G3 Bondi Blue\n        bgFallback = #0a545f;\n        panelBg = #d80c5c6e;\n        panelBorder = #b4e8f8fc;\n        textInk = #ffffff;\n        mutedInk = #d6f2f8;\n        accent = #009999;\n        accentText = #064d5c;\n        lcdInk = #0a2e36;\n        lcdMuted = #2b545e;\n        btnIconInk = #ffffff;\n        zebraOdd = #f5fcfd;\n        zebraEven = #e2f5f8;\n        selectBg = #00748a;\n        selectHoverBg = #005b6d;\n        queueBorder = #a6d8e4;\n        headerInk = #ffffff;\n    } else if (flavor > 2.5 && flavor < 3.5) {\n        // 3: iMac G3 Blueberry\n        bgFallback = #0d2a5c;\n        panelBg = #d81a469e;\n        panelBorder = #b4eef3ff;\n        textInk = #ffffff;\n        mutedInk = #e2ebff;\n        accent = #2b78e4;\n        accentText = #154590;\n        lcdInk = #0c224a;\n        lcdMuted = #324c78;\n        btnIconInk = #ffffff;\n        zebraOdd = #f7faff;\n        zebraEven = #e6efff;\n        selectBg = #225cc0;\n        selectHoverBg = #18479c;\n        queueBorder = #adc6f2;\n        headerInk = #ffffff;\n    } else if (flavor > 3.5 && flavor < 4.5) {\n        // 4: iMac G3 Grape\n        bgFallback = #3a0d5c;\n        panelBg = #d85a2687;\n        panelBorder = #b4f7efff;\n        textInk = #ffffff;\n        mutedInk = #efe0ff;\n        accent = #7e3f98;\n        accentText = #562370;\n        lcdInk = #270e3d;\n        lcdMuted = #503468;\n        btnIconInk = #ffffff;\n        zebraOdd = #fbf8ff;\n        zebraEven = #efe5fa;\n        selectBg = #6b2f9e;\n        selectHoverBg = #542080;\n        queueBorder = #ccb0e6;\n        headerInk = #ffffff;\n    } else if (flavor > 4.5) {\n        // 5: iMac G3 Tangerine\n        bgFallback = #783102;\n        panelBg = #d88a3a00;\n        panelBorder = #b4fff1e2;\n        textInk = #ffffff;\n        mutedInk = #ffe6cf;\n        accent = #f2741f;\n        accentText = #8a3a00;\n        lcdInk = #3a1804;\n        lcdMuted = #66381c;\n        btnIconInk = #ffffff;\n        zebraOdd = #fffbf7;\n        zebraEven = #fcece0;\n        selectBg = #b5500f;\n        selectHoverBg = #8f3d08;\n        queueBorder = #e6bca0;\n        headerInk = #ffffff;\n    }\n\n    if (nodes.aquaTopL.h > 0.0) {\n        topBandH = nodes.aquaTopL.y + nodes.aquaTopL.h;\n    } else if (nodes.aquaTopP.h > 0.0) {\n        topBandH = nodes.aquaTopP.y + nodes.aquaTopP.h;\n    } else {\n        topBandH = 44.0;\n    }\n\n    if (nodes.aquaDockL.h > 0.0) {\n        botBandY = nodes.aquaDockL.y;\n    } else if (nodes.aquaDockP.h > 0.0) {\n        botBandY = nodes.aquaDockP.y;\n    } else {\n        botBandY = max(height - 104.0, topBandH + 1.0);\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat;\n    bool vizActive = activeAnim && vizOn && !lyricsOn;\n    bool genieActive = activeAnim && geniePulse > 0.5;\n\n    if (activeAnim) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            float stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            animT = mod(animT + stepDt, 628.3185);\n\n            if (vizActive || genieActive) {\n                float sumW = 0.001;\n                float accR = 0.0;\n                float accG = 0.0;\n                float accB = 0.0;\n                for (int k = 0; k < 12; k++) {\n                    float wv = max(chroma[k], 0.0);\n                    float ang = float(k) * 0.523599;\n                    accR += wv * (0.55 + 0.45 * cos(ang));\n                    accG += wv * (0.55 + 0.45 * cos(ang - 2.0944));\n                    accB += wv * (0.55 + 0.45 * cos(ang - 4.1888));\n                    sumW += wv;\n                }\n                if (sumW > 0.05) {\n                    chR = floor(clamp(accR / sumW, 0.15, 1.0) * 32.0) / 32.0;\n                    chG = floor(clamp(accG / sumW, 0.15, 1.0) * 32.0) / 32.0;\n                    chB = floor(clamp(accB / sumW, 0.15, 1.0) * 32.0) / 32.0;\n                } else {\n                    chR = 0.20;\n                    chG = 0.62;\n                    chB = 0.98;\n                }\n            } else {\n                chR = 0.20;\n                chG = 0.62;\n                chB = 0.98;\n            }\n\n            bool anyE = false;\n            float fall = stepDt * 0.44;\n            for (int i = 0; i < 16; i++) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                float raw = clamp(sqrt(max(s, 0.0)) * 1.14, 0.0, 1.0);\n                float bVal = max(raw, specB[i] * 0.71);\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - fall);\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0) { anyE = true; }\n            }\n            float nextBeat = bass_beat ? 1.0 : beatE * 0.74;\n            if (nextBeat < 0.006) { nextBeat = 0.0; }\n            beatE = nextBeat;\n            if (beatE > 0.0) { anyE = true; }\n            eqHot = anyE;\n\n            if (vizActive || scopeHot) {\n                bool anyW = false;\n                for (int j = 0; j < 64; j++) {\n                    float wL = 0.0;\n                    float wR = 0.0;\n                    if (vizActive) {\n                        int wi = j * 9;\n                        wL = clamp(waveL[wi] * 0.85, -0.95, 0.95);\n                        wR = clamp(waveR[wi] * 0.85, -0.95, 0.95);\n                    } else {\n                        wL = waveLBuf[j] * 0.52;\n                        wR = waveRBuf[j] * 0.52;\n                        if (abs(wL) < 0.006) { wL = 0.0; }\n                        if (abs(wR) < 0.006) { wR = 0.0; }\n                    }\n                    waveLBuf[j] = wL;\n                    waveRBuf[j] = wR;\n                    if (wL != 0.0 || wR != 0.0) { anyW = true; }\n                }\n                scopeHot = anyW;\n            }\n\n            if (genieActive || genieHot) {\n                float targetS = genieActive ? (bass_beat ? 1.0 : max(shimmerE * 0.77, clamp(sqrt(max(levelL + levelR, 0.0)) * 0.45, 0.0, 0.65))) : shimmerE * 0.58;\n                if (targetS < 0.006) { targetS = 0.0; }\n                shimmerE = targetS;\n                genieHot = shimmerE > 0.0;\n            }\n        }\n    } else {\n        fAcc = 0.032;\n        chR = 0.20;\n        chG = 0.62;\n        chB = 0.98;\n        if (eqHot) {\n            bool anyE = false;\n            for (int i = 0; i < 16; i++) {\n                float bVal = specB[i] * 0.58;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - 0.08);\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0) { anyE = true; }\n            }\n            beatE = beatE * 0.58;\n            if (beatE < 0.006) { beatE = 0.0; } else { anyE = true; }\n            eqHot = anyE;\n        }\n        if (scopeHot) {\n            bool anyW = false;\n            for (int j = 0; j < 64; j++) {\n                float wL = waveLBuf[j] * 0.52;\n                float wR = waveRBuf[j] * 0.52;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n                waveLBuf[j] = wL;\n                waveRBuf[j] = wR;\n                if (wL != 0.0 || wR != 0.0) { anyW = true; }\n            }\n            scopeHot = anyW;\n        }\n        if (genieHot) {\n            shimmerE = shimmerE * 0.58;\n            if (shimmerE < 0.006) { shimmerE = 0.0; }\n            genieHot = shimmerE > 0.0;\n        }\n    }\n    chromaCol = skin.rgb(chR, chG, chB);\n}\n",
+  "program": "// Aqua & iMac G3 — 2001 iTunes 1.0 top integrated control deck, Mac OS X pinstripe & brushed chrome, iMac G3 translucent ribbed candy shell, recessed iTunes LCD with seekprint, lickable circular gel orbs, Jelly 16-band EQ Visualizer & Liquid Gel Beat Shimmer.\nstate bool lowBat;\nstate bool vizOn;\nstate bool eqHot;\nstate bool scopeHot;\nstate bool genieHot;\nstate float fAcc;\nstate float animT;\nstate float shimmerE;\nstate float beatE;\nstate float chR = 0.20;\nstate float chG = 0.62;\nstate float chB = 0.98;\nstate float specB[16];\nstate float specP[16];\nstate float waveLBuf[64];\nstate float waveRBuf[64];\n\nout color bgFallback, panelBg, panelBorder, textInk, mutedInk, accent, accentText, lcdInk, lcdMuted;\nout color stageCardBg, stageCardBorder, stageInk, stageMuted, linkChip, linkHover, lcdLinkChip;\nout color btnIconInk, btnActiveInk, zebraOdd, zebraEven, selectBg, selectHoverBg, queueBorder, headerInk;\nout color chromaCol;\nout float topBandH, botBandY;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.aquaVizP || t.node == nodes.aquaVizL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Mac OS X Aqua Blue (default)\n    bgFallback = #ececec;\n    panelBg = #f4f4f4;\n    panelBorder = #b8b8b8;\n    textInk = #1c1c1e;\n    mutedInk = #505258;\n    accent = #2680eb;\n    accentText = #1b56a0;\n    lcdInk = #1d2417;\n    lcdMuted = #46503c;\n    stageCardBg = #ebffffff;\n    stageCardBorder = #b4bcc6;\n    stageInk = #1c1c1e;\n    stageMuted = #4a4e56;\n    linkChip = #222680eb;\n    linkHover = #1b56a0;\n    lcdLinkChip = #221b56a0;\n    btnIconInk = #1c1c1e;\n    btnActiveInk = #ffffff;\n    zebraOdd = #ffffff;\n    zebraEven = #edf3fe;\n    selectBg = #2a68c4;\n    selectHoverBg = #1f56b0;\n    queueBorder = #b8bcc4;\n    headerInk = #24262a;\n\n    if (flavor > 0.5 && flavor < 1.5) {\n        // 1: Aqua Graphite\n        bgFallback = #e6e7e9;\n        panelBg = #f0f1f3;\n        panelBorder = #b2b5bc;\n        accent = #6b7684;\n        accentText = #3e4752;\n        lcdInk = #1c221e;\n        lcdMuted = #464e4a;\n        stageCardBg = #ebffffff;\n        stageCardBorder = #aeb3bc;\n        stageInk = #1c1c1e;\n        stageMuted = #484c54;\n        linkChip = #246b7684;\n        linkHover = #3e4752;\n        lcdLinkChip = #243e4752;\n        zebraEven = #eef1f5;\n        selectBg = #566270;\n        selectHoverBg = #434e5c;\n    } else if (flavor > 1.5 && flavor < 2.5) {\n        // 2: iMac G3 Bondi Blue\n        bgFallback = #0a545f;\n        panelBg = #d80c5c6e;\n        panelBorder = #b4e8f8fc;\n        textInk = #ffffff;\n        mutedInk = #d6f2f8;\n        accent = #009999;\n        accentText = #064d5c;\n        lcdInk = #0a2e36;\n        lcdMuted = #2b545e;\n        stageCardBg = #d80b5466;\n        stageCardBorder = #b8e8f8fc;\n        stageInk = #ffffff;\n        stageMuted = #d8f4fa;\n        linkChip = #32ffffff;\n        linkHover = #ffffff;\n        lcdLinkChip = #22064d5c;\n        btnIconInk = #ffffff;\n        zebraOdd = #f5fcfd;\n        zebraEven = #e2f5f8;\n        selectBg = #00748a;\n        selectHoverBg = #005b6d;\n        queueBorder = #a6d8e4;\n        headerInk = #ffffff;\n    } else if (flavor > 2.5 && flavor < 3.5) {\n        // 3: iMac G3 Blueberry\n        bgFallback = #0d2a5c;\n        panelBg = #d81a469e;\n        panelBorder = #b4eef3ff;\n        textInk = #ffffff;\n        mutedInk = #e2ebff;\n        accent = #2b78e4;\n        accentText = #154590;\n        lcdInk = #0c224a;\n        lcdMuted = #324c78;\n        stageCardBg = #d8163e8c;\n        stageCardBorder = #b8eef3ff;\n        stageInk = #ffffff;\n        stageMuted = #e2ecff;\n        linkChip = #32ffffff;\n        linkHover = #ffffff;\n        lcdLinkChip = #22154590;\n        btnIconInk = #ffffff;\n        zebraOdd = #f7faff;\n        zebraEven = #e6efff;\n        selectBg = #225cc0;\n        selectHoverBg = #18479c;\n        queueBorder = #adc6f2;\n        headerInk = #ffffff;\n    } else if (flavor > 3.5 && flavor < 4.5) {\n        // 4: iMac G3 Grape\n        bgFallback = #3a0d5c;\n        panelBg = #d85a2687;\n        panelBorder = #b4f7efff;\n        textInk = #ffffff;\n        mutedInk = #efe0ff;\n        accent = #7e3f98;\n        accentText = #562370;\n        lcdInk = #270e3d;\n        lcdMuted = #503468;\n        stageCardBg = #d84d1f78;\n        stageCardBorder = #b8f7efff;\n        stageInk = #ffffff;\n        stageMuted = #f0e2ff;\n        linkChip = #32ffffff;\n        linkHover = #ffffff;\n        lcdLinkChip = #22562370;\n        btnIconInk = #ffffff;\n        zebraOdd = #fbf8ff;\n        zebraEven = #efe5fa;\n        selectBg = #6b2f9e;\n        selectHoverBg = #542080;\n        queueBorder = #ccb0e6;\n        headerInk = #ffffff;\n    } else if (flavor > 4.5) {\n        // 5: iMac G3 Tangerine\n        bgFallback = #783102;\n        panelBg = #d88a3a00;\n        panelBorder = #b4fff1e2;\n        textInk = #ffffff;\n        mutedInk = #ffe6cf;\n        accent = #f2741f;\n        accentText = #8a3a00;\n        lcdInk = #3a1804;\n        lcdMuted = #66381c;\n        stageCardBg = #d87c3200;\n        stageCardBorder = #b8fff1e2;\n        stageInk = #ffffff;\n        stageMuted = #ffe8d2;\n        linkChip = #32ffffff;\n        linkHover = #ffffff;\n        lcdLinkChip = #228a3a00;\n        btnIconInk = #ffffff;\n        zebraOdd = #fffbf7;\n        zebraEven = #fcece0;\n        selectBg = #b5500f;\n        selectHoverBg = #8f3d08;\n        queueBorder = #e6bca0;\n        headerInk = #ffffff;\n    }\n\n    if (nodes.aquaTopL.h > 0.0) {\n        topBandH = nodes.aquaTopL.y + nodes.aquaTopL.h;\n    } else if (nodes.aquaTopP.h > 0.0) {\n        topBandH = nodes.aquaTopP.y + nodes.aquaTopP.h;\n    } else {\n        topBandH = 44.0;\n    }\n\n    if (nodes.aquaDockL.h > 0.0) {\n        botBandY = nodes.aquaDockL.y;\n    } else if (nodes.aquaDockP.h > 0.0) {\n        botBandY = nodes.aquaDockP.y;\n    } else {\n        botBandY = max(height - 104.0, topBandH + 1.0);\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat;\n    bool vizActive = activeAnim && vizOn && !lyricsOn;\n    bool genieActive = activeAnim && geniePulse > 0.5;\n\n    if (activeAnim) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            float stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            animT = mod(animT + stepDt, 628.3185);\n\n            if (vizActive || genieActive) {\n                float sumW = 0.001;\n                float accR = 0.0;\n                float accG = 0.0;\n                float accB = 0.0;\n                for (int k = 0; k < 12; k++) {\n                    float wv = max(chroma[k], 0.0);\n                    float ang = float(k) * 0.523599;\n                    accR += wv * (0.55 + 0.45 * cos(ang));\n                    accG += wv * (0.55 + 0.45 * cos(ang - 2.0944));\n                    accB += wv * (0.55 + 0.45 * cos(ang - 4.1888));\n                    sumW += wv;\n                }\n                if (sumW > 0.05) {\n                    chR = floor(clamp(accR / sumW, 0.15, 1.0) * 32.0) / 32.0;\n                    chG = floor(clamp(accG / sumW, 0.15, 1.0) * 32.0) / 32.0;\n                    chB = floor(clamp(accB / sumW, 0.15, 1.0) * 32.0) / 32.0;\n                } else {\n                    chR = 0.20;\n                    chG = 0.62;\n                    chB = 0.98;\n                }\n            } else {\n                chR = 0.20;\n                chG = 0.62;\n                chB = 0.98;\n            }\n\n            bool anyE = false;\n            float fall = stepDt * 0.44;\n            for (int i = 0; i < 16; i++) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                float raw = clamp(sqrt(max(s, 0.0)) * 1.14, 0.0, 1.0);\n                float bVal = max(raw, specB[i] * 0.71);\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - fall);\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0) { anyE = true; }\n            }\n            float nextBeat = bass_beat ? 1.0 : beatE * 0.74;\n            if (nextBeat < 0.006) { nextBeat = 0.0; }\n            beatE = nextBeat;\n            if (beatE > 0.0) { anyE = true; }\n            eqHot = anyE;\n\n            if (vizActive || scopeHot) {\n                bool anyW = false;\n                for (int j = 0; j < 64; j++) {\n                    float wL = 0.0;\n                    float wR = 0.0;\n                    if (vizActive) {\n                        int wi = j * 9;\n                        wL = clamp(waveL[wi] * 0.85, -0.95, 0.95);\n                        wR = clamp(waveR[wi] * 0.85, -0.95, 0.95);\n                    } else {\n                        wL = waveLBuf[j] * 0.52;\n                        wR = waveRBuf[j] * 0.52;\n                        if (abs(wL) < 0.006) { wL = 0.0; }\n                        if (abs(wR) < 0.006) { wR = 0.0; }\n                    }\n                    waveLBuf[j] = wL;\n                    waveRBuf[j] = wR;\n                    if (wL != 0.0 || wR != 0.0) { anyW = true; }\n                }\n                scopeHot = anyW;\n            }\n\n            if (genieActive || genieHot) {\n                float targetS = genieActive ? (bass_beat ? 1.0 : max(shimmerE * 0.77, clamp(sqrt(max(levelL + levelR, 0.0)) * 0.45, 0.0, 0.65))) : shimmerE * 0.58;\n                if (targetS < 0.006) { targetS = 0.0; }\n                shimmerE = targetS;\n                genieHot = shimmerE > 0.0;\n            }\n        }\n    } else {\n        fAcc = 0.032;\n        chR = 0.20;\n        chG = 0.62;\n        chB = 0.98;\n        if (eqHot) {\n            bool anyE = false;\n            for (int i = 0; i < 16; i++) {\n                float bVal = specB[i] * 0.58;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - 0.08);\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0) { anyE = true; }\n            }\n            beatE = beatE * 0.58;\n            if (beatE < 0.006) { beatE = 0.0; } else { anyE = true; }\n            eqHot = anyE;\n        }\n        if (scopeHot) {\n            bool anyW = false;\n            for (int j = 0; j < 64; j++) {\n                float wL = waveLBuf[j] * 0.52;\n                float wR = waveRBuf[j] * 0.52;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n                waveLBuf[j] = wL;\n                waveRBuf[j] = wR;\n                if (wL != 0.0 || wR != 0.0) { anyW = true; }\n            }\n            scopeHot = anyW;\n        }\n        if (genieHot) {\n            shimmerE = shimmerE * 0.58;\n            if (shimmerE < 0.006) { shimmerE = 0.0; }\n            genieHot = shimmerE > 0.0;\n        }\n    }\n    chromaCol = skin.rgb(chR, chG, chB);\n}\n",
   "parts": {
     "gelBtn": {
       "with": {
@@ -108,12 +109,13 @@
         { "type": "icon", "icon": "$glyphOn", "when": "=$cond", "color": "$iconCol", "style": { "width": "$size", "height": "$size" } }
       ]
     },
-    "aquaPlayPill": {
+    "aquaPlayOrb": {
+      "with": { "w": 62, "h": 38, "iconSize": 19 },
       "type": "button",
       "action": "toggle",
       "buffering": "spinner",
       "label": "Play or pause",
-      "style": { "width": 62, "height": 38, "alignItems": "center", "justifyContent": "center" },
+      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
           "type": "shader",
@@ -130,85 +132,221 @@
           },
           "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
         },
-        { "type": "icon", "icon": "pause", "color": "#ffffff", "opacity": "=playing || buffering ? 1.0 : 0.0", "style": { "position": "absolute", "width": 19, "height": 19 } },
-        { "type": "icon", "icon": "play", "color": "#ffffff", "opacity": "=playing || buffering ? 0.0 : 1.0", "translateX": 1.4, "style": { "position": "absolute", "width": 19, "height": 19 } }
+        { "type": "icon", "icon": "pause", "color": "#ffffff", "opacity": "=playing || buffering ? 1.0 : 0.0", "style": { "position": "absolute", "width": "$iconSize", "height": "$iconSize" } },
+        { "type": "icon", "icon": "play", "color": "#ffffff", "opacity": "=playing || buffering ? 0.0 : 1.0", "translateX": 1.4, "style": { "position": "absolute", "width": "$iconSize", "height": "$iconSize" } }
       ]
     },
-    "aquaTopBar": {
-      "with": { "topId": "aquaTopP", "vizId": "aquaVizP" },
+    "aquaTitleRow": {
+      "with": { "vizId": "aquaVizP" },
+      "type": "box",
+      "style": { "minHeight": 34, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 4 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 2 },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "aquatraffic",
+              "when": "!tv",
+              "uniforms": { "flavor": "=flavor" },
+              "style": { "width": 38, "height": 14, "marginRight": 4, "flexShrink": 0 }
+            },
+            { "use": "gelBtn", "action": "menu", "with": { "glyph": "menu", "label": "Menu", "w": 28, "h": 26, "size": 13, "kind": 0 } },
+            {
+              "type": "box",
+              "as": "$vizId",
+              "role": "button",
+              "label": "Toggle iTunes Jelly Visualizer",
+              "style": { "width": 36, "height": 26, "alignItems": "center", "justifyContent": "center" },
+              "children": [
+                {
+                  "type": "shader",
+                  "shader": "aquapill",
+                  "uniforms": {
+                    "flavor": "=flavor",
+                    "kind": 0,
+                    "lit": "=hovered ? 1.0 : 0.0",
+                    "down": 0,
+                    "active": "=vizOn && !lyricsOn ? 1.0 : 0.0",
+                    "shimmer": "=floor(shimmerE * 25.0) / 25.0",
+                    "animT": "=geniePulse > 0.5 ? floor(animT * 20.0) / 20.0 : 0.0",
+                    "chromaCol": "=chromaCol"
+                  },
+                  "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                },
+                { "type": "text", "text": "Viz", "when": "=!vizOn || lyricsOn", "font": "fonts/notosans-semibold.ttf", "size": 11, "lineHeight": 14, "color": "=btnIconInk", "lines": 1 },
+                { "type": "text", "text": "Art", "when": "=vizOn && !lyricsOn", "font": "fonts/notosans-bold.ttf", "size": 11, "lineHeight": 14, "color": "#ffffff", "lines": 1 }
+              ]
+            },
+            { "use": "gelBtn", "action": "dj", "with": { "glyph": "button-dj", "label": "Guest DJ", "w": 28, "h": 26, "size": 13, "active": "=dj > 0.5 ? 1.0 : 0.0", "iconCol": "=dj > 0.5 ? btnActiveInk : btnIconInk" } },
+            { "use": "gelBtn", "action": "eq", "with": { "glyph": "settings-adjust", "label": "Equalizer", "w": 28, "h": 26, "size": 13, "active": "=eq ? 1.0 : 0.0", "iconCol": "=eq ? btnActiveInk : btnIconInk" } },
+            { "use": "gelBtn", "action": "lyrics", "with": { "glyph": "lyrics", "label": "Lyrics", "w": 28, "h": 26, "size": 13, "active": "=lyricsOn ? 1.0 : 0.0", "iconCol": "=lyricsOn ? btnActiveInk : btnIconInk" } },
+            { "use": "gelBtn", "action": "signalPath", "when": "=quality > 0", "with": { "glyph": "signal-strength", "label": "Signal path", "w": 28, "h": 26, "size": 13 } }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "iTunes[ · {format}][ · {quality}]",
+          "when": "landscape",
+          "font": "fonts/notosans-semibold.ttf",
+          "size": 11,
+          "lineHeight": 15,
+          "color": "=headerInk",
+          "lines": 1,
+          "style": { "flexShrink": 1, "minWidth": 0, "marginHorizontal": 6 }
+        },
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "gap": 2, "flexShrink": 0 },
+          "children": [
+            { "use": "gelDualBtn", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 28, "h": 26, "size": 13, "active": "=casting ? 1.0 : 0.0", "iconCol": "=casting ? btnActiveInk : btnIconInk" } },
+            { "use": "gelBtn", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 28, "h": 26, "size": 13, "active": "=rooms > 1 ? 1.0 : 0.0", "iconCol": "=rooms > 1 ? btnActiveInk : btnIconInk" } },
+            { "use": "gelBtn", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue", "w": 28, "h": 26, "size": 13 } },
+            { "use": "gelBtn", "action": "close", "when": "!tv", "opacity": 1, "with": { "glyph": "chevron-down", "label": "Close player", "w": 28, "h": 26, "size": 13 } }
+          ]
+        }
+      ]
+    },
+    "aquaPortraitTopBar": {
       "type": "box",
       "safe": "top",
       "style": { "width": "100%" },
       "children": [
         {
           "type": "box",
-          "as": "$topId",
-          "style": { "minHeight": 42, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingTop": 10, "paddingBottom": 6, "paddingHorizontal": 6, "gap": 2 },
+          "as": "aquaTopP",
+          "style": { "paddingTop": 10, "paddingBottom": 6, "paddingHorizontal": 8 },
           "styleTv": { "paddingTop": 6, "paddingBottom": 6, "paddingHorizontal": 4 },
+          "children": [ { "use": "aquaTitleRow", "with": { "vizId": "aquaVizP" } } ]
+        }
+      ]
+    },
+    "itunesTopDeck": {
+      "type": "box",
+      "safe": "top",
+      "style": { "width": "100%" },
+      "children": [
+        {
+          "type": "box",
+          "as": "aquaTopL",
+          "style": { "paddingTop": 8, "paddingBottom": 10, "paddingHorizontal": 14, "gap": 7 },
+          "styleTv": { "paddingTop": 6, "paddingBottom": 8, "paddingHorizontal": 4, "gap": 6 },
           "children": [
+            { "use": "aquaTitleRow", "with": { "vizId": "aquaVizL" } },
             {
               "type": "box",
-              "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 2 },
+              "style": { "flexDirection": "row", "alignItems": "center", "gap": 10 },
               "children": [
                 {
-                  "type": "shader",
-                  "shader": "aquatraffic",
-                  "when": "!tv",
-                  "uniforms": { "flavor": "=flavor" },
-                  "style": { "width": 38, "height": 14, "marginRight": 2, "flexShrink": 0 }
+                  "type": "box",
+                  "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "flexShrink": 0 },
+                  "children": [
+                    { "use": "gelBtn", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "w": 34, "h": 34, "size": 14 } },
+                    { "use": "aquaPlayOrb", "with": { "w": 44, "h": 44, "iconSize": 19 } },
+                    { "use": "gelBtn", "action": "next", "with": { "glyph": "next", "label": "Next track", "w": 34, "h": 34, "size": 14 } }
+                  ]
                 },
-                { "use": "gelBtn", "action": "menu", "with": { "glyph": "menu", "label": "Menu", "w": 28, "h": 28, "size": 13, "kind": 0 } },
                 {
                   "type": "box",
-                  "as": "$vizId",
-                  "role": "button",
-                  "label": "Toggle iTunes Jelly Visualizer",
-                  "style": { "width": 34, "height": 28, "alignItems": "center", "justifyContent": "center" },
+                  "style": { "flex": 1, "minWidth": 0, "paddingHorizontal": 10, "paddingTop": 6, "paddingBottom": 5, "gap": 2 },
+                  "children": [
+                    {
+                      "type": "shader",
+                      "shader": "aqualcd",
+                      "density": 1,
+                      "uniforms": {
+                        "flavor": "=flavor",
+                        "progress": "=floor(progress * 200.0) / 200.0",
+                        "shimmer": "=floor(shimmerE * 25.0) / 25.0",
+                        "animT": "=geniePulse > 0.5 ? floor(animT * 20.0) / 20.0 : 0.0",
+                        "embedded": 1.0,
+                        "chromaCol": "=chromaCol"
+                      },
+                      "data": {
+                        "bars": "specB",
+                        "peaks": "specP"
+                      },
+                      "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                    },
+                    {
+                      "type": "box",
+                      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+                      "children": [
+                        { "type": "text", "text": "{title}", "font": "fonts/notosans-bold.ttf", "size": 13, "lineHeight": 17, "color": "=lcdInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+                        { "type": "text", "text": "{artist}", "font": "fonts/notosans-semibold.ttf", "size": 11, "lineHeight": 16, "color": "=lcdMuted", "align": "right", "lines": 1, "style": { "maxWidth": "46%", "flexShrink": 1 } }
+                      ]
+                    },
+                    {
+                      "type": "box",
+                      "style": { "flexDirection": "row", "alignItems": "center", "gap": 6, "height": 20 },
+                      "children": [
+                        { "type": "text", "text": "{time}", "font": "mono", "size": 10, "lineHeight": 14, "color": "=lcdMuted", "lines": 1, "style": { "minWidth": 34, "flexShrink": 0 } },
+                        {
+                          "type": "box",
+                          "style": { "flex": 1, "minWidth": 60, "height": 20 },
+                          "children": [
+                            {
+                              "type": "shader",
+                              "shader": "aquaseek",
+                              "data": { "print": "seekprint" },
+                              "uniforms": {
+                                "flavor": "=flavor",
+                                "progress": "=floor(progress * 200.0) / 200.0",
+                                "lit": "=nodes.aquaSeekL.hovered ? 1.0 : 0.0",
+                                "shimmer": "=floor(shimmerE * 25.0) / 25.0",
+                                "animT": "=playing && !lowBat ? floor(animT * 15.0) / 15.0 : 0.0",
+                                "embedded": 1.0
+                              },
+                              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                            },
+                            { "type": "seek", "as": "aquaSeekL", "focusRing": true, "color": "#00000000", "track": "#00000000", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } }
+                          ]
+                        },
+                        { "type": "text", "text": "{end}", "font": "mono", "size": 10, "lineHeight": 14, "color": "=lcdMuted", "align": "right", "lines": 1, "style": { "minWidth": 34, "flexShrink": 0 } }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "box",
+                  "when": "=!tv && volumeControl < 2",
+                  "style": { "width": 122, "height": 34, "flexDirection": "row", "alignItems": "center", "paddingHorizontal": 5, "gap": 4, "flexShrink": 0 },
                   "children": [
                     {
                       "type": "shader",
                       "shader": "aquapill",
                       "uniforms": {
                         "flavor": "=flavor",
-                        "kind": 0,
-                        "lit": "=hovered ? 1.0 : 0.0",
+                        "kind": 2,
+                        "lit": 0,
                         "down": 0,
-                        "active": "=vizOn && !lyricsOn ? 1.0 : 0.0",
+                        "active": 0,
                         "shimmer": "=floor(shimmerE * 25.0) / 25.0",
                         "animT": "=geniePulse > 0.5 ? floor(animT * 20.0) / 20.0 : 0.0",
                         "chromaCol": "=chromaCol"
                       },
                       "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
                     },
-                    { "type": "text", "text": "Viz", "when": "=!vizOn || lyricsOn", "font": "fonts/notosans-semibold.ttf", "size": 11, "lineHeight": 14, "color": "=btnIconInk", "lines": 1 },
-                    { "type": "text", "text": "Art", "when": "=vizOn && !lyricsOn", "font": "fonts/notosans-bold.ttf", "size": 11, "lineHeight": 14, "color": "#ffffff", "lines": 1 }
+                    { "use": "gelDualBtn", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 24, "h": 24, "size": 12, "active": "=muted ? 1.0 : 0.0", "iconCol": "=muted ? btnActiveInk : btnIconInk" } },
+                    {
+                      "type": "box",
+                      "style": { "flex": 1, "paddingRight": 4, "justifyContent": "center" },
+                      "children": [
+                        { "type": "volume", "focusRing": true, "color": "=accent", "track": "=flavor > 1.5 ? #66e8f8fc : #989ea8", "style": { "width": "100%", "height": 22 } }
+                      ]
+                    }
                   ]
                 },
-                { "use": "gelBtn", "action": "dj", "with": { "glyph": "button-dj", "label": "Guest DJ", "w": 28, "h": 28, "size": 13, "active": "=dj > 0.5 ? 1.0 : 0.0", "iconCol": "=dj > 0.5 ? btnActiveInk : btnIconInk" } },
-                { "use": "gelBtn", "action": "eq", "with": { "glyph": "settings-adjust", "label": "Equalizer", "w": 28, "h": 28, "size": 13, "active": "=eq ? 1.0 : 0.0", "iconCol": "=eq ? btnActiveInk : btnIconInk" } },
-                { "use": "gelBtn", "action": "lyrics", "with": { "glyph": "lyrics", "label": "Lyrics", "w": 28, "h": 28, "size": 13, "active": "=lyricsOn ? 1.0 : 0.0", "iconCol": "=lyricsOn ? btnActiveInk : btnIconInk" } },
-                { "use": "gelBtn", "action": "signalPath", "when": "=quality > 0", "with": { "glyph": "signal-strength", "label": "Signal path", "w": 28, "h": 28, "size": 13 } }
-              ]
-            },
-            {
-              "type": "text",
-              "text": "{format}[ · {quality}]",
-              "when": ["landscape", "=quality > 0 || bitrate > 0"],
-              "font": "fonts/notosans-semibold.ttf",
-              "size": 11,
-              "lineHeight": 16,
-              "color": "=headerInk",
-              "lines": 1,
-              "style": { "flexShrink": 1, "minWidth": 0, "marginHorizontal": 6 }
-            },
-            {
-              "type": "box",
-              "style": { "flexDirection": "row", "alignItems": "center", "gap": 2, "flexShrink": 0 },
-              "children": [
-                { "use": "gelDualBtn", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 28, "h": 28, "size": 13, "active": "=casting ? 1.0 : 0.0", "iconCol": "=casting ? btnActiveInk : btnIconInk" } },
-                { "use": "gelBtn", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 28, "h": 28, "size": 13, "active": "=rooms > 1 ? 1.0 : 0.0", "iconCol": "=rooms > 1 ? btnActiveInk : btnIconInk" } },
-                { "use": "gelBtn", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue", "w": 28, "h": 28, "size": 13 } },
-                { "use": "gelBtn", "action": "close", "when": "!tv", "opacity": 1, "with": { "glyph": "chevron-down", "label": "Close player", "w": 28, "h": 28, "size": 13 } }
+                {
+                  "type": "box",
+                  "when": "=tv || volumeControl >= 2",
+                  "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "flexShrink": 0 },
+                  "children": [
+                    { "use": "gelBtn", "action": "shuffle", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 34, "h": 34, "size": 14, "active": "=shuffled ? 1.0 : 0.0", "iconCol": "=shuffled ? btnActiveInk : btnIconInk" } },
+                    { "use": "gelDualBtn", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 34, "h": 34, "size": 14, "active": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? btnActiveInk : btnIconInk" } }
+                  ]
+                }
               ]
             }
           ]
@@ -228,6 +366,7 @@
             "progress": "=floor(progress * 200.0) / 200.0",
             "shimmer": "=floor(shimmerE * 25.0) / 25.0",
             "animT": "=geniePulse > 0.5 ? floor(animT * 20.0) / 20.0 : 0.0",
+            "embedded": 0.0,
             "chromaCol": "=chromaCol"
           },
           "data": {
@@ -240,7 +379,8 @@
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
           "children": [
-            { "type": "text", "text": "{title}", "font": "fonts/notosans-bold.ttf", "size": 18, "lineHeight": 23, "color": "=lcdInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "when": "!tv", "text": "{title}", "links": { "chip": "=lcdLinkChip", "radius": 4, "pad": 2, "hoverColor": "=accentText" }, "font": "fonts/notosans-bold.ttf", "size": 18, "lineHeight": 23, "color": "=lcdInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "when": "tv", "text": "{title}", "font": "fonts/notosans-bold.ttf", "size": 18, "lineHeight": 23, "color": "=lcdInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
             { "type": "rating", "when": "=rating >= 0 && !tv", "color": "=accentText", "track": "#66556055", "size": 10, "gap": 2, "style": { "flexShrink": 0 } }
           ]
         },
@@ -248,7 +388,8 @@
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
           "children": [
-            { "type": "text", "text": "{artist}", "font": "fonts/notosans-semibold.ttf", "size": 13, "lineHeight": 18, "color": "=lcdInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "when": "!tv", "text": "{artist}", "links": { "chip": "=lcdLinkChip", "radius": 4, "pad": 2, "hoverColor": "=accentText" }, "font": "fonts/notosans-semibold.ttf", "size": 13, "lineHeight": 18, "color": "=lcdInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "when": "tv", "text": "{artist}", "font": "fonts/notosans-semibold.ttf", "size": 13, "lineHeight": 18, "color": "=lcdInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
             { "type": "rating", "when": "=rating >= 0 && tv", "color": "=accentText", "track": "#66556055", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
           ]
         },
@@ -256,7 +397,8 @@
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
           "children": [
-            { "type": "text", "text": "{albumYear}[ · Track {queuePosition} of {queueLength}]", "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 15, "color": "=lcdMuted", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "when": "!tv", "text": "{albumYear}[ · Track {queuePosition} of {queueLength}]", "links": { "chip": "=lcdLinkChip", "radius": 4, "pad": 2, "hoverColor": "=accentText" }, "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 15, "color": "=lcdMuted", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "when": "tv", "text": "{albumYear}[ · Track {queuePosition} of {queueLength}]", "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 15, "color": "=lcdMuted", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
             { "type": "text", "text": "{time} / {end}", "font": "mono", "size": 10, "lineHeight": 15, "color": "=lcdMuted", "lines": 1, "style": { "flexShrink": 0 } }
           ]
         }
@@ -303,35 +445,36 @@
         { "type": "lyrics", "font": "fonts/notosans-regular.ttf", "size": "$sz", "color": "=flavor > 1.5 ? #b6dce6 : #585c64", "sung": "=flavor > 1.5 ? #ffffff : #1b56a0", "style": { "flex": 1, "width": "100%", "height": "100%" } }
       ]
     },
-    "aquaDock": {
-      "with": { "dockId": "aquaDockP", "seekId": "aquaSeekP" },
+    "aquaPortraitDock": {
       "type": "box",
       "safe": "bottom",
       "style": { "width": "100%" },
       "children": [
         {
           "type": "box",
-          "as": "$dockId",
+          "as": "aquaDockP",
           "style": { "paddingHorizontal": 14, "paddingTop": 8, "paddingBottom": 10, "gap": 6 },
           "styleTv": { "paddingHorizontal": 4, "paddingBottom": 10 },
           "children": [
             {
               "type": "box",
-              "style": { "height": 20 },
+              "style": { "height": 22 },
               "children": [
                 {
                   "type": "shader",
                   "shader": "aquaseek",
+                  "data": { "print": "seekprint" },
                   "uniforms": {
                     "flavor": "=flavor",
                     "progress": "=floor(progress * 200.0) / 200.0",
-                    "lit": "=nodes.$seekId.hovered ? 1.0 : 0.0",
+                    "lit": "=nodes.aquaSeekP.hovered ? 1.0 : 0.0",
                     "shimmer": "=floor(shimmerE * 25.0) / 25.0",
-                    "animT": "=playing && !lowBat ? floor(animT * 15.0) / 15.0 : 0.0"
+                    "animT": "=playing && !lowBat ? floor(animT * 15.0) / 15.0 : 0.0",
+                    "embedded": 0.0
                   },
                   "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
                 },
-                { "type": "seek", "as": "$seekId", "focusRing": true, "color": "#00000000", "track": "#00000000", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } }
+                { "type": "seek", "as": "aquaSeekP", "focusRing": true, "color": "#00000000", "track": "#00000000", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } }
               ]
             },
             {
@@ -349,7 +492,7 @@
               "children": [
                 { "use": "gelBtn", "action": "shuffle", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 36, "h": 30, "size": 14, "active": "=shuffled ? 1.0 : 0.0", "iconCol": "=shuffled ? btnActiveInk : btnIconInk" } },
                 { "use": "gelBtn", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "w": 46, "h": 34, "size": 16 } },
-                { "use": "aquaPlayPill" },
+                { "use": "aquaPlayOrb", "with": { "w": 62, "h": 38, "iconSize": 19 } },
                 { "use": "gelBtn", "action": "next", "with": { "glyph": "next", "label": "Next track", "w": 46, "h": 34, "size": 16 } },
                 { "use": "gelDualBtn", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 36, "h": 30, "size": 14, "active": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? btnActiveInk : btnIconInk" } }
               ]
@@ -367,6 +510,48 @@
                     { "type": "volume", "focusRing": true, "color": "=accent", "track": "=flavor > 1.5 ? #66e8f8fc : #a0a4ac", "style": { "width": "100%", "height": 22 } }
                   ]
                 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "itunesFooterBar": {
+      "type": "box",
+      "safe": "bottom",
+      "style": { "width": "100%" },
+      "children": [
+        {
+          "type": "box",
+          "as": "aquaDockL",
+          "style": { "minHeight": 38, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 14, "paddingVertical": 6, "gap": 10 },
+          "styleTv": { "paddingHorizontal": 4, "paddingBottom": 8 },
+          "children": [
+            {
+              "type": "box",
+              "when": "=!tv && volumeControl < 2",
+              "style": { "flexDirection": "row", "alignItems": "center", "gap": 5, "flexShrink": 0 },
+              "children": [
+                { "use": "gelBtn", "action": "shuffle", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 32, "h": 26, "size": 13, "active": "=shuffled ? 1.0 : 0.0", "iconCol": "=shuffled ? btnActiveInk : btnIconInk" } },
+                { "use": "gelDualBtn", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 32, "h": 26, "size": 13, "active": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? btnActiveInk : btnIconInk" } }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Track {queuePosition} of {queueLength}[ · {albumYear}]",
+              "font": "fonts/notosans-semibold.ttf",
+              "size": 11,
+              "lineHeight": 15,
+              "color": "=headerInk",
+              "align": "center",
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            },
+            {
+              "type": "box",
+              "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "flex-end", "flexShrink": 0 },
+              "children": [
+                { "type": "rating", "when": "=rating >= 0", "color": "=flavor > 1.5 ? #ffffff : accentText", "track": "=flavor > 1.5 ? #66ffffff : #66556055", "size": 10, "gap": 2 }
               ]
             }
           ]
@@ -398,7 +583,7 @@
         "type": "box",
         "style": { "flex": 1, "justifyContent": "space-between" },
         "children": [
-          { "use": "aquaTopBar", "with": { "topId": "aquaTopP", "vizId": "aquaVizP" } },
+          { "use": "aquaPortraitTopBar" },
           {
             "when": "=!tv || !beside",
             "type": "box",
@@ -433,7 +618,7 @@
               { "type": "box", "when": "=!lyricsOn", "style": { "flex": 1, "minWidth": 0 }, "children": [ { "use": "itunesLcdPill" } ] }
             ]
           },
-          { "use": "aquaDock", "with": { "dockId": "aquaDockP", "seekId": "aquaSeekP" } }
+          { "use": "aquaPortraitDock" }
         ]
       },
       {
@@ -441,25 +626,91 @@
         "type": "box",
         "style": { "flex": 1, "justifyContent": "space-between" },
         "children": [
-          { "use": "aquaTopBar", "with": { "topId": "aquaTopL", "vizId": "aquaVizL" } },
+          { "use": "itunesTopDeck" },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "paddingHorizontal": 52, "paddingVertical": 12, "flexDirection": "row", "alignItems": "center", "gap": 20 },
-            "styleRegular": { "paddingHorizontal": 18 },
-            "styleTv": { "paddingHorizontal": 52 },
+            "style": { "flex": 1, "minHeight": 0, "paddingHorizontal": 24, "paddingVertical": 14, "alignItems": "center", "justifyContent": "center", "gap": 10 },
+            "styleTv": { "paddingHorizontal": 52, "paddingVertical": 10 },
             "children": [
-              { "type": "art", "when": "=!lyricsOn && !vizOn", "radius": 8, "stroke": "=panelBorder", "strokeWidth": 1.5, "contain": true, "containAlign": "center", "style": { "height": "100%", "maxWidth": "45%", "aspectRatio": 1, "flexShrink": 1 } },
               {
                 "type": "box",
-                "when": "=!lyricsOn && vizOn",
-                "style": { "height": "100%", "maxWidth": "45%", "aspectRatio": 1, "flexShrink": 1 },
-                "children": [ { "use": "aquaVizStage" } ]
+                "when": "=!lyricsOn",
+                "fill": "=stageCardBg",
+                "stroke": "=stageCardBorder",
+                "strokeWidth": 1.5,
+                "radius": 12,
+                "style": { "flex": 1, "minHeight": 0, "width": "100%", "maxWidth": 620, "padding": 12, "alignItems": "center", "justifyContent": "center", "gap": 10 },
+                "children": [
+                  {
+                    "type": "box",
+                    "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
+                    "children": [
+                      { "type": "art", "when": "=!vizOn", "radius": 8, "stroke": "=panelBorder", "strokeWidth": 1.5, "contain": true, "containAlign": "center", "style": { "height": "100%", "maxWidth": "100%", "aspectRatio": 1 } },
+                      { "use": "aquaVizStage" }
+                    ]
+                  },
+                  {
+                    "type": "box",
+                    "style": { "width": "100%", "alignItems": "center", "gap": 2, "flexShrink": 0 },
+                    "children": [
+                      {
+                        "type": "text",
+                        "when": "!tv",
+                        "text": "{title}",
+                        "links": { "chip": "=linkChip", "radius": 5, "pad": 2, "hoverColor": "=linkHover" },
+                        "font": "fonts/notosans-bold.ttf",
+                        "size": 17,
+                        "lineHeight": 22,
+                        "color": "=stageInk",
+                        "align": "center",
+                        "lines": 1,
+                        "style": { "maxWidth": "100%" }
+                      },
+                      {
+                        "type": "text",
+                        "when": "tv",
+                        "text": "{title}",
+                        "font": "fonts/notosans-bold.ttf",
+                        "size": 17,
+                        "lineHeight": 22,
+                        "color": "=stageInk",
+                        "align": "center",
+                        "lines": 1,
+                        "style": { "maxWidth": "100%" }
+                      },
+                      {
+                        "type": "text",
+                        "when": "!tv",
+                        "text": "{artist}[ · {albumYear}]",
+                        "links": { "chip": "=linkChip", "radius": 5, "pad": 2, "hoverColor": "=linkHover" },
+                        "font": "fonts/notosans-semibold.ttf",
+                        "size": 12,
+                        "lineHeight": 17,
+                        "color": "=stageMuted",
+                        "align": "center",
+                        "lines": 1,
+                        "style": { "maxWidth": "100%" }
+                      },
+                      {
+                        "type": "text",
+                        "when": "tv",
+                        "text": "{artist}[ · {albumYear}]",
+                        "font": "fonts/notosans-semibold.ttf",
+                        "size": 12,
+                        "lineHeight": 17,
+                        "color": "=stageMuted",
+                        "align": "center",
+                        "lines": 1,
+                        "style": { "maxWidth": "100%" }
+                      }
+                    ]
+                  }
+                ]
               },
-              { "use": "aquaLyricsPane", "with": { "sz": 21 } },
-              { "type": "box", "when": "=!lyricsOn", "style": { "flex": 1, "minWidth": 0, "justifyContent": "center" }, "children": [ { "use": "itunesLcdPill" } ] }
+              { "use": "aquaLyricsPane", "with": { "sz": 22 } }
             ]
           },
-          { "use": "aquaDock", "with": { "dockId": "aquaDockL", "seekId": "aquaSeekL" } }
+          { "use": "itunesFooterBar" }
         ]
       },
       {

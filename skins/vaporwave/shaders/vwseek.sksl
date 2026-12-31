@@ -1,0 +1,121 @@
+uniform float2 resolution;
+uniform float val; // 0..1 track progress
+uniform float lit; // 0..1 hover/focus
+uniform float4 trackCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float4 violetCol;
+uniform shader print; // 64x1 seekprint[] loudness profile
+
+float sdRoundBox(float2 q, float2 b, float r) {
+  float2 d = abs(q) - b + r;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+}
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float midY = h * 0.52;
+  float padX = 10.0;
+  float innerW = max(w - padX * 2.0, 8.0);
+  float v = clamp(val, 0.0, 1.0);
+
+  // Translucent rounded neon horizon trough.
+  float r = min(h * 0.42, 9.0);
+  float dBox = sdRoundBox(p - float2(w * 0.5, h * 0.5), float2(w * 0.5 - 1.0, h * 0.5 - 1.0), r);
+  float boxMask = smoothstep(0.7, -0.7, dBox);
+  if (boxMask <= 0.001) {
+    return half4(0.0);
+  }
+
+  float u = clamp((p.x - padX) / innerW, 0.0, 1.0);
+  float du = 1.0 / innerW;
+  float3 gradCol = mix(accentCol.rgb, accent2Col.rgb, u);
+  float headX = padX + v * innerW;
+  bool played = p.x <= headX;
+
+  float3 col = trackCol.rgb;
+  float a = boxMask * 0.72;
+
+  // Glowing neon horizon audio trace driven by real seekprint[] loudness profile!
+  if (p.x >= padX && p.x <= w - padX && p.y >= 2.5 && p.y <= h - 2.5) {
+    float loud = mix(0.14, 1.0, samplePrint(u));
+    float loudPrev = mix(0.14, 1.0, samplePrint(u - du));
+    float loudNext = mix(0.14, 1.0, samplePrint(u + du));
+
+    float upAmp = max(midY - 3.5, 3.0);
+    float dnAmp = max((h - midY) - 3.5, 2.0);
+    float topY = midY - loud * upAmp;
+    float botY = midY + loud * dnAmp * 0.62;
+
+    float slopeTop = (loudNext - loudPrev) * 0.5 * upAmp;
+    float dCrest = abs(p.y - topY) / sqrt(1.0 + slopeTop * slopeTop);
+
+    // Subtle synthwave bar fill under upper horizon ridge + mirror reflection below horizon.
+    if (p.y >= topY && p.y <= midY) {
+      float fillT = clamp((midY - p.y) / max(midY - topY, 0.5), 0.0, 1.0);
+      if (played) {
+        float3 bodyCol = mix(violetCol.rgb, gradCol, 0.55 + 0.45 * fillT);
+        col = mix(col, bodyCol, 0.64 + 0.24 * fillT);
+        a = max(a, boxMask * 0.92);
+      } else {
+        col = mix(col, violetCol.rgb, 0.28 + 0.16 * fillT);
+      }
+    } else if (p.y > midY && p.y <= botY) {
+      float refT = 1.0 - clamp((p.y - midY) / max(botY - midY, 0.5), 0.0, 1.0);
+      float3 refCol = played ? gradCol : violetCol.rgb;
+      col = mix(col, refCol, refT * (played ? 0.36 : 0.16));
+    }
+
+    // Center neon horizon datum laser line.
+    float dMid = abs(p.y - midY);
+    if (dMid < 1.05) {
+      float midA = smoothstep(1.05, 0.2, dMid);
+      col = mix(col, played ? gradCol : mix(violetCol.rgb, accent2Col.rgb, 0.35), midA * (played ? 0.90 : 0.52));
+    }
+
+    // Blazing white-hot + neon cyan/magenta horizon waveform crest line!
+    float glowA = exp(-dCrest * 0.65) * (played ? 0.46 : 0.18);
+    col += (played ? gradCol : accent2Col.rgb) * glowA;
+    if (dCrest < 1.55) {
+      float lineA = smoothstep(1.55, 0.3, dCrest);
+      float3 crestCol = played ? mix(gradCol, float3(1.0, 0.98, 1.0), 0.58) : mix(violetCol.rgb, accent2Col.rgb, 0.6);
+      col = mix(col, crestCol, lineA * (played ? 0.98 : 0.72));
+      a = max(a, boxMask * lineA * 0.98);
+    }
+  }
+
+  // Glowing neon playhead laser + floating chrome-cyan orb!
+  float dxHead = abs(p.x - headX);
+  if (dxHead < 1.35 && p.y >= 2.5 && p.y <= h - 2.5) {
+    col = mix(col, float3(1.0, 0.98, 1.0), smoothstep(1.35, 0.25, dxHead) * 0.85);
+  }
+  float headR = clamp(h * 0.20, 3.6, 5.2);
+  float dHead = distance(p, float2(headX, midY));
+  float headGlow = exp(-max(dHead - headR, 0.0) * 0.55) * 0.65;
+  float headMask = smoothstep(headR + 0.6, headR - 0.6, dHead);
+  float3 headCol = mix(accent2Col.rgb, float3(1.0, 1.0, 1.0), smoothstep(headR, 0.0, dHead) * 0.78);
+  col = mix(col, accent2Col.rgb, headGlow * (1.0 - headMask));
+  col = mix(col, headCol, headMask);
+  a = max(a, boxMask * max(headGlow, headMask));
+
+  // Crisp chrome-neon outer rim (blazing cyan on hover / TV focus).
+  float rimW = lit > 0.05 ? 2.0 : 1.15;
+  float rim = smoothstep(rimW + 0.45, rimW - 0.45, abs(dBox));
+  float3 rimCol = lit > 0.05 ? accent2Col.rgb : mix(gradCol, float3(0.95, 0.97, 1.0), 0.35);
+  col = mix(col, rimCol, rim * (lit > 0.05 ? 0.98 : 0.65));
+  a = max(a, boxMask * rim * 0.85);
+
+  a = clamp(a, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

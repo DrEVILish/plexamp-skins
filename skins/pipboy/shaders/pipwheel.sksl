@@ -1,0 +1,118 @@
+uniform float2 resolution;
+uniform float vertical; // 1.0 = side vertical thumbwheel (landscape), 0.0 = front horizontal thumbwheel (portrait)
+uniform float val;      // 0..1 volume level
+uniform float turn;     // dialTurn continuous spin while dragging
+uniform float focused;  // 0..1 hover/focus
+uniform float touched;  // 0..1 actively turning
+uniform float muted;    // 1.0 = muted
+uniform float4 accentCol;
+uniform float4 brightCol;
+uniform float4 dangerCol;
+
+float sdRoundRect(float2 q, float2 b, float r) {
+  float2 d = abs(q) - b + float2(r);
+  return length(max(d, float2(0.0))) + min(max(d.x, d.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float rad = clamp(min(w, h) * 0.18, 4.0, 7.0);
+  float sd = sdRoundRect(p - halfSz, halfSz - float2(0.5), rad);
+  float mask = smoothstep(0.7, -0.7, sd);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  // Deep recessed cast-metal thumbwheel housing well.
+  float3 col = float3(0.055, 0.062, 0.058);
+
+  float inset = 3.0;
+  float ix = p.x - inset;
+  float iy = p.y - inset;
+  float iw = max(w - inset * 2.0, 4.0);
+  float ih = max(h - inset * 2.0, 4.0);
+
+  // Reserve a slim phosphor level gauge track beside the knurled wheel.
+  float v = clamp(val, 0.0, 1.0);
+  float3 indCol = muted > 0.5 ? dangerCol.rgb : (touched > 0.5 ? brightCol.rgb : accentCol.rgb);
+
+  if (vertical > 0.5) {
+    // Vertical side thumbwheel: left 72% = knurled cylinder, right 28% = calibrated phosphor volume pips.
+    float wheelW = iw * 0.72;
+    if (ix >= 0.0 && ix <= wheelW && iy >= 0.0 && iy <= ih) {
+      float uCyl = (iy / ih) * 2.0 - 1.0; // -1 top .. +1 bottom (cylindrical curvature)
+      float xCyl = (ix / wheelW) * 2.0 - 1.0;
+      float shade = clamp(1.0 - uCyl * uCyl * 0.58, 0.25, 1.0);
+      float spec = clamp(1.0 - (uCyl + 0.22) * (uCyl + 0.22) * 2.8, 0.0, 1.0) * 0.24;
+
+      // Knurled machined horizontal ridges scrolling smoothly with volume + dialTurn!
+      float phase = iy * 0.85 - (v * 32.0 + turn * 2.2) * 2.5;
+      float ridge = 0.5 + 0.5 * sin(phase);
+      float sharpRidge = ridge * ridge * (3.0 - 2.0 * ridge);
+      float edgeBevel = clamp(1.0 - xCyl * xCyl * 0.35, 0.55, 1.0);
+
+      float3 metalBase = float3(0.15, 0.165, 0.155) + float3(0.19, 0.205, 0.192) * sharpRidge;
+      col = metalBase * shade * edgeBevel + float3(spec);
+
+      // Tactile central groove glint when touched or hovered.
+      if (focused > 0.05 || touched > 0.5) {
+        col = mix(col, indCol, (touched > 0.5 ? 0.20 : 0.11) * sharpRidge);
+      }
+    } else if (ix > wheelW + 2.0 && ix <= iw && iy >= 1.0 && iy <= ih - 1.0) {
+      // Vertical 12-pip phosphor volume gauge track beside the wheel.
+      float fromBot = clamp((ih - iy) / ih, 0.0, 1.0);
+      float segF = fract(fromBot * 12.0);
+      if (segF < 0.68) {
+        if (fromBot <= v && muted < 0.5) {
+          col = mix(accentCol.rgb, brightCol.rgb, smoothstep(0.75, 1.0, fromBot) * 0.5);
+        } else {
+          col = float3(0.11, 0.13, 0.12);
+        }
+      }
+    }
+  } else {
+    // Horizontal front thumbwheel: upper 72% = knurled cylinder, lower 28% = calibrated phosphor pips.
+    float wheelH = ih * 0.72;
+    if (ix >= 0.0 && ix <= iw && iy >= 0.0 && iy <= wheelH) {
+      float uCyl = (ix / iw) * 2.0 - 1.0;
+      float yCyl = (iy / wheelH) * 2.0 - 1.0;
+      float shade = clamp(1.0 - uCyl * uCyl * 0.55, 0.28, 1.0);
+      float spec = clamp(1.0 - (uCyl + 0.18) * (uCyl + 0.18) * 2.6, 0.0, 1.0) * 0.22;
+
+      float phase = ix * 0.85 - (v * 32.0 + turn * 2.2) * 2.5;
+      float ridge = 0.5 + 0.5 * sin(phase);
+      float sharpRidge = ridge * ridge * (3.0 - 2.0 * ridge);
+      float edgeBevel = clamp(1.0 - yCyl * yCyl * 0.35, 0.55, 1.0);
+
+      float3 metalBase = float3(0.15, 0.165, 0.155) + float3(0.19, 0.205, 0.192) * sharpRidge;
+      col = metalBase * shade * edgeBevel + float3(spec);
+
+      if (focused > 0.05 || touched > 0.5) {
+        col = mix(col, indCol, (touched > 0.5 ? 0.20 : 0.11) * sharpRidge);
+      }
+    } else if (iy > wheelH + 2.0 && iy <= ih && ix >= 1.0 && ix <= iw - 1.0) {
+      // Horizontal 16-pip phosphor volume gauge track below the wheel.
+      float u = clamp(ix / iw, 0.0, 1.0);
+      float segF = fract(u * 16.0);
+      if (segF < 0.70) {
+        if (u <= v && muted < 0.5) {
+          col = mix(accentCol.rgb, brightCol.rgb, smoothstep(0.75, 1.0, u) * 0.5);
+        } else {
+          col = float3(0.11, 0.13, 0.12);
+        }
+      }
+    }
+  }
+
+  // Outer machined housing rim (highlights brightly on hover / active drag).
+  float bw = (focused > 0.05 || touched > 0.5) ? 1.8 : 1.1;
+  float rim = smoothstep(bw + 0.4, bw - 0.4, -sd);
+  float3 rimCol = (focused > 0.05 || touched > 0.5) ? indCol : float3(0.28, 0.31, 0.29);
+  col = mix(col, rimCol, rim);
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

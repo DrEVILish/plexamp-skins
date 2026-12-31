@@ -1,0 +1,129 @@
+uniform float2 resolution;
+uniform float val;
+uniform float focused;
+uniform float isLight;
+uniform float4 deepCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform shader print; // 64x1 seekprint[] loudness profile
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+  float dBox = sdRoundBox(rel, halfSz - float2(0.5), 3.5);
+  float a = smoothstep(0.65, -0.55, dBox);
+  if (a <= 0.001) {
+    return half4(0.0);
+  }
+
+  float3 col = deepCol.rgb;
+  float padX = 6.0;
+  float trackW = max(w - padX * 2.0, 12.0);
+  float tx = p.x - padX;
+  float v = clamp(val, 0.0, 1.0);
+  float fillX = v * trackW;
+  float midY = h * 0.5;
+
+  // Clinical / bunker vertical calibration grid ticks.
+  if (tx >= 0.0 && tx <= trackW) {
+    float tickStep = max(trackW / 24.0, 10.0);
+    float tk = abs(mod(tx + tickStep * 0.5, tickStep) - tickStep * 0.5);
+    if (tk < 0.7) {
+      col = mix(col, borderCol.rgb, isLight > 0.5 ? 0.22 : 0.28);
+    }
+    if (abs(p.y - midY) < 0.65) {
+      col = mix(col, borderCol.rgb, isLight > 0.5 ? 0.36 : 0.42);
+    }
+
+    // Symmetrical EEG loudness waveform sculpted by seekprint[].
+    float u = clamp(tx / trackW, 0.0, 1.0);
+    float du = 1.0 / trackW;
+    float maxAmp = max(h * 0.40, 3.0);
+    float loud = mix(0.14, 1.0, samplePrint(u));
+    float loudPrev = mix(0.14, 1.0, samplePrint(u - du));
+    float loudNext = mix(0.14, 1.0, samplePrint(u + du));
+    float envH = loud * maxAmp;
+    float dy = abs(p.y - midY);
+
+    float slope = (loudNext - loudPrev) * 0.5 * maxAmp;
+    float dWave = abs(dy - envH) / sqrt(1.0 + slope * slope);
+
+    bool played = tx <= fillX;
+    float3 waveTint = played
+      ? mix(accentCol.rgb, accent2Col.rgb, clamp(u * 0.35, 0.0, 0.4))
+      : borderCol.rgb;
+
+    // Translucent EEG interior trace wash + subtle vertical raster slices.
+    if (dy <= envH) {
+      float slice = mod(tx, 3.0) < 2.0 ? 1.0 : 0.62;
+      float wash = played
+        ? (isLight > 0.5 ? 0.34 : 0.38) * slice
+        : (isLight > 0.5 ? 0.16 : 0.20) * slice;
+      col = mix(col, waveTint, wash);
+    }
+
+    // Crisp constant-width EEG envelope polyline.
+    if (dWave < 1.35) {
+      float lineA = smoothstep(1.35, 0.25, dWave);
+      float3 lineC = played ? waveTint : mix(borderCol.rgb, accentCol.rgb, 0.35);
+      if (isLight > 0.5) {
+        col = mix(col, lineC, lineA * (played ? 0.96 : 0.72));
+      } else {
+        col = mix(col, lineC, lineA * (played ? 0.95 : 0.68));
+        if (played && dWave < 0.65) {
+          col = mix(col, float3(1.0, 1.0, 1.0), 0.32);
+        }
+      }
+    }
+  }
+
+  // Crisp vertical diagnostic playhead cursor marker with top/bottom calipers.
+  float headX = padX + fillX;
+  float dxH = abs(p.x - headX);
+  float dyH = abs(p.y - midY);
+  if (dxH <= 4.5) {
+    float3 hCol = focused > 0.5 ? accent2Col.rgb : accentCol.rgb;
+    float halo = smoothstep(4.5, 0.8, dxH) * 0.24;
+    if (isLight > 0.5) {
+      col = mix(col, hCol, halo * 0.7);
+    } else {
+      col += hCol * halo;
+    }
+    if (dxH < 1.45) {
+      col = mix(col, hCol, smoothstep(1.45, 0.5, dxH));
+      if (dxH < 0.6 && dyH < h * 0.35) {
+        col = mix(col, float3(1.0, 1.0, 1.0), isLight > 0.5 ? 0.25 : 0.55);
+      }
+    }
+    // Top & bottom caliper pip ticks.
+    if (dyH > h * 0.36 && dxH < 3.0) {
+      col = mix(col, hCol, smoothstep(3.0, 1.6, dxH) * 0.9);
+    }
+  }
+
+  // Outer diagnostic frame & hover/TV focus rim.
+  float rimW = focused > 0.5 ? 1.55 : 1.0;
+  if (dBox > -rimW) {
+    col = mix(col, focused > 0.5 ? accentCol.rgb : borderCol.rgb, 0.92);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col * a), half(a));
+}

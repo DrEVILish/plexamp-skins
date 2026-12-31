@@ -32,9 +32,10 @@ half4 main(float2 p) {
   float border = smoothstep(1.6, 0.6, abs(sd));
   col = mix(col, lineCol.rgb, border * 0.85);
 
-  // Signature Cyberpunk top-left 3px thick coral tab bar.
+  // Signature Cyberpunk top-left 3px thick coral tab bar (offset past cyan bracket when brackets enabled).
+  float tabStart = brackets > 0.5 ? 16.0 : 0.0;
   float tabW = min(w * 0.22, 44.0);
-  float inTab = (p.x < tabW && p.y < 3.0) ? 1.0 : 0.0;
+  float inTab = (p.x >= tabStart && p.x < tabStart + tabW && p.y < 3.0) ? 1.0 : 0.0;
   if (inTab > 0.5) {
     col = accentCol.rgb;
   }

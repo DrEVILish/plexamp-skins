@@ -1,5 +1,6 @@
 uniform float2 resolution;
 uniform float styleKind;   // 0=Tonal, 1=Neobrutalism, 2=Editorial/Minimal, 3=Tokie, 4=Baize, 5=Haight
+uniform float showPrint;   // 1 = hairline seekprint[] acoustic print-rule scrubber, 0 = minimalist volume rule
 uniform float val;
 uniform float lit;
 uniform float4 trackCol;
@@ -7,10 +8,20 @@ uniform float4 accentCol;
 uniform float4 accent2;
 uniform float4 borderCol;
 uniform float4 cardCol;
+uniform shader print;      // 64x1 seekprint[] loudness profile
 
 float sdRoundBox(float2 pt, float2 b, float r) {
   float2 q = abs(pt) - b + float2(r);
   return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
 }
 
 half4 main(float2 p) {
@@ -19,49 +30,97 @@ half4 main(float2 p) {
   float cy = h * 0.5;
   float padX = 8.0;
   float trackW = max(w - padX * 2.0, 8.0);
-  float fillX = padX + clamp(val, 0.0, 1.0) * trackW;
+  float v = clamp(val, 0.0, 1.0);
+  float fillX = padX + v * trackW;
 
   float3 col = float3(0.0);
   float a = 0.0;
 
-  float trHalfH = (styleKind > 0.5 && styleKind < 1.5) ? 3.5 : ((styleKind > 1.5 && styleKind < 2.5) ? 1.8 : 2.8);
-  float trRad = (styleKind > 0.5 && styleKind < 2.5) ? 0.5 : trHalfH;
+  if (showPrint > 0.5) {
+    // Hairline seekprint[] acoustic print-rule scrubber!
+    float ix = p.x - padX;
+    float maxAmp = max(h * 0.42, 4.5);
 
-  float dTr = sdRoundBox(p - float2(w * 0.5, cy), float2(trackW * 0.5, trHalfH), trRad);
-  float aTr = smoothstep(0.8, -0.4, dTr);
-  if (aTr > 0.01) {
-    float3 tCol = trackCol.rgb;
-    if (styleKind > 0.5 && styleKind < 1.5) {
-      float edge = smoothstep(-1.1, -0.2, dTr);
-      tCol = mix(tCol, borderCol.rgb, edge * 0.85);
+    if (ix >= 0.0 && ix <= trackW) {
+      float u = clamp(ix / trackW, 0.0, 1.0);
+      bool played = u <= v;
+
+      // Precision Swiss vertical acoustic ticks sculpted by seekprint[].
+      float pitch = (styleKind > 1.5 && styleKind < 2.5) ? 4.0 : 5.0;
+      float cIdx = floor(ix / pitch);
+      float cU = clamp(((cIdx + 0.5) * pitch) / trackW, 0.0, 1.0);
+      float cx = padX + (cIdx + 0.5) * pitch;
+      float loud = mix(0.18, 1.0, samplePrint(cU));
+
+      float barHalfW = (styleKind > 1.5 && styleKind < 2.5) ? 0.85 : ((styleKind > 0.5 && styleKind < 1.5) ? 1.5 : 1.15);
+      float barHalfH = max(1.6, loud * maxAmp);
+      float barRad = (styleKind > 0.5 && styleKind < 2.5) ? 0.25 : barHalfW;
+
+      float dTick = sdRoundBox(p - float2(cx, cy), float2(barHalfW, barHalfH), barRad);
+      float aTick = smoothstep(0.75, -0.35, dTick);
+      if (aTick > 0.01) {
+        float3 tCol = played
+          ? mix(accentCol.rgb, accent2.rgb, styleKind > 4.5 ? u : u * 0.30)
+          : mix(trackCol.rgb, borderCol.rgb, (styleKind > 0.5 && styleKind < 2.5) ? 0.30 : 0.15);
+        col = mix(col, tCol, aTick);
+        a = max(a, aTick);
+      }
+
+      // Crisp horizontal Swiss editorial print-rule hairline through center axis
+      float ruleHalfH = (styleKind > 0.5 && styleKind < 1.5) ? 1.0 : 0.65;
+      float dRule = abs(p.y - cy) - ruleHalfH;
+      float aRule = smoothstep(0.65, -0.25, dRule);
+      if (aRule > 0.01) {
+        float3 rCol = played ? accentCol.rgb : borderCol.rgb;
+        col = mix(col, rCol, aRule * (played ? 0.92 : 0.52));
+        a = max(a, aRule * (played ? 0.92 : 0.52));
+      }
     }
-    col = mix(col, tCol, aTr);
-    a = max(a, aTr);
+  } else {
+    float trHalfH = (styleKind > 0.5 && styleKind < 1.5) ? 3.5 : ((styleKind > 1.5 && styleKind < 2.5) ? 1.6 : 2.6);
+    float trRad = (styleKind > 0.5 && styleKind < 2.5) ? 0.5 : trHalfH;
+
+    float dTr = sdRoundBox(p - float2(w * 0.5, cy), float2(trackW * 0.5, trHalfH), trRad);
+    float aTr = smoothstep(0.8, -0.4, dTr);
+    if (aTr > 0.01) {
+      float3 tCol = trackCol.rgb;
+      if (styleKind > 0.5 && styleKind < 1.5) {
+        float edge = smoothstep(-1.1, -0.2, dTr);
+        tCol = mix(tCol, borderCol.rgb, edge * 0.85);
+      }
+      col = mix(col, tCol, aTr);
+      a = max(a, aTr);
+    }
+
+    float fillLen = max(fillX - padX, 0.0);
+    if (fillLen > 0.5) {
+      float dFill = sdRoundBox(p - float2(padX + fillLen * 0.5, cy), float2(fillLen * 0.5, trHalfH), trRad);
+      float aFill = smoothstep(0.8, -0.4, dFill);
+      if (aFill > 0.01) {
+        float u = clamp((p.x - padX) / trackW, 0.0, 1.0);
+        float3 fCol = mix(accentCol.rgb, accent2.rgb, styleKind > 4.5 ? u : u * 0.35);
+        col = mix(col, fCol, aFill);
+        a = max(a, aFill);
+      }
+    }
   }
 
-  float fillLen = max(fillX - padX, 0.0);
-  if (fillLen > 0.5) {
-    float dFill = sdRoundBox(p - float2(padX + fillLen * 0.5, cy), float2(fillLen * 0.5, trHalfH), trRad);
-    float aFill = smoothstep(0.8, -0.4, dFill);
-    if (aFill > 0.01) {
-      float u = clamp((p.x - padX) / trackW, 0.0, 1.0);
-      float3 fCol = mix(accentCol.rgb, accent2.rgb, styleKind > 4.5 ? u : u * 0.35);
-      col = mix(col, fCol, aFill);
-      a = max(a, aFill);
-    }
-  }
-
-  // Style-adaptive thumb
+  // Style-adaptive precision fader cap / vernier playhead
   float2 tRel = p - float2(fillX, cy);
   float dThumb = 100.0;
   if (styleKind > 0.5 && styleKind < 1.5) {
     // Neobrutalist crisp square fader cap
     float sz = lit > 0.5 ? 6.4 : 5.4;
     dThumb = sdRoundBox(tRel, float2(sz, sz), 0.8);
+  } else if (styleKind > 1.5 && styleKind < 2.5 && showPrint > 0.5) {
+    // Editorial / Swiss hairline vernier cursor needle
+    float sw = lit > 0.5 ? 2.4 : 1.7;
+    float sh = lit > 0.5 ? max(h * 0.44, 8.5) : max(h * 0.38, 7.2);
+    dThumb = sdRoundBox(tRel, float2(sw, sh), 0.6);
   } else if (styleKind > 2.5 && styleKind < 4.5) {
     // Tokie / Baize brushed brass vertical fader pill
     float sw = lit > 0.5 ? 4.4 : 3.6;
-    float sh = lit > 0.5 ? 7.2 : 6.2;
+    float sh = lit > 0.5 ? 7.4 : 6.4;
     dThumb = sdRoundBox(tRel, float2(sw, sh), 2.0);
   } else {
     // Clean circular editorial / tonal / Haight dot

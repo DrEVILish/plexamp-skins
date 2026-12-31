@@ -1,0 +1,110 @@
+uniform float2 resolution;
+uniform float val;
+uniform float lit;
+uniform float derezz;
+uniform float4 trackCol;
+uniform float4 hairlineCol;
+uniform float4 accentCol;
+uniform float4 coreCol;
+uniform float4 rivalCol;
+uniform shader print; // 64x1 seekprint[] loudness profile
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float cut = clamp(h * 0.28, 4.5, 7.0);
+
+  // Double-chamfered TRON Light-Cycle channel housing (top-left & bottom-right cuts).
+  float dLeft = -p.x;
+  float dRight = p.x - w;
+  float dTop = -p.y;
+  float dBot = p.y - h;
+  float dCutTL = (cut - (p.x + p.y)) * 0.70710678;
+  float dCutBR = ((p.x - (w - cut)) + (p.y - h)) * 0.70710678;
+  float sd = max(max(max(dLeft, dRight), max(dTop, dBot)), max(dCutTL, dCutBR));
+
+  float mask = smoothstep(0.65, -0.65, sd);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float3 col = trackCol.rgb;
+  float v = clamp(val, 0.0, 1.0);
+  float cy = h * 0.5;
+  float dy = abs(p.y - cy);
+
+  // Inner mirrored seekprint[] Light-Cycle energy ribbon.
+  float padX = 6.0;
+  float innerW = max(w - padX * 2.0, 1.0);
+  float maxHalfH = max(h * 0.36, 3.5);
+  float ix = p.x - padX;
+
+  if (ix >= 0.0 && ix <= innerW) {
+    float u = clamp(ix / innerW, 0.0, 1.0);
+    float headX = v * innerW;
+    float headDist = abs(ix - headX);
+    bool played = u <= v;
+
+    float loud = mix(0.18, 1.0, samplePrint(u));
+    float envH = loud * maxHalfH;
+    float seg = step(mod(ix, 4.0), 2.7);
+
+    // Mirrored seekprint[] envelope body.
+    if (dy <= envH) {
+      float edgeEnv = smoothstep(envH, max(envH - 1.6, 0.0), dy);
+      if (played) {
+        float coreBeam = smoothstep(2.2, 0.4, dy);
+        float nearHead = exp(-headDist * 0.09) * 0.55;
+        float3 bodyCol = mix(accentCol.rgb, coreCol.rgb, clamp(coreBeam * 0.65 + nearHead * 0.55, 0.0, 0.92));
+        if (derezz > 0.5 && nearHead > 0.25) {
+          bodyCol = mix(bodyCol, rivalCol.rgb, (nearHead - 0.25) * 0.65);
+        }
+        col = mix(col, bodyCol, (0.42 + 0.52 * seg) * (0.68 + 0.32 * edgeEnv));
+      } else {
+        col = mix(col, hairlineCol.rgb, (0.28 + 0.42 * seg) * (0.55 + 0.45 * edgeEnv));
+      }
+    }
+
+    // Glowing upper & lower energy-ribbon edge filaments tracing seekprint[].
+    float dCrest = abs(dy - envH);
+    if (dCrest < 1.35) {
+      float crestA = smoothstep(1.35, 0.25, dCrest);
+      float3 crestCol = played ? coreCol.rgb : mix(hairlineCol.rgb, accentCol.rgb, 0.55);
+      col = mix(col, crestCol, crestA * (played ? 0.90 : 0.62));
+    }
+
+    // Continuous thin laser centerline.
+    if (dy < 1.1) {
+      float3 lineCol = played ? coreCol.rgb : hairlineCol.rgb;
+      col = mix(col, lineCol, played ? 0.85 : 0.45);
+    }
+
+    // White-hot Light-Cycle diamond cursor node at playhead.
+    float diamond = headDist + dy * 0.85;
+    if (diamond < 5.2) {
+      float nodeM = smoothstep(5.2, 3.6, diamond);
+      float hotC = smoothstep(2.8, 0.5, diamond);
+      float3 curCol = mix(derezz > 0.5 ? rivalCol.rgb : accentCol.rgb, coreCol.rgb, hotC);
+      col = mix(col, curCol, nodeM);
+    }
+  }
+
+  // Outer chamfered light-line rim (white-hot on hover / TV focus).
+  float bw = lit > 0.05 ? 2.1 : 1.15;
+  float borderMask = smoothstep(bw + 0.45, bw - 0.45, -sd);
+  float3 bCol = lit > 0.05 ? coreCol.rgb : hairlineCol.rgb;
+  col = mix(col, bCol, borderMask);
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

@@ -8,6 +8,7 @@
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
+  "landscapeAt": 0.96,
   "queueBackdrop": "continue",
   "queueFade": 36,
   "settings": [
@@ -25,9 +26,17 @@
         { "value": 4, "label": "Ruby" },
         { "value": 5, "label": "Slate" }
       ]
+    },
+    {
+      "key": "aeroBackdrop",
+      "type": "bool",
+      "label": "Aero Cover Glass Backdrop",
+      "group": "Appearance",
+      "default": true,
+      "description": "Refracts blurred album artwork through frosted Windows 7 Aero Glass with diagonal light streaks. Turn off for the pure Harmony aurora."
     }
   ],
-  "program": "// Windows 7 — WMP 12 Aero Now Playing controls, sculpted glass stadium capsule, Real Sonic Bars & Waves visuals, framed Play List pane.\nstate bool lowBat;\nstate float fAcc;\nstate bool vizOn;\nstate bool vizHot;\nstate float mL, mR;\nstate float specB[20];\nstate float specP[20];\nstate float waveLBuf[64];\nstate float waveRBuf[64];\nout color tintCol, selectBg, selectFrame, navyInk, textInk, mutedInk, accent, starCol, volCol;\nout float meterL, meterR;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.wmpVizP || t.node == nodes.wmpVizL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    tintCol = #7ca2c7;\n    starCol = #6cd2ff;\n    volCol = #4cc3ff;\n    if (glassTint > 0.5 && glassTint < 1.5) {\n        tintCol = #dce6f0;\n        starCol = #a8dcff;\n        volCol = #88ccff;\n    } else if (glassTint > 1.5 && glassTint < 2.5) {\n        tintCol = #2c5ba8;\n        starCol = #6daeff;\n        volCol = #4d94ff;\n    } else if (glassTint > 2.5 && glassTint < 3.5) {\n        tintCol = #32cdcd;\n        starCol = #5ce8e0;\n        volCol = #3ad8d0;\n    } else if (glassTint > 3.5 && glassTint < 4.5) {\n        tintCol = #b83434;\n        starCol = #ff8888;\n        volCol = #f06468;\n    } else if (glassTint > 4.5) {\n        tintCol = #5a646e;\n        starCol = #9ec4e0;\n        volCol = #7ea8c8;\n    }\n    selectBg = #d4e6fc;\n    selectFrame = #7da2ce;\n    navyInk = #1e395b;\n    textInk = #1a1a1a;\n    mutedInk = #55606b;\n    accent = #1265c7;\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    bool activeAnim = playing && !lowBat;\n    bool vizActive = activeAnim && vizOn && !lyricsOn;\n    bool doStep = false;\n    float stepDt = 0.0333;\n    if (activeAnim) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n        doStep = true;\n    }\n    if (doStep) {\n        if (activeAnim) {\n            float rawL = clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0);\n            float rawR = clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0);\n            mL = max(rawL, mL * 0.77);\n            if (mL < 0.006) { mL = 0.0; }\n            mR = max(rawR, mR * 0.77);\n            if (mR < 0.006) { mR = 0.0; }\n        } else if (mL > 0.0 || mR > 0.0) {\n            mL = mL * 0.77;\n            if (mL < 0.006) { mL = 0.0; }\n            mR = mR * 0.77;\n            if (mR < 0.006) { mR = 0.0; }\n        }\n        if (vizActive || vizHot) {\n            bool anyV = false;\n            float fall = stepDt * 0.42;\n            for (int i = 0; i < 20; i++) {\n                float raw = 0.0;\n                if (vizActive) {\n                    float f0 = float(i) / 20.0;\n                    float f1 = float(i + 1) / 20.0;\n                    float loF = 63.0 * (f0 * f0 * 0.72 + f0 * 0.28);\n                    float hiF = 63.0 * (f1 * f1 * 0.72 + f1 * 0.28);\n                    int b0 = int(clamp(floor(loF), 0.0, 63.0));\n                    int b1 = int(clamp(floor(hiF), float(b0), 63.0));\n                    int bm = int(floor(float(b0 + b1) * 0.5));\n                    float s = (spectrum[b0] + spectrum[bm] + spectrum[b1]) * 0.3333;\n                    raw = clamp(sqrt(max(s, 0.0)) * 1.15, 0.0, 1.0);\n                }\n                float bVal = vizActive ? max(raw, specB[i] * 0.71) : specB[i] * 0.61;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - (vizActive ? fall : 0.12));\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0) { anyV = true; }\n            }\n            for (int j = 0; j < 64; j++) {\n                float wL = 0.0;\n                float wR = 0.0;\n                if (vizActive) {\n                    int wi = j * 9;\n                    wL = clamp(waveL[wi] * 0.85, -0.95, 0.95);\n                    wR = clamp(waveR[wi] * 0.85, -0.95, 0.95);\n                } else {\n                    wL = waveLBuf[j] * 0.52;\n                    wR = waveRBuf[j] * 0.52;\n                    if (abs(wL) < 0.006) { wL = 0.0; }\n                    if (abs(wR) < 0.006) { wR = 0.0; }\n                }\n                waveLBuf[j] = wL;\n                waveRBuf[j] = wR;\n                if (wL != 0.0 || wR != 0.0) { anyV = true; }\n            }\n            vizHot = anyV;\n        }\n    }\n    meterL = floor(mL * 32.0) / 32.0;\n    meterR = floor(mR * 32.0) / 32.0;\n}\n",
+  "program": "// Windows 7 — Full-bleed WMP 12 Aero Glass Media Stage: blurred cover refraction backdrop, reflection plinth, seekprint Aero groove, sculpted glass stadium capsule & 30 Hz Bars & Waves.\nstate bool lowBat;\nstate float fAcc;\nstate bool vizOn;\nstate bool vizHot;\nstate float mL, mR;\nstate float specB[20];\nstate float specP[20];\nstate float waveLBuf[64];\nstate float waveRBuf[64];\nout color tintCol, selectBg, selectFrame, navyInk, textInk, mutedInk, accent, starCol, volCol;\nout float meterL, meterR;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.wmpVizP || t.node == nodes.wmpVizL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    tintCol = #7ca2c7;\n    starCol = #6cd2ff;\n    volCol = #4cc3ff;\n    if (glassTint > 0.5 && glassTint < 1.5) {\n        tintCol = #dce6f0;\n        starCol = #b8e4ff;\n        volCol = #88ccff;\n    } else if (glassTint > 1.5 && glassTint < 2.5) {\n        tintCol = #2c5ba8;\n        starCol = #6daeff;\n        volCol = #4d94ff;\n    } else if (glassTint > 2.5 && glassTint < 3.5) {\n        tintCol = #32cdcd;\n        starCol = #5ce8e0;\n        volCol = #3ad8d0;\n    } else if (glassTint > 3.5 && glassTint < 4.5) {\n        tintCol = #b83434;\n        starCol = #ff9999;\n        volCol = #f06468;\n    } else if (glassTint > 4.5) {\n        tintCol = #5a646e;\n        starCol = #a8d0ee;\n        volCol = #7ea8c8;\n    }\n    selectBg = #d4e6fc;\n    selectFrame = #7da2ce;\n    navyInk = #1e395b;\n    textInk = #1a1a1a;\n    mutedInk = #55606b;\n    accent = #1265c7;\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    bool activeAnim = playing && !lowBat;\n    bool vizActive = activeAnim && vizOn && !lyricsOn;\n    bool doStep = false;\n    float stepDt = 0.0333;\n    if (activeAnim) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n        doStep = true;\n    }\n    if (doStep) {\n        if (activeAnim) {\n            float rawL = clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0);\n            float rawR = clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0);\n            mL = max(rawL, mL * 0.77);\n            if (mL < 0.006) { mL = 0.0; }\n            mR = max(rawR, mR * 0.77);\n            if (mR < 0.006) { mR = 0.0; }\n        } else if (mL > 0.0 || mR > 0.0) {\n            mL = mL * 0.77;\n            if (mL < 0.006) { mL = 0.0; }\n            mR = mR * 0.77;\n            if (mR < 0.006) { mR = 0.0; }\n        }\n        if (vizActive || vizHot) {\n            bool anyV = false;\n            float fall = stepDt * 0.42;\n            for (int i = 0; i < 20; i++) {\n                float raw = 0.0;\n                if (vizActive) {\n                    float f0 = float(i) / 20.0;\n                    float f1 = float(i + 1) / 20.0;\n                    float loF = 63.0 * (f0 * f0 * 0.72 + f0 * 0.28);\n                    float hiF = 63.0 * (f1 * f1 * 0.72 + f1 * 0.28);\n                    int b0 = int(clamp(floor(loF), 0.0, 63.0));\n                    int b1 = int(clamp(floor(hiF), float(b0), 63.0));\n                    int bm = int(floor(float(b0 + b1) * 0.5));\n                    float s = (spectrum[b0] + spectrum[bm] + spectrum[b1]) * 0.3333;\n                    raw = clamp(sqrt(max(s, 0.0)) * 1.15, 0.0, 1.0);\n                }\n                float bVal = vizActive ? max(raw, specB[i] * 0.71) : specB[i] * 0.61;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - (vizActive ? fall : 0.12));\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0) { anyV = true; }\n            }\n            for (int j = 0; j < 64; j++) {\n                float wL = 0.0;\n                float wR = 0.0;\n                if (vizActive) {\n                    int wi = j * 9;\n                    wL = clamp(waveL[wi] * 0.85, -0.95, 0.95);\n                    wR = clamp(waveR[wi] * 0.85, -0.95, 0.95);\n                } else {\n                    wL = waveLBuf[j] * 0.52;\n                    wR = waveRBuf[j] * 0.52;\n                    if (abs(wL) < 0.006) { wL = 0.0; }\n                    if (abs(wR) < 0.006) { wR = 0.0; }\n                }\n                waveLBuf[j] = wL;\n                waveRBuf[j] = wR;\n                if (wL != 0.0 || wR != 0.0) { anyV = true; }\n            }\n            vizHot = anyV;\n        }\n    }\n    meterL = floor(mL * 32.0) / 32.0;\n    meterR = floor(mR * 32.0) / 32.0;\n}\n",
   "parts": {
     "aeroBtn": {
       "with": {
@@ -137,7 +146,7 @@
         {
           "type": "box",
           "safe": "top",
-          "style": { "minHeight": 42, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingTop": 10, "paddingBottom": 6, "paddingHorizontal": 6, "gap": 2 },
+          "style": { "minHeight": 42, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingTop": 10, "paddingBottom": 6, "paddingHorizontal": 8, "gap": 4 },
           "styleTv": { "paddingTop": 6, "paddingBottom": 6, "paddingHorizontal": 4 },
           "children": [
             {
@@ -159,7 +168,7 @@
                   "as": "$vizId",
                   "role": "button",
                   "label": "Switch Now Playing and Visuals",
-                  "style": { "width": 36, "height": 32, "paddingHorizontal": 4, "alignItems": "center", "justifyContent": "center" },
+                  "style": { "width": 38, "height": 32, "paddingHorizontal": 4, "alignItems": "center", "justifyContent": "center" },
                   "children": [
                     {
                       "type": "shader",
@@ -172,8 +181,8 @@
                       },
                       "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
                     },
-                    { "type": "text", "text": "Viz", "when": "=!vizOn || lyricsOn", "font": "fonts/selawk.ttf", "size": 12, "lineHeight": 16, "color": "#e8f4ff", "shadow": "#aa000000", "shadowBlur": 2, "lines": 1 },
-                    { "type": "text", "text": "Art", "when": "=vizOn && !lyricsOn", "font": "fonts/selawksb.ttf", "size": 12, "lineHeight": 16, "color": "#ffffff", "shadow": "#aa000000", "shadowBlur": 2, "lines": 1 }
+                    { "type": "text", "text": "Viz", "when": "=!vizOn || lyricsOn", "font": "fonts/notosans-regular.ttf", "size": 12, "lineHeight": 16, "color": "#e8f4ff", "shadow": "#aa000000", "shadowBlur": 2, "lines": 1 },
+                    { "type": "text", "text": "Art", "when": "=vizOn && !lyricsOn", "font": "fonts/notosans-semibold.ttf", "size": 12, "lineHeight": 16, "color": "#ffffff", "shadow": "#aa000000", "shadowBlur": 2, "lines": 1 }
                   ]
                 },
                 { "use": "aeroBtn", "action": "dj", "with": { "glyph": "button-dj", "label": "Guest DJ", "w": 32, "h": 32, "size": 14, "kind": 3, "active": "=dj > 0.5 ? 1.0 : 0.0" } },
@@ -182,7 +191,7 @@
                 { "use": "aeroBtn", "action": "signalPath", "when": "=quality > 0", "with": { "glyph": "signal-strength", "label": "Signal path", "w": 32, "h": 32, "size": 14, "kind": 3 } }
               ]
             },
-            { "type": "text", "text": "{format}[ · {quality}]", "when": ["landscape", "=quality > 0 || bitrate > 0"], "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 16, "color": "#f2f7ff", "shadow": "#99000000", "shadowBlur": 3, "lines": 1, "style": { "flexShrink": 1, "minWidth": 0 } },
+            { "type": "text", "text": "{format}[ · {quality}]", "when": ["landscape", "=quality > 0 || bitrate > 0"], "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 16, "color": "#f2f7ff", "shadow": "#aa000000", "shadowBlur": 3, "lines": 1, "style": { "flexShrink": 1, "minWidth": 0 } },
             {
               "type": "box",
               "style": { "flexDirection": "row", "alignItems": "center", "gap": 2, "flexShrink": 0 },
@@ -199,27 +208,105 @@
     },
     "metaBlock": {
       "type": "box",
-      "fill": "#3d061426",
-      "radius": 6,
-      "style": { "gap": 3, "paddingHorizontal": 10, "paddingVertical": 7 },
+      "fill": "#38061426",
+      "stroke": "#2effffff",
+      "strokeWidth": 1,
+      "radius": 8,
+      "style": { "gap": 4, "paddingHorizontal": 14, "paddingVertical": 10 },
       "children": [
         {
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
           "children": [
-            { "type": "text", "text": "{title}", "font": "fonts/selawksb.ttf", "size": 22, "lineHeight": 28, "color": "#ffffff", "shadow": "#dd000000", "shadowBlur": 6, "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            {
+              "type": "text",
+              "when": "!tv",
+              "text": "{title}",
+              "links": { "chip": "#30ffffff", "radius": 4, "pad": 2, "hoverColor": "=starCol" },
+              "font": "fonts/notosans-semibold.ttf",
+              "size": 22,
+              "lineHeight": 28,
+              "color": "#ffffff",
+              "shadow": "#dd000000",
+              "shadowBlur": 6,
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            },
+            {
+              "type": "text",
+              "when": "tv",
+              "text": "{title}",
+              "font": "fonts/notosans-semibold.ttf",
+              "size": 22,
+              "lineHeight": 28,
+              "color": "#ffffff",
+              "shadow": "#dd000000",
+              "shadowBlur": 6,
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            },
             { "type": "rating", "color": "=starCol", "track": "#55ffffff", "size": 10, "gap": 2, "style": { "flexShrink": 0 } }
           ]
         },
-        { "type": "text", "text": "{artist}", "font": "fonts/selawk.ttf", "size": 15, "lineHeight": 20, "color": "#eef6ff", "shadow": "#dd000000", "shadowBlur": 6, "lines": 1 },
-        { "type": "text", "text": "{albumYear}[ · Track {queuePosition} of {queueLength}]", "font": "fonts/selawk.ttf", "size": 12, "lineHeight": 17, "color": "#dcedff", "shadow": "#dd000000", "shadowBlur": 6, "lines": 1 },
-        { "type": "text", "text": "{format}[ · {quality}]", "when": ["portrait", "=quality > 0 || bitrate > 0"], "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 15, "color": "#cde6ff", "shadow": "#dd000000", "shadowBlur": 6, "lines": 1 }
+        {
+          "type": "text",
+          "when": "!tv",
+          "text": "{artist}",
+          "links": { "chip": "#2cffffff", "radius": 4, "pad": 2, "hoverColor": "=starCol" },
+          "font": "fonts/notosans-regular.ttf",
+          "size": 15,
+          "lineHeight": 21,
+          "color": "#f0f7ff",
+          "shadow": "#dd000000",
+          "shadowBlur": 6,
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "when": "tv",
+          "text": "{artist}",
+          "font": "fonts/notosans-regular.ttf",
+          "size": 15,
+          "lineHeight": 21,
+          "color": "#f0f7ff",
+          "shadow": "#dd000000",
+          "shadowBlur": 6,
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "when": "!tv",
+          "text": "{albumYear}[ · Track {queuePosition} of {queueLength}]",
+          "links": { "chip": "#28ffffff", "radius": 4, "pad": 2, "hoverColor": "=starCol" },
+          "font": "fonts/notosans-regular.ttf",
+          "size": 12,
+          "lineHeight": 17,
+          "color": "#dcedff",
+          "shadow": "#dd000000",
+          "shadowBlur": 6,
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "when": "tv",
+          "text": "{albumYear}[ · Track {queuePosition} of {queueLength}]",
+          "font": "fonts/notosans-regular.ttf",
+          "size": 12,
+          "lineHeight": 17,
+          "color": "#dcedff",
+          "shadow": "#dd000000",
+          "shadowBlur": 6,
+          "lines": 1
+        },
+        { "type": "text", "text": "{format}[ · {quality}]", "when": ["portrait", "=quality > 0 || bitrate > 0"], "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 15, "color": "#cde6ff", "shadow": "#dd000000", "shadowBlur": 6, "lines": 1 }
       ]
     },
     "wmpVizStage": {
       "type": "box",
       "when": "=!lyricsOn && vizOn",
       "radius": 6,
+      "stroke": "#55ffffff",
+      "strokeWidth": 1,
       "clip": true,
       "style": { "flex": 1, "width": "100%", "height": "100%" },
       "children": [
@@ -240,6 +327,37 @@
         }
       ]
     },
+    "wmpCoverPlinth": {
+      "type": "box",
+      "style": { "width": "100%", "height": "100%", "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "box",
+          "style": { "flex": 1, "minHeight": 0, "maxWidth": "100%", "aspectRatio": 1, "alignItems": "center", "justifyContent": "center" },
+          "children": [
+            {
+              "type": "box",
+              "when": "=!vizOn",
+              "radius": 6,
+              "stroke": "#58ffffff",
+              "strokeWidth": 1,
+              "clip": true,
+              "style": { "width": "100%", "height": "100%" },
+              "children": [
+                { "type": "art", "contain": true, "containAlign": "center", "style": { "width": "100%", "height": "100%", "aspectRatio": 1 } }
+              ]
+            },
+            { "use": "wmpVizStage" }
+          ]
+        },
+        {
+          "type": "shader",
+          "shader": "wmpplinth",
+          "uniforms": { "tintCol": "=tintCol" },
+          "style": { "width": "100%", "maxWidth": 340, "height": 22, "marginTop": -1, "flexShrink": 0 }
+        }
+      ]
+    },
     "lyricsGlass": {
       "with": { "sz": 22 },
       "type": "box",
@@ -247,10 +365,27 @@
       "fill": "#8808182c",
       "stroke": "#44ffffff",
       "strokeWidth": 1,
-      "radius": 6,
-      "style": { "flex": 1, "width": "100%", "height": "100%", "padding": 12 },
+      "radius": 8,
+      "style": { "flex": 1, "width": "100%", "height": "100%", "padding": 14 },
       "children": [
-        { "type": "lyrics", "font": "fonts/selawk.ttf", "size": "$sz", "color": "#b8d4ee", "sung": "#ffffff", "style": { "flex": 1, "width": "100%", "height": "100%" } }
+        { "type": "lyrics", "font": "fonts/notosans-regular.ttf", "size": "$sz", "color": "#b8d4ee", "sung": "#ffffff", "style": { "flex": 1, "width": "100%", "height": "100%" } }
+      ]
+    },
+    "wmpStadium": {
+      "type": "box",
+      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 14, "gap": 6, "flexShrink": 0 },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "wmpcapsule",
+          "uniforms": { "tintCol": "=tintCol", "active": "=playing ? 1.0 : 0.0" },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        { "use": "aeroBtn", "action": "shuffle", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 32, "h": 30, "size": 14, "kind": 3, "active": "=shuffled ? 1.0 : 0.0" } },
+        { "use": "wmpWingBtn", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "side": 0 } },
+        { "use": "wmpPlayOrb" },
+        { "use": "wmpWingBtn", "action": "next", "with": { "glyph": "next", "label": "Next track", "side": 1 } },
+        { "use": "aeroDualBtn", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 32, "h": 30, "size": 14, "kind": 3, "active": "=repeat > 0 ? 1.0 : 0.0" } }
       ]
     },
     "wmpTransportDock": {
@@ -261,14 +396,20 @@
         {
           "type": "box",
           "safe": "bottom",
-          "style": { "paddingHorizontal": 14, "paddingTop": 8, "paddingBottom": 10, "gap": 6 },
-          "styleTv": { "paddingHorizontal": 4, "paddingBottom": 10 },
+          "style": { "paddingHorizontal": 14, "paddingTop": 6, "paddingBottom": 8, "gap": 4 },
+          "styleTv": { "paddingHorizontal": 4, "paddingBottom": 8 },
           "children": [
             {
               "type": "box",
-              "style": { "height": 20 },
+              "style": { "height": 26 },
               "children": [
-                { "type": "shader", "shader": "wmpseek", "uniforms": { "progress": "=floor(progress * 200.0) / 200.0", "tintCol": "=tintCol" }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
+                {
+                  "type": "shader",
+                  "shader": "wmpseek",
+                  "data": { "print": "seekprint" },
+                  "uniforms": { "progress": "=floor(progress * 200.0) / 200.0", "tintCol": "=tintCol" },
+                  "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                },
                 { "type": "seek", "focusRing": true, "color": "#00000000", "track": "#00000000", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } }
               ]
             },
@@ -276,7 +417,7 @@
               "type": "box",
               "style": { "flexDirection": "row", "alignItems": "center", "gap": 8 },
               "children": [
-                { "type": "text", "text": "{time}", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 15, "color": "#e6f2ff", "lines": 1, "style": { "minWidth": 42 } },
+                { "type": "text", "text": "{time}", "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 15, "color": "#e6f2ff", "lines": 1, "style": { "minWidth": 42 } },
                 {
                   "type": "shader",
                   "shader": "aerometer",
@@ -286,43 +427,60 @@
                   },
                   "style": { "flex": 1, "height": 10, "minWidth": 48 }
                 },
-                { "type": "text", "text": "{end}", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 15, "color": "#e6f2ff", "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+                { "type": "text", "text": "{end}", "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 15, "color": "#e6f2ff", "align": "right", "lines": 1, "style": { "minWidth": 42 } }
               ]
             },
             {
               "type": "box",
-              "style": { "alignItems": "center", "justifyContent": "center" },
+              "when": "portrait",
+              "style": { "alignItems": "center", "justifyContent": "center", "gap": 4 },
               "children": [
+                { "use": "wmpStadium" },
                 {
                   "type": "box",
-                  "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 14, "gap": 6 },
+                  "when": "=!tv && volumeControl < 2",
+                  "style": { "width": "100%", "flexDirection": "row", "alignItems": "center", "gap": 8 },
                   "children": [
+                    { "use": "aeroDualBtn", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 32, "h": 30, "size": 14, "kind": 3, "active": "=muted ? 1.0 : 0.0" } },
                     {
-                      "type": "shader",
-                      "shader": "wmpcapsule",
-                      "uniforms": { "tintCol": "=tintCol", "active": "=playing ? 1.0 : 0.0" },
-                      "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-                    },
-                    { "use": "aeroBtn", "action": "shuffle", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 32, "h": 30, "size": 14, "kind": 3, "active": "=shuffled ? 1.0 : 0.0" } },
-                    { "use": "wmpWingBtn", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "side": 0 } },
-                    { "use": "wmpPlayOrb" },
-                    { "use": "wmpWingBtn", "action": "next", "with": { "glyph": "next", "label": "Next track", "side": 1 } },
-                    { "use": "aeroDualBtn", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 32, "h": 30, "size": 14, "kind": 3, "active": "=repeat > 0 ? 1.0 : 0.0" } }
+                      "type": "box",
+                      "style": { "flex": 1, "paddingHorizontal": 8, "justifyContent": "center" },
+                      "children": [
+                        { "type": "volume", "focusRing": true, "color": "=volCol", "track": "#44ffffff", "style": { "width": "100%", "height": 22 } }
+                      ]
+                    }
                   ]
                 }
               ]
             },
             {
               "type": "box",
-              "when": "=!tv && volumeControl < 2",
-              "style": { "flexDirection": "row", "alignItems": "center", "gap": 8 },
+              "when": "landscape",
+              "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 10 },
               "children": [
-                { "use": "aeroDualBtn", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 32, "h": 30, "size": 14, "kind": 3, "active": "=muted ? 1.0 : 0.0" } },
                 {
                   "type": "box",
-                  "style": { "flex": 1, "paddingHorizontal": 8, "justifyContent": "center" },
+                  "when": "=!tv && volumeControl < 2",
+                  "style": { "flex": 1, "minWidth": 0 }
+                },
+                {
+                  "type": "box",
+                  "style": { "alignItems": "center", "justifyContent": "center", "flexShrink": 0 },
+                  "children": [ { "use": "wmpStadium" } ]
+                },
+                {
+                  "type": "box",
+                  "when": "=!tv && volumeControl < 2",
+                  "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "justifyContent": "flex-end", "gap": 6 },
                   "children": [
-                    { "type": "volume", "focusRing": true, "color": "=volCol", "track": "#44ffffff", "style": { "width": "100%", "height": 22 } }
+                    { "use": "aeroDualBtn", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 32, "h": 30, "size": 14, "kind": 3, "active": "=muted ? 1.0 : 0.0" } },
+                    {
+                      "type": "box",
+                      "style": { "flex": 1, "maxWidth": 132, "minWidth": 64, "paddingHorizontal": 4, "justifyContent": "center" },
+                      "children": [
+                        { "type": "volume", "focusRing": true, "color": "=volCol", "track": "#44ffffff", "style": { "width": "100%", "height": 22 } }
+                      ]
+                    }
                   ]
                 }
               ]
@@ -348,6 +506,16 @@
         "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
       },
       {
+        "type": "art",
+        "shader": "win7bg",
+        "when": "=aeroBackdrop > 0.5",
+        "bleed": true,
+        "fixed": true,
+        "density": 0.75,
+        "uniforms": { "tintCol": "=tintCol" },
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+      },
+      {
         "when": "portrait",
         "type": "box",
         "style": { "flex": 1, "justifyContent": "space-between" },
@@ -356,15 +524,19 @@
           {
             "when": "=!tv || !beside",
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "paddingHorizontal": 14, "paddingVertical": 12, "gap": 12, "justifyContent": "center" },
+            "style": { "flex": 1, "minHeight": 0, "paddingHorizontal": 14, "paddingVertical": 10, "gap": 10, "justifyContent": "center" },
             "styleTv": { "paddingHorizontal": 52 },
             "children": [
               {
                 "type": "box",
                 "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
                 "children": [
-                  { "type": "art", "when": "=!lyricsOn && !vizOn", "radius": 4, "contain": true, "containAlign": "center", "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1 } },
-                  { "use": "wmpVizStage" },
+                  {
+                    "type": "box",
+                    "when": "=!lyricsOn",
+                    "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
+                    "children": [ { "use": "wmpCoverPlinth" } ]
+                  },
                   { "use": "lyricsGlass", "with": { "sz": 22 } }
                 ]
               },
@@ -376,12 +548,11 @@
             "type": "box",
             "style": { "flex": 1, "minHeight": 0, "paddingHorizontal": 52, "paddingVertical": 10, "flexDirection": "row", "alignItems": "center", "gap": 14 },
             "children": [
-              { "type": "art", "when": "=!lyricsOn && !vizOn", "radius": 4, "contain": true, "containAlign": "center", "style": { "height": "100%", "maxHeight": 220, "maxWidth": "44%", "aspectRatio": 1, "flexShrink": 0 } },
               {
                 "type": "box",
-                "when": "=!lyricsOn && vizOn",
-                "style": { "height": "100%", "maxHeight": 220, "maxWidth": "44%", "aspectRatio": 1, "flexShrink": 0 },
-                "children": [ { "use": "wmpVizStage" } ]
+                "when": "=!lyricsOn",
+                "style": { "height": "100%", "maxHeight": 236, "maxWidth": "44%", "flexShrink": 0, "alignItems": "center", "justifyContent": "center" },
+                "children": [ { "use": "wmpCoverPlinth" } ]
               },
               { "use": "lyricsGlass", "with": { "sz": 19 } },
               { "type": "box", "when": "=!lyricsOn", "style": { "flex": 1, "minWidth": 0 }, "children": [ { "use": "metaBlock" } ] }
@@ -398,19 +569,23 @@
           { "use": "topAeroBar", "with": { "vizId": "wmpVizL" } },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "paddingHorizontal": 52, "paddingVertical": 14, "flexDirection": "row", "alignItems": "center", "gap": 24 },
-            "styleRegular": { "paddingHorizontal": 20 },
+            "style": { "flex": 1, "minHeight": 0, "paddingHorizontal": 52, "paddingVertical": 14, "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 24 },
+            "styleRegular": { "paddingHorizontal": 24 },
             "styleTv": { "paddingHorizontal": 52 },
             "children": [
-              { "type": "art", "when": "=!lyricsOn && !vizOn", "radius": 4, "contain": true, "containAlign": "center", "style": { "height": "100%", "maxWidth": "46%", "aspectRatio": 1, "flexShrink": 1 } },
               {
                 "type": "box",
-                "when": "=!lyricsOn && vizOn",
-                "style": { "height": "100%", "maxWidth": "46%", "aspectRatio": 1, "flexShrink": 1 },
-                "children": [ { "use": "wmpVizStage" } ]
+                "when": "=!lyricsOn",
+                "style": { "height": "100%", "maxHeight": 340, "width": "44%", "maxWidth": 340, "flexShrink": 1, "alignItems": "center", "justifyContent": "center" },
+                "children": [ { "use": "wmpCoverPlinth" } ]
               },
               { "use": "lyricsGlass", "with": { "sz": 22 } },
-              { "type": "box", "when": "=!lyricsOn", "style": { "flex": 1, "minWidth": 0, "justifyContent": "center" }, "children": [ { "use": "metaBlock" } ] }
+              {
+                "type": "box",
+                "when": "=!lyricsOn",
+                "style": { "flex": 1, "minWidth": 0, "maxWidth": 480, "justifyContent": "center" },
+                "children": [ { "use": "metaBlock" } ]
+              }
             ]
           },
           { "use": "wmpTransportDock" }
@@ -452,9 +627,9 @@
                 "type": "box",
                 "style": { "flex": 1, "minWidth": 0, "gap": 2 },
                 "children": [
-                  { "type": "text", "text": "{party}", "font": "fonts/selawksb.ttf", "size": 14, "lineHeight": 18, "color": "=navyInk", "lines": 1 },
-                  { "type": "text", "text": "{partyStatus}", "when": "=listenTogether == 1", "font": "fonts/selawk.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "lines": 1 },
-                  { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "fonts/selawk.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "lines": 1 }
+                  { "type": "text", "text": "{party}", "font": "fonts/notosans-semibold.ttf", "size": 14, "lineHeight": 18, "color": "=navyInk", "lines": 1 },
+                  { "type": "text", "text": "{partyStatus}", "when": "=listenTogether == 1", "font": "fonts/notosans-regular.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "lines": 1 },
+                  { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "fonts/notosans-regular.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "lines": 1 }
                 ]
               },
               { "use": "aeroBtn", "action": "room", "with": { "glyph": "watch-together", "label": "Room", "w": 34, "h": 34, "size": 16, "kind": 0, "iconCol": "#1e395b" } },
@@ -474,8 +649,8 @@
             "fill": "#edf3fa",
             "style": { "flexDirection": "row", "justifyContent": "space-between", "alignItems": "center", "paddingHorizontal": 12, "paddingVertical": 8 },
             "children": [
-              { "type": "text", "text": "Play list", "font": "fonts/selawksb.ttf", "size": 12, "lineHeight": 16, "color": "=navyInk", "lines": 1 },
-              { "type": "text", "text": "Length", "font": "fonts/selawk.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "lines": 1 }
+              { "type": "text", "text": "Play list", "font": "fonts/notosans-semibold.ttf", "size": 12, "lineHeight": 16, "color": "=navyInk", "lines": 1 },
+              { "type": "text", "text": "Length", "font": "fonts/notosans-regular.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "lines": 1 }
             ]
           },
           { "type": "box", "fill": "#d5dfe5", "style": { "height": 1 } },
@@ -487,130 +662,130 @@
             "style": { "padding": 4 },
             "styleBeside": { "flex": 1, "minHeight": 0 },
             "children": [
-          {
-            "type": "repeat",
-            "of": "queue",
-            "from": -2,
-            "when": "=listenTogether == 0",
-            "item": {
-              "type": "button",
-              "action": "play",
-              "fill": "#00000000",
-              "stroke": "#00000000",
-              "strokeWidth": 1,
-              "radius": 2,
-              "current": { "fill": "=selectBg", "stroke": "=selectFrame", "strokeWidth": 1 },
-              "hovered": { "fill": "#dceefd", "stroke": "#1265c7", "strokeWidth": 1.5 },
-              "transition": 0.14,
-              "style": { "flexDirection": "row", "alignItems": "center", "height": 48, "paddingHorizontal": 8, "gap": 8 },
-              "children": [
-                { "type": "art", "image": "item", "radius": 2, "style": { "width": 34, "height": 34 } },
-                {
-                  "type": "box",
-                  "style": { "flex": 1, "minWidth": 0, "gap": 1 },
-                  "children": [
-                    { "type": "text", "text": "{item.title}", "font": "fonts/selawksb.ttf", "size": 13, "lineHeight": 17, "color": "=textInk", "lines": 1 },
-                    { "type": "text", "text": "{item.artist}", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 }
-                  ]
-                },
-                { "type": "rating", "color": "=accent", "track": "#c3d7ee", "size": 8, "style": { "width": 46, "justifyContent": "flex-end" } },
-                { "type": "text", "text": "{item.duration}", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 16, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 42 } }
-              ]
-            }
-          },
-          {
-            "type": "repeat",
-            "of": "queue",
-            "from": "next",
-            "pool": false,
-            "when": "=listenTogether > 0",
-            "item": {
-              "type": "button",
-              "action": "play",
-              "fill": "#00000000",
-              "stroke": "#00000000",
-              "strokeWidth": 1,
-              "radius": 2,
-              "hovered": { "fill": "#dceefd", "stroke": "#1265c7", "strokeWidth": 1.5 },
-              "transition": 0.14,
-              "style": { "flexDirection": "row", "alignItems": "center", "height": 54, "paddingHorizontal": 8, "gap": 8 },
-              "children": [
-                {
-                  "type": "box",
-                  "style": { "width": 36, "height": 36 },
-                  "children": [
-                    { "type": "art", "image": "item", "radius": 2, "style": { "width": 36, "height": 36 } },
-                    { "type": "art", "image": "itemAddedBy", "radius": 999, "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 16, "height": 16 } }
-                  ]
-                },
-                {
-                  "type": "box",
-                  "style": { "flex": 1, "minWidth": 0, "gap": 1 },
-                  "children": [
-                    { "type": "text", "text": "{item.title}", "font": "fonts/selawksb.ttf", "size": 13, "lineHeight": 17, "color": "=textInk", "lines": 1 },
-                    { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 },
-                    { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 15, "color": "=accent", "lines": 1 }
-                  ]
-                },
-                { "type": "text", "text": "{item.duration}", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 16, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 42 } }
-              ]
-            }
-          },
-          {
-            "type": "box",
-            "when": "=poolSongs > 0",
-            "style": { "marginTop": 10, "gap": 4 },
-            "children": [
-              {
-                "type": "box",
-                "fill": "#f1f5fb",
-                "style": { "paddingHorizontal": 8, "paddingVertical": 5, "flexDirection": "row", "justifyContent": "space-between" },
-                "children": [
-                  { "type": "text", "text": "Pool", "font": "fonts/selawksb.ttf", "size": 12, "lineHeight": 16, "color": "=navyInk", "lines": 1 },
-                  { "type": "text", "text": "{=poolSongs} waiting", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 }
-                ]
-              },
               {
                 "type": "repeat",
                 "of": "queue",
-                "from": "pool",
+                "from": -2,
+                "when": "=listenTogether == 0",
                 "item": {
                   "type": "button",
                   "action": "play",
-                  "opacity": 0.85,
                   "fill": "#00000000",
                   "stroke": "#00000000",
                   "strokeWidth": 1,
                   "radius": 2,
-                  "hovered": { "fill": "#dceefd", "stroke": "#1265c7", "strokeWidth": 1.5, "opacity": 1.0 },
+                  "current": { "fill": "=selectBg", "stroke": "=selectFrame", "strokeWidth": 1 },
+                  "hovered": { "fill": "#dceefd", "stroke": "#1265c7", "strokeWidth": 1.5 },
                   "transition": 0.14,
-                  "style": { "flexDirection": "row", "alignItems": "center", "height": 50, "paddingHorizontal": 8, "gap": 8 },
+                  "style": { "flexDirection": "row", "alignItems": "center", "height": 48, "paddingHorizontal": 8, "gap": 8 },
+                  "children": [
+                    { "type": "art", "image": "item", "radius": 2, "style": { "width": 34, "height": 34 } },
+                    {
+                      "type": "box",
+                      "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                      "children": [
+                        { "type": "text", "text": "{item.title}", "font": "fonts/notosans-semibold.ttf", "size": 13, "lineHeight": 17, "color": "=textInk", "lines": 1 },
+                        { "type": "text", "text": "{item.artist}", "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 }
+                      ]
+                    },
+                    { "type": "rating", "color": "=accent", "track": "#c3d7ee", "size": 8, "style": { "width": 46, "justifyContent": "flex-end" } },
+                    { "type": "text", "text": "{item.duration}", "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 16, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+                  ]
+                }
+              },
+              {
+                "type": "repeat",
+                "of": "queue",
+                "from": "next",
+                "pool": false,
+                "when": "=listenTogether > 0",
+                "item": {
+                  "type": "button",
+                  "action": "play",
+                  "fill": "#00000000",
+                  "stroke": "#00000000",
+                  "strokeWidth": 1,
+                  "radius": 2,
+                  "hovered": { "fill": "#dceefd", "stroke": "#1265c7", "strokeWidth": 1.5 },
+                  "transition": 0.14,
+                  "style": { "flexDirection": "row", "alignItems": "center", "height": 54, "paddingHorizontal": 8, "gap": 8 },
                   "children": [
                     {
                       "type": "box",
-                      "style": { "width": 32, "height": 32 },
+                      "style": { "width": 36, "height": 36 },
                       "children": [
-                        { "type": "art", "image": "item", "radius": 2, "style": { "width": 32, "height": 32 } },
-                        { "type": "art", "image": "itemAddedBy", "radius": 999, "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 14, "height": 14 } }
+                        { "type": "art", "image": "item", "radius": 2, "style": { "width": 36, "height": 36 } },
+                        { "type": "art", "image": "itemAddedBy", "radius": 999, "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 16, "height": 16 } }
                       ]
                     },
                     {
                       "type": "box",
                       "style": { "flex": 1, "minWidth": 0, "gap": 1 },
                       "children": [
-                        { "type": "text", "text": "{item.title}", "font": "fonts/selawksb.ttf", "size": 13, "lineHeight": 17, "color": "=textInk", "lines": 1 },
-                        { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 },
-                        { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 15, "color": "=accent", "lines": 1 }
+                        { "type": "text", "text": "{item.title}", "font": "fonts/notosans-semibold.ttf", "size": 13, "lineHeight": 17, "color": "=textInk", "lines": 1 },
+                        { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 },
+                        { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 15, "color": "=accent", "lines": 1 }
                       ]
                     },
-                    { "type": "text", "text": "{item.duration}", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 16, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+                    { "type": "text", "text": "{item.duration}", "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 16, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 42 } }
                   ]
                 }
+              },
+              {
+                "type": "box",
+                "when": "=poolSongs > 0",
+                "style": { "marginTop": 10, "gap": 4 },
+                "children": [
+                  {
+                    "type": "box",
+                    "fill": "#f1f5fb",
+                    "style": { "paddingHorizontal": 8, "paddingVertical": 5, "flexDirection": "row", "justifyContent": "space-between" },
+                    "children": [
+                      { "type": "text", "text": "Pool", "font": "fonts/notosans-semibold.ttf", "size": 12, "lineHeight": 16, "color": "=navyInk", "lines": 1 },
+                      { "type": "text", "text": "{=poolSongs} waiting", "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 }
+                    ]
+                  },
+                  {
+                    "type": "repeat",
+                    "of": "queue",
+                    "from": "pool",
+                    "item": {
+                      "type": "button",
+                      "action": "play",
+                      "opacity": 0.85,
+                      "fill": "#00000000",
+                      "stroke": "#00000000",
+                      "strokeWidth": 1,
+                      "radius": 2,
+                      "hovered": { "fill": "#dceefd", "stroke": "#1265c7", "strokeWidth": 1.5, "opacity": 1.0 },
+                      "transition": 0.14,
+                      "style": { "flexDirection": "row", "alignItems": "center", "height": 50, "paddingHorizontal": 8, "gap": 8 },
+                      "children": [
+                        {
+                          "type": "box",
+                          "style": { "width": 32, "height": 32 },
+                          "children": [
+                            { "type": "art", "image": "item", "radius": 2, "style": { "width": 32, "height": 32 } },
+                            { "type": "art", "image": "itemAddedBy", "radius": 999, "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 14, "height": 14 } }
+                          ]
+                        },
+                        {
+                          "type": "box",
+                          "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                          "children": [
+                            { "type": "text", "text": "{item.title}", "font": "fonts/notosans-semibold.ttf", "size": 13, "lineHeight": 17, "color": "=textInk", "lines": 1 },
+                            { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 },
+                            { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 15, "color": "=accent", "lines": 1 }
+                          ]
+                        },
+                        { "type": "text", "text": "{item.duration}", "font": "fonts/notosans-regular.ttf", "size": 11, "lineHeight": 16, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+                      ]
+                    }
+                  }
+                ]
               }
             ]
           }
-        ]
-      }
         ]
       }
     ]

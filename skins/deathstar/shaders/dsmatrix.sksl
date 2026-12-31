@@ -1,0 +1,107 @@
+uniform float2 resolution;
+uniform float4 bgCol;
+uniform float4 lineCol;
+uniform float4 inlayCol;
+uniform float4 accentCol;
+uniform float4 amberCol;
+uniform float4 okCol;
+uniform float beatVal;
+uniform float midVal;
+uniform float trebVal;
+uniform float progVal;
+uniform float trenchRun;
+uniform float playingVal;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+
+  // Gloss-obsidian recessed diorama switch bay housing.
+  float3 col = bgCol.rgb * 0.68;
+  if (p.x < 1.1 || p.x > w - 1.1 || p.y < 1.1 || p.y > h - 1.1) {
+    col = mix(lineCol.rgb, inlayCol.rgb, 0.45);
+    return half4(half3(clamp(col, 0.0, 1.0)), 1.0);
+  }
+
+  float padX = 5.0;
+  float padY = 4.0;
+  float iw = max(w - padX * 2.0, 20.0);
+  float ih = max(h - padY * 2.0, 12.0);
+  float ix = p.x - padX;
+  float iy = p.y - padY;
+
+  if (ix >= 0.0 && ix <= iw && iy >= 0.0 && iy <= ih) {
+    float cols = 10.0;
+    float rows = h >= 42.0 ? 2.0 : 1.0;
+    float cellW = iw / cols;
+    float cellH = ih / rows;
+    float cIdx = clamp(floor(ix / cellW), 0.0, cols - 1.0);
+    float rIdx = clamp(floor(iy / cellH), 0.0, rows - 1.0);
+    float lx = ix - cIdx * cellW;
+    float ly = iy - rIdx * cellH;
+    float gapX = 3.0;
+    float gapY = rows > 1.5 ? 3.5 : 1.0;
+    float kw = max(cellW - gapX, 4.0);
+    float kh = max(cellH - gapY, 4.0);
+    float kx = lx - gapX * 0.5;
+    float ky = ly - gapY * 0.5;
+
+    if (kx >= 0.0 && kx <= kw && ky >= 0.0 && ky <= kh) {
+      float u = clamp(kx / kw, 0.0, 1.0);
+      float v = clamp(ky / kh, 0.0, 1.0);
+
+      // Authentic 1977 Star Wars Death Star backlit multi-color acrylic switch mosaic:
+      // red, amber, stark white, holo cyan, and targeting green keys.
+      float3 redKey   = mix(float3(0.95, 0.16, 0.16), accentCol.rgb, 0.30);
+      float3 ambKey   = mix(float3(1.00, 0.72, 0.06), amberCol.rgb, 0.35);
+      float3 whtKey   = mix(float3(0.92, 0.95, 0.98), inlayCol.rgb, 0.25);
+      float3 cynKey   = float3(0.24, 0.78, 1.00);
+      float3 grnKey   = mix(float3(0.32, 0.86, 0.46), okCol.rgb, 0.40);
+
+      int slot = int(cIdx + rIdx * 10.0);
+      float3 keyTint = whtKey;
+      float drive = 0.0;
+
+      if (rIdx < 0.5) {
+        // Row 0: Iconic overbridge multi-color backlit lamp matrix reacting to bass/mid/treble.
+        if (slot == 0 || slot == 1)      { keyTint = redKey; drive = 0.38 + beatVal * 0.62; }
+        else if (slot == 2)              { keyTint = ambKey; drive = 0.44 + beatVal * 0.56; }
+        else if (slot == 3 || slot == 4) { keyTint = whtKey; drive = 0.36 + midVal * 0.64; }
+        else if (slot == 5)              { keyTint = cynKey; drive = 0.44 + midVal * 0.56; }
+        else if (slot == 6)              { keyTint = ambKey; drive = 0.38 + midVal * 0.62; }
+        else if (slot == 7)              { keyTint = grnKey; drive = 0.42 + trebVal * 0.58; }
+        else if (slot == 8)              { keyTint = whtKey; drive = 0.34 + trebVal * 0.66; }
+        else                             { keyTint = redKey; drive = 0.40 + max(beatVal, trebVal) * 0.60; }
+      } else {
+        // Row 1: Sequential superlaser / trench charge-lock illuminated acrylic bank following track progress.
+        float stepU = (cIdx + 0.5) / cols;
+        bool charged = stepU <= clamp(progVal, 0.0, 1.0) + 0.02;
+        if (cIdx < 3.0)       { keyTint = cynKey; }
+        else if (cIdx < 6.0)  { keyTint = whtKey; }
+        else if (cIdx < 8.0)  { keyTint = ambKey; }
+        else                  { keyTint = trenchRun > 0.5 ? ambKey : redKey; }
+        drive = charged ? (0.64 + playingVal * 0.16 + beatVal * 0.20) : 0.18;
+      }
+
+      // Translucent acrylic incandescent bulb diffuser glow in center of each switch cap.
+      float gx = (u - 0.5) * 2.0;
+      float gy = (v - 0.5) * 2.0;
+      float bulb = exp(-(gx * gx + gy * gy) * 1.45);
+
+      float3 litCol = mix(keyTint * (0.28 + drive * 0.52), mix(keyTint, float3(1.0, 0.99, 0.96), 0.38), bulb * (0.30 + drive * 0.58));
+
+      // Subtle glossy top bevel catchlight + dark physical switch edge rim.
+      if (v < 0.16) {
+        litCol += float3(0.10 * (0.4 + drive * 0.6));
+      }
+      if (kx < 1.0 || kx > kw - 1.0 || ky < 1.0 || ky > kh - 1.0) {
+        litCol = mix(bgCol.rgb, keyTint, 0.35 + drive * 0.25);
+      }
+
+      col = litCol;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

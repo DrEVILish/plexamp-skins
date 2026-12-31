@@ -1,0 +1,98 @@
+uniform float2 resolution;
+uniform float val;       // 0..1 track progress
+uniform float lit;       // 0..1 hover / TV D-pad focus
+uniform float trenchRun; // 1 = 1977 Vector Trench Run gold/red mode
+uniform float4 trackCol;
+uniform float4 lineCol;
+uniform float4 inlayCol;
+uniform float4 accentCol;
+uniform float4 amberCol;
+uniform shader print;    // 64x1 seekprint[] loudness profile
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float v = clamp(val, 0.0, 1.0);
+
+  // Sharp 0-radius gloss-obsidian Imperial superlaser charge conduit.
+  float3 col = trackCol.rgb;
+
+  float padX = 5.0;
+  float padY = 3.0;
+  float iw = max(w - padX * 2.0, 1.0);
+  float ih = max(h - padY * 2.0, 6.0);
+  float ix = p.x - padX;
+  float iy = p.y - padY;
+
+  if (ix >= 0.0 && ix <= iw && iy >= 0.0 && iy <= ih) {
+    float u = clamp(ix / iw, 0.0, 1.0);
+    float du = 1.0 / iw;
+    float headDist = abs(ix - v * iw);
+
+    // Subtle targeting range ticks along conduit floor.
+    if (mod(ix, 24.0) < 0.85) {
+      col = mix(col, lineCol.rgb, 0.22);
+    }
+
+    // Real 64-bin seekprint[] loudness envelope sculpting superlaser charge cells.
+    float loud = mix(0.22, 0.98, samplePrint(u));
+    float loudP = mix(0.22, 0.98, samplePrint(u - du));
+    float loudN = mix(0.22, 0.98, samplePrint(u + du));
+    float fromBot = clamp((ih - iy) / ih, 0.0, 1.0);
+    float crestY = ih * (1.0 - loud);
+    float slope = (loudN - loudP) * 0.5 * ih;
+    float dCrest = abs(iy - crestY) / sqrt(1.0 + slope * slope);
+
+    bool played = u <= v;
+    float inSeg = step(mod(ix, 6.0), 4.2);
+
+    float3 primaryCol = trenchRun > 0.5 ? amberCol.rgb : accentCol.rgb;
+    float3 peakCol = trenchRun > 0.5 ? accentCol.rgb : amberCol.rgb;
+    float3 chargeGrad = u > 0.78 ? mix(primaryCol, peakCol, (u - 0.78) / 0.22) : mix(primaryCol, peakCol, u * 0.35);
+
+    if (inSeg > 0.5) {
+      if (fromBot <= loud) {
+        if (played) {
+          float topSheen = smoothstep(loud - 0.24, loud, fromBot) * 0.28;
+          col = mix(chargeGrad, inlayCol.rgb, topSheen);
+          col = mix(col, inlayCol.rgb, exp(-headDist * 0.14) * 0.42);
+        } else {
+          col = mix(trackCol.rgb, lineCol.rgb, 0.40);
+        }
+      }
+    }
+
+    // Glowing 1977 vector charge crest polyline tracing seekprint[] peaks.
+    if (dCrest < 1.3) {
+      float lineA = smoothstep(1.3, 0.25, dCrest);
+      float3 traceCol = played ? inlayCol.rgb : mix(lineCol.rgb, primaryCol, 0.42);
+      col = mix(col, traceCol, lineA * (played ? 0.92 : 0.65));
+    }
+
+    // Square Imperial targeting-reticle playhead beam.
+    if (headDist <= 2.4) {
+      col = inlayCol.rgb;
+      if (headDist < 0.95 && iy >= 2.0 && iy <= ih - 2.0) {
+        col = primaryCol;
+      }
+    }
+  }
+
+  // Stark 0-radius Imperial perimeter border; bright inlay white on hover / TV D-pad focus.
+  float bw = lit > 0.05 ? 2.0 : 1.2;
+  if (p.x < bw || p.x > w - bw || p.y < bw || p.y > h - bw) {
+    col = lit > 0.05 ? inlayCol.rgb : mix(lineCol.rgb, inlayCol.rgb, 0.32);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

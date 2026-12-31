@@ -1,0 +1,152 @@
+uniform float2 resolution;
+uniform float era;      // 0=iOS 6, 1=Flat Light, 2=Flat Dark, 3=Liquid Glass Light, 4=Liquid Glass Dark
+uniform float val;      // 0..1 progress
+uniform float lit;      // 0..1 hover / focus
+uniform float tiltBal;  // -1..1 real stereo balance when tiltGloss enabled
+uniform float midE;     // 0..1 real mid-band energy when tiltGloss enabled
+uniform shader print;   // 64x1 seekprint[] loudness contour
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float mid = h * 0.5;
+  float pad = 10.0;
+  float trackL = pad;
+  float trackR = max(w - pad, trackL + 2.0);
+  float span = max(trackR - trackL, 1.0);
+  float xHead = trackL + clamp(val, 0.0, 1.0) * span;
+
+  float trackHalf = era < 0.5 ? 3.4 : (era < 2.5 ? 2.4 : 3.4);
+  float played = step(p.x, xHead);
+
+  // Era-styled mirrored seekprint[] liquid scrubber waveform behind the slider groove!
+  float3 waveCol = float3(0.0);
+  float waveA = 0.0;
+  if (p.x >= trackL && p.x <= trackR) {
+    float u = (p.x - trackL) / span;
+    float loud = samplePrint(u);
+    float maxH = max(mid - 2.0, trackHalf + 2.0);
+    float envH = trackHalf + loud * (maxH - trackHalf);
+    float dyW = abs(p.y - mid);
+    float inWave = smoothstep(envH + 0.85, envH - 0.85, dyW) * smoothstep(0.015, 0.08, loud);
+    float edgeLine = smoothstep(1.15, 0.15, abs(dyW - envH)) * smoothstep(0.02, 0.10, loud);
+
+    float3 playedW;
+    float3 idleW;
+    float bodyMul = 0.30;
+    float rimMul = 0.56;
+    if (era < 0.5) {
+      playedW = float3(0.24, 0.64, 1.00);
+      idleW = float3(0.76, 0.82, 0.90);
+    } else if (era < 1.5) {
+      playedW = float3(0.980, 0.176, 0.282);
+      idleW = float3(0.45, 0.45, 0.50);
+      bodyMul = 0.22;
+      rimMul = 0.42;
+    } else if (era < 2.5) {
+      playedW = float3(1.00, 0.216, 0.373);
+      idleW = float3(0.68, 0.68, 0.74);
+      bodyMul = 0.28;
+      rimMul = 0.52;
+    } else if (era < 3.5) {
+      playedW = float3(0.00, 0.48, 0.96);
+      idleW = float3(0.32, 0.42, 0.56);
+      bodyMul = 0.26;
+      rimMul = 0.52;
+    } else {
+      playedW = float3(0.20, 0.68, 1.00);
+      idleW = float3(0.78, 0.86, 0.98);
+      bodyMul = 0.32;
+      rimMul = 0.60;
+    }
+    float3 wRgb = played > 0.5 ? playedW : idleW;
+    float bodyA = inWave * (played > 0.5 ? bodyMul : bodyMul * 0.48);
+    float rimA = edgeLine * (played > 0.5 ? rimMul : rimMul * 0.44);
+    waveA = clamp(max(bodyA, rimA), 0.0, 0.66);
+    float3 rimHi = (era > 0.5 && era < 1.5) || (era > 2.5 && era < 3.5) ? playedW : float3(1.0);
+    waveCol = clamp(mix(wRgb, rimHi, edgeLine * 0.35), 0.0, 1.0);
+  }
+
+  float dx = max(max(trackL + trackHalf - p.x, p.x - (trackR - trackHalf)), 0.0);
+  float dy = abs(p.y - mid);
+  float dTrack = length(float2(dx, dy)) - trackHalf;
+  float inTrack = smoothstep(0.75, -0.75, dTrack);
+  float ty = clamp((p.y - (mid - trackHalf)) / max(trackHalf * 2.0, 1.0), 0.0, 1.0);
+
+  float3 trackRgb;
+  float trackA = inTrack;
+  float3 knobCol;
+  float knobR = era < 0.5 ? 8.0 : (era < 2.5 ? 5.8 : 6.4);
+  float2 kq = p - float2(xHead, mid);
+  float hd = length(kq);
+  if (era > 2.5) {
+    float2 bq = abs(kq) - float2(4.2, 0.0);
+    hd = length(max(bq, 0.0)) + min(max(bq.x, bq.y), 0.0);
+  }
+  float knob = smoothstep(knobR + 0.75, knobR - 0.75, hd);
+  float glow = exp(-max(hd - knobR, 0.0) * 0.55) * (lit * 0.65);
+
+  if (era < 0.5) {
+    float3 minC = mix(float3(0.06, 0.42, 0.90), float3(0.32, 0.68, 0.98), ty);
+    float3 maxC = mix(float3(0.72, 0.74, 0.78), float3(0.96, 0.97, 0.98), ty);
+    trackRgb = played > 0.5 ? minC : maxC;
+    if (inTrack > 0.01 && dTrack > -0.95) { trackRgb *= 0.65; }
+    float ang = atan(kq.y, kq.x) + tiltBal * 1.65;
+    float sheen = (sin(ang * 2.0) * 0.5 + 0.5) * (0.28 + 0.25 * midE);
+    float kTy = clamp((kq.y + knobR) / (knobR * 2.0), 0.0, 1.0);
+    knobCol = mix(float3(0.98, 0.99, 1.0), float3(0.74, 0.76, 0.80), kTy);
+    knobCol = mix(knobCol, float3(1.0), sheen);
+    float2 sq = (kq - float2(tiltBal * 2.2, -knobR * 0.36)) / float2(knobR * 0.62, knobR * 0.36);
+    knobCol = mix(knobCol, float3(1.0), smoothstep(1.0, 0.1, length(sq)) * 0.65);
+    if (hd > knobR - 1.2) { knobCol = mix(float3(0.36, 0.38, 0.42), float3(0.16, 0.54, 1.0), lit * 0.95); }
+  } else if (era < 2.5) {
+    bool isDark = era > 1.5;
+    float3 accentC = isDark ? float3(1.00, 0.216, 0.373) : float3(0.980, 0.176, 0.282);
+    float3 maxC = isDark ? float3(0.28, 0.28, 0.31) : float3(0.82, 0.82, 0.86);
+    trackRgb = played > 0.5 ? accentC : maxC;
+    trackA = inTrack * (played > 0.5 ? 0.96 : 0.72);
+    knobCol = float3(1.0);
+    if (hd > knobR - 1.2) { knobCol = mix(isDark ? float3(0.78) : float3(0.78), accentC, lit * 0.95); }
+  } else {
+    bool lgDark = era > 3.5;
+    float3 accentC = lgDark ? float3(0.12, 0.58, 1.00) : float3(0.00, 0.48, 0.96);
+    float3 maxC = lgDark ? float3(0.28, 0.31, 0.38) : float3(0.58, 0.62, 0.70);
+    trackRgb = played > 0.5 ? mix(accentC * 1.15, accentC * 0.88, ty) : maxC;
+    trackA = inTrack * (played > 0.5 ? 0.94 : 0.48);
+    float kTy = clamp((kq.y + knobR) / (knobR * 2.0), 0.0, 1.0);
+    knobCol = lgDark
+      ? mix(float3(0.84, 0.90, 0.98), float3(0.56, 0.65, 0.78), kTy)
+      : mix(float3(1.00, 1.00, 1.00), float3(0.88, 0.92, 0.97), kTy);
+    float rim = smoothstep(knobR - 2.2, knobR - 0.4, hd);
+    float3 irid = float3(
+      0.75 + 0.25 * sin(kq.x * 0.5 + tiltBal * 2.4),
+      0.84 + 0.16 * cos(kq.y * 0.6 + tiltBal * 2.4),
+      1.0
+    );
+    knobCol = mix(knobCol, mix(float3(1.0), irid, 0.35 + midE * 0.55), rim * 0.85);
+    if (hd > knobR - 1.1 && lit > 0.05) { knobCol = mix(knobCol, accentC, lit * 0.90); }
+  }
+
+  trackRgb = clamp(trackRgb, 0.0, 1.0);
+  knobCol = clamp(knobCol, 0.0, 1.0);
+  float3 glowTint = era < 0.5 ? float3(0.25, 0.62, 1.0) : (era < 2.5 ? float3(0.98, 0.20, 0.35) : float3(0.20, 0.65, 1.0));
+
+  // Composite track over seekprint wave, then glow and thumb (strictly premultiplied).
+  float3 col = trackRgb * trackA + (waveCol * waveA) * (1.0 - trackA);
+  float a = clamp(trackA + waveA * (1.0 - trackA), 0.0, 1.0);
+  col = col + glowTint * glow * (1.0 - a);
+  a = clamp(a + glow * (1.0 - a), 0.0, 1.0);
+  col = knobCol * knob + col * (1.0 - knob);
+  a = clamp(knob + a * (1.0 - knob), 0.0, 1.0);
+  col = clamp(col, float3(0.0), float3(a));
+  return half4(half3(col), half(a));
+}

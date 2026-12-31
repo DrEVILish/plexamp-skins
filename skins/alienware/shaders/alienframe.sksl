@@ -5,7 +5,6 @@ uniform float4 armorLine;
 uniform float4 fxCol;
 uniform float4 fxCol2;
 uniform float lit;
-uniform float energy;
 
 float sdChamferBox(float2 pt, float2 b, float c) {
   float2 q = abs(pt) - b;
@@ -37,10 +36,9 @@ half4 main(float2 p) {
   // Recessed OLED glass interior.
   if (dIn <= 0.6) {
     float3 glass = mix(glassCol.rgb * 1.15, glassCol.rgb * 0.85, uvY);
-    // Faint AlienFX corner energy spill inside glass.
     float2 nuv = (p / float2(w, h)) - float2(0.5);
     float vig = clamp(1.0 - (nuv.x * nuv.x + nuv.y * nuv.y) * 1.35, 0.0, 1.0);
-    glass += fxCol.rgb * vig * (0.025 + energy * 0.035);
+    glass += fxCol.rgb * vig * 0.028;
     col = mix(col, glass, smoothstep(0.6, -0.6, dIn));
   }
 
@@ -53,7 +51,7 @@ half4 main(float2 p) {
   if (abs(rel.x) < barSpan && (p.y < 2.6 || p.y > h - 2.6)) {
     float3 barC = p.y < h * 0.5 ? fxCol.rgb : fxCol2.rgb;
     float edgeFade = smoothstep(barSpan, barSpan * 0.72, abs(rel.x));
-    col = mix(col, barC, edgeFade * (0.72 + energy * 0.28));
+    col = mix(col, barC, edgeFade * 0.82);
   }
 
   // Outer chamfer edge and unmistakable hover / TV D-pad focus highlight.

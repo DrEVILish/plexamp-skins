@@ -8,7 +8,8 @@
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
-  "queueFade": 20,
+  "landscapeAt": 0.96,
+  "queueFade": 24,
   "queueBackdrop": "continue",
   "settings": [
     {
@@ -25,6 +26,13 @@
       ]
     },
     {
+      "key": "squareArt",
+      "type": "bool",
+      "label": "Square Cover Art",
+      "group": "Appearance",
+      "default": false
+    },
+    {
       "key": "derezzBeat",
       "type": "bool",
       "label": "Light-Cycle De-Rez Pulse",
@@ -33,7 +41,7 @@
       "default": false
     }
   ],
-  "program": "// TRON: Legacy — Circular Identity Disc Polar HUD & Light-Cycle Grid\nstate bool lowBat;\nstate bool discOn = true;\nstate bool discHot;\nstate float fAcc;\nstate float animT;\nstate float bBeat, tBeat;\nstate float specB[24];\nstate float chromaS[12];\n\nout color bgTop, bgBot, surfaceCol, surface2Col, hairlineCol, accentCol, coreCol, rivalCol;\nout color textInk, mutedInk, iconDim, curRowBg, hoverRowBg, curStroke;\nout float derezz, discActive;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.discBtnP || e.node == nodes.discBtnL || e.node == nodes.discStageP || e.node == nodes.discStageB || e.node == nodes.discStageL) {\n        discOn = !discOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Legacy Cyan (#6fc3df / #00f0ff on #040a10)\n    bgTop = #ff040a10;\n    bgBot = #ff010409;\n    surfaceCol = #eb08121c;\n    surface2Col = #ff0c1824;\n    hairlineCol = #ff1e6a80;\n    accentCol = #ff6cecfa;\n    coreCol = #ffe8fdff;\n    rivalCol = #ffff8c1a;\n    textInk = #ffd8faff;\n    mutedInk = #ff78cfe0;\n    iconDim = #ff9ae4f2;\n    curRowBg = #ff2b1706;\n    hoverRowBg = #ff102b38;\n    curStroke = #ffff8c1a;\n\n    if (grid > 0.5 && grid < 1.5) {\n        // 1: CLU Amber (#ff9e1b)\n        bgTop = #ff0c0702;\n        bgBot = #ff060301;\n        surfaceCol = #eb160d04;\n        surface2Col = #ff201408;\n        hairlineCol = #ff855214;\n        accentCol = #ffff9e1b;\n        coreCol = #fffff3db;\n        rivalCol = #ff6cecfa;\n        textInk = #ffffedd6;\n        mutedInk = #ffe0ad68;\n        iconDim = #fff0c78b;\n        curRowBg = #ff0a242e;\n        hoverRowBg = #ff331e08;\n        curStroke = #ff6cecfa;\n    } else if (grid > 1.5 && grid < 2.5) {\n        // 2: Rinzler Red (#ff2a3c)\n        bgTop = #ff0d0305;\n        bgBot = #ff060102;\n        surfaceCol = #eb18060a;\n        surface2Col = #ff240b10;\n        hairlineCol = #ff8a202b;\n        accentCol = #ffff2a3c;\n        coreCol = #ffffedf0;\n        rivalCol = #ff00f0ff;\n        textInk = #ffffe0e4;\n        mutedInk = #ffe88e98;\n        iconDim = #fff2aeb6;\n        curRowBg = #ff08252e;\n        hoverRowBg = #ff380d14;\n        curStroke = #ff00f0ff;\n    } else if (grid > 2.5) {\n        // 3: Flynn Iso White (#e6f4ff)\n        bgTop = #ff05080d;\n        bgBot = #ff020408;\n        surfaceCol = #eb0b111a;\n        surface2Col = #ff131c28;\n        hairlineCol = #ff56708a;\n        accentCol = #ffe6f4ff;\n        coreCol = #ffffffff;\n        rivalCol = #ff6cecfa;\n        textInk = #fff2f8ff;\n        mutedInk = #ffa8c2db;\n        iconDim = #ffc4d8eb;\n        curRowBg = #ff0c2633;\n        hoverRowBg = #ff1c2b3d;\n        curStroke = #ff6cecfa;\n    }\n\n    derezz = derezzBeat > 0.5 ? 1.0 : 0.0;\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool discVisible = discOn && !lyricsOn;\n    bool live = playing && !lowBat && discVisible;\n\n    bool tick30 = false;\n    float stepDt = dt;\n    if (live) {\n        fAcc = fAcc + dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            tick30 = true;\n        }\n    } else {\n        fAcc = 0.032;\n    }\n    bool doStep = live ? tick30 : true;\n\n    if (doStep && live) {\n        animT = mod(animT + stepDt, 628.3185);\n    }\n\n    if (doStep && (live || discHot)) {\n        bool anyHot = false;\n        for (int i = 0; i < 24; i++) {\n            float raw = 0.0;\n            if (live) {\n                int bA = i * 2;\n                int bB = bA + 1;\n                int bC = min(bA + 2, 63);\n                float s = (spectrum[bA] + spectrum[bB] + spectrum[bC]) * 0.3333;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n            }\n            float bVal = live ? max(raw, specB[i] * 0.71) : specB[i] * 0.58;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            if (bVal > 0.0) { anyHot = true; }\n        }\n        for (int c = 0; c < 12; c++) {\n            float rawC = live ? clamp(sqrt(max(chroma[c], 0.0)) * 1.12, 0.0, 1.0) : 0.0;\n            float cVal = live ? max(rawC, chromaS[c] * 0.74) : chromaS[c] * 0.58;\n            if (cVal < 0.006) { cVal = 0.0; }\n            chromaS[c] = cVal;\n            if (cVal > 0.0) { anyHot = true; }\n        }\n        float nextB = live ? (bass_beat ? 1.0 : bBeat * 0.71) : bBeat * 0.58;\n        float nextT = live ? (treb_beat ? 1.0 : tBeat * 0.71) : tBeat * 0.58;\n        if (nextB < 0.006) { nextB = 0.0; }\n        if (nextT < 0.006) { nextT = 0.0; }\n        bBeat = nextB;\n        tBeat = nextT;\n        if (bBeat > 0.0 || tBeat > 0.0) { anyHot = true; }\n        discHot = anyHot;\n    }\n    discActive = (live || discHot) ? 1.0 : 0.0;\n}\n",
+  "program": "// TRON: Legacy — Floating Circular Identity Disc, ENCOM Glass Telemetry & Light-Cycle Grid\nstate bool lowBat;\nstate bool discOn = false;\nstate bool discHot;\nstate float fAcc;\nstate float animT;\nstate float bBeat, tBeat;\nstate float specB[24];\nstate float chromaS[12];\n\nout color bgTop, bgBot, surfaceCol, surface2Col, hairlineCol, accentCol, coreCol, rivalCol;\nout color textInk, mutedInk, iconDim, curRowBg, hoverRowBg, curStroke, linkChip;\nout float derezz, discActive;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.discBtnP || e.node == nodes.discBtnL || e.node == nodes.discStageP || e.node == nodes.discStageB || e.node == nodes.discStageL || e.node == nodes.eqBayP || e.node == nodes.eqBayB || e.node == nodes.eqBayL) {\n        discOn = !discOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Legacy Cyan (#6cecfa on #040a10)\n    bgTop = #ff040a10;\n    bgBot = #ff010409;\n    surfaceCol = #db08121c;\n    surface2Col = #ff0c1824;\n    hairlineCol = #ff1e6a80;\n    accentCol = #ff6cecfa;\n    coreCol = #ffe8fdff;\n    rivalCol = #ffff8c1a;\n    textInk = #ffd8faff;\n    mutedInk = #ff78cfe0;\n    iconDim = #ff9ae4f2;\n    curRowBg = #ff2b1706;\n    hoverRowBg = #ff102b38;\n    curStroke = #ffff8c1a;\n\n    if (grid > 0.5 && grid < 1.5) {\n        // 1: CLU Amber (#ff9e1b)\n        bgTop = #ff0c0702;\n        bgBot = #ff060301;\n        surfaceCol = #db160d04;\n        surface2Col = #ff201408;\n        hairlineCol = #ff855214;\n        accentCol = #ffff9e1b;\n        coreCol = #fffff3db;\n        rivalCol = #ff6cecfa;\n        textInk = #ffffedd6;\n        mutedInk = #ffe0ad68;\n        iconDim = #fff0c78b;\n        curRowBg = #ff0a242e;\n        hoverRowBg = #ff331e08;\n        curStroke = #ff6cecfa;\n    } else if (grid > 1.5 && grid < 2.5) {\n        // 2: Rinzler Red (#ff2a3c)\n        bgTop = #ff0d0305;\n        bgBot = #ff060102;\n        surfaceCol = #db18060a;\n        surface2Col = #ff240b10;\n        hairlineCol = #ff8a202b;\n        accentCol = #ffff2a3c;\n        coreCol = #ffffedf0;\n        rivalCol = #ff00f0ff;\n        textInk = #ffffe0e4;\n        mutedInk = #ffe88e98;\n        iconDim = #fff2aeb6;\n        curRowBg = #ff08252e;\n        hoverRowBg = #ff380d14;\n        curStroke = #ff00f0ff;\n    } else if (grid > 2.5) {\n        // 3: Flynn Iso White (#e6f4ff)\n        bgTop = #ff05080d;\n        bgBot = #ff020408;\n        surfaceCol = #db0b111a;\n        surface2Col = #ff131c28;\n        hairlineCol = #ff56708a;\n        accentCol = #ffe6f4ff;\n        coreCol = #ffffffff;\n        rivalCol = #ff6cecfa;\n        textInk = #fff2f8ff;\n        mutedInk = #ffa8c2db;\n        iconDim = #ffc4d8eb;\n        curRowBg = #ff0c2633;\n        hoverRowBg = #ff1c2b3d;\n        curStroke = #ff6cecfa;\n    }\n\n    linkChip = skin.alpha(accentCol, 0.24);\n    derezz = derezzBeat > 0.5 ? 1.0 : 0.0;\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool live = playing && !lowBat && !lyricsOn;\n\n    bool tick30 = false;\n    float stepDt = dt;\n    if (live) {\n        fAcc = fAcc + dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            tick30 = true;\n        }\n    } else {\n        fAcc = 0.032;\n    }\n    bool doStep = live ? tick30 : discHot;\n\n    if (doStep && live) {\n        animT = mod(animT + stepDt, 628.3185);\n    }\n\n    if (doStep && (live || discHot)) {\n        bool anyHot = false;\n        for (int i = 0; i < 24; i++) {\n            float raw = 0.0;\n            if (live) {\n                int bA = i * 2;\n                int bB = bA + 1;\n                int bC = min(bA + 2, 63);\n                float s = (spectrum[bA] + spectrum[bB] + spectrum[bC]) * 0.3333;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n            }\n            float bVal = live ? max(raw, specB[i] * 0.71) : specB[i] * 0.58;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            if (bVal > 0.0) { anyHot = true; }\n        }\n        for (int c = 0; c < 12; c++) {\n            float rawC = live ? clamp(sqrt(max(chroma[c], 0.0)) * 1.12, 0.0, 1.0) : 0.0;\n            float cVal = live ? max(rawC, chromaS[c] * 0.74) : chromaS[c] * 0.58;\n            if (cVal < 0.006) { cVal = 0.0; }\n            chromaS[c] = cVal;\n            if (cVal > 0.0) { anyHot = true; }\n        }\n        float nextB = live ? (bass_beat ? 1.0 : bBeat * 0.71) : bBeat * 0.58;\n        float nextT = live ? (treb_beat ? 1.0 : tBeat * 0.71) : tBeat * 0.58;\n        if (nextB < 0.006) { nextB = 0.0; }\n        if (nextT < 0.006) { nextT = 0.0; }\n        bBeat = nextB;\n        tBeat = nextT;\n        if (bBeat > 0.0 || tBeat > 0.0) { anyHot = true; }\n        discHot = anyHot;\n    }\n    discActive = (live || discHot) ? 1.0 : 0.0;\n}\n",
   "parts": {
     "tronIconKey": {
       "with": { "glyph": "next", "w": 38, "h": 34, "size": 15, "active": "0.0", "iconCol": "=iconDim" },
@@ -42,6 +50,7 @@
       "label": "$label",
       "opacity": "=disabled ? 0.72 : 1.0",
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "styleTv": { "minWidth": 34, "minHeight": 34 },
       "children": [
         {
           "type": "shader",
@@ -74,6 +83,7 @@
       "label": "$label",
       "opacity": "=disabled ? 0.72 : 1.0",
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "styleTv": { "minWidth": 34, "minHeight": 34 },
       "children": [
         {
           "type": "shader",
@@ -109,12 +119,13 @@
       ]
     },
     "tronTextKey": {
-      "with": { "text": "KEY", "w": 30, "h": 28, "active": "0.0", "fg": "=textInk" },
+      "with": { "text": "KEY", "w": 32, "h": 28, "active": "0.0", "fg": "=textInk" },
       "type": "button",
       "action": "$action",
       "label": "$label",
       "opacity": "=disabled ? 0.72 : 1.0",
       "style": { "minWidth": "$w", "height": "$h", "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
+      "styleTv": { "minWidth": 40, "height": 34, "paddingHorizontal": 7 },
       "children": [
         {
           "type": "shader",
@@ -151,6 +162,7 @@
       "buffering": "spinner",
       "label": "Play or pause",
       "style": { "width": 58, "height": 38, "alignItems": "center", "justifyContent": "center" },
+      "styleTv": { "width": 64, "height": 42 },
       "children": [
         {
           "type": "shader",
@@ -277,12 +289,34 @@
         }
       ]
     },
+    "identityDiscArt": {
+      "type": "box",
+      "style": { "width": "100%", "height": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "art",
+          "shader": "tronart",
+          "contain": true,
+          "containAlign": "center",
+          "uniforms": {
+            "squareArt": "=squareArt",
+            "derezz": "=derezz",
+            "surfaceCol": "=surface2Col",
+            "hairlineCol": "=hairlineCol",
+            "accentCol": "=accentCol",
+            "coreCol": "=coreCol",
+            "rivalCol": "=rivalCol"
+          },
+          "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 }
+        }
+      ]
+    },
     "discStage": {
       "with": { "tapId": "discStageP" },
       "type": "box",
       "as": "$tapId",
       "role": "button",
-      "label": "Toggle Identity Disc visualizer",
+      "label": "Toggle Identity Disc cover",
       "stroke": "#00000000",
       "strokeWidth": 1.5,
       "hovered": { "stroke": "=coreCol" },
@@ -309,6 +343,49 @@
         }
       ]
     },
+    "tronEqBay": {
+      "with": { "bayId": "eqBayL" },
+      "type": "box",
+      "style": { "flex": 1, "minHeight": 46, "width": "100%", "gap": 3 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 2 },
+          "children": [
+            { "type": "text", "text": "GRID SPECTRUM // 24-CH + CHROMA", "font": "fonts/chakrapetch-bold.ttf", "case": "upper", "size": 9, "lineHeight": 12, "tracking": 0.6, "color": "=accentCol", "lines": 1 },
+            { "type": "text", "when": "=!discOn", "text": "TAP FOR DISC HUD", "font": "fonts/chakrapetch-semibold.ttf", "case": "upper", "size": 9, "lineHeight": 12, "tracking": 0.5, "color": "=mutedInk", "lines": 1 },
+            { "type": "text", "when": "=discOn", "text": "TAP FOR COVER", "font": "fonts/chakrapetch-semibold.ttf", "case": "upper", "size": 9, "lineHeight": 12, "tracking": 0.5, "color": "=coreCol", "lines": 1 }
+          ]
+        },
+        {
+          "type": "box",
+          "as": "$bayId",
+          "role": "button",
+          "label": "Toggle Identity Disc polar visualizer",
+          "style": { "flex": 1, "minHeight": 32, "width": "100%" },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "troneq",
+              "density": 1,
+              "data": { "bars": "specB", "chromaBuf": "chromaS" },
+              "uniforms": {
+                "bBeat": "=floor(bBeat * 32.0) / 32.0",
+                "tBeat": "=floor(tBeat * 32.0) / 32.0",
+                "derezz": "=derezz",
+                "focused": "=hovered ? 1.0 : 0.0",
+                "surfaceCol": "=surface2Col",
+                "hairlineCol": "=hairlineCol",
+                "accentCol": "=accentCol",
+                "coreCol": "=coreCol",
+                "rivalCol": "=rivalCol"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            }
+          ]
+        }
+      ]
+    },
     "gridMeta": {
       "type": "box",
       "style": { "flexDirection": "row", "alignItems": "center", "paddingHorizontal": 10, "paddingVertical": 8, "gap": 10 },
@@ -329,7 +406,7 @@
           "when": "=discOn && (!tv || !beside)",
           "stroke": "=accentCol",
           "strokeWidth": 1,
-          "style": { "width": 46, "height": 46, "padding": 1, "flexShrink": 0 },
+          "style": { "width": 44, "height": 44, "padding": 1, "flexShrink": 0 },
           "children": [
             { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } }
           ]
@@ -344,6 +421,21 @@
               "children": [
                 {
                   "type": "text",
+                  "when": "!tv",
+                  "text": "{title}",
+                  "links": { "chip": "=linkChip", "radius": 0, "pad": 2, "hoverColor": "=accentCol" },
+                  "font": "fonts/michroma-regular.ttf",
+                  "case": "upper",
+                  "size": 14,
+                  "lineHeight": 20,
+                  "tracking": 0.6,
+                  "color": "=coreCol",
+                  "lines": 1,
+                  "style": { "flex": 1, "minWidth": 0 }
+                },
+                {
+                  "type": "text",
+                  "when": "tv",
                   "text": "{title}",
                   "font": "fonts/michroma-regular.ttf",
                   "case": "upper",
@@ -363,6 +455,21 @@
               "children": [
                 {
                   "type": "text",
+                  "when": "!tv",
+                  "text": "{artist}",
+                  "links": { "chip": "=linkChip", "radius": 0, "pad": 2, "hoverColor": "=coreCol" },
+                  "font": "fonts/chakrapetch-bold.ttf",
+                  "case": "upper",
+                  "size": 13,
+                  "lineHeight": 17,
+                  "tracking": 0.7,
+                  "color": "=accentCol",
+                  "lines": 1,
+                  "style": { "flex": 1, "minWidth": 0 }
+                },
+                {
+                  "type": "text",
+                  "when": "tv",
                   "text": "{artist}",
                   "font": "fonts/chakrapetch-bold.ttf",
                   "case": "upper",
@@ -378,7 +485,46 @@
             },
             {
               "type": "text",
-              "text": "{albumYear}[ · DISC {queuePosition}/{queueLength}]",
+              "when": "=!tv && queuePosition > 0 && queueLength > 1",
+              "text": "{albumYear} · DISC {queuePosition}/{queueLength}",
+              "links": { "chip": "=linkChip", "radius": 0, "pad": 2, "hoverColor": "=accentCol" },
+              "font": "fonts/chakrapetch-semibold.ttf",
+              "case": "upper",
+              "size": 11,
+              "lineHeight": 14,
+              "tracking": 0.4,
+              "color": "=mutedInk",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "=tv && queuePosition > 0 && queueLength > 1",
+              "text": "{albumYear} · DISC {queuePosition}/{queueLength}",
+              "font": "fonts/chakrapetch-semibold.ttf",
+              "case": "upper",
+              "size": 11,
+              "lineHeight": 14,
+              "tracking": 0.4,
+              "color": "=mutedInk",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "=!tv && (queuePosition <= 0 || queueLength <= 1)",
+              "text": "{albumYear}",
+              "links": { "chip": "=linkChip", "radius": 0, "pad": 2, "hoverColor": "=accentCol" },
+              "font": "fonts/chakrapetch-semibold.ttf",
+              "case": "upper",
+              "size": 11,
+              "lineHeight": 14,
+              "tracking": 0.4,
+              "color": "=mutedInk",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "when": "=tv && (queuePosition <= 0 || queueLength <= 1)",
+              "text": "{albumYear}",
               "font": "fonts/chakrapetch-semibold.ttf",
               "case": "upper",
               "size": 11,
@@ -392,27 +538,35 @@
       ]
     },
     "lightSeek": {
+      "with": { "seekId": "tronSeekL" },
       "type": "box",
       "style": { "gap": 4 },
       "children": [
         {
           "type": "box",
-          "style": { "height": 20 },
+          "style": { "height": 26 },
+          "styleTv": { "height": 28 },
           "children": [
             {
               "type": "shader",
-              "shader": "tronbar",
+              "shader": "tronseek",
+              "density": 1,
+              "data": { "print": "seekprint" },
               "uniforms": {
                 "val": "=floor(progress * 400.0) / 400.0",
+                "lit": "=nodes.$seekId.hovered ? 1.0 : 0.0",
+                "derezz": "=derezz",
                 "trackCol": "=surface2Col",
                 "hairlineCol": "=hairlineCol",
                 "accentCol": "=accentCol",
-                "coreCol": "=coreCol"
+                "coreCol": "=coreCol",
+                "rivalCol": "=rivalCol"
               },
               "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
             },
             {
               "type": "seek",
+              "as": "$seekId",
               "focusRing": true,
               "color": "#00000000",
               "track": "#00000000",
@@ -425,7 +579,7 @@
           "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
           "children": [
             { "type": "text", "text": "{time}", "font": "fonts/chakrapetch-bold.ttf", "size": 12, "lineHeight": 16, "tracking": 0.5, "color": "=accentCol", "lines": 1, "style": { "minWidth": 46 } },
-            { "type": "text", "text": "LIGHT CYCLE", "font": "fonts/chakrapetch-semibold.ttf", "case": "upper", "size": 10, "lineHeight": 14, "tracking": 1.2, "color": "=mutedInk", "lines": 1 },
+            { "type": "text", "text": "LIGHT CYCLE RIBBON", "font": "fonts/chakrapetch-semibold.ttf", "case": "upper", "size": 10, "lineHeight": 14, "tracking": 1.1, "color": "=mutedInk", "lines": 1 },
             { "type": "text", "text": "{end}", "font": "fonts/chakrapetch-bold.ttf", "size": 12, "lineHeight": 16, "tracking": 0.5, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 46 } }
           ]
         }
@@ -490,7 +644,8 @@
               "as": "$discId",
               "role": "button",
               "label": "Toggle Identity Disc HUD",
-              "style": { "minWidth": 42, "height": 28, "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
+              "style": { "minWidth": 44, "height": 28, "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
+              "styleTv": { "minWidth": 52, "height": 34, "paddingHorizontal": 7 },
               "children": [
                 {
                   "type": "shader",
@@ -521,8 +676,8 @@
                 }
               ]
             },
-            { "use": "tronTextKey", "action": "dj", "with": { "text": "DJ", "w": 26, "h": 28, "label": "Guest DJ", "active": "=dj > 0.5 ? 1.0 : 0.0", "fg": "=dj > 0.5 ? accentCol : textInk" } },
-            { "use": "tronTextKey", "action": "eq", "with": { "text": "EQ", "w": 26, "h": 28, "label": "Equalizer", "active": "=eq ? 1.0 : 0.0", "fg": "=eq ? accentCol : textInk" } },
+            { "use": "tronTextKey", "action": "dj", "with": { "text": "DJ", "w": 28, "h": 28, "label": "Guest DJ", "active": "=dj > 0.5 ? 1.0 : 0.0", "fg": "=dj > 0.5 ? accentCol : textInk" } },
+            { "use": "tronTextKey", "action": "eq", "with": { "text": "EQ", "w": 28, "h": 28, "label": "Equalizer", "active": "=eq ? 1.0 : 0.0", "fg": "=eq ? accentCol : textInk" } },
             { "use": "tronTextKey", "action": "lyrics", "with": { "text": "LYR", "w": 32, "h": 28, "label": "Lyrics", "active": "=lyricsOn ? 1.0 : 0.0", "fg": "=lyricsOn ? accentCol : textInk" } },
             { "use": "tronTextKey", "action": "signalPath", "when": "=quality > 0", "with": { "text": "SIG", "w": 32, "h": 28, "label": "Signal path" } }
           ]
@@ -562,11 +717,21 @@
         "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
       },
       {
+        "type": "particles",
+        "count": 32,
+        "shape": "square",
+        "bleed": true,
+        "fixed": true,
+        "when": "=playing && !lowBat && !lyricsOn",
+        "particle": "void item(int i, int n, out Particle p) {\n    float fi = float(i);\n    float h1 = fract(sin(fi * 127.1 + 29.3) * 43758.5453);\n    float h2 = fract(sin(fi * 269.5 + 53.7) * 43758.5453);\n    float h3 = fract(sin(fi * 419.2 + 91.1) * 43758.5453);\n    float driftX = (h3 > 0.5 ? 1.0 : -1.0) * (0.012 + 0.022 * h1);\n    float riseY = 0.014 + 0.024 * h3;\n    float x = fract(h1 + animT * driftX);\n    float yPhase = fract(h2 - animT * riseY);\n    float y = 0.06 + yPhase * 0.88;\n    float fade = smoothstep(0.0, 0.12, yPhase) * smoothstep(1.0, 0.86, yPhase);\n    float twinkle = 0.62 + 0.38 * sin(animT * (2.0 + h2 * 2.4) + fi * 3.3);\n    p.x = x;\n    p.y = y;\n    p.size = 1.8 + 1.8 * h3;\n    p.rotate = 0.785398;\n    p.alpha = (0.24 + 0.44 * h1) * fade * twinkle;\n    color c = h3 > 0.78 ? #ffe8fdff : #ff6cecfa;\n    if (derezzBeat > 0.5 && h1 > 0.72) {\n        c = #ffff8c1a;\n    }\n    if (grid > 0.5 && grid < 1.5) {\n        c = h3 > 0.78 ? #fffff3db : #ffff9e1b;\n        if (derezzBeat > 0.5 && h1 > 0.72) { c = #ff6cecfa; }\n    } else if (grid >= 1.5 && grid < 2.5) {\n        c = h3 > 0.78 ? #ffffedf0 : #ffff2a3c;\n        if (derezzBeat > 0.5 && h1 > 0.72) { c = #ff00f0ff; }\n    } else if (grid >= 2.5) {\n        c = h3 > 0.78 ? #ffffffff : #ffe6f4ff;\n        if (derezzBeat > 0.5 && h1 > 0.72) { c = #ff6cecfa; }\n    }\n    p.color = c;\n}\n",
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+      },
+      {
         "when": "portrait",
         "type": "box",
         "safe": "both",
         "style": { "flex": 1, "paddingHorizontal": 10, "paddingTop": 14, "paddingBottom": 8, "gap": 7 },
-        "styleBeside": { "paddingHorizontal": 10, "paddingTop": 10, "paddingBottom": 8, "gap": 7 },
+        "styleTv": { "paddingHorizontal": 18, "paddingTop": 10, "paddingBottom": 10, "gap": 7 },
         "children": [
           { "use": "gridHeader" },
           {
@@ -579,25 +744,7 @@
                 "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
                 "children": [
                   { "use": "discStage", "when": "=!lyricsOn && discOn", "with": { "tapId": "discStageP" } },
-                  {
-                    "type": "box",
-                    "when": "=!lyricsOn && !discOn",
-                    "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "padding": 7, "alignItems": "center", "justifyContent": "center" },
-                    "children": [
-                      {
-                        "type": "shader",
-                        "shader": "tronframe",
-                        "uniforms": {
-                          "surfaceCol": "=surfaceCol",
-                          "hairlineCol": "=hairlineCol",
-                          "accentCol": "=accentCol",
-                          "cutSize": 14.0
-                        },
-                        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-                      },
-                      { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 } }
-                    ]
-                  },
+                  { "use": "identityDiscArt", "when": "=!lyricsOn && !discOn" },
                   {
                     "type": "box",
                     "when": "=lyricsOn",
@@ -619,7 +766,13 @@
                   }
                 ]
               },
-              { "use": "gridMeta" }
+              { "use": "gridMeta" },
+              {
+                "type": "box",
+                "when": "=!lyricsOn && !discOn",
+                "style": { "height": 48, "width": "100%" },
+                "children": [ { "use": "tronEqBay", "with": { "bayId": "eqBayP" } } ]
+              }
             ]
           },
           {
@@ -629,30 +782,28 @@
             "children": [
               {
                 "type": "box",
-                "when": "=!lyricsOn",
-                "style": { "width": 182, "height": 182, "padding": 6, "flexShrink": 0 },
-                "children": [
-                  {
-                    "type": "shader",
-                    "shader": "tronframe",
-                    "uniforms": {
-                      "surfaceCol": "=surfaceCol",
-                      "hairlineCol": "=hairlineCol",
-                      "accentCol": "=accentCol",
-                      "cutSize": 12.0
-                    },
-                    "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-                  },
-                  { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } }
-                ]
+                "when": "=!lyricsOn && !discOn",
+                "style": { "width": 172, "height": 172, "flexShrink": 0 },
+                "children": [ { "use": "identityDiscArt" } ]
+              },
+              {
+                "type": "box",
+                "when": "=!lyricsOn && discOn",
+                "style": { "width": 172, "height": 172, "flexShrink": 0 },
+                "children": [ { "use": "discStage", "with": { "tapId": "discStageB" } } ]
               },
               {
                 "type": "box",
                 "when": "=!lyricsOn",
-                "style": { "flex": 1, "minWidth": 0, "height": 182, "gap": 6, "justifyContent": "center" },
+                "style": { "flex": 1, "minWidth": 0, "gap": 6, "justifyContent": "center" },
                 "children": [
-                  { "use": "discStage", "when": "=discOn", "with": { "tapId": "discStageB" } },
-                  { "use": "gridMeta" }
+                  { "use": "gridMeta" },
+                  {
+                    "type": "box",
+                    "when": "=!discOn",
+                    "style": { "height": 52, "width": "100%" },
+                    "children": [ { "use": "tronEqBay", "with": { "bayId": "eqBayB" } } ]
+                  }
                 ]
               },
               {
@@ -676,7 +827,7 @@
               }
             ]
           },
-          { "use": "lightSeek" },
+          { "use": "lightSeek", "with": { "seekId": "tronSeekP" } },
           { "use": "transportRow" },
           { "use": "volumeStrip" },
           { "use": "utilityBar", "with": { "discId": "discBtnP" } }
@@ -686,23 +837,64 @@
         "when": "landscape",
         "type": "box",
         "safe": "both",
-        "style": { "flex": 1, "paddingHorizontal": 14, "paddingTop": 12, "paddingBottom": 8, "gap": 8 },
+        "style": { "flex": 1, "paddingHorizontal": 14, "paddingTop": 10, "paddingBottom": 8, "gap": 8 },
+        "styleTv": { "paddingHorizontal": 18, "paddingTop": 10, "paddingBottom": 10, "gap": 8 },
         "children": [
           { "use": "gridHeader" },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 14 },
+            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "stretch", "gap": 14 },
             "children": [
               {
                 "type": "box",
-                "when": "=!lyricsOn && discOn",
-                "style": { "flex": 1, "height": "100%", "minWidth": 200 },
-                "children": [ { "use": "discStage", "with": { "tapId": "discStageL" } } ]
+                "style": { "flex": 44, "minWidth": 0, "paddingVertical": 4, "gap": 6, "alignItems": "center", "justifyContent": "center" },
+                "children": [
+                  {
+                    "type": "box",
+                    "when": "=!lyricsOn && !discOn",
+                    "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
+                    "children": [ { "use": "identityDiscArt" } ]
+                  },
+                  {
+                    "type": "box",
+                    "when": "=!lyricsOn && discOn",
+                    "style": { "flex": 1, "minHeight": 0, "width": "100%" },
+                    "children": [ { "use": "discStage", "with": { "tapId": "discStageL" } } ]
+                  },
+                  {
+                    "type": "box",
+                    "when": "=lyricsOn",
+                    "style": { "flex": 1, "width": "100%", "height": "100%", "padding": 12 },
+                    "children": [
+                      {
+                        "type": "shader",
+                        "shader": "tronframe",
+                        "uniforms": {
+                          "surfaceCol": "=surfaceCol",
+                          "hairlineCol": "=hairlineCol",
+                          "accentCol": "=accentCol",
+                          "cutSize": 14.0
+                        },
+                        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                      },
+                      { "type": "lyrics", "font": "fonts/chakrapetch-semibold.ttf", "size": 19, "color": "=skin.alpha(textInk, 0.56)", "sung": "=accentCol", "style": { "flex": 1, "width": "100%", "height": "100%" } }
+                    ]
+                  },
+                  {
+                    "type": "box",
+                    "when": "=!lyricsOn && height >= 420",
+                    "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 8 },
+                    "children": [
+                      { "type": "box", "fill": "=accentCol", "style": { "width": 16, "height": 1.5 } },
+                      { "type": "text", "text": "IDENTITY DISC // GRID LINK", "font": "fonts/michroma-regular.ttf", "case": "upper", "size": 9, "lineHeight": 12, "tracking": 1.0, "color": "=mutedInk", "lines": 1 },
+                      { "type": "box", "fill": "=accentCol", "style": { "width": 16, "height": 1.5 } }
+                    ]
+                  }
+                ]
               },
               {
                 "type": "box",
-                "when": "=!lyricsOn && !discOn",
-                "style": { "height": "100%", "maxWidth": "44%", "aspectRatio": 1, "padding": 7, "flexShrink": 1 },
+                "style": { "flex": 56, "minWidth": 0, "padding": 11, "gap": 8, "justifyContent": "space-between" },
                 "children": [
                   {
                     "type": "shader",
@@ -715,34 +907,25 @@
                     },
                     "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
                   },
-                  { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } }
-                ]
-              },
-              {
-                "type": "box",
-                "when": "=lyricsOn",
-                "style": { "flex": 1.1, "height": "100%", "padding": 12 },
-                "children": [
                   {
-                    "type": "shader",
-                    "shader": "tronframe",
-                    "uniforms": {
-                      "surfaceCol": "=surfaceCol",
-                      "hairlineCol": "=hairlineCol",
-                      "accentCol": "=accentCol",
-                      "cutSize": 14.0
-                    },
-                    "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                    "type": "box",
+                    "style": { "gap": 4 },
+                    "children": [
+                      {
+                        "type": "box",
+                        "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 6 },
+                        "children": [
+                          { "type": "text", "text": "ENCOM // TELEMETRY CONSOLE", "font": "fonts/michroma-regular.ttf", "case": "upper", "size": 9, "lineHeight": 13, "tracking": 1.0, "color": "=accentCol", "lines": 1, "style": { "flexShrink": 1, "minWidth": 0 } },
+                          { "type": "text", "when": "=quality > 0 || bitrate > 0", "text": "{codec}", "font": "fonts/chakrapetch-bold.ttf", "case": "upper", "size": 10, "lineHeight": 13, "color": "=coreCol", "lines": 1, "style": { "flexShrink": 0 } },
+                          { "type": "text", "when": "=quality <= 0 && bitrate <= 0", "text": "ISO LINK", "font": "fonts/chakrapetch-semibold.ttf", "case": "upper", "size": 10, "lineHeight": 13, "color": "=mutedInk", "lines": 1, "style": { "flexShrink": 0 } }
+                        ]
+                      },
+                      { "type": "box", "fill": "=hairlineCol", "style": { "height": 1 } }
+                    ]
                   },
-                  { "type": "lyrics", "font": "fonts/chakrapetch-semibold.ttf", "size": 19, "color": "=skin.alpha(textInk, 0.56)", "sung": "=accentCol", "style": { "flex": 1, "width": "100%", "height": "100%" } }
-                ]
-              },
-              {
-                "type": "box",
-                "style": { "flex": 1.1, "minWidth": 0, "gap": 8, "justifyContent": "center" },
-                "children": [
                   { "use": "gridMeta" },
-                  { "use": "lightSeek" },
+                  { "use": "tronEqBay", "with": { "bayId": "eqBayL" } },
+                  { "use": "lightSeek", "with": { "seekId": "tronSeekL" } },
                   { "use": "transportRow" },
                   { "use": "volumeStrip" }
                 ]

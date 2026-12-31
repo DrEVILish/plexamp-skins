@@ -1,5 +1,6 @@
 uniform float2 resolution;
 uniform float brand;     // 0 = LEGO Classic, 1 = Barbie Malibu, 2 = Hot Wheels Track
+uniform float showPrint; // 1 = seekprint[] waveform contour (seekbar), 0 = sleek bar (volume)
 uniform float val;       // 0..1 progress or volume
 uniform float lit;       // hovered / TV D-pad focus
 uniform float4 trackCol;
@@ -7,10 +8,28 @@ uniform float4 accentCol;
 uniform float4 accent2;
 uniform float4 accent3;
 uniform float4 borderCol;
+uniform shader print;    // 64x1 seekprint[] loudness profile
 
 float sdRoundBox(float2 pt, float2 b, float r) {
   float2 q = abs(pt) - b + float2(r);
   return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+float3 legoSeqColor(float idx) {
+  float m = mod(floor(idx), 4.0);
+  if (m < 0.5) return float3(0.816, 0.063, 0.071); // Brick Red
+  if (m < 1.5) return float3(0.000, 0.333, 0.749); // Brick Blue
+  if (m < 2.5) return float3(0.000, 0.522, 0.169); // Brick Green
+  return float3(1.000, 0.835, 0.000);              // Brick Yellow
 }
 
 half4 main(float2 p) {
@@ -19,58 +38,149 @@ half4 main(float2 p) {
   float cy = h * 0.5;
   float padX = 8.0;
   float trackW = max(w - padX * 2.0, 8.0);
-  float fillX = padX + clamp(val, 0.0, 1.0) * trackW;
+  float v = clamp(val, 0.0, 1.0);
+  float fillX = padX + v * trackW;
 
   float3 col = float3(0.0);
   float a = 0.0;
 
-  float trackHalfH = brand < 0.5 ? 4.2 : (brand < 1.5 ? 3.8 : 4.0);
-  float trackRad = brand < 0.5 ? 1.8 : (brand < 1.5 ? 3.8 : 2.0);
-  float dTrack = sdRoundBox(p - float2(w * 0.5, cy), float2(trackW * 0.5, trackHalfH), trackRad);
-  float aTrack = smoothstep(0.8, -0.5, dTrack);
+  if (showPrint > 0.5) {
+    // Sculpted seekprint[] loudness contour tailored to LEGO / Barbie / Hot Wheels!
+    float ix = p.x - padX;
+    float baseY = h - 3.5;
+    float maxH = max(h - 7.0, 8.0);
 
-  if (aTrack > 0.01) {
-    float3 tCol = trackCol.rgb;
-    if (brand >= 1.5) {
-      // Hot Wheels speedway lane dashes on unfilled track
-      float dash = step(0.5, fract((p.x - padX) / 14.0));
-      if (abs(p.y - cy) < 1.0 && dash > 0.5) {
-        tCol = mix(tCol, float3(0.65, 0.78, 0.96), 0.45);
-      }
-    }
-    if (brand < 0.5) {
-      float edge = smoothstep(-1.4, -0.2, dTrack);
-      tCol = mix(tCol, borderCol.rgb, edge * 0.85);
-    }
-    col = mix(col, tCol, aTrack);
-    a = max(a, aTrack);
-  }
+    if (ix >= 0.0 && ix <= trackW) {
+      float u = clamp(ix / trackW, 0.0, 1.0);
+      bool played = u <= v;
 
-  // Active filled track segment
-  float fillLen = max(fillX - padX, 0.0);
-  if (fillLen > 0.5) {
-    float dFill = sdRoundBox(p - float2(padX + fillLen * 0.5, cy), float2(fillLen * 0.5, trackHalfH), trackRad);
-    float aFill = smoothstep(0.8, -0.5, dFill);
-    if (aFill > 0.01) {
-      float u = clamp((p.x - padX) / trackW, 0.0, 1.0);
-      float3 fCol = accentCol.rgb;
       if (brand < 0.5) {
-        // LEGO segmented brick fill
-        fCol = accentCol.rgb;
-        float seam = smoothstep(1.2, 0.2, abs(fract((p.x - padX) / 16.0) - 0.5) * 16.0);
-        fCol *= (1.0 - seam * 0.22);
-        float edge = smoothstep(-1.3, -0.2, dFill);
-        fCol = mix(fCol, borderCol.rgb, edge * 0.80);
+        // 0: LEGO Brick-Staircase seekprint[] contour!
+        float cols = clamp(floor(trackW / 9.0), 16.0, 48.0);
+        float cellW = trackW / cols;
+        float cIdx = clamp(floor(ix / cellW), 0.0, cols - 1.0);
+        float cU = (cIdx + 0.5) / cols;
+        float loud = mix(0.24, 1.0, samplePrint(cU));
+        float cx = padX + (cIdx + 0.5) * cellW;
+        float bHalfW = max(cellW * 0.42, 2.0);
+        float colH = max(4.5, loud * maxH);
+        float dCol = sdRoundBox(p - float2(cx, baseY - colH * 0.5), float2(bHalfW, colH * 0.5), 1.1);
+        float aCol = smoothstep(0.75, -0.4, dCol);
+        if (aCol > 0.01) {
+          float3 bCol = played ? legoSeqColor(cIdx) : trackCol.rgb;
+          // Brick top bevel & crisp black ABS molding outline
+          float localY = (p.y - (baseY - colH)) / max(colH, 1.0);
+          if (played) {
+            bCol += float3(0.16) * smoothstep(0.28, 0.0, localY);
+          }
+          float rim = smoothstep(-1.1, -0.2, dCol);
+          bCol = mix(bCol, borderCol.rgb, rim * (played ? 0.85 : 0.42));
+          col = mix(col, bCol, aCol);
+          a = max(a, aCol);
+        }
       } else if (brand < 1.5) {
-        // Barbie candy-pink to Malibu gold shimmer
-        fCol = mix(accentCol.rgb, accent2.rgb, u * 0.75);
-        fCol += float3(0.20) * smoothstep(cy, cy - trackHalfH, p.y);
+        // 1: Barbie Glossy Candy-Pink Pearlescent Acoustic Wave!
+        float loud = mix(0.24, 1.0, samplePrint(u));
+        float halfWave = max(2.6, loud * maxH * 0.46);
+        float dWave = abs(p.y - cy) - halfWave;
+        float aWave = smoothstep(0.9, -0.45, dWave);
+        if (aWave > 0.01) {
+          float3 wCol = played
+            ? mix(accentCol.rgb, accent2.rgb, u * 0.72)
+            : mix(trackCol.rgb, float3(1.0, 0.94, 0.97), 0.35);
+          if (played) {
+            float topSheen = smoothstep(cy, cy - halfWave, p.y) * 0.24;
+            wCol += float3(1.0, 0.96, 0.99) * topSheen;
+            // Malibu gold crest sparkle along upper edge
+            float crest = smoothstep(1.3, 0.2, abs((cy - halfWave) - p.y));
+            wCol = mix(wCol, accent3.rgb, crest * 0.55);
+          }
+          col = mix(col, wCol, aWave);
+          a = max(a, aWave);
+        }
       } else {
-        // Hot Wheels orange-to-flame-yellow racing strip
-        fCol = mix(float3(1.00, 0.40, 0.00), float3(1.00, 0.83, 0.00), u);
+        // 2: Hot Wheels Blazing Flame-Ridge Track Waveform!
+        float du = 1.0 / trackW;
+        float loud = mix(0.24, 1.0, samplePrint(u));
+        float loudPrev = mix(0.24, 1.0, samplePrint(u - du));
+        float loudNext = mix(0.24, 1.0, samplePrint(u + du));
+        float waveTop = baseY - loud * maxH;
+        float slope = (loudNext - loudPrev) * 0.5 * maxH;
+        float dCrest = abs(p.y - waveTop) / sqrt(1.0 + slope * slope);
+
+        // Slanted track cells under the seekprint ridge
+        float skewX = ix - (baseY - p.y) * 0.30;
+        float inSeg = step(mod(skewX + 600.0, 7.0), 5.2);
+        if (p.y >= waveTop && p.y <= baseY && inSeg > 0.5) {
+          float hFrac = clamp((baseY - p.y) / max(maxH, 1.0), 0.0, 1.0);
+          float3 fCol = played
+            ? mix(accentCol.rgb, accent3.rgb, clamp(hFrac * 1.15, 0.0, 1.0))
+            : mix(trackCol.rgb, accent2.rgb, 0.14);
+          col = mix(col, fCol, 0.94);
+          a = max(a, 0.94);
+        }
+        // Electric-blue / flame crest polyline
+        float aCrest = smoothstep(1.4, 0.25, dCrest);
+        if (aCrest > 0.01) {
+          float3 cCol = played ? accent2.rgb : mix(trackCol.rgb, accent2.rgb, 0.45);
+          col = mix(col, cCol, aCrest);
+          a = max(a, aCrest);
+        }
       }
-      col = mix(col, fCol, aFill);
-      a = max(a, aFill);
+    }
+
+    // Crisp horizontal track rail baseline under seekprint contour
+    float railY = brand > 0.5 && brand < 1.5 ? cy : baseY;
+    float dRail = sdRoundBox(p - float2(w * 0.5, railY), float2(trackW * 0.5, 1.2), 1.0);
+    float aRail = smoothstep(0.8, -0.4, dRail) * 0.65;
+    if (aRail > 0.01 && a < 0.5) {
+      col = mix(col, trackCol.rgb, aRail);
+      a = max(a, aRail);
+    }
+  } else {
+    // Sleek volume track mode (showPrint == 0)
+    float trackHalfH = brand < 0.5 ? 4.2 : (brand < 1.5 ? 3.8 : 4.0);
+    float trackRad = brand < 0.5 ? 1.8 : (brand < 1.5 ? 3.8 : 2.0);
+    float dTrack = sdRoundBox(p - float2(w * 0.5, cy), float2(trackW * 0.5, trackHalfH), trackRad);
+    float aTrack = smoothstep(0.8, -0.5, dTrack);
+
+    if (aTrack > 0.01) {
+      float3 tCol = trackCol.rgb;
+      if (brand >= 1.5) {
+        float dash = step(0.5, fract((p.x - padX) / 14.0));
+        if (abs(p.y - cy) < 1.0 && dash > 0.5) {
+          tCol = mix(tCol, float3(0.65, 0.78, 0.96), 0.45);
+        }
+      }
+      if (brand < 0.5) {
+        float edge = smoothstep(-1.4, -0.2, dTrack);
+        tCol = mix(tCol, borderCol.rgb, edge * 0.85);
+      }
+      col = mix(col, tCol, aTrack);
+      a = max(a, aTrack);
+    }
+
+    float fillLen = max(fillX - padX, 0.0);
+    if (fillLen > 0.5) {
+      float dFill = sdRoundBox(p - float2(padX + fillLen * 0.5, cy), float2(fillLen * 0.5, trackHalfH), trackRad);
+      float aFill = smoothstep(0.8, -0.5, dFill);
+      if (aFill > 0.01) {
+        float u = clamp((p.x - padX) / trackW, 0.0, 1.0);
+        float3 fCol = accentCol.rgb;
+        if (brand < 0.5) {
+          float seam = smoothstep(1.2, 0.2, abs(fract((p.x - padX) / 16.0) - 0.5) * 16.0);
+          fCol *= (1.0 - seam * 0.22);
+          float edge = smoothstep(-1.3, -0.2, dFill);
+          fCol = mix(fCol, borderCol.rgb, edge * 0.80);
+        } else if (brand < 1.5) {
+          fCol = mix(accentCol.rgb, accent2.rgb, u * 0.75);
+          fCol += float3(0.20) * smoothstep(cy, cy - trackHalfH, p.y);
+        } else {
+          fCol = mix(accentCol.rgb, accent3.rgb, u);
+        }
+        col = mix(col, fCol, aFill);
+        a = max(a, aFill);
+      }
     }
   }
 
@@ -83,16 +193,13 @@ half4 main(float2 p) {
     float3 thCol = float3(1.0, 1.0, 1.0);
     float3 thRim = borderCol.rgb;
     if (brand < 0.5) {
-      // Yellow LEGO stud knob with crisp black rim
       thCol = float3(1.00, 0.835, 0.00);
       thRim = lit > 0.5 ? accent2.rgb : borderCol.rgb;
     } else if (brand < 1.5) {
-      // Glossy pearl-white knob with Barbie magenta / gold rim
       thCol = float3(1.00, 0.96, 0.98);
       thRim = lit > 0.5 ? accent3.rgb : accentCol.rgb;
     } else {
-      // Hot Wheels electric blue / flame yellow booster knob
-      thCol = lit > 0.5 ? float3(1.00, 0.83, 0.00) : float3(0.00, 0.635, 1.00);
+      thCol = lit > 0.5 ? accent3.rgb : accent2.rgb;
       thRim = float3(1.00, 0.96, 0.85);
     }
     float spec = smoothstep(thumbR * 0.7, 0.5, length(tRel - float2(-1.8, -1.8))) * 0.35;

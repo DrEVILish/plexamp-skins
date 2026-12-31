@@ -1,0 +1,83 @@
+uniform float2 resolution;
+uniform float progress;
+uniform float4 deepCol;
+uniform float4 borderCol;
+uniform float4 fillCol;
+uniform float4 headCol;
+uniform float4 trackCol;
+uniform float focused;
+uniform shader print; // 64x1 seekprint[] loudness density
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = deepCol.rgb;
+
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.2) {
+    float3 bCol = focused > 0.5 ? headCol.rgb : borderCol.rgb;
+    return half4(half3(clamp(bCol, 0.0, 1.0)), 1.0);
+  }
+
+  float ix = p.x - 3.0;
+  float iy = p.y - 3.0;
+  float iw = max(w - 6.0, 1.0);
+  float ih = max(h - 6.0, 1.0);
+
+  if (ix >= 0.0 && ix <= iw && iy >= 0.0 && iy <= ih) {
+    float cells = clamp(floor(iw / 7.5), 20.0, 56.0);
+    float cw = iw / cells;
+    float idx = floor(clamp(ix, 0.0, iw - 0.001) / cw);
+    float lx = ix - idx * cw;
+    float inCell = step(lx, max(cw - 1.6, 1.0));
+    float pr = clamp(progress, 0.0, 1.0);
+    float headIdx = floor(clamp(pr * cells - 0.0001, 0.0, cells - 1.0));
+    float cellU = (idx + 0.5) / cells;
+    float loud = clamp(samplePrint(cellU), 0.0, 1.0);
+
+    // Quantize height into 6 discrete CP437 block steps (▁▂▃▄▆█) from bottom up.
+    float normFromBot = clamp((ih - iy) / ih, 0.0, 1.0);
+    float densityH = floor((0.28 + loud * 0.72) * 6.0 + 0.5) / 6.0;
+
+    if (inCell > 0.5) {
+      bool isPlayed = pr > 0.001 && idx <= headIdx + 0.5 && cellU <= pr + 0.5 / cells;
+      bool isHead = pr > 0.001 && abs(idx - headIdx) < 0.5;
+      if (isHead) {
+        // Full-height solid VGA cursor block █ at current playhead.
+        col = headCol.rgb;
+      } else if (isPlayed) {
+        if (normFromBot <= densityH) {
+          // Played ASCII density block (brighter solid core for louder peaks).
+          col = loud > 0.68 ? mix(fillCol.rgb, headCol.rgb, 0.35) : fillCol.rgb;
+        } else {
+          // Subtle ░ upper cap above the density contour on played side.
+          float dx = mod(floor(p.x), 2.0);
+          float dy = mod(floor(p.y), 2.0);
+          col = mix(deepCol.rgb, fillCol.rgb, (dx == dy ? 0.24 : 0.06));
+        }
+      } else {
+        // Unplayed CP437 ▒/░ dithered density preview contour.
+        float dx = mod(floor(p.x), 2.0);
+        float dy = mod(floor(p.y), 2.0);
+        float checker = (dx == dy) ? 1.0 : 0.0;
+        if (normFromBot <= densityH) {
+          col = mix(deepCol.rgb, trackCol.rgb, checker * (0.48 + loud * 0.24));
+        } else {
+          col = mix(deepCol.rgb, trackCol.rgb, checker * 0.16);
+        }
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

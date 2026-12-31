@@ -1,0 +1,68 @@
+uniform shader image;
+uniform float2 resolution;
+uniform float4 glassCol;
+uniform float4 gratCol;
+uniform float4 beamCol;
+uniform float4 beam2Col;
+uniform float rawArt;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 uv = p / float2(w, h);
+
+  half4 raw = image.eval(p);
+  float3 src = float3(raw.rgb) + glassCol.rgb * (1.0 - float(raw.a));
+
+  // Etched 10x8 Tektronix CRT division graticule + center crosshair ticks.
+  float divX = w / 10.0;
+  float divY = h / 8.0;
+  float gx = abs(mod(p.x + divX * 0.5, divX) - divX * 0.5);
+  float gy = abs(mod(p.y + divY * 0.5, divY) - divY * 0.5);
+  float gridLine = max(smoothstep(1.1, 0.25, gx), smoothstep(1.1, 0.25, gy));
+
+  float cx = abs(p.x - w * 0.5);
+  float cy = abs(p.y - h * 0.5);
+  float centerAxis = max(smoothstep(1.3, 0.3, cx), smoothstep(1.3, 0.3, cy));
+
+  // Subtle 5-per-division subdivision ticks along center crosshair.
+  float subX = abs(mod(p.x + divX * 0.1, divX * 0.2) - divX * 0.1);
+  float subY = abs(mod(p.y + divY * 0.1, divY * 0.2) - divY * 0.1);
+  float tickX = smoothstep(0.9, 0.2, subX) * smoothstep(4.5, 2.5, cy);
+  float tickY = smoothstep(0.9, 0.2, subY) * smoothstep(4.5, 2.5, cx);
+  float grat = clamp(max(max(gridLine * 0.62, centerAxis * 0.92), max(tickX, tickY)), 0.0, 1.0);
+
+  // Curved CRT glass vignette & top-left specular glare.
+  float2 vigD = (uv - float2(0.5)) * 2.0;
+  float vig = clamp(1.0 - dot(vigD, vigD) * 0.14, 0.72, 1.0);
+  float rx = (uv.x - 0.20) / 0.38;
+  float ry = (uv.y - 0.16) / 0.24;
+  float glare = exp(-(rx * rx + ry * ry) * 2.4) * 0.055;
+
+  float3 col;
+  if (rawArt > 0.5) {
+    // Raw full-color cover art behind subtle etched 10x8 CRT graticule glass.
+    col = src * vig;
+    col = mix(col, mix(gratCol.rgb, beamCol.rgb, 0.35), grat * 0.16);
+    col += float3(glare);
+  } else {
+    // Authentic phosphor CRT monochrome imaging mapped through the active tube phosphor!
+    float lum = clamp(dot(src, float3(0.299, 0.587, 0.114)), 0.0, 1.0);
+    // Gentle S-curve phosphor contrast boost using pure polynomial curve.
+    float lCurve = clamp(lum * lum * (3.0 - 2.0 * lum) * 0.35 + lum * 0.65, 0.0, 1.0);
+    float3 darkPhos = mix(glassCol.rgb, gratCol.rgb * 1.45, clamp(lCurve * 2.5, 0.0, 1.0));
+    float3 midPhos = mix(darkPhos, beamCol.rgb, smoothstep(0.16, 0.80, lCurve));
+    float3 hotPhos = mix(midPhos, mix(beam2Col.rgb, float3(0.95, 1.0, 0.97), 0.45), smoothstep(0.76, 1.0, lCurve));
+
+    // Fine horizontal CRT raster scanlines.
+    float scan = mod(p.y, 2.5) < 1.0 ? 0.90 : 1.0;
+    col = hotPhos * scan * vig;
+
+    // Etched graticule subtly illuminated by internal bezel floodlamp.
+    col = mix(col, mix(gratCol.rgb * 1.45, beamCol.rgb, 0.22), grat * 0.36);
+    col += float3(glare);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

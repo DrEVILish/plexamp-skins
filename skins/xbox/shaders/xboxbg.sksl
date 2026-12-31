@@ -5,86 +5,160 @@ uniform float4 glowCol;
 uniform float4 bladeCol;
 uniform float dashMode; // 0 = Original Xbox, 1 = XBMC Project Mayhem, 2 = Xbox 360 Blades
 
-// Swept glowing curved orb/blade console media-center dashboard background
+// Authentic 2005 Xbox 360 Curved Vertical Dashboard Blades, Original Xbox Bio-Glass & XBMC Project Mayhem
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
   float2 uv = p / float2(w, h);
   float aspect = w / h;
 
-  // Rich radial living-room console canvas
-  float2 ctr = float2(0.50, 0.36);
+  // Rich radial living-room console canvas in central recessed dashboard pane
+  float2 ctr = float2(0.50, 0.38);
   float2 dCtr = float2((uv.x - ctr.x) * aspect, uv.y - ctr.y);
   float rCtr = length(dCtr);
-  float3 col = mix(bgMid.rgb, bgDeep.rgb, smoothstep(0.05, 1.15, rCtr));
+  float3 col = mix(bgMid.rgb, bgDeep.rgb, smoothstep(0.06, 1.15, rCtr));
+
+  // Curved vertical side-blade arch profile (wider on landscape/desktop/TV, sleek on portrait phone)
+  float isWide = w > h * 0.92 ? 1.0 : 0.0;
+  float bow = sin(uv.y * 3.14159265);
+  float edgeL = uv.x;
+  float edgeR = 1.0 - uv.x;
 
   if (dashMode < 0.5) {
-    // 0: Original Xbox — deep bio-green dark glass + concentric radioactive sweep rings & orb arcs
+    // 0: Original Xbox — deep bio-green dark glass + concentric orbital rings + flanking curved cyber blades
     float ring1 = exp(-((rCtr - 0.34) * (rCtr - 0.34)) * 180.0);
     float ring2 = exp(-((rCtr - 0.58) * (rCtr - 0.58)) * 90.0);
     float ring3 = exp(-((rCtr - 0.84) * (rCtr - 0.84)) * 45.0);
     float coreBloom = exp(-(rCtr * rCtr) * 3.2) * 0.24;
+    col += glowCol.rgb * (coreBloom + ring1 * 0.14 + ring2 * 0.10 + ring3 * 0.06);
 
-    // Sweeping parabolic console blade curves flanking left and right
-    float curveL = uv.x - (0.14 + 0.12 * (uv.y - 0.5) * (uv.y - 0.5) * 4.0);
-    float curveR = (1.0 - uv.x) - (0.14 + 0.12 * (uv.y - 0.5) * (uv.y - 0.5) * 4.0);
-    float bladeEdge = exp(-(curveL * curveL) * 420.0) + exp(-(curveR * curveR) * 420.0);
-    float bladeFill = (smoothstep(0.02, -0.02, curveL) + smoothstep(0.02, -0.02, curveR)) * 0.20;
+    float wIn = isWide > 0.5 ? 0.056 : 0.022;
+    float wOut = isWide > 0.5 ? 0.028 : 0.010;
+    float bowAmp = isWide > 0.5 ? 0.044 : 0.024;
+    float cInL = edgeL - (wIn + bowAmp * bow);
+    float cInR = edgeR - (wIn + bowAmp * bow);
+    float cOutL = edgeL - (wOut + bowAmp * 0.82 * bow);
+    float cOutR = edgeR - (wOut + bowAmp * 0.82 * bow);
 
-    col = mix(col, bladeCol.rgb, clamp(bladeFill, 0.0, 0.32));
-    col += glowCol.rgb * (coreBloom + ring1 * 0.14 + ring2 * 0.10 + ring3 * 0.06 + bladeEdge * 0.22);
+    float mIn = clamp(smoothstep(0.008, -0.008, cInL) + smoothstep(0.008, -0.008, cInR), 0.0, 1.0);
+    float mOut = clamp(smoothstep(0.008, -0.008, cOutL) + smoothstep(0.008, -0.008, cOutR), 0.0, 1.0);
+    float seamIn = exp(-(cInL * cInL) * 1400.0) + exp(-(cInR * cInR) * 1400.0);
+    float seamOut = exp(-(cOutL * cOutL) * 1800.0) + exp(-(cOutR * cOutR) * 1800.0);
+
+    // Subtle cast drop shadow into the central pane
+    float shPane = (smoothstep(0.030, 0.0, cInL) * step(0.0, cInL) + smoothstep(0.030, 0.0, cInR) * step(0.0, cInR)) * 0.45;
+    col *= (1.0 - shPane);
+
+    float grain = sin(p.y * 2.0) * 0.009;
+    float3 innerB = mix(bladeCol.rgb * 1.12, float3(0.08, 0.24, 0.06), 0.35) + float3(grain);
+    float3 outerB = mix(bladeCol.rgb * 1.38, float3(0.14, 0.36, 0.08), 0.42) + float3(grain);
+    col = mix(col, innerB, mIn * 0.84);
+    col = mix(col, outerB, mOut * 0.90);
+    col += glowCol.rgb * (seamIn * 0.42 + seamOut * 0.30);
   } else if (dashMode < 1.5) {
-    // 1: XBMC Project Mayhem / Confluence — deep steel-blue curved blades + luminous bokeh discs
-    float bloom = exp(-((uv.x - 0.52) * (uv.x - 0.52) * 3.0 + (uv.y - 0.28) * (uv.y - 0.28) * 5.0)) * 0.34;
-    col = mix(col, glowCol.rgb, bloom * 0.65);
+    // 1: XBMC Project Mayhem / Confluence — steel-blue curved vertical blades + icy cyan horizon & bokeh
+    float bloom = exp(-((uv.x - 0.50) * (uv.x - 0.50) * 3.0 + (uv.y - 0.28) * (uv.y - 0.28) * 5.0)) * 0.30;
+    col = mix(col, glowCol.rgb, bloom * 0.58);
 
-    // Subtle diagonal light rays
     float ray1 = exp(-(((uv.x * 0.72 + uv.y * 0.45) - 0.55) * ((uv.x * 0.72 + uv.y * 0.45) - 0.55)) * 28.0);
     float ray2 = exp(-(((uv.x * 0.72 + uv.y * 0.45) - 0.85) * ((uv.x * 0.72 + uv.y * 0.45) - 0.85)) * 36.0);
-    col += glowCol.rgb * (ray1 * 0.09 + ray2 * 0.07);
+    col += glowCol.rgb * (ray1 * 0.08 + ray2 * 0.06);
 
-    // Curved media-center horizon sweep
-    float sweep = uv.y - (0.64 - 0.16 * sin(uv.x * 3.14159));
-    float sweepEdge = exp(-(sweep * sweep) * 260.0);
-    col += glowCol.rgb * sweepEdge * 0.18;
+    float sweep = uv.y - (0.64 - 0.14 * sin(uv.x * 3.14159));
+    col += glowCol.rgb * exp(-(sweep * sweep) * 260.0) * 0.16;
 
-    // 5 static out-of-focus sapphire bokeh lenses
-    float2 b0 = float2(0.18, 0.22);
-    float2 b1 = float2(0.82, 0.28);
-    float2 b2 = float2(0.74, 0.74);
-    float2 b3 = float2(0.24, 0.80);
-    float2 b4 = float2(0.54, 0.16);
+    // Static sapphire bokeh discs
+    float2 b0 = float2(0.22, 0.24);
+    float2 b1 = float2(0.78, 0.30);
+    float2 b2 = float2(0.72, 0.74);
+    float2 b3 = float2(0.28, 0.78);
     float d0 = length(float2((uv.x - b0.x) * aspect, uv.y - b0.y));
     float d1 = length(float2((uv.x - b1.x) * aspect, uv.y - b1.y));
     float d2 = length(float2((uv.x - b2.x) * aspect, uv.y - b2.y));
     float d3 = length(float2((uv.x - b3.x) * aspect, uv.y - b3.y));
-    float d4 = length(float2((uv.x - b4.x) * aspect, uv.y - b4.y));
-    float bk = smoothstep(0.16, 0.12, d0) * 0.10 + smoothstep(0.14, 0.10, d1) * 0.11
-             + smoothstep(0.18, 0.13, d2) * 0.09 + smoothstep(0.15, 0.11, d3) * 0.08
-             + smoothstep(0.10, 0.07, d4) * 0.12;
+    float bk = smoothstep(0.15, 0.11, d0) * 0.09 + smoothstep(0.14, 0.10, d1) * 0.10
+             + smoothstep(0.16, 0.12, d2) * 0.08 + smoothstep(0.14, 0.10, d3) * 0.08;
     col += glowCol.rgb * bk;
+
+    // Flanking brushed steel-blue XBMC Project Mayhem curved vertical side blades
+    float wIn = isWide > 0.5 ? 0.056 : 0.022;
+    float wOut = isWide > 0.5 ? 0.028 : 0.010;
+    float bowAmp = isWide > 0.5 ? 0.042 : 0.022;
+    float cInL = edgeL - (wIn + bowAmp * bow);
+    float cInR = edgeR - (wIn + bowAmp * bow);
+    float cOutL = edgeL - (wOut + bowAmp * 0.80 * bow);
+    float cOutR = edgeR - (wOut + bowAmp * 0.80 * bow);
+
+    float mIn = clamp(smoothstep(0.008, -0.008, cInL) + smoothstep(0.008, -0.008, cInR), 0.0, 1.0);
+    float mOut = clamp(smoothstep(0.008, -0.008, cOutL) + smoothstep(0.008, -0.008, cOutR), 0.0, 1.0);
+    float seamIn = exp(-(cInL * cInL) * 1500.0) + exp(-(cInR * cInR) * 1500.0);
+    float seamOut = exp(-(cOutL * cOutL) * 1800.0) + exp(-(cOutR * cOutR) * 1800.0);
+
+    float shPane = (smoothstep(0.032, 0.0, cInL) * step(0.0, cInL) + smoothstep(0.032, 0.0, cInR) * step(0.0, cInR)) * 0.45;
+    col *= (1.0 - shPane);
+
+    float sheen = 0.85 + 0.25 * bow;
+    col = mix(col, bladeCol.rgb * 1.18 * sheen, mIn * 0.86);
+    col = mix(col, mix(bladeCol.rgb * 1.42, glowCol.rgb, 0.20) * sheen, mOut * 0.92);
+    col += mix(glowCol.rgb, float3(0.85, 0.95, 1.0), 0.35) * (seamIn * 0.42 + seamOut * 0.32);
   } else {
-    // 2: Xbox 360 Blades — brushed titanium-silver curved side blades + concentric lime halo
-    float archL = uv.x - (0.09 + 0.07 * sin(uv.y * 3.14159));
-    float archR = (1.0 - uv.x) - (0.09 + 0.07 * sin(uv.y * 3.14159));
-    float archL2 = uv.x - (0.14 + 0.08 * sin(uv.y * 3.14159));
-    float archR2 = (1.0 - uv.x) - (0.14 + 0.08 * sin(uv.y * 3.14159));
+    // 2: 2005 Xbox 360 Curved Dashboard Blades — iconic color-coded vertical stacked blades (Orange / Lime / Media Blue / System Purple)
+    col += glowCol.rgb * exp(-(rCtr * rCtr) * 4.2) * 0.16;
 
-    float sideMask = smoothstep(0.015, -0.015, archL) + smoothstep(0.015, -0.015, archR);
-    float midMask = (smoothstep(0.015, -0.015, archL2) + smoothstep(0.015, -0.015, archR2)) * (1.0 - clamp(sideMask, 0.0, 1.0));
-    float seamGlow = exp(-(archL * archL) * 650.0) + exp(-(archR * archR) * 650.0)
-                   + exp(-(archL2 * archL2) * 520.0) * 0.7 + exp(-(archR2 * archR2) * 520.0) * 0.7;
+    float wIn = isWide > 0.5 ? 0.062 : 0.024;
+    float wOut = isWide > 0.5 ? 0.032 : 0.012;
+    float bowAmp = isWide > 0.5 ? 0.048 : 0.026;
 
-    // Brushed titanium grain on blade surfaces
+    // Left stack: Inner Games Lime blade, Outer Xbox Live Orange blade
+    float cInL = edgeL - (wIn + bowAmp * bow);
+    float cOutL = edgeL - (wOut + bowAmp * 0.82 * bow);
+    // Right stack: Inner Media Sapphire Blue blade, Outer System Violet blade
+    float cInR = edgeR - (wIn + bowAmp * bow);
+    float cOutR = edgeR - (wOut + bowAmp * 0.82 * bow);
+
+    float shPane = (smoothstep(0.032, 0.0, cInL) * step(0.0, cInL) + smoothstep(0.032, 0.0, cInR) * step(0.0, cInR)) * 0.52;
+    col *= (1.0 - shPane);
+
     float grain = sin(p.y * 1.8) * 0.012;
-    col = mix(col, bladeCol.rgb + float3(grain), clamp(midMask * 0.52, 0.0, 0.55));
-    col = mix(col, bladeCol.rgb * 1.24 + float3(grain), clamp(sideMask * 0.72, 0.0, 0.75));
-    col += glowCol.rgb * (exp(-(rCtr * rCtr) * 4.5) * 0.16 + seamGlow * 0.24);
+    float vSheen = 0.84 + 0.28 * bow;
+
+    // Classic 2005 Xbox 360 metallic blade palette
+    float3 limeBlade = mix(bladeCol.rgb * 1.18, float3(0.46, 0.78, 0.16), 0.48) * vSheen + float3(grain);
+    float3 orangeBlade = mix(bladeCol.rgb * 1.15, float3(0.88, 0.44, 0.10), 0.56) * vSheen + float3(grain);
+    float3 blueBlade = mix(bladeCol.rgb * 1.18, float3(0.16, 0.56, 0.88), 0.52) * vSheen + float3(grain);
+    float3 purpleBlade = mix(bladeCol.rgb * 1.15, float3(0.54, 0.34, 0.78), 0.52) * vSheen + float3(grain);
+
+    // Draw inner blades first, then outer overlapping blades with crisp chrome bevel lips & inter-blade drop shadows
+    float mInL = smoothstep(0.007, -0.007, cInL);
+    float mInR = smoothstep(0.007, -0.007, cInR);
+    col = mix(col, limeBlade, mInL * 0.92);
+    col = mix(col, blueBlade, mInR * 0.92);
+
+    // Inter-blade shadow cast by outer blades onto inner blades
+    float shMidL = smoothstep(0.018, 0.0, cOutL) * step(0.0, cOutL) * mInL * 0.48;
+    float shMidR = smoothstep(0.018, 0.0, cOutR) * step(0.0, cOutR) * mInR * 0.48;
+    col *= (1.0 - max(shMidL, shMidR));
+
+    float mOutL = smoothstep(0.007, -0.007, cOutL);
+    float mOutR = smoothstep(0.007, -0.007, cOutR);
+    col = mix(col, orangeBlade, mOutL * 0.95);
+    col = mix(col, purpleBlade, mOutR * 0.95);
+
+    // Crisp silver-chrome vertical blade seam highlights & subtle color rim reflections
+    float lipInL = exp(-(cInL * cInL) * 2400.0);
+    float lipInR = exp(-(cInR * cInR) * 2400.0);
+    float lipOutL = exp(-(cOutL * cOutL) * 2600.0);
+    float lipOutR = exp(-(cOutR * cOutR) * 2600.0);
+
+    col += mix(float3(0.84, 0.96, 0.76), float3(0.62, 0.94, 0.28), 0.45) * lipInL * 0.62;
+    col += mix(float3(0.80, 0.92, 1.00), float3(0.32, 0.76, 1.00), 0.45) * lipInR * 0.62;
+    col += mix(float3(1.00, 0.90, 0.78), float3(1.00, 0.62, 0.22), 0.45) * lipOutL * 0.58;
+    col += mix(float3(0.92, 0.86, 1.00), float3(0.74, 0.52, 0.96), 0.45) * lipOutR * 0.58;
   }
 
-  // Soft outer vignette so foreground blades pop
-  float vig = smoothstep(1.35, 0.35, rCtr);
-  col *= mix(0.76, 1.0, vig);
+  // Soft outer vignette so foreground media pane and Ring of Light pop
+  float vig = smoothstep(1.42, 0.42, rCtr);
+  col *= mix(0.82, 1.0, vig);
 
   col = clamp(col, 0.0, 1.0);
   return half4(half3(col), 1.0);

@@ -1,5 +1,5 @@
 uniform float2 resolution;
-uniform float val;       // 0..1 volume
+uniform float val;       // 0..1 position
 uniform float angle;     // radians pointer rotation
 uniform float focused;   // 1 = hovered / TV focus
 uniform float touched;   // 1 = dial being dragged
@@ -10,7 +10,7 @@ uniform float4 rimSh;
 uniform float4 accentCol;
 uniform float4 focusCol;
 
-// Machined knurled rotary hi-fi volume knob
+// Machined knurled 1978 Marantz / Pioneer solid aluminum rotary hi-fi knob
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
@@ -19,57 +19,67 @@ half4 main(float2 p) {
   float r = length(dv);
   float maxR = min(w, h) * 0.48;
   float outerArcR = maxR * 0.95;
-  float knobR = maxR * 0.78;
-  float faceR = maxR * 0.62;
+  float knobR = maxR * 0.77;
+  float faceR = maxR * 0.61;
 
   float3 col = float3(0.0);
   float a = 0.0;
 
-  // Value arc around the knob collar (-135 deg to +135 deg)
-  if (r <= maxR && r >= knobR + 1.2) {
+  // Radial calibration ticks + glowing value arc around the knob collar (-135 deg to +135 deg)
+  if (r <= maxR && r >= knobR + 0.8) {
     float theta = atan(dv.x, -dv.y);
     float normA = (theta + 2.3562) / 4.7124;
     if (normA >= 0.0 && normA <= 1.0) {
-      float arcA = smoothstep(1.6, 0.4, abs(r - (outerArcR - 1.5)));
+      float arcA = smoothstep(1.5, 0.35, abs(r - (outerArcR - 1.6)));
       if (arcA > 0.01) {
-        col = normA <= clamp(val, 0.0, 1.0) ? accentCol.rgb : mix(bodyCol.rgb, rimSh.rgb, 0.65);
+        col = normA <= clamp(val, 0.0, 1.0) ? accentCol.rgb : mix(bodyCol.rgb, rimSh.rgb, 0.68);
         a = max(a, arcA);
+      }
+      // 11 machined faceplate calibration pips around the outer dial skirt
+      float tickP = normA * 10.0;
+      float tickF = abs(fract(tickP + 0.5) - 0.5) * (outerArcR * 0.4712);
+      if (tickF < 0.75 && r >= outerArcR - 3.6 && r <= outerArcR) {
+        float tA = smoothstep(0.75, 0.2, tickF);
+        float3 tCol = normA <= clamp(val, 0.0, 1.0) ? accentCol.rgb : rimHi.rgb;
+        col = mix(col, tCol, tA * 0.75);
+        a = max(a, tA * 0.75);
       }
     }
   }
 
-  // Soft cast drop shadow beneath the machined cylinder
-  float dSh = length(dv - float2(0.0, 2.2));
-  if (dSh <= knobR + 1.5) {
-    float shA = smoothstep(knobR + 1.5, knobR - 1.0, dSh) * 0.55;
+  // Soft cast drop shadow beneath the machined aluminum cylinder
+  float dSh = length(dv - float2(0.0, 2.4));
+  if (dSh <= knobR + 1.8) {
+    float shA = smoothstep(knobR + 1.8, knobR - 1.0, dSh) * 0.58;
     col = mix(col, float3(0.03, 0.03, 0.04), shA);
     a = max(a, shA);
   }
 
-  // Knurled machined outer barrel
+  // Diamond-knurled machined aluminum outer barrel
   float aKnob = smoothstep(knobR + 0.8, knobR - 0.6, r);
   if (aKnob > 0.01) {
     float theta = atan(dv.y, dv.x);
-    float knurl = sin(theta * 36.0 - angle * 36.0) * 0.5 + 0.5;
-    float light = 0.55 + 0.45 * cos(theta + 1.2);
-    float3 barrel = mix(rimSh.rgb, rimHi.rgb, light * 0.65 + knurl * 0.35);
+    float knurl = sin(theta * 38.0 - angle * 38.0) * 0.5 + 0.5;
+    float light = 0.54 + 0.46 * cos(theta + 1.15);
+    float3 barrel = mix(rimSh.rgb, rimHi.rgb, light * 0.62 + knurl * 0.38);
 
-    // Conical brushed metal face cap
+    // Conical spun-aluminum face cap with lathe-turned concentric sheen
     if (r <= faceR) {
-      float conic = 0.5 + 0.5 * cos(2.0 * (theta + 0.7));
-      float3 face = mix(knobCol.rgb * 0.82, mix(knobCol.rgb, rimHi.rgb, 0.32), conic * 0.65);
+      float conic = 0.5 + 0.5 * cos(2.0 * (theta + 0.72));
+      float lathe = sin(r * 3.4) * 0.025;
+      float3 face = mix(knobCol.rgb * 0.80, mix(knobCol.rgb, rimHi.rgb, 0.36), conic * 0.68) + float3(lathe);
       if (touched > 0.5) {
-        face = mix(face, accentCol.rgb, 0.14);
+        face = mix(face, accentCol.rgb, 0.16);
       }
-      // Subtle bevel ring
-      if (r > faceR - 1.3) {
-        face = mix(rimSh.rgb, rimHi.rgb, dv.y < 0.0 ? 0.8 : 0.2);
+      // Precision 45-degree chamfered bevel ring
+      if (r > faceR - 1.6) {
+        face = mix(rimSh.rgb, rimHi.rgb, dv.y < 0.0 ? 0.84 : 0.22);
       }
-      // Rotating indicator notch line
+      // Engraved rotating indicator notch line
       float ca = cos(angle);
       float sa = sin(angle);
       float2 rotD = float2(dv.x * ca + dv.y * sa, -dv.x * sa + dv.y * ca);
-      if (abs(rotD.x) < 1.35 && rotD.y < -faceR * 0.15 && rotD.y > -faceR * 0.86) {
+      if (abs(rotD.x) < 1.45 && rotD.y < -faceR * 0.16 && rotD.y > -faceR * 0.88) {
         face = accentCol.rgb;
       }
       barrel = face;
@@ -79,7 +89,7 @@ half4 main(float2 p) {
     a = max(a, aKnob);
   }
 
-  // Focus / hover ring
+  // Crisp hover / TV focus halo
   if (focused > 0.5) {
     float fRing = smoothstep(1.8, 0.5, abs(r - (maxR - 0.8)));
     if (fRing > 0.01) {

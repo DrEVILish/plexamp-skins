@@ -1,0 +1,126 @@
+uniform shader image;
+uniform float2 resolution;
+uniform float rawArt;
+uniform float archiveMode;
+uniform float4 stageBg;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+
+half4 main(float2 p) {
+  if (rawArt > 0.5) {
+    return image.eval(p);
+  }
+
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 uv = clamp(p / float2(w, h), 0.0, 1.0);
+
+  half4 src = image.eval(p);
+  float a = clamp(float(src.a), 0.0, 1.0);
+  if (a < 0.01) {
+    return half4(0.0);
+  }
+
+  float3 rgb = clamp(float3(src.rgb) / max(a, 0.001), 0.0, 1.0);
+  float lumaC = dot(rgb, float3(0.2126, 0.7152, 0.0722));
+  float3 col = rgb;
+
+  if (archiveMode < 1.5) {
+    // Silo 18 Bunker Phosphor CRT (Green Terminal / Legacy Amber)
+    float2 pL = clamp(p - float2(1.2, 0.0), float2(0.5), float2(w - 0.5, h - 0.5));
+    float2 pR = clamp(p + float2(1.2, 0.0), float2(0.5), float2(w - 0.5, h - 0.5));
+    half4 sL = image.eval(pL);
+    half4 sR = image.eval(pR);
+    float3 rgbL = clamp(float3(sL.rgb) / max(float(sL.a), 0.001), 0.0, 1.0);
+    float3 rgbR = clamp(float3(sR.rgb) / max(float(sR.a), 0.001), 0.0, 1.0);
+    float lumaB = (dot(rgbL, float3(0.2126, 0.7152, 0.0722)) + dot(rgbR, float3(0.2126, 0.7152, 0.0722))) * 0.5;
+    float luma = mix(lumaC, max(lumaC, lumaB), 0.28);
+
+    float tone = clamp((luma - 0.48) * 1.22 + 0.50, 0.0, 1.0);
+    float3 shadowC = mix(stageBg.rgb, accentCol.rgb, 0.08);
+    float3 highC = mix(accentCol.rgb, float3(0.95, 1.0, 0.94), archiveMode < 0.5 ? 0.55 : 0.42);
+    if (archiveMode >= 0.5) {
+      highC = mix(accentCol.rgb, accent2Col.rgb, 0.75);
+    }
+    col = tone < 0.58
+      ? mix(shadowC, accentCol.rgb, tone / 0.58)
+      : mix(accentCol.rgb, highC, (tone - 0.58) / 0.42);
+
+    // Bunker CRT horizontal scanlines & faint aperture grille.
+    float scan = mod(p.y, 3.0) < 1.0 ? 0.78 : 1.0;
+    float grille = mod(p.x, 3.0) < 1.0 ? 0.94 : 1.0;
+    col *= scan * grille;
+
+    // Curved CRT tube edge vignette.
+    float2 cDist = (uv - 0.5) * 2.0;
+    float vig = clamp(1.0 - dot(cDist, cDist) * 0.16, 0.74, 1.0);
+    col *= vig;
+  } else if (archiveMode < 2.5) {
+    // Westworld Delos Glass — Crisp Surgical Blueprint Glass Tint
+    float tone = clamp((lumaC - 0.46) * 1.12 + 0.50, 0.0, 1.0);
+    float3 deepSlate = float3(0.10, 0.17, 0.24);
+    float3 midBlue = mix(float3(0.42, 0.62, 0.75), accentCol.rgb, 0.45);
+    float3 sterileHi = float3(0.94, 0.97, 0.99);
+    float3 blueprint = tone < 0.52
+      ? mix(deepSlate, midBlue, tone / 0.52)
+      : mix(midBlue, sterileHi, (tone - 0.52) / 0.48);
+    // Preserve subtle original chromatic hint under surgical cyan blueprint glass.
+    col = mix(blueprint, rgb, 0.22);
+
+    // Precision surgical glass micro-coordinate hairlines (32px).
+    float gStep = 32.0;
+    float gx = abs(mod(p.x + gStep * 0.5, gStep) - gStep * 0.5);
+    float gy = abs(mod(p.y + gStep * 0.5, gStep) - gStep * 0.5);
+    float grid = max(smoothstep(0.8, 0.15, gx), smoothstep(0.8, 0.15, gy));
+    col = mix(col, accentCol.rgb, grid * 0.10);
+
+    // Crisp diagonal surgical tablet glass specular sheen.
+    float diag = uv.x * 0.72 + uv.y * 0.58;
+    float sheen = smoothstep(0.55, 0.12, diag) * 0.11;
+    col = mix(col, float3(1.0, 1.0, 1.0), sheen);
+  } else {
+    // Westworld Cradle Red — Dark Crimson Diagnostic Optics
+    float tone = clamp((lumaC - 0.46) * 1.24 + 0.48, 0.0, 1.0);
+    float3 obsShadow = mix(stageBg.rgb, float3(0.14, 0.03, 0.05), 0.65);
+    float3 crimsonMid = accentCol.rgb;
+    float3 ivoryHi = mix(accentCol.rgb, accent2Col.rgb, 0.80);
+    float3 redScan = tone < 0.62
+      ? mix(obsShadow, crimsonMid, tone / 0.62)
+      : mix(crimsonMid, ivoryHi, (tone - 0.62) / 0.38);
+    col = mix(redScan, rgb * float3(1.05, 0.72, 0.78), 0.14);
+
+    // Fine 4px diagnostic optic scan raster & deep cradle vignette.
+    float scan = mod(p.y, 4.0) < 1.0 ? 0.86 : 1.0;
+    col *= scan;
+    float2 cDist = (uv - 0.5) * 2.0;
+    float vig = clamp(1.0 - dot(cDist, cDist) * 0.18, 0.70, 1.0);
+    col *= vig;
+  }
+
+  // Precision optical viewport frame & corner calibration L-brackets.
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.0) {
+    col = mix(col, borderCol.rgb, 0.78);
+  } else {
+    float inset = 6.0;
+    float arm = 10.0;
+    float lx = min(p.x, w - p.x) - inset;
+    float ly = min(p.y, h - p.y) - inset;
+    float inCorner = ((lx >= 0.0 && lx < 1.3 && ly >= 0.0 && ly < arm) ||
+                      (ly >= 0.0 && ly < 1.3 && lx >= 0.0 && lx < arm)) ? 1.0 : 0.0;
+    if (inCorner > 0.5) {
+      col = mix(col, archiveMode >= 1.5 && archiveMode < 2.5 ? accentCol.rgb : accent2Col.rgb, 0.70);
+    }
+    // Delos clinical crimson registration dot in top-right corner.
+    if (archiveMode >= 1.5 && archiveMode < 2.5) {
+      float dPip = length(p - float2(w - 11.0, 11.0));
+      if (dPip < 2.4) {
+        col = mix(col, accent2Col.rgb, smoothstep(2.3, 1.0, dPip) * 0.9);
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col * a), half(a));
+}

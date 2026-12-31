@@ -1,0 +1,91 @@
+uniform float2 resolution;
+uniform float val;
+uniform float lit;
+uniform float4 trackCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 headCol;
+uniform shader print; // 64x1 seekprint[] loudness profile
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float v = clamp(val, 0.0, 1.0);
+
+  float3 col = trackCol.rgb;
+
+  // Inner seekprint[] phosphor signal waveform bay.
+  float padX = 4.0;
+  float padY = 3.0;
+  float innerW = max(w - padX * 2.0, 1.0);
+  float innerH = max(h - padY * 2.0, 4.0);
+  float ix = p.x - padX;
+  float iy = p.y - padY;
+
+  if (ix >= 0.0 && ix <= innerW && iy >= 0.0 && iy <= innerH) {
+    float u = clamp(ix / innerW, 0.0, 1.0);
+    float du = 1.0 / innerW;
+    float headX = v * innerW;
+    float headDist = abs(ix - headX);
+
+    float loud = mix(0.20, 1.0, samplePrint(u));
+    float loudPrev = mix(0.20, 1.0, samplePrint(u - du));
+    float loudNext = mix(0.20, 1.0, samplePrint(u + du));
+
+    float fromBot = clamp((innerH - iy) / innerH, 0.0, 1.0);
+    float waveY = innerH * (1.0 - loud);
+    float slope = (loudNext - loudPrev) * 0.5 * innerH;
+    float dWave = abs(iy - waveY) / sqrt(1.0 + slope * slope);
+
+    // Crisp segmented phosphor terminal columns with scanline micro-steps.
+    float segStep = 5.0;
+    float inCol = step(mod(ix, segStep), 3.3);
+    float inRow = mod(iy, 3.0) < 2.2 ? 1.0 : 0.72;
+    bool played = u <= v;
+
+    if (inCol > 0.5) {
+      if (fromBot <= loud) {
+        if (played) {
+          float peakSheen = smoothstep(loud - 0.24, loud, fromBot) * 0.34;
+          float nearHead = exp(-headDist * 0.11) * 0.42;
+          col = mix(accentCol.rgb, headCol.rgb, clamp(peakSheen + nearHead, 0.0, 0.90)) * inRow;
+        } else {
+          col = mix(trackCol.rgb, borderCol.rgb, 0.44 * inRow);
+        }
+      } else {
+        col = mix(trackCol.rgb, borderCol.rgb, played ? 0.14 : 0.08);
+      }
+    }
+
+    // Phosphor oscilloscope crest line tracing seekprint[].
+    if (dWave < 1.35) {
+      float lineA = smoothstep(1.35, 0.25, dWave);
+      float3 traceCol = played ? headCol.rgb : mix(borderCol.rgb, accentCol.rgb, 0.55);
+      col = mix(col, traceCol, lineA * (played ? 0.92 : 0.68));
+    }
+
+    // Hard rectangular white-hot phosphor playhead cursor.
+    if (headDist <= 2.0) {
+      col = headCol.rgb;
+    }
+  }
+
+  // Hard 0px square outer terminal border (2px blazing phosphor on hover/TV focus).
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  float bw = lit > 0.05 ? 2.0 : 1.1;
+  if (edge < bw) {
+    col = lit > 0.05 ? headCol.rgb : borderCol.rgb;
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

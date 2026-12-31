@@ -1,9 +1,21 @@
 uniform float2 resolution;
-uniform float val; // 0..1 progress
+uniform float val;     // 0..1 progress
+uniform float focused; // 1 = hover / TV focus
 uniform float4 glassCol;
 uniform float4 gratCol;
 uniform float4 bezelCol;
 uniform float4 beamCol;
+uniform float4 beam2Col;
+uniform shader print;  // 64x1 seekprint[] trigger-window loudness envelope
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
 
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
@@ -11,9 +23,10 @@ half4 main(float2 p) {
   float u = clamp(p.x / w, 0.0, 1.0);
   float v = clamp(val, 0.0, 1.0);
 
-  float slotH = clamp(h * 0.44, 6.0, 10.0);
-  float topY = (h - slotH) * 0.5;
-  float botY = topY + slotH;
+  float topY = 2.0;
+  float botY = h - 2.0;
+  float slotH = max(botY - topY, 8.0);
+  float midY = (topY + botY) * 0.5;
 
   float3 col = float3(0.0);
   float a = 0.0;
@@ -22,33 +35,51 @@ half4 main(float2 p) {
     a = 1.0;
     col = glassCol.rgb;
 
-    // 10 major calibrated timebase division ticks inside the recessed groove.
+    // 10 calibrated timebase division ticks + horizontal 0V trigger baseline.
     float divX = w / 10.0;
     float gx = abs(mod(p.x + divX * 0.5, divX) - divX * 0.5);
     if (gx < 0.85) {
-      col = mix(col, gratCol.rgb * 1.4, 0.72);
+      col = mix(col, gratCol.rgb * 1.45, 0.72);
+    }
+    if (abs(p.y - midY) < 0.65) {
+      col = mix(col, gratCol.rgb * 1.5, 0.58);
     }
 
-    // Phosphor timebase progress beam.
-    if (u <= v) {
-      float cy = (topY + botY) * 0.5;
-      float dy = abs(p.y - cy);
-      float beamCore = smoothstep(slotH * 0.42, 0.4, dy);
-      col = mix(col, beamCol.rgb, 0.38 + beamCore * 0.56);
+    // Mirrored seekprint[] trigger-window phosphor waveform envelope.
+    float amp = clamp(0.14 + samplePrint(u) * 0.82, 0.14, 0.96);
+    float envHalf = amp * (slotH * 0.44);
+    float dy = abs(p.y - midY);
+    bool played = (u <= v);
+
+    if (dy <= envHalf) {
+      float edgeGlow = smoothstep(envHalf + 0.8, max(envHalf - 1.6, 0.0), dy);
+      float coreLine = smoothstep(1.6, 0.3, abs(dy - envHalf * 0.85));
+      if (played) {
+        col = mix(col, beamCol.rgb, 0.32 + edgeGlow * 0.38);
+        col += mix(beamCol.rgb, beam2Col.rgb, 0.4) * coreLine * 0.55;
+      } else {
+        col = mix(col, gratCol.rgb * 1.65, 0.34 + coreLine * 0.32);
+      }
     }
 
-    // Recessed slot border.
-    if (p.y < topY + 1.0 || p.y > botY - 1.0 || p.x < 1.0 || p.x > w - 1.0) {
-      col = bezelCol.rgb;
+    // Bright central timebase phosphor beam across played window.
+    if (played) {
+      float centerBeam = smoothstep(1.8, 0.35, dy);
+      col += beamCol.rgb * centerBeam * 0.42;
+    }
+
+    // Recessed oscilloscope slot bezel (highlights on hover / TV focus).
+    if (p.y < topY + 1.1 || p.y > botY - 1.1 || p.x < 1.1 || p.x > w - 1.1) {
+      col = focused > 0.5 ? beamCol.rgb : bezelCol.rgb;
     }
   }
 
-  // Machined phosphor trigger cursor.
+  // Calibrated phosphor trigger cursor hairline + top/bottom notch.
   float curX = clamp(v * w, 3.0, w - 3.0);
-  if (abs(p.x - curX) <= 2.3 && p.y >= topY - 3.0 && p.y <= botY + 3.0) {
+  if (abs(p.x - curX) <= 2.1 && p.y >= topY - 1.5 && p.y <= botY + 1.5) {
     col = beamCol.rgb;
     a = 1.0;
-    if (abs(p.x - curX) < 0.9 && p.y >= topY - 1.0 && p.y <= botY + 1.0) {
+    if (abs(p.x - curX) < 0.85 && p.y >= topY && p.y <= botY) {
       col = float3(0.95, 1.0, 0.96);
     }
   }

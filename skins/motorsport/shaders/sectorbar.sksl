@@ -1,11 +1,21 @@
 uniform float2 resolution;
-uniform float val;      // 0..1 progress or volume
-uniform float isSector; // 1 = S1 green / S2 yellow / S3 purple, 0 = team volume bar
+uniform float val;      // 0..1 track lap progress
+uniform float focused;  // 1 = hover / TV focus
 uniform float4 trackCol;
 uniform float4 lineCol;
 uniform float4 s1Col;
 uniform float4 s2Col;
 uniform float4 s3Col;
+uniform shader print;   // 64x1 seekprint[] telemetry lap-speed profile
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
 
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
@@ -13,47 +23,76 @@ half4 main(float2 p) {
   float u = clamp(p.x / w, 0.0, 1.0);
   float v = clamp(val, 0.0, 1.0);
 
-  float barH = clamp(h * 0.44, 6.0, 10.0);
-  float topY = (h - barH) * 0.5;
-  float botY = topY + barH;
+  float topY = 2.0;
+  float botY = h - 2.0;
+  float barH = max(botY - topY, 6.0);
 
   float3 col = float3(0.0);
   float a = 0.0;
 
   if (p.y >= topY && p.y <= botY) {
     a = 1.0;
-    float3 segCol = isSector > 0.5
-      ? (u < 0.3333 ? s1Col.rgb : (u < 0.6666 ? s2Col.rgb : s3Col.rgb))
-      : mix(s1Col.rgb, s3Col.rgb, u);
+    col = trackCol.rgb;
 
-    // Unplayed dark groove vs played sector-colored track.
-    col = u <= v ? segCol : trackCol.rgb;
+    // 3-Sector FIA color map: S1 Green (0..33%), S2 Yellow (33..67%), S3 Purple (67..100%).
+    float3 segCol = u < 0.3333 ? s1Col.rgb : (u < 0.6666 ? s2Col.rgb : s3Col.rgb);
 
-    // Subtle micro-segmentation ticks across the groove.
-    float micro = mod(p.x, 6.0);
-    if (micro < 1.0) {
-      col *= 0.82;
+    // Subtle speed-channel horizontal reference hairlines.
+    float ny = clamp((botY - p.y) / barH, 0.0, 1.0);
+    if (abs(ny - 0.5) < 0.045) {
+      col = mix(col, lineCol.rgb, 0.32);
     }
 
-    // Crisp 1px groove border.
-    if (p.y < topY + 1.0 || p.y > botY - 1.0 || p.x < 1.0 || p.x > w - 1.0) {
-      col = lineCol.rgb;
+    // Telemetry lap-speed curve sampled from seekprint[]!
+    float spd = clamp(0.18 + samplePrint(u) * 0.78, 0.18, 0.96);
+    float spdY = botY - spd * (barH - 2.0) - 1.0;
+    float dTrace = abs(p.y - spdY);
+    bool played = (u <= v);
+
+    // Under-curve filled speed telemetry envelope.
+    if (p.y >= spdY) {
+      float fillGrad = clamp((p.y - spdY) / max(botY - spdY, 1.0), 0.0, 1.0);
+      if (played) {
+        col = mix(segCol * 0.85, segCol * 0.38, fillGrad);
+      } else {
+        col = mix(col, segCol, 0.14 * (1.0 - fillGrad * 0.5));
+      }
+    }
+
+    // Crisp luminous lap-speed telemetry polyline along the speed crest.
+    float crest = smoothstep(1.55, 0.35, dTrace);
+    if (crest > 0.01) {
+      float3 crestCol = played ? mix(segCol, float3(1.0, 1.0, 1.0), 0.35) : mix(lineCol.rgb, segCol, 0.45);
+      col = mix(col, crestCol, crest * (played ? 0.95 : 0.72));
+    }
+
+    // Bottom 2px solid FIA sector timing rail.
+    if (p.y > botY - 2.6) {
+      col = played ? segCol : mix(trackCol.rgb, segCol, 0.28);
+    }
+
+    // Subtle micro-segmentation ticks across telemetry trace.
+    if (mod(p.x, 8.0) < 0.9) {
+      col *= 0.88;
     }
 
     // Sector split dividers at S1/S2 (33.3%) and S2/S3 (66.7%).
-    if (isSector > 0.5) {
-      if (abs(p.x - w * 0.3333) < 1.35 || abs(p.x - w * 0.6666) < 1.35) {
-        col = float3(0.04, 0.05, 0.06);
-      }
+    if (abs(p.x - w * 0.3333) < 1.35 || abs(p.x - w * 0.6666) < 1.35) {
+      col = float3(0.04, 0.05, 0.06);
+    }
+
+    // Outer groove border (highlights on hover / TV focus).
+    if (p.y < topY + 1.1 || p.y > botY - 1.1 || p.x < 1.1 || p.x > w - 1.1) {
+      col = focused > 0.5 ? float3(1.0, 1.0, 1.0) : lineCol.rgb;
     }
   }
 
-  // Broadcast white fader thumb cursor.
+  // Broadcast white FIA telemetry lap-cursor marker.
   float thumbX = clamp(v * w, 3.0, w - 3.0);
-  if (abs(p.x - thumbX) <= 2.4 && p.y >= topY - 3.0 && p.y <= botY + 3.0) {
+  if (abs(p.x - thumbX) <= 2.3 && p.y >= topY - 1.5 && p.y <= botY + 1.5) {
     col = float3(0.96, 0.97, 0.99);
     a = 1.0;
-    if (abs(p.x - thumbX) > 1.5 || p.y < topY - 2.0 || p.y > botY + 2.0) {
+    if (abs(p.x - thumbX) > 1.45 || p.y < topY - 0.5 || p.y > botY + 0.5) {
       col = float3(0.06, 0.07, 0.09);
     }
   }

@@ -1,0 +1,56 @@
+uniform float2 resolution;
+uniform float val;
+uniform float4 trackCol;
+uniform float4 accentCol;
+uniform float4 thumbCol;
+uniform float4 borderCol;
+uniform float isFluent;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// Clean GTK4 Adwaita / Windows 11 Fluent precision hairline volume slider
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float v = clamp(val, 0.0, 1.0);
+  float pad = 9.0;
+  float tw = max(w - pad * 2.0, 12.0);
+  float midY = h * 0.5;
+  float trHalfH = isFluent > 0.5 ? 2.1 : 2.5;
+
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  float dTrack = sdRoundBox(p - float2(w * 0.5, midY), float2(tw * 0.5, trHalfH), trHalfH);
+  float aTrack = smoothstep(0.8, -0.5, dTrack);
+  if (aTrack > 0.01) {
+    col = p.x <= pad + tw * v ? accentCol.rgb : trackCol.rgb;
+    a = max(a, aTrack);
+  }
+
+  float thumbX = pad + tw * v;
+  float thumbR = isFluent > 0.5 ? 6.8 : 7.4;
+  float dSh = length(p - float2(thumbX, midY + 1.2));
+  float aSh = smoothstep(thumbR + 1.5, thumbR - 1.0, dSh) * 0.22;
+  col = mix(col, float3(0.0), aSh);
+  a = max(a, aSh);
+
+  float dKnob = length(p - float2(thumbX, midY));
+  float aKnob = smoothstep(thumbR + 0.6, thumbR - 0.6, dKnob);
+  if (aKnob > 0.01) {
+    float3 kCol = thumbCol.rgb;
+    if (dKnob > thumbR - 1.1) {
+      kCol = borderCol.rgb;
+    } else if (isFluent > 0.5 && dKnob < thumbR * 0.52) {
+      kCol = mix(thumbCol.rgb, accentCol.rgb, smoothstep(thumbR * 0.52, thumbR * 0.40, dKnob));
+    }
+    col = mix(col, kCol, aKnob);
+    a = max(a, aKnob);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

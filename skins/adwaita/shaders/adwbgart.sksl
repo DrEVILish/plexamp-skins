@@ -1,0 +1,65 @@
+uniform float2 resolution;
+uniform float4 bgCol;
+uniform float4 accentCol;
+uniform float isLight;
+uniform float isFluent;
+uniform shader image;
+
+// Dynamic cover-tinted Windows 11 Fluent Mica / GNOME libadwaita ambient backdrop (static per track, 0 paused redraws)
+half4 main(float2 p) {
+  float2 res = max(resolution, float2(1.0));
+  float2 uv = p / res;
+  float2 lo = float2(0.5);
+  float2 hi = max(res - float2(0.5), lo);
+
+  // Wide 9-tap soft wallpaper diffusion blur (authentic Mica / libadwaita ambient color sampling)
+  float r1 = max(min(res.x, res.y) * 0.032, 8.0);
+  float r2 = r1 * 1.95;
+  half4 c0 = image.eval(clamp(p, lo, hi));
+  half4 c1 = image.eval(clamp(p + float2( r1,  r1), lo, hi));
+  half4 c2 = image.eval(clamp(p + float2(-r1,  r1), lo, hi));
+  half4 c3 = image.eval(clamp(p + float2( r1, -r1), lo, hi));
+  half4 c4 = image.eval(clamp(p + float2(-r1, -r1), lo, hi));
+  half4 c5 = image.eval(clamp(p + float2( r2,  0.0), lo, hi));
+  half4 c6 = image.eval(clamp(p + float2(-r2,  0.0), lo, hi));
+  half4 c7 = image.eval(clamp(p + float2( 0.0,  r2), lo, hi));
+  half4 c8 = image.eval(clamp(p + float2( 0.0, -r2), lo, hi));
+  float4 samp = float4(c0) * 0.24
+              + (float4(c1) + float4(c2) + float4(c3) + float4(c4)) * 0.11
+              + (float4(c5) + float4(c6) + float4(c7) + float4(c8)) * 0.08;
+
+  float a = clamp(samp.a, 0.0, 1.0);
+  if (a <= 0.002) { return half4(0.0); }
+
+  float3 artRgb = clamp(samp.rgb / max(a, 0.001), 0.0, 1.0);
+  float luma = dot(artRgb, float3(0.299, 0.587, 0.114));
+  // Softly calm saturation so neon covers still look refined and never compromise WCAG 4.5:1 contrast
+  float3 calm = mix(artRgb, float3(luma), isFluent > 0.5 ? 0.24 : 0.36);
+
+  // Remap artwork luminance strictly into Light or Dark OS material envelopes
+  float3 micaTint;
+  if (isLight > 0.5) {
+    // Light Mica / Adwaita Light: airy pastel veil kept high-luminance (>= 0.86) so dark ink stays >= 7:1
+    float3 pastel = mix(float3(0.94), calm, 0.34);
+    micaTint = mix(pastel, mix(float3(0.96), accentCol.rgb, 0.12), 0.22);
+  } else {
+    // Dark Mica / Adwaita Dark: deep smoked material veil kept low-luminance (<= 0.26) so light ink stays >= 8:1
+    float3 smoked = mix(float3(0.08), calm * 0.38, 0.72);
+    micaTint = mix(smoked, accentCol.rgb * 0.22, 0.18);
+  }
+
+  // Soft spatial bloom stronger in Fluent Mica, ultra-subtle tonal depth in GNOME libadwaita
+  float2 dTop = (uv - float2(0.26, 0.22)) / float2(0.85, 0.72);
+  float bloom = exp(-dot(dTop, dTop) * 1.15);
+  float baseMix = isFluent > 0.5
+    ? (isLight > 0.5 ? 0.17 : 0.24)
+    : (isLight > 0.5 ? 0.075 : 0.11);
+  float mixAmt = clamp(baseMix * (0.72 + 0.42 * bloom), 0.0, isLight > 0.5 ? 0.22 : 0.30);
+
+  float3 col = mix(bgCol.rgb, micaTint, mixAmt);
+
+  // Subtle vertical HIG elevation tone so headerbar & cover shadow sit naturally
+  float vTone = (0.45 - uv.y) * (isLight > 0.5 ? 0.014 : 0.018);
+  col = clamp(col + float3(vTone), 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

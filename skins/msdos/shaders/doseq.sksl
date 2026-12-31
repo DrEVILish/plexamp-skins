@@ -1,0 +1,65 @@
+uniform float2 resolution;
+uniform float4 deepCol;
+uniform float4 borderCol;
+uniform float4 lowCol;
+uniform float4 midCol;
+uniform float4 hiCol;
+uniform float4 readCol;
+uniform shader bars;  // 16x1 specB
+uniform shader peaks; // 16x1 specP
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = deepCol.rgb;
+
+  // Crisp 1px VGA frame border.
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.1) {
+    return half4(half3(clamp(borderCol.rgb, 0.0, 1.0)), 1.0);
+  }
+
+  float padX = 4.0;
+  float padY = 3.0;
+  float iw = max(w - padX * 2.0, 16.0);
+  float ih = max(h - padY * 2.0, 8.0);
+  float ix = p.x - padX;
+  float iy = (h - padY) - p.y;
+
+  if (ix >= 0.0 && ix < iw && iy >= 0.0 && iy <= ih) {
+    float bands = 16.0;
+    float cw = iw / bands;
+    float bIdx = clamp(floor(ix / cw), 0.0, bands - 1.0);
+    float cellX = ix - bIdx * cw;
+    float gapX = max(1.4, cw * 0.18);
+
+    if (cellX < cw - gapX) {
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float pk = clamp(peaks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+
+      float rows = clamp(floor(ih / 5.0), 5.0, 10.0);
+      float rh = ih / rows;
+      float rIdx = clamp(floor(iy / rh), 0.0, rows - 1.0);
+      float cellY = iy - rIdx * rh;
+      float normY = (rIdx + 0.5) / rows;
+
+      if (cellY < max(rh - 1.4, 1.0)) {
+        float3 barCol = normY < 0.45 ? lowCol.rgb : (normY < 0.78 ? midCol.rgb : hiCol.rgb);
+        if (normY <= lvl && lvl > 0.015) {
+          col = barCol;
+        } else {
+          col = mix(deepCol.rgb, borderCol.rgb, 0.15);
+        }
+      }
+
+      float pkY = pk * ih;
+      if (pk > 0.03 && abs(iy - pkY) <= 1.5) {
+        col = readCol.rgb;
+      }
+    }
+  }
+
+  col *= mod(floor(p.y), 3.0) < 1.0 ? 0.92 : 1.0;
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

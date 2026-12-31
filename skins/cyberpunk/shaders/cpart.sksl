@@ -1,0 +1,84 @@
+uniform shader image;
+uniform float2 resolution;
+uniform float cleanArt;
+uniform float4 accentCol;
+uniform float4 liveCol;
+uniform float4 yellowCol;
+
+half4 main(float2 p) {
+  if (cleanArt > 0.5) {
+    return image.eval(p);
+  }
+
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float minDim = min(w, h);
+  float2 c = float2(w, h) * 0.5;
+  float2 uv = (p - c) / max(minDim * 0.5, 1.0);
+  float r2 = clamp(dot(uv, uv), 0.0, 2.0);
+
+  // Subtle Kiroshi optics RGB chromatic aberration growing smoothly toward the lens edges.
+  float shift = (0.35 + 1.65 * r2) * clamp(minDim / 200.0, 0.65, 1.45);
+  float2 dir = length(uv) > 0.01 ? normalize(uv) : float2(1.0, 0.0);
+  float2 pR = clamp(p + dir * shift + float2(shift * 0.45, 0.0), float2(0.0), float2(w - 1.0, h - 1.0));
+  float2 pB = clamp(p - dir * shift - float2(shift * 0.45, 0.0), float2(0.0), float2(w - 1.0, h - 1.0));
+
+  half4 sR = image.eval(pR);
+  half4 sG = image.eval(p);
+  half4 sB = image.eval(pB);
+  float3 col = float3(float(sR.r), float(sG.g), float(sB.b));
+
+  // Crisp optical contrast lift (zero pow() calls).
+  float3 scurve = col * col * (3.0 - 2.0 * col);
+  col = mix(col, scurve, 0.22);
+
+  // Fine Kiroshi cyber-scanlines (stronger near lens perimeter, whisper-subtle in center).
+  float scanAmt = mix(0.04, 0.13, clamp(r2 * 0.65, 0.0, 1.0));
+  if (mod(p.y, 3.0) < 1.0) {
+    col *= (1.0 - scanAmt);
+  }
+
+  // Subtle Kiroshi optical edge vignette + faint cyan/coral rim flare.
+  float edgeDist = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  float vig = smoothstep(0.0, minDim * 0.16, edgeDist);
+  col = mix(col * 0.72 + accentCol.rgb * 0.08, col, vig);
+
+  // Precision tactical corner crosshairs (+) inset inside all 4 optical quadrants.
+  float inset = clamp(minDim * 0.085, 10.0, 18.0);
+  float arm = clamp(minDim * 0.036, 4.5, 7.5);
+  float th = 1.15;
+
+  float2 qTL = abs(p - float2(inset, inset));
+  float2 qTR = abs(p - float2(w - inset, inset));
+  float2 qBL = abs(p - float2(inset, h - inset));
+  float2 qBR = abs(p - float2(w - inset, h - inset));
+
+  float cTL = max(smoothstep(th, 0.25, qTL.y) * smoothstep(arm, arm - 0.8, qTL.x),
+                  smoothstep(th, 0.25, qTL.x) * smoothstep(arm, arm - 0.8, qTL.y));
+  float cTR = max(smoothstep(th, 0.25, qTR.y) * smoothstep(arm, arm - 0.8, qTR.x),
+                  smoothstep(th, 0.25, qTR.x) * smoothstep(arm, arm - 0.8, qTR.y));
+  float cBL = max(smoothstep(th, 0.25, qBL.y) * smoothstep(arm, arm - 0.8, qBL.x),
+                  smoothstep(th, 0.25, qBL.x) * smoothstep(arm, arm - 0.8, qBL.y));
+  float cBR = max(smoothstep(th, 0.25, qBR.y) * smoothstep(arm, arm - 0.8, qBR.x),
+                  smoothstep(th, 0.25, qBR.x) * smoothstep(arm, arm - 0.8, qBR.y));
+
+  float cyanCross = max(max(cTL, cTR), cBL);
+  col = mix(col, liveCol.rgb, cyanCross * 0.88);
+  col = mix(col, accentCol.rgb, cBR * 0.92);
+
+  // Micro top-center Kiroshi optical rangefinder ticks in cyber-yellow.
+  if (p.y >= 3.0 && p.y <= 7.5 && abs(p.x - c.x) < minDim * 0.16) {
+    float tx = abs(p.x - c.x);
+    float tick = smoothstep(0.9, 0.2, abs(mod(tx + 4.0, 8.0) - 4.0));
+    float tall = tx < 1.2 ? 1.0 : step(p.y, 6.0);
+    col = mix(col, yellowCol.rgb, tick * tall * 0.72);
+  }
+
+  // Hairline inner cyan/coral optical framing rim.
+  if (edgeDist < 1.2) {
+    col = mix(col, liveCol.rgb, 0.42);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

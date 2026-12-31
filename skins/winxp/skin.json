@@ -28,6 +28,12 @@
         { "value": 3, "label": "Royale Noir" },
         { "value": 4, "label": "Zune" }
       ]
+    },
+    {
+      "key": "uiSounds",
+      "type": "bool",
+      "label": "UI Sound Effects",
+      "default": false
     }
   ],
   "program": "// Windows XP (Luna) — authentic My Music Explorer Left Task Pane, full-bleed Luna chrome & Sonic Energy Bars\nstate bool lowBat;\nstate float fAcc;\nstate bool vizOn;\nstate bool vizHot;\nstate float mL, mR;\nstate float specB[16];\nstate float specP[16];\nstate float waveBuf[64];\nout color faceBg, panelBg, surface2, borderCol, accent, selectBg, headingCol, captionInk, trayInk, textInk, mutedInk, btnIconInk;\nout color cardBg, cardBorder, cardHeadInk, linkInk, linkHoverBg, paneRule;\nout float meterL, meterR, topBandH, botBandY;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.xpVizP || t.node == nodes.xpVizL || t.node == nodes.xpVizLC) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    faceBg = #ece9d8;\n    panelBg = #fcfcfe;\n    surface2 = #e3e0cd;\n    borderCol = #aca899;\n    accent = #0054e3;\n    selectBg = #316ac5;\n    headingCol = #1c3f94;\n    captionInk = #ffffff;\n    trayInk = #ffffff;\n    textInk = #000000;\n    mutedInk = #5a5a5a;\n    btnIconInk = #1f5fbf;\n    cardBg = #f3f6ff;\n    cardBorder = #ffffff;\n    cardHeadInk = #1c3f94;\n    linkInk = #1b4ca8;\n    linkHoverBg = #dce8ff;\n    paneRule = #c8d6f0;\n\n    if (scheme > 0.5 && scheme < 1.5) {\n        accent = #5a7634;\n        selectBg = #5a7634;\n        headingCol = #4a6428;\n        captionInk = #1f2a10;\n        trayInk = #1f2a10;\n        btnIconInk = #4a6428;\n        cardBg = #f6f8ee;\n        cardBorder = #ffffff;\n        cardHeadInk = #3e571f;\n        linkInk = #3c581c;\n        linkHoverBg = #e2ebd0;\n        paneRule = #cad6b0;\n    } else if (scheme > 1.5 && scheme < 2.5) {\n        faceBg = #e3e2e8;\n        surface2 = #d8d7df;\n        borderCol = #9e9fb4;\n        accent = #4d4f7c;\n        selectBg = #3c3e66;\n        headingCol = #3c3e66;\n        captionInk = #15162a;\n        trayInk = #15162a;\n        btnIconInk = #3c3e66;\n        cardBg = #f5f6fa;\n        cardBorder = #ffffff;\n        cardHeadInk = #32355c;\n        linkInk = #343763;\n        linkHoverBg = #e0e2f0;\n        paneRule = #c8cbd9;\n    } else if (scheme > 2.5 && scheme < 3.5) {\n        faceBg = #ececec;\n        surface2 = #e2e2e2;\n        borderCol = #9a9a9a;\n        accent = #3c3c3c;\n        selectBg = #3c3c3c;\n        headingCol = #1f1f1f;\n        btnIconInk = #2a2a2a;\n        cardBg = #f4f5f8;\n        cardBorder = #485063;\n        cardHeadInk = #ffffff;\n        linkInk = #203457;\n        linkHoverBg = #dce3f0;\n        paneRule = #cfd4df;\n    } else if (scheme > 3.5) {\n        faceBg = #e9e9e9;\n        surface2 = #dfdfdf;\n        borderCol = #9a9a9a;\n        accent = #b5530d;\n        selectBg = #b5530d;\n        headingCol = #8a3f06;\n        btnIconInk = #3a3a3a;\n        cardBg = #f8f6f4;\n        cardBorder = #4d423e;\n        cardHeadInk = #ffffff;\n        linkInk = #8a3f06;\n        linkHoverBg = #f5e2d3;\n        paneRule = #dfd2c8;\n    }\n\n    if (nodes.xpTitleL.h > 0.0) {\n        topBandH = nodes.xpTitleL.y + nodes.xpTitleL.h;\n    } else if (nodes.xpTitleP.h > 0.0) {\n        topBandH = nodes.xpTitleP.y + nodes.xpTitleP.h;\n    } else {\n        topBandH = 40.0;\n    }\n\n    if (nodes.xpTaskL.h > 0.0) {\n        botBandY = nodes.xpTaskL.y;\n    } else if (nodes.xpTaskP.h > 0.0) {\n        botBandY = nodes.xpTaskP.y;\n    } else {\n        botBandY = max(height - 42.0, topBandH + 1.0);\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    bool activeAnim = playing && !lowBat;\n    bool vizActive = activeAnim && vizOn && !lyricsOn;\n    bool doStep = false;\n    float stepDt = 0.0333;\n    if (activeAnim) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n        doStep = true;\n    }\n    if (doStep) {\n        if (activeAnim) {\n            float rawL = clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0);\n            float rawR = clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0);\n            mL = max(rawL, mL * 0.77);\n            if (mL < 0.006) { mL = 0.0; }\n            mR = max(rawR, mR * 0.77);\n            if (mR < 0.006) { mR = 0.0; }\n        } else if (mL > 0.0 || mR > 0.0) {\n            mL = mL * 0.77;\n            if (mL < 0.006) { mL = 0.0; }\n            mR = mR * 0.77;\n            if (mR < 0.006) { mR = 0.0; }\n        }\n        if (vizActive || vizHot) {\n            bool anyV = false;\n            float fall = stepDt * 0.42;\n            for (int i = 0; i < 16; i++) {\n                float raw = 0.0;\n                if (vizActive) {\n                    int base = i * 4;\n                    float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                    raw = clamp(sqrt(max(s, 0.0)) * 1.12, 0.0, 1.0);\n                }\n                float bVal = vizActive ? max(raw, specB[i] * 0.71) : specB[i] * 0.61;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - (vizActive ? fall : 0.12));\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0) { anyV = true; }\n            }\n            for (int j = 0; j < 64; j++) {\n                float wVal = 0.0;\n                if (vizActive) {\n                    int wi = j * 9;\n                    wVal = clamp((waveL[wi] + waveR[wi]) * 0.55, -0.95, 0.95);\n                } else {\n                    wVal = waveBuf[j] * 0.52;\n                    if (abs(wVal) < 0.006) { wVal = 0.0; }\n                }\n                waveBuf[j] = wVal;\n                if (wVal != 0.0) { anyV = true; }\n            }\n            vizHot = anyV;\n        }\n    }\n    meterL = floor(mL * 32.0) / 32.0;\n    meterR = floor(mR * 32.0) / 32.0;\n}\n",
@@ -47,7 +53,6 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "sound": "sounds/xpclick.wav",
       "opacity": "$op",
       "style": {
         "width": "$w",
@@ -102,7 +107,6 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "sound": "sounds/xpclick.wav",
       "opacity": "=disabled ? 0.62 : 1.0",
       "style": {
         "width": "$w",
@@ -158,7 +162,6 @@
       "action": "toggle",
       "buffering": "spinner",
       "label": "Play or pause",
-      "sound": "sounds/xpclick.wav",
       "style": {
         "width": 54,
         "height": 38,
@@ -210,7 +213,6 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "sound": "sounds/xpclick.wav",
       "fill": "=$active ? linkHoverBg : #00000000",
       "stroke": "=$active ? accent : #00000000",
       "strokeWidth": 1,
@@ -252,6 +254,61 @@
         }
       ]
     },
+    "xpStartBtn": {
+      "type": "button",
+      "action": "menu",
+      "label": "Start menu",
+      "style": { "height": 32, "paddingLeft": 12, "paddingRight": 18, "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 6, "flexShrink": 0 },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "button",
+          "uniforms": {
+            "kind": 3,
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": 0,
+            "scheme": "=scheme"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "box",
+          "style": { "gap": 1 },
+          "children": [
+            {
+              "type": "box",
+              "style": { "flexDirection": "row", "gap": 1 },
+              "children": [
+                { "type": "box", "fill": "#f25022", "radius": 0.5, "style": { "width": 4, "height": 4 } },
+                { "type": "box", "fill": "#7fba00", "radius": 0.5, "style": { "width": 4, "height": 4 } }
+              ]
+            },
+            {
+              "type": "box",
+              "style": { "flexDirection": "row", "gap": 1 },
+              "children": [
+                { "type": "box", "fill": "#00a4ef", "radius": 0.5, "style": { "width": 4, "height": 4 } },
+                { "type": "box", "fill": "#ffb900", "radius": 0.5, "style": { "width": 4, "height": 4 } }
+              ]
+            }
+          ]
+        },
+        { "type": "text", "text": "start", "font": "fonts/notosans-bolditalic.ttf", "size": 14, "lineHeight": 18, "color": "#ffffff", "shadow": "#88000000", "shadowBlur": 2, "shadowX": 1, "shadowY": 1, "lines": 1 }
+      ]
+    },
+    "xpRoomBtn": {
+      "type": "button",
+      "action": "room",
+      "label": "Room",
+      "fill": "=surface2",
+      "stroke": "=borderCol",
+      "strokeWidth": 1,
+      "radius": 3,
+      "hovered": { "fill": "=selectBg", "stroke": "#ffc83c" },
+      "style": { "width": 34, "height": 34, "alignItems": "center", "justifyContent": "center" },
+      "children": [ { "type": "icon", "icon": "watch-together", "color": "=btnIconInk", "hovered": { "color": "#ffffff" }, "style": { "width": 16, "height": 16 } } ]
+    },
     "titleBar": {
       "with": { "titleId": "xpTitleP", "caption": "{app}" },
       "type": "box",
@@ -292,7 +349,23 @@
             {
               "use": "xpBtn",
               "action": "close",
-              "when": "!tv",
+              "when": "=!tv && uiSounds < 0.5",
+              "with": {
+                "glyph": "chevron-down",
+                "label": "Close player",
+                "w": 32,
+                "h": 26,
+                "size": 14,
+                "kind": 2,
+                "iconCol": "#ffffff",
+                "op": "1.0"
+              }
+            },
+            {
+              "use": "xpBtn",
+              "action": "close",
+              "when": "=!tv && uiSounds > 0.5",
+              "sound": "sounds/xpclick.wav",
               "with": {
                 "glyph": "chevron-down",
                 "label": "Close player",
@@ -335,16 +408,40 @@
             {
               "use": "xpBtn",
               "action": "dj",
+              "when": "=uiSounds < 0.5",
+              "with": { "glyph": "button-dj", "label": "Guest DJ", "w": 32, "h": 28, "size": 15, "active": "=dj > 0.5 ? 1.0 : 0.0", "iconCol": "=dj > 0.5 ? accent : btnIconInk" }
+            },
+            {
+              "use": "xpBtn",
+              "action": "dj",
+              "when": "=uiSounds > 0.5",
+              "sound": "sounds/xpclick.wav",
               "with": { "glyph": "button-dj", "label": "Guest DJ", "w": 32, "h": 28, "size": 15, "active": "=dj > 0.5 ? 1.0 : 0.0", "iconCol": "=dj > 0.5 ? accent : btnIconInk" }
             },
             {
               "use": "xpBtn",
               "action": "eq",
+              "when": "=uiSounds < 0.5",
+              "with": { "glyph": "settings-adjust", "label": "Equalizer", "w": 32, "h": 28, "size": 15, "active": "=eq ? 1.0 : 0.0", "iconCol": "=eq ? accent : btnIconInk" }
+            },
+            {
+              "use": "xpBtn",
+              "action": "eq",
+              "when": "=uiSounds > 0.5",
+              "sound": "sounds/xpclick.wav",
               "with": { "glyph": "settings-adjust", "label": "Equalizer", "w": 32, "h": 28, "size": 15, "active": "=eq ? 1.0 : 0.0", "iconCol": "=eq ? accent : btnIconInk" }
             },
             {
               "use": "xpBtn",
               "action": "lyrics",
+              "when": "=uiSounds < 0.5",
+              "with": { "glyph": "lyrics", "label": "Lyrics", "w": 32, "h": 28, "size": 15, "active": "=lyricsOn ? 1.0 : 0.0", "iconCol": "=lyricsOn ? accent : btnIconInk" }
+            },
+            {
+              "use": "xpBtn",
+              "action": "lyrics",
+              "when": "=uiSounds > 0.5",
+              "sound": "sounds/xpclick.wav",
               "with": { "glyph": "lyrics", "label": "Lyrics", "w": 32, "h": 28, "size": 15, "active": "=lyricsOn ? 1.0 : 0.0", "iconCol": "=lyricsOn ? accent : btnIconInk" }
             },
             {
@@ -380,7 +477,14 @@
             {
               "use": "xpBtn",
               "action": "signalPath",
-              "when": "=quality > 0",
+              "when": "=quality > 0 && uiSounds < 0.5",
+              "with": { "glyph": "signal-strength", "label": "Signal path", "w": 32, "h": 28, "size": 15, "iconCol": "=headingCol" }
+            },
+            {
+              "use": "xpBtn",
+              "action": "signalPath",
+              "when": "=quality > 0 && uiSounds > 0.5",
+              "sound": "sounds/xpclick.wav",
               "with": { "glyph": "signal-strength", "label": "Signal path", "w": 32, "h": 28, "size": 15, "iconCol": "=headingCol" }
             }
           ]
@@ -392,19 +496,40 @@
             {
               "use": "xpDualBtn",
               "action": "cast",
-              "when": "!tv",
+              "when": "=!tv && uiSounds < 0.5",
+              "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 32, "h": 28, "size": 15, "active": "=casting ? 1.0 : 0.0", "iconCol": "=casting ? accent : btnIconInk" }
+            },
+            {
+              "use": "xpDualBtn",
+              "action": "cast",
+              "when": "=!tv && uiSounds > 0.5",
+              "sound": "sounds/xpclick.wav",
               "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 32, "h": 28, "size": 15, "active": "=casting ? 1.0 : 0.0", "iconCol": "=casting ? accent : btnIconInk" }
             },
             {
               "use": "xpBtn",
               "action": "speakers",
-              "when": "=!tv && mesh",
+              "when": "=!tv && mesh && uiSounds < 0.5",
+              "with": { "glyph": "speaker", "label": "Speakers", "w": 32, "h": 28, "size": 15, "active": "=rooms > 1 ? 1.0 : 0.0", "iconCol": "=rooms > 1 ? accent : btnIconInk" }
+            },
+            {
+              "use": "xpBtn",
+              "action": "speakers",
+              "when": "=!tv && mesh && uiSounds > 0.5",
+              "sound": "sounds/xpclick.wav",
               "with": { "glyph": "speaker", "label": "Speakers", "w": 32, "h": 28, "size": 15, "active": "=rooms > 1 ? 1.0 : 0.0", "iconCol": "=rooms > 1 ? accent : btnIconInk" }
             },
             {
               "use": "xpBtn",
               "action": "queue",
-              "when": "!tv",
+              "when": "=!tv && uiSounds < 0.5",
+              "with": { "glyph": "queue", "label": "Queue", "w": 32, "h": 28, "size": 15, "iconCol": "=btnIconInk" }
+            },
+            {
+              "use": "xpBtn",
+              "action": "queue",
+              "when": "=!tv && uiSounds > 0.5",
+              "sound": "sounds/xpclick.wav",
               "with": { "glyph": "queue", "label": "Queue", "w": 32, "h": 28, "size": 15, "iconCol": "=btnIconInk" }
             }
           ]
@@ -482,17 +607,40 @@
             {
               "use": "xpDualBtn",
               "action": "cast",
+              "when": "=uiSounds < 0.5",
+              "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 30, "h": 24, "size": 14, "active": "=casting ? 1.0 : 0.0", "iconCol": "=casting ? accent : btnIconInk" }
+            },
+            {
+              "use": "xpDualBtn",
+              "action": "cast",
+              "when": "=uiSounds > 0.5",
+              "sound": "sounds/xpclick.wav",
               "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 30, "h": 24, "size": 14, "active": "=casting ? 1.0 : 0.0", "iconCol": "=casting ? accent : btnIconInk" }
             },
             {
               "use": "xpBtn",
               "action": "speakers",
-              "when": "=!tv && mesh",
+              "when": "=!tv && mesh && uiSounds < 0.5",
+              "with": { "glyph": "speaker", "label": "Speakers", "w": 30, "h": 24, "size": 14, "active": "=rooms > 1 ? 1.0 : 0.0", "iconCol": "=rooms > 1 ? accent : btnIconInk" }
+            },
+            {
+              "use": "xpBtn",
+              "action": "speakers",
+              "when": "=!tv && mesh && uiSounds > 0.5",
+              "sound": "sounds/xpclick.wav",
               "with": { "glyph": "speaker", "label": "Speakers", "w": 30, "h": 24, "size": 14, "active": "=rooms > 1 ? 1.0 : 0.0", "iconCol": "=rooms > 1 ? accent : btnIconInk" }
             },
             {
               "use": "xpBtn",
               "action": "queue",
+              "when": "=uiSounds < 0.5",
+              "with": { "glyph": "queue", "label": "Queue", "w": 30, "h": 24, "size": 14, "iconCol": "=btnIconInk" }
+            },
+            {
+              "use": "xpBtn",
+              "action": "queue",
+              "when": "=uiSounds > 0.5",
+              "sound": "sounds/xpclick.wav",
               "with": { "glyph": "queue", "label": "Queue", "w": 30, "h": 24, "size": 14, "iconCol": "=btnIconInk" }
             }
           ]
@@ -576,16 +724,40 @@
                 {
                   "use": "xpTaskLink",
                   "action": "eq",
+                  "when": "=uiSounds < 0.5",
+                  "with": { "glyph": "settings-adjust", "text": "Equalizer", "label": "Equalizer", "active": "eq" }
+                },
+                {
+                  "use": "xpTaskLink",
+                  "action": "eq",
+                  "when": "=uiSounds > 0.5",
+                  "sound": "sounds/xpclick.wav",
                   "with": { "glyph": "settings-adjust", "text": "Equalizer", "label": "Equalizer", "active": "eq" }
                 },
                 {
                   "use": "xpTaskLink",
                   "action": "dj",
+                  "when": "=uiSounds < 0.5",
+                  "with": { "glyph": "button-dj", "text": "Guest DJ", "label": "Guest DJ", "active": "dj > 0.5" }
+                },
+                {
+                  "use": "xpTaskLink",
+                  "action": "dj",
+                  "when": "=uiSounds > 0.5",
+                  "sound": "sounds/xpclick.wav",
                   "with": { "glyph": "button-dj", "text": "Guest DJ", "label": "Guest DJ", "active": "dj > 0.5" }
                 },
                 {
                   "use": "xpTaskLink",
                   "action": "lyrics",
+                  "when": "=uiSounds < 0.5",
+                  "with": { "glyph": "lyrics", "text": "Lyrics", "label": "Lyrics", "active": "lyricsOn" }
+                },
+                {
+                  "use": "xpTaskLink",
+                  "action": "lyrics",
+                  "when": "=uiSounds > 0.5",
+                  "sound": "sounds/xpclick.wav",
                   "with": { "glyph": "lyrics", "text": "Lyrics", "label": "Lyrics", "active": "lyricsOn" }
                 },
                 {
@@ -631,7 +803,14 @@
                 {
                   "use": "xpTaskLink",
                   "action": "signalPath",
-                  "when": "=quality > 0",
+                  "when": "=quality > 0 && uiSounds < 0.5",
+                  "with": { "glyph": "signal-strength", "text": "Signal Path", "label": "Signal path", "active": "false" }
+                },
+                {
+                  "use": "xpTaskLink",
+                  "action": "signalPath",
+                  "when": "=quality > 0 && uiSounds > 0.5",
+                  "sound": "sounds/xpclick.wav",
                   "with": { "glyph": "signal-strength", "text": "Signal Path", "label": "Signal path", "active": "false" }
                 }
               ]
@@ -1057,11 +1236,16 @@
       "type": "box",
       "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 8 },
       "children": [
-        { "use": "xpBtn", "action": "shuffle", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 36, "h": 34, "size": 15, "active": "=shuffled ? 1.0 : 0.0", "iconCol": "=shuffled ? accent : btnIconInk" } },
-        { "use": "xpBtn", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "w": 42, "h": 34, "size": 16 } },
-        { "use": "xpPlay" },
-        { "use": "xpBtn", "action": "next", "with": { "glyph": "next", "label": "Next track", "w": 42, "h": 34, "size": 16 } },
-        { "use": "xpDualBtn", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 36, "h": 34, "size": 15, "active": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? accent : btnIconInk" } }
+        { "use": "xpBtn", "action": "shuffle", "when": "=uiSounds < 0.5", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 36, "h": 34, "size": 15, "active": "=shuffled ? 1.0 : 0.0", "iconCol": "=shuffled ? accent : btnIconInk" } },
+        { "use": "xpBtn", "action": "shuffle", "when": "=uiSounds > 0.5", "sound": "sounds/xpclick.wav", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 36, "h": 34, "size": 15, "active": "=shuffled ? 1.0 : 0.0", "iconCol": "=shuffled ? accent : btnIconInk" } },
+        { "use": "xpBtn", "action": "prev", "when": "=uiSounds < 0.5", "with": { "glyph": "previous", "label": "Previous track", "w": 42, "h": 34, "size": 16 } },
+        { "use": "xpBtn", "action": "prev", "when": "=uiSounds > 0.5", "sound": "sounds/xpclick.wav", "with": { "glyph": "previous", "label": "Previous track", "w": 42, "h": 34, "size": 16 } },
+        { "use": "xpPlay", "when": "=uiSounds < 0.5" },
+        { "use": "xpPlay", "when": "=uiSounds > 0.5", "sound": "sounds/xpclick.wav" },
+        { "use": "xpBtn", "action": "next", "when": "=uiSounds < 0.5", "with": { "glyph": "next", "label": "Next track", "w": 42, "h": 34, "size": 16 } },
+        { "use": "xpBtn", "action": "next", "when": "=uiSounds > 0.5", "sound": "sounds/xpclick.wav", "with": { "glyph": "next", "label": "Next track", "w": 42, "h": 34, "size": 16 } },
+        { "use": "xpDualBtn", "action": "repeat", "when": "=uiSounds < 0.5", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 36, "h": 34, "size": 15, "active": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? accent : btnIconInk" } },
+        { "use": "xpDualBtn", "action": "repeat", "when": "=uiSounds > 0.5", "sound": "sounds/xpclick.wav", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 36, "h": 34, "size": 15, "active": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? accent : btnIconInk" } }
       ]
     },
     "volumeStrip": {
@@ -1070,7 +1254,8 @@
       "when": "=!tv && volumeControl < 2",
       "style": { "flexDirection": "row", "alignItems": "center", "gap": 8 },
       "children": [
-        { "use": "xpDualBtn", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 32, "h": 28, "size": 15, "active": "=muted ? 1.0 : 0.0", "iconCol": "=muted ? #cc0000 : btnIconInk" } },
+        { "use": "xpDualBtn", "action": "mute", "when": "=uiSounds < 0.5", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 32, "h": 28, "size": 15, "active": "=muted ? 1.0 : 0.0", "iconCol": "=muted ? #cc0000 : btnIconInk" } },
+        { "use": "xpDualBtn", "action": "mute", "when": "=uiSounds > 0.5", "sound": "sounds/xpclick.wav", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 32, "h": 28, "size": 15, "active": "=muted ? 1.0 : 0.0", "iconCol": "=muted ? #cc0000 : btnIconInk" } },
         {
           "type": "box",
           "style": { "flex": 1, "height": 24 },
@@ -1137,50 +1322,8 @@
             "paddingRight": 4
           },
           "children": [
-            {
-              "type": "button",
-              "action": "menu",
-              "label": "Start menu",
-              "sound": "sounds/xpclick.wav",
-              "style": { "height": 32, "paddingLeft": 12, "paddingRight": 18, "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 6, "flexShrink": 0 },
-              "children": [
-                {
-                  "type": "shader",
-                  "shader": "button",
-                  "uniforms": {
-                    "kind": 3,
-                    "lit": "=hovered ? 1.0 : 0.0",
-                    "down": "=float(pressed)",
-                    "active": 0,
-                    "scheme": "=scheme"
-                  },
-                  "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-                },
-                {
-                  "type": "box",
-                  "style": { "gap": 1 },
-                  "children": [
-                    {
-                      "type": "box",
-                      "style": { "flexDirection": "row", "gap": 1 },
-                      "children": [
-                        { "type": "box", "fill": "#f25022", "radius": 0.5, "style": { "width": 4, "height": 4 } },
-                        { "type": "box", "fill": "#7fba00", "radius": 0.5, "style": { "width": 4, "height": 4 } }
-                      ]
-                    },
-                    {
-                      "type": "box",
-                      "style": { "flexDirection": "row", "gap": 1 },
-                      "children": [
-                        { "type": "box", "fill": "#00a4ef", "radius": 0.5, "style": { "width": 4, "height": 4 } },
-                        { "type": "box", "fill": "#ffb900", "radius": 0.5, "style": { "width": 4, "height": 4 } }
-                      ]
-                    }
-                  ]
-                },
-                { "type": "text", "text": "start", "font": "fonts/notosans-bolditalic.ttf", "size": 14, "lineHeight": 18, "color": "#ffffff", "shadow": "#88000000", "shadowBlur": 2, "shadowX": 1, "shadowY": 1, "lines": 1 }
-              ]
-            },
+            { "use": "xpStartBtn", "when": "=uiSounds < 0.5" },
+            { "use": "xpStartBtn", "when": "=uiSounds > 0.5", "sound": "sounds/xpclick.wav" },
             {
               "type": "text",
               "text": "{format}",
@@ -1476,19 +1619,8 @@
                       { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "fonts/notosans-regular.ttf", "size": 12, "lineHeight": 16, "color": "#444444", "lines": 1 }
                     ]
                   },
-                  {
-                    "type": "button",
-                    "action": "room",
-                    "label": "Room",
-                    "sound": "sounds/xpclick.wav",
-                    "fill": "=surface2",
-                    "stroke": "=borderCol",
-                    "strokeWidth": 1,
-                    "radius": 3,
-                    "hovered": { "fill": "=selectBg", "stroke": "#ffc83c" },
-                    "style": { "width": 34, "height": 34, "alignItems": "center", "justifyContent": "center" },
-                    "children": [ { "type": "icon", "icon": "watch-together", "color": "=btnIconInk", "hovered": { "color": "#ffffff" }, "style": { "width": 16, "height": 16 } } ]
-                  },
+                  { "use": "xpRoomBtn", "when": "=uiSounds < 0.5" },
+                  { "use": "xpRoomBtn", "when": "=uiSounds > 0.5", "sound": "sounds/xpclick.wav" },
                   {
                     "type": "box",
                     "when": "=partyQr",

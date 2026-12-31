@@ -8,6 +8,7 @@
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
+  "landscapeAt": 0.96,
   "queueBackdrop": "continue",
   "queueFade": 20,
   "settings": [
@@ -26,6 +27,14 @@
       ]
     },
     {
+      "key": "ambientBackdrop",
+      "type": "bool",
+      "label": "Ambient Cover Backdrop",
+      "group": "Appearance",
+      "description": "Blends blurred live album artwork into the canvas — dark linen metallic in iOS 6, subtle frosted haze in Flat Light/Dark, and lush translucent Liquid Glass color bloom.",
+      "default": true
+    },
+    {
       "key": "tiltGloss",
       "type": "bool",
       "label": "Dynamic Stereo Sheen",
@@ -34,7 +43,7 @@
       "default": false
     }
   ],
-  "program": "// iOS Evolution — 5 eras (iOS 6 Skeuomorphic, iOS Flat Light/Dark, Liquid Glass Light/Dark), real sonic ambient spectrum & stereo waveform, Dynamic Stereo Sheen.\nstate bool lowBat;\nstate bool vizOn;\nstate bool vizHot;\nstate bool tiltHot;\nstate float fAcc;\nstate float tiltBal;\nstate float midE;\nstate float specB[20];\nstate float specP[20];\nstate float waveLBuf[64];\nstate float waveRBuf[64];\n\nout color bgFallback, navInk, bodyInk, bodyMuted, dockInk, dockMuted, accent, accentText;\nout color btnInk, btnActiveInk, metaBg, metaBorder, queueWrapBg, queueCardBg, queueBorder;\nout color queueTitleInk, queueSubInk, queueCurBg, queueCurInk, queueCurSub, queueHovBg, queueHovInk, queueHovBorder, grabberCol;\nout color coverA, coverB;\nout float topBandH, botBandY;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.iosVizP || t.node == nodes.iosVizL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    coverA = art0;\n    coverB = art1;\n\n    // Era 0: iOS 6 Skeuomorphic (default)\n    bgFallback = #3d434e;\n    navInk = #ffffff;\n    bodyInk = #ffffff;\n    bodyMuted = #d6dfec;\n    dockInk = #f2f5fa;\n    dockMuted = #c2ccd9;\n    accent = #058cf5;\n    accentText = #385487;\n    btnInk = #ffffff;\n    btnActiveInk = #ffffff;\n    metaBg = #55161b26;\n    metaBorder = #44ffffff;\n    queueWrapBg = #d1d6df;\n    queueCardBg = #f7f7f7;\n    queueBorder = #abb0b8;\n    queueTitleInk = #000000;\n    queueSubInk = #385487;\n    queueCurBg = #015fe6;\n    queueCurInk = #ffffff;\n    queueCurSub = #e2eeff;\n    queueHovBg = #058cf5;\n    queueHovInk = #ffffff;\n    queueHovBorder = #8ec4ff;\n    grabberCol = #ccffffff;\n\n    if (era > 0.5 && era < 1.5) {\n        // Era 1: iOS Flat Light\n        bgFallback = #f8f8fa;\n        navInk = #111114;\n        bodyInk = #111114;\n        bodyMuted = #55555b;\n        dockInk = #111114;\n        dockMuted = #55555b;\n        accent = #fa2d48;\n        accentText = #c80e28;\n        btnInk = #111114;\n        btnActiveInk = #ffffff;\n        metaBg = #c8ffffff;\n        metaBorder = #22000000;\n        queueWrapBg = #f2f2f7;\n        queueCardBg = #ffffff;\n        queueBorder = #d8d8dc;\n        queueTitleInk = #111114;\n        queueSubInk = #55555b;\n        queueCurBg = #fce4e8;\n        queueCurInk = #b80c24;\n        queueCurSub = #6e2a34;\n        queueHovBg = #e5e5ea;\n        queueHovInk = #111114;\n        queueHovBorder = #fa2d48;\n        grabberCol = #66111114;\n    } else if (era > 1.5 && era < 2.5) {\n        // Era 2: iOS Flat Dark\n        bgFallback = #0d0d10;\n        navInk = #ffffff;\n        bodyInk = #ffffff;\n        bodyMuted = #b6b6be;\n        dockInk = #ffffff;\n        dockMuted = #a8a8b2;\n        accent = #ff375f;\n        accentText = #ff6b8a;\n        btnInk = #ffffff;\n        btnActiveInk = #ffffff;\n        metaBg = #aa18181c;\n        metaBorder = #28ffffff;\n        queueWrapBg = #0d0d10;\n        queueCardBg = #1c1c1e;\n        queueBorder = #323236;\n        queueTitleInk = #ffffff;\n        queueSubInk = #a8a8b2;\n        queueCurBg = #3d1824;\n        queueCurInk = #ffffff;\n        queueCurSub = #ffc2d0;\n        queueHovBg = #2c2c30;\n        queueHovInk = #ffffff;\n        queueHovBorder = #ff375f;\n        grabberCol = #99ffffff;\n    } else if (era > 2.5 && era < 3.5) {\n        // Era 3: Liquid Glass Light\n        bgFallback = #dce8f5;\n        navInk = #16161a;\n        bodyInk = #16161a;\n        bodyMuted = #4a4a52;\n        dockInk = #16161a;\n        dockMuted = #4a4a52;\n        accent = #0071e3;\n        accentText = #0058b8;\n        btnInk = #16161a;\n        btnActiveInk = #ffffff;\n        metaBg = #ccf4f6fa;\n        metaBorder = #ccffffff;\n        queueWrapBg = #d8eef4fb;\n        queueCardBg = #e6ffffff;\n        queueBorder = #b8ffffff;\n        queueTitleInk = #16161a;\n        queueSubInk = #4a4a52;\n        queueCurBg = #d6e7fb;\n        queueCurInk = #004ea8;\n        queueCurSub = #2d4c70;\n        queueHovBg = #c9dff8;\n        queueHovInk = #004ea8;\n        queueHovBorder = #0071e3;\n        grabberCol = #6616161a;\n    } else if (era > 3.5) {\n        // Era 4: Liquid Glass Dark\n        bgFallback = #0b101d;\n        navInk = #f5f5f7;\n        bodyInk = #f5f5f7;\n        bodyMuted = #b6bcc8;\n        dockInk = #f5f5f7;\n        dockMuted = #b0b6c2;\n        accent = #0a84ff;\n        accentText = #6cb4ff;\n        btnInk = #f5f5f7;\n        btnActiveInk = #ffffff;\n        metaBg = #aa161b28;\n        metaBorder = #55ffffff;\n        queueWrapBg = #c8121724;\n        queueCardBg = #cc1c2232;\n        queueBorder = #44ffffff;\n        queueTitleInk = #f5f5f7;\n        queueSubInk = #aeb4c2;\n        queueCurBg = #223858;\n        queueCurInk = #ffffff;\n        queueCurSub = #b8daff;\n        queueHovBg = #2b4468;\n        queueHovInk = #ffffff;\n        queueHovBorder = #6cb4ff;\n        grabberCol = #aaffffff;\n    }\n\n    if (nodes.iosTopL.h > 0.0) {\n        topBandH = nodes.iosTopL.y + nodes.iosTopL.h;\n    } else if (nodes.iosTopP.h > 0.0) {\n        topBandH = nodes.iosTopP.y + nodes.iosTopP.h;\n    } else {\n        topBandH = 44.0;\n    }\n\n    if (nodes.iosDockL.h > 0.0) {\n        botBandY = nodes.iosDockL.y;\n    } else if (nodes.iosDockP.h > 0.0) {\n        botBandY = nodes.iosDockP.y;\n    } else {\n        botBandY = max(height - 134.0, topBandH + 1.0);\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat;\n    bool vizActive = activeAnim && vizOn && !lyricsOn;\n    bool tiltActive = activeAnim && tiltGloss > 0.5;\n\n    if (activeAnim) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            float stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            if (vizActive || vizHot) {\n                bool anyV = false;\n                float fall = stepDt * 0.42;\n                for (int i = 0; i < 20; i++) {\n                    float raw = 0.0;\n                    if (vizActive) {\n                        float f0 = float(i) / 20.0;\n                        float f1 = float(i + 1) / 20.0;\n                        float loF = 63.0 * (f0 * f0 * 0.72 + f0 * 0.28);\n                        float hiF = 63.0 * (f1 * f1 * 0.72 + f1 * 0.28);\n                        int b0 = int(clamp(floor(loF), 0.0, 63.0));\n                        int b1 = int(clamp(floor(hiF), float(b0), 63.0));\n                        int bm = int(floor(float(b0 + b1) * 0.5));\n                        float s = (spectrum[b0] + spectrum[bm] + spectrum[b1]) * 0.3333;\n                        raw = clamp(sqrt(max(s, 0.0)) * 1.14, 0.0, 1.0);\n                    }\n                    float bVal = vizActive ? max(raw, specB[i] * 0.71) : specB[i] * 0.58;\n                    if (bVal < 0.006) { bVal = 0.0; }\n                    specB[i] = bVal;\n                    float pVal = max(bVal, specP[i] - (vizActive ? fall : 0.08));\n                    if (pVal < 0.006) { pVal = 0.0; }\n                    specP[i] = pVal;\n                    if (pVal > 0.0) { anyV = true; }\n                }\n                for (int j = 0; j < 64; j++) {\n                    float wL = 0.0;\n                    float wR = 0.0;\n                    if (vizActive) {\n                        int wi = j * 9;\n                        wL = clamp(waveL[wi] * 0.85, -0.95, 0.95);\n                        wR = clamp(waveR[wi] * 0.85, -0.95, 0.95);\n                    } else {\n                        wL = waveLBuf[j] * 0.52;\n                        wR = waveRBuf[j] * 0.52;\n                        if (abs(wL) < 0.006) { wL = 0.0; }\n                        if (abs(wR) < 0.006) { wR = 0.0; }\n                    }\n                    waveLBuf[j] = wL;\n                    waveRBuf[j] = wR;\n                    if (wL != 0.0 || wR != 0.0) { anyV = true; }\n                }\n                vizHot = anyV;\n            }\n            if (tiltActive || tiltHot) {\n                float targetBal = 0.0;\n                float targetMid = 0.0;\n                if (tiltActive) {\n                    float diff = clamp((levelL - levelR) * 2.8, -1.0, 1.0);\n                    targetBal = mix(tiltBal, diff, 0.39);\n                    float rawMid = clamp(mid_att * 0.55, 0.0, 1.0);\n                    targetMid = max(rawMid, midE * 0.77);\n                } else {\n                    targetBal = tiltBal * 0.58;\n                    targetMid = midE * 0.58;\n                }\n                if (abs(targetBal) < 0.006) { targetBal = 0.0; }\n                if (targetMid < 0.006) { targetMid = 0.0; }\n                tiltBal = targetBal;\n                midE = targetMid;\n                tiltHot = (tiltBal != 0.0 || midE > 0.0);\n            }\n        }\n    } else {\n        fAcc = 0.032;\n        if (vizHot) {\n            bool anyV = false;\n            for (int i = 0; i < 20; i++) {\n                float bVal = specB[i] * 0.58;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - 0.08);\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0) { anyV = true; }\n            }\n            for (int j = 0; j < 64; j++) {\n                float wL = waveLBuf[j] * 0.52;\n                float wR = waveRBuf[j] * 0.52;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n                waveLBuf[j] = wL;\n                waveRBuf[j] = wR;\n                if (wL != 0.0 || wR != 0.0) { anyV = true; }\n            }\n            vizHot = anyV;\n        }\n        if (tiltHot) {\n            tiltBal = tiltBal * 0.58;\n            midE = midE * 0.58;\n            if (abs(tiltBal) < 0.006) { tiltBal = 0.0; }\n            if (midE < 0.006) { midE = 0.0; }\n            tiltHot = (tiltBal != 0.0 || midE > 0.0);\n        }\n    }\n}\n",
+  "program": "// iOS Evolution — 5 eras (iOS 6 Skeuomorphic, iOS Flat Light/Dark, Liquid Glass Light/Dark), live blurred cover-art backdrop, Apple Music side-by-side landscape stage with seekprint liquid scrubber & floating glass transport capsule, Dynamic Stereo Sheen.\nstate bool lowBat;\nstate bool vizOn;\nstate bool vizHot;\nstate bool tiltHot;\nstate float fAcc;\nstate float tiltBal;\nstate float midE;\nstate float specB[20];\nstate float specP[20];\nstate float waveLBuf[64];\nstate float waveRBuf[64];\n\nout color bgFallback, navInk, bodyInk, bodyMuted, dockInk, dockMuted, accent, accentText;\nout color linkChip, linkHover, typeShadow;\nout color btnInk, btnActiveInk, metaBg, metaBorder, queueWrapBg, queueCardBg, queueBorder;\nout color queueTitleInk, queueSubInk, queueCurBg, queueCurInk, queueCurSub, queueHovBg, queueHovInk, queueHovBorder, grabberCol;\nout color coverA, coverB;\nout float topBandH, botBandY;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.iosVizP || t.node == nodes.iosVizL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    coverA = art0;\n    coverB = art1;\n\n    // Era 0: iOS 6 Skeuomorphic (default)\n    bgFallback = #3d434e;\n    navInk = #ffffff;\n    bodyInk = #ffffff;\n    bodyMuted = #d6dfec;\n    dockInk = #f2f5fa;\n    dockMuted = #c2ccd9;\n    accent = #058cf5;\n    accentText = #6cb8ff;\n    linkChip = #30ffffff;\n    linkHover = #8ad0ff;\n    typeShadow = #aa000000;\n    btnInk = #ffffff;\n    btnActiveInk = #ffffff;\n    metaBg = #55161b26;\n    metaBorder = #44ffffff;\n    queueWrapBg = #d1d6df;\n    queueCardBg = #f7f7f7;\n    queueBorder = #abb0b8;\n    queueTitleInk = #000000;\n    queueSubInk = #385487;\n    queueCurBg = #015fe6;\n    queueCurInk = #ffffff;\n    queueCurSub = #e2eeff;\n    queueHovBg = #058cf5;\n    queueHovInk = #ffffff;\n    queueHovBorder = #8ec4ff;\n    grabberCol = #ccffffff;\n\n    if (era > 0.5 && era < 1.5) {\n        // Era 1: iOS Flat Light\n        bgFallback = #f8f8fa;\n        navInk = #111114;\n        bodyInk = #111114;\n        bodyMuted = #4a4a52;\n        dockInk = #111114;\n        dockMuted = #4a4a52;\n        accent = #fa2d48;\n        accentText = #c80e28;\n        linkChip = #20fa2d48;\n        linkHover = #c80e28;\n        typeShadow = #00000000;\n        btnInk = #111114;\n        btnActiveInk = #ffffff;\n        metaBg = #c8ffffff;\n        metaBorder = #22000000;\n        queueWrapBg = #f2f2f7;\n        queueCardBg = #ffffff;\n        queueBorder = #d8d8dc;\n        queueTitleInk = #111114;\n        queueSubInk = #55555b;\n        queueCurBg = #fce4e8;\n        queueCurInk = #b80c24;\n        queueCurSub = #6e2a34;\n        queueHovBg = #e5e5ea;\n        queueHovInk = #111114;\n        queueHovBorder = #fa2d48;\n        grabberCol = #66111114;\n    } else if (era > 1.5 && era < 2.5) {\n        // Era 2: iOS Flat Dark\n        bgFallback = #0d0d10;\n        navInk = #ffffff;\n        bodyInk = #ffffff;\n        bodyMuted = #b6b6be;\n        dockInk = #ffffff;\n        dockMuted = #a8a8b2;\n        accent = #ff375f;\n        accentText = #ff6b8a;\n        linkChip = #30ff375f;\n        linkHover = #ff8aa4;\n        typeShadow = #bb000000;\n        btnInk = #ffffff;\n        btnActiveInk = #ffffff;\n        metaBg = #aa18181c;\n        metaBorder = #28ffffff;\n        queueWrapBg = #0d0d10;\n        queueCardBg = #1c1c1e;\n        queueBorder = #323236;\n        queueTitleInk = #ffffff;\n        queueSubInk = #a8a8b2;\n        queueCurBg = #3d1824;\n        queueCurInk = #ffffff;\n        queueCurSub = #ffc2d0;\n        queueHovBg = #2c2c30;\n        queueHovInk = #ffffff;\n        queueHovBorder = #ff375f;\n        grabberCol = #99ffffff;\n    } else if (era > 2.5 && era < 3.5) {\n        // Era 3: Liquid Glass Light\n        bgFallback = #dce8f5;\n        navInk = #16161a;\n        bodyInk = #141418;\n        bodyMuted = #3c404a;\n        dockInk = #16161a;\n        dockMuted = #3c404a;\n        accent = #0071e3;\n        accentText = #0058b8;\n        linkChip = #240071e3;\n        linkHover = #0058b8;\n        typeShadow = #00000000;\n        btnInk = #16161a;\n        btnActiveInk = #ffffff;\n        metaBg = #ccf4f6fa;\n        metaBorder = #ccffffff;\n        queueWrapBg = #d8eef4fb;\n        queueCardBg = #e6ffffff;\n        queueBorder = #b8ffffff;\n        queueTitleInk = #16161a;\n        queueSubInk = #4a4a52;\n        queueCurBg = #d6e7fb;\n        queueCurInk = #004ea8;\n        queueCurSub = #2d4c70;\n        queueHovBg = #c9dff8;\n        queueHovInk = #004ea8;\n        queueHovBorder = #0071e3;\n        grabberCol = #6616161a;\n    } else if (era > 3.5) {\n        // Era 4: Liquid Glass Dark\n        bgFallback = #0b101d;\n        navInk = #f5f5f7;\n        bodyInk = #f5f5f7;\n        bodyMuted = #c0c6d4;\n        dockInk = #f5f5f7;\n        dockMuted = #b6bcc8;\n        accent = #0a84ff;\n        accentText = #6cb4ff;\n        linkChip = #340a84ff;\n        linkHover = #88c8ff;\n        typeShadow = #bb000000;\n        btnInk = #f5f5f7;\n        btnActiveInk = #ffffff;\n        metaBg = #aa161b28;\n        metaBorder = #55ffffff;\n        queueWrapBg = #c8121724;\n        queueCardBg = #cc1c2232;\n        queueBorder = #44ffffff;\n        queueTitleInk = #f5f5f7;\n        queueSubInk = #aeb4c2;\n        queueCurBg = #223858;\n        queueCurInk = #ffffff;\n        queueCurSub = #b8daff;\n        queueHovBg = #2b4468;\n        queueHovInk = #ffffff;\n        queueHovBorder = #6cb4ff;\n        grabberCol = #aaffffff;\n    }\n\n    if (nodes.iosTopL.h > 0.0) {\n        topBandH = nodes.iosTopL.y + nodes.iosTopL.h;\n    } else if (nodes.iosTopP.h > 0.0) {\n        topBandH = nodes.iosTopP.y + nodes.iosTopP.h;\n    } else {\n        topBandH = 44.0;\n    }\n\n    if (nodes.iosDockP.h > 0.0) {\n        botBandY = nodes.iosDockP.y;\n    } else {\n        botBandY = height + 4.0;\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat;\n    bool vizActive = activeAnim && vizOn && !lyricsOn;\n    bool tiltActive = activeAnim && tiltGloss > 0.5;\n\n    if (activeAnim) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            float stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            if (vizActive || vizHot) {\n                bool anyV = false;\n                float fall = stepDt * 0.42;\n                for (int i = 0; i < 20; i++) {\n                    float raw = 0.0;\n                    if (vizActive) {\n                        float f0 = float(i) / 20.0;\n                        float f1 = float(i + 1) / 20.0;\n                        float loF = 63.0 * (f0 * f0 * 0.72 + f0 * 0.28);\n                        float hiF = 63.0 * (f1 * f1 * 0.72 + f1 * 0.28);\n                        int b0 = int(clamp(floor(loF), 0.0, 63.0));\n                        int b1 = int(clamp(floor(hiF), float(b0), 63.0));\n                        int bm = int(floor(float(b0 + b1) * 0.5));\n                        float s = (spectrum[b0] + spectrum[bm] + spectrum[b1]) * 0.3333;\n                        raw = clamp(sqrt(max(s, 0.0)) * 1.14, 0.0, 1.0);\n                    }\n                    float bVal = vizActive ? max(raw, specB[i] * 0.71) : specB[i] * 0.58;\n                    if (bVal < 0.006) { bVal = 0.0; }\n                    specB[i] = bVal;\n                    float pVal = max(bVal, specP[i] - (vizActive ? fall : 0.08));\n                    if (pVal < 0.006) { pVal = 0.0; }\n                    specP[i] = pVal;\n                    if (pVal > 0.0) { anyV = true; }\n                }\n                for (int j = 0; j < 64; j++) {\n                    float wL = 0.0;\n                    float wR = 0.0;\n                    if (vizActive) {\n                        int wi = j * 9;\n                        wL = clamp(waveL[wi] * 0.85, -0.95, 0.95);\n                        wR = clamp(waveR[wi] * 0.85, -0.95, 0.95);\n                    } else {\n                        wL = waveLBuf[j] * 0.52;\n                        wR = waveRBuf[j] * 0.52;\n                        if (abs(wL) < 0.006) { wL = 0.0; }\n                        if (abs(wR) < 0.006) { wR = 0.0; }\n                    }\n                    waveLBuf[j] = wL;\n                    waveRBuf[j] = wR;\n                    if (wL != 0.0 || wR != 0.0) { anyV = true; }\n                }\n                vizHot = anyV;\n            }\n            if (tiltActive || tiltHot) {\n                float targetBal = 0.0;\n                float targetMid = 0.0;\n                if (tiltActive) {\n                    float diff = clamp((levelL - levelR) * 2.8, -1.0, 1.0);\n                    targetBal = mix(tiltBal, diff, 0.39);\n                    float rawMid = clamp(mid_att * 0.55, 0.0, 1.0);\n                    targetMid = max(rawMid, midE * 0.77);\n                } else {\n                    targetBal = tiltBal * 0.58;\n                    targetMid = midE * 0.58;\n                }\n                if (abs(targetBal) < 0.006) { targetBal = 0.0; }\n                if (targetMid < 0.006) { targetMid = 0.0; }\n                tiltBal = targetBal;\n                midE = targetMid;\n                tiltHot = (tiltBal != 0.0 || midE > 0.0);\n            }\n        }\n    } else {\n        fAcc = 0.032;\n        if (vizHot) {\n            bool anyV = false;\n            for (int i = 0; i < 20; i++) {\n                float bVal = specB[i] * 0.58;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - 0.08);\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0) { anyV = true; }\n            }\n            for (int j = 0; j < 64; j++) {\n                float wL = waveLBuf[j] * 0.52;\n                float wR = waveRBuf[j] * 0.52;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n                waveLBuf[j] = wL;\n                waveRBuf[j] = wR;\n                if (wL != 0.0 || wR != 0.0) { anyV = true; }\n            }\n            vizHot = anyV;\n        }\n        if (tiltHot) {\n            tiltBal = tiltBal * 0.58;\n            midE = midE * 0.58;\n            if (abs(tiltBal) < 0.006) { tiltBal = 0.0; }\n            if (midE < 0.006) { midE = 0.0; }\n            tiltHot = (tiltBal != 0.0 || midE > 0.0);\n        }\n    }\n}\n",
   "parts": {
     "iosBtn": {
       "with": {
@@ -104,11 +113,12 @@
       ]
     },
     "iosPlayBtn": {
+      "with": { "sz": 56, "iconSz": 22 },
       "type": "button",
       "action": "toggle",
       "buffering": "spinner",
       "label": "Play or pause",
-      "style": { "width": 56, "height": 56, "alignItems": "center", "justifyContent": "center" },
+      "style": { "width": "$sz", "height": "$sz", "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
           "type": "shader",
@@ -124,8 +134,8 @@
           },
           "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
         },
-        { "type": "icon", "icon": "pause", "color": "#ffffff", "opacity": "=playing || buffering ? 1.0 : 0.0", "style": { "position": "absolute", "width": 22, "height": 22 } },
-        { "type": "icon", "icon": "play", "color": "#ffffff", "opacity": "=playing || buffering ? 0.0 : 1.0", "translateX": 1.6, "style": { "position": "absolute", "width": 22, "height": 22 } }
+        { "type": "icon", "icon": "pause", "color": "#ffffff", "opacity": "=playing || buffering ? 1.0 : 0.0", "style": { "position": "absolute", "width": "$iconSz", "height": "$iconSz" } },
+        { "type": "icon", "icon": "play", "color": "#ffffff", "opacity": "=playing || buffering ? 0.0 : 1.0", "translateX": 1.6, "style": { "position": "absolute", "width": "$iconSz", "height": "$iconSz" } }
       ]
     },
     "iosTopBar": {
@@ -137,7 +147,7 @@
         {
           "type": "box",
           "as": "$topId",
-          "style": { "minHeight": 42, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingTop": 10, "paddingBottom": 6, "paddingHorizontal": 8, "gap": 3 },
+          "style": { "minHeight": 42, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingTop": 10, "paddingBottom": 6, "paddingHorizontal": 10, "gap": 3 },
           "styleTv": { "paddingTop": 6, "paddingBottom": 6, "paddingHorizontal": 4 },
           "children": [
             {
@@ -213,20 +223,114 @@
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
           "children": [
-            { "type": "text", "text": "{title}", "font": "fonts/notosans-bold.ttf", "size": 20, "lineHeight": 25, "color": "=bodyInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "when": "!tv", "text": "{title}", "links": { "chip": "=linkChip", "radius": 5, "pad": 2, "hoverColor": "=linkHover" }, "font": "fonts/notosans-bold.ttf", "size": 20, "lineHeight": 25, "color": "=bodyInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "when": "tv", "text": "{title}", "font": "fonts/notosans-bold.ttf", "size": 20, "lineHeight": 25, "color": "=bodyInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
             { "type": "rating", "when": "=rating >= 0 && !tv", "color": "=accent", "track": "=era == 1 || era == 3 ? #44000000 : #55ffffff", "size": 10, "gap": 2, "style": { "flexShrink": 0 } }
           ]
         },
-        { "type": "text", "text": "{artist}", "font": "fonts/notosans-semibold.ttf", "size": 14, "lineHeight": 19, "color": "=bodyMuted", "lines": 1 },
+        { "type": "text", "when": "!tv", "text": "{artist}", "links": { "chip": "=linkChip", "radius": 5, "pad": 2, "hoverColor": "=linkHover" }, "font": "fonts/notosans-semibold.ttf", "size": 14, "lineHeight": 19, "color": "=bodyMuted", "lines": 1 },
+        { "type": "text", "when": "tv", "text": "{artist}", "font": "fonts/notosans-semibold.ttf", "size": 14, "lineHeight": 19, "color": "=bodyMuted", "lines": 1 },
         {
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
           "children": [
-            { "type": "text", "text": "{albumYear}[ · Track {queuePosition} of {queueLength}]", "font": "fonts/notosans-regular.ttf", "size": 12, "lineHeight": 16, "color": "=bodyMuted", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "when": "!tv", "text": "{albumYear}[ · Track {queuePosition} of {queueLength}]", "links": { "chip": "=linkChip", "radius": 5, "pad": 2, "hoverColor": "=linkHover" }, "font": "fonts/notosans-regular.ttf", "size": 12, "lineHeight": 16, "color": "=bodyMuted", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "when": "tv", "text": "{albumYear}[ · Track {queuePosition} of {queueLength}]", "font": "fonts/notosans-regular.ttf", "size": 12, "lineHeight": 16, "color": "=bodyMuted", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
             { "type": "rating", "when": "=rating >= 0 && tv", "color": "=accent", "track": "=era == 1 || era == 3 ? #44000000 : #55ffffff", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
           ]
         },
         { "type": "text", "text": "{format}[ · {quality}]", "when": ["portrait", "=quality > 0 || bitrate > 0"], "font": "fonts/notosans-semibold.ttf", "size": 10, "lineHeight": 14, "color": "=bodyMuted", "lines": 1 }
+      ]
+    },
+    "iosFloatingMeta": {
+      "type": "box",
+      "when": "=!lyricsOn",
+      "style": { "width": "100%", "gap": 4 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 10 },
+          "children": [
+            {
+              "type": "text",
+              "when": "!tv",
+              "text": "{title}",
+              "links": { "chip": "=linkChip", "radius": 6, "pad": 3, "hoverColor": "=linkHover" },
+              "font": "fonts/notosans-bold.ttf",
+              "size": 25,
+              "lineHeight": 31,
+              "color": "=bodyInk",
+              "shadow": "=typeShadow",
+              "shadowBlur": 5,
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            },
+            {
+              "type": "text",
+              "when": "tv",
+              "text": "{title}",
+              "font": "fonts/notosans-bold.ttf",
+              "size": 25,
+              "lineHeight": 31,
+              "color": "=bodyInk",
+              "shadow": "=typeShadow",
+              "shadowBlur": 5,
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            },
+            { "type": "rating", "when": "=rating >= 0", "color": "=accent", "track": "=era == 1 || era == 3 ? #44000000 : #55ffffff", "size": 10, "gap": 2, "style": { "flexShrink": 0 } }
+          ]
+        },
+        {
+          "type": "text",
+          "when": "!tv",
+          "text": "{artist}",
+          "links": { "chip": "=linkChip", "radius": 5, "pad": 2, "hoverColor": "=linkHover" },
+          "font": "fonts/notosans-semibold.ttf",
+          "size": 17,
+          "lineHeight": 23,
+          "color": "=bodyMuted",
+          "shadow": "=typeShadow",
+          "shadowBlur": 4,
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "when": "tv",
+          "text": "{artist}",
+          "font": "fonts/notosans-semibold.ttf",
+          "size": 17,
+          "lineHeight": 23,
+          "color": "=bodyMuted",
+          "shadow": "=typeShadow",
+          "shadowBlur": 4,
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "when": "!tv",
+          "text": "{albumYear}[ · Track {queuePosition} of {queueLength}]",
+          "links": { "chip": "=linkChip", "radius": 5, "pad": 2, "hoverColor": "=linkHover" },
+          "font": "fonts/notosans-regular.ttf",
+          "size": 13,
+          "lineHeight": 18,
+          "color": "=bodyMuted",
+          "shadow": "=typeShadow",
+          "shadowBlur": 4,
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "when": "tv",
+          "text": "{albumYear}[ · Track {queuePosition} of {queueLength}]",
+          "font": "fonts/notosans-regular.ttf",
+          "size": 13,
+          "lineHeight": 18,
+          "color": "=bodyMuted",
+          "shadow": "=typeShadow",
+          "shadowBlur": 4,
+          "lines": 1
+        }
       ]
     },
     "iosVizStage": {
@@ -266,40 +370,71 @@
       "stroke": "=metaBorder",
       "strokeWidth": 1,
       "radius": 14,
-      "style": { "flex": 1, "width": "100%", "height": "100%", "padding": 14 },
+      "style": { "flex": 1, "width": "100%", "minHeight": 110, "padding": 14 },
       "children": [
         { "type": "lyrics", "font": "fonts/notosans-semibold.ttf", "size": "$sz", "color": "=bodyMuted", "sung": "=bodyInk", "style": { "flex": 1, "width": "100%", "height": "100%" } }
       ]
     },
-    "iosDock": {
-      "with": { "dockId": "iosDockP", "seekId": "iosSeekP", "volId": "iosVolP" },
+    "iosTransportCapsule": {
+      "type": "box",
+      "style": { "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 14, "paddingVertical": 6, "gap": 10 },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "ioschrome",
+              "uniforms": {
+                "era": "=era",
+                "kind": 3,
+                "lit": 0,
+                "down": 0,
+                "active": 0,
+                "tiltBal": "=floor(tiltBal * 30.0) / 30.0",
+                "midE": "=floor(midE * 30.0) / 30.0"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            { "use": "iosBtn", "action": "shuffle", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 34, "h": 34, "size": 15, "kind": 2, "active": "=shuffled ? 1.0 : 0.0", "iconCol": "=shuffled ? btnActiveInk : btnInk" } },
+            { "use": "iosBtn", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "w": 42, "h": 38, "size": 17, "kind": 2 } },
+            { "use": "iosPlayBtn", "with": { "sz": 52, "iconSz": 21 } },
+            { "use": "iosBtn", "action": "next", "with": { "glyph": "next", "label": "Next track", "w": 42, "h": 38, "size": 17, "kind": 2 } },
+            { "use": "iosDualBtn", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 34, "h": 34, "size": 15, "kind": 2, "active": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? btnActiveInk : btnInk" } }
+          ]
+        }
+      ]
+    },
+    "iosPortraitDock": {
       "type": "box",
       "safe": "bottom",
       "style": { "width": "100%" },
       "children": [
         {
           "type": "box",
-          "as": "$dockId",
+          "as": "iosDockP",
           "style": { "paddingHorizontal": 14, "paddingTop": 8, "paddingBottom": 10, "gap": 6 },
           "styleTv": { "paddingHorizontal": 4, "paddingBottom": 10 },
           "children": [
             {
               "type": "box",
-              "style": { "height": 22 },
+              "style": { "height": 26 },
               "children": [
                 {
                   "type": "shader",
-                  "shader": "iosslider",
+                  "shader": "iosseek",
+                  "data": { "print": "seekprint" },
                   "uniforms": {
                     "era": "=era",
                     "val": "=floor(progress * 200.0) / 200.0",
-                    "lit": "=nodes.$seekId.hovered ? 1.0 : 0.0",
+                    "lit": "=nodes.iosSeekP.hovered ? 1.0 : 0.0",
                     "tiltBal": "=floor(tiltBal * 30.0) / 30.0",
                     "midE": "=floor(midE * 30.0) / 30.0"
                   },
                   "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
                 },
-                { "type": "seek", "as": "$seekId", "focusRing": true, "color": "#00000000", "track": "#00000000", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } }
+                { "type": "seek", "as": "iosSeekP", "focusRing": true, "color": "#00000000", "track": "#00000000", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } }
               ]
             },
             {
@@ -316,7 +451,7 @@
               "children": [
                 { "use": "iosBtn", "action": "shuffle", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 36, "h": 34, "size": 15, "kind": 2, "active": "=shuffled ? 1.0 : 0.0", "iconCol": "=shuffled ? btnActiveInk : btnInk" } },
                 { "use": "iosBtn", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "w": 44, "h": 40, "size": 18, "kind": 2 } },
-                { "use": "iosPlayBtn" },
+                { "use": "iosPlayBtn", "with": { "sz": 56, "iconSz": 22 } },
                 { "use": "iosBtn", "action": "next", "with": { "glyph": "next", "label": "Next track", "w": 44, "h": 40, "size": 18, "kind": 2 } },
                 { "use": "iosDualBtn", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 36, "h": 34, "size": 15, "kind": 2, "active": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? btnActiveInk : btnInk" } }
               ]
@@ -337,13 +472,13 @@
                       "uniforms": {
                         "era": "=era",
                         "val": "=floor(volume * 200.0) / 200.0",
-                        "lit": "=nodes.$volId.hovered ? 1.0 : 0.0",
+                        "lit": "=nodes.iosVolP.hovered ? 1.0 : 0.0",
                         "tiltBal": "=floor(tiltBal * 30.0) / 30.0",
                         "midE": "=floor(midE * 30.0) / 30.0"
                       },
                       "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
                     },
-                    { "type": "volume", "as": "$volId", "focusRing": true, "color": "#00000000", "track": "#00000000", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } }
+                    { "type": "volume", "as": "iosVolP", "focusRing": true, "color": "#00000000", "track": "#00000000", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } }
                   ]
                 }
               ]
@@ -371,6 +506,20 @@
           "botBandY": "=botBandY",
           "coverA": "=coverA",
           "coverB": "=coverB"
+        },
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+      },
+      {
+        "type": "art",
+        "shader": "iosbgart",
+        "when": "=ambientBackdrop > 0.5",
+        "bleed": true,
+        "fixed": true,
+        "density": 0.75,
+        "uniforms": {
+          "era": "=era",
+          "topBandH": "=topBandH",
+          "botBandY": "=botBandY"
         },
         "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
       },
@@ -452,51 +601,125 @@
               { "type": "box", "when": "=!lyricsOn", "style": { "flex": 1, "minWidth": 0 }, "children": [ { "use": "iosMetaCard" } ] }
             ]
           },
-          { "use": "iosDock", "with": { "dockId": "iosDockP", "seekId": "iosSeekP", "volId": "iosVolP" } }
+          { "use": "iosPortraitDock" }
         ]
       },
       {
         "when": "landscape",
         "type": "box",
-        "style": { "flex": 1, "justifyContent": "space-between" },
+        "style": { "flex": 1 },
         "children": [
           { "use": "iosTopBar", "with": { "topId": "iosTopL", "vizId": "iosVizL" } },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "paddingHorizontal": 52, "paddingVertical": 12, "flexDirection": "row", "alignItems": "center", "gap": 22 },
-            "styleRegular": { "paddingHorizontal": 20 },
-            "styleTv": { "paddingHorizontal": 52 },
+            "safe": "bottom",
+            "style": { "flex": 1, "minHeight": 0 },
             "children": [
               {
                 "type": "box",
-                "when": "=!lyricsOn && !vizOn",
-                "style": { "height": "100%", "maxWidth": "46%", "aspectRatio": 1, "flexShrink": 1, "padding": 8, "alignItems": "center", "justifyContent": "center" },
+                "style": { "flex": 1, "minHeight": 0, "paddingHorizontal": 28, "paddingVertical": 18, "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 28 },
+                "styleTv": { "paddingHorizontal": 14, "paddingTop": 12, "paddingBottom": 16, "gap": 28 },
                 "children": [
                   {
-                    "type": "shader",
-                    "shader": "iosstage",
-                    "uniforms": {
-                      "era": "=era",
-                      "coverA": "=coverA",
-                      "tiltBal": "=floor(tiltBal * 30.0) / 30.0",
-                      "midE": "=floor(midE * 30.0) / 30.0"
-                    },
-                    "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                    "type": "box",
+                    "style": { "height": "100%", "maxHeight": 390, "width": "45%", "maxWidth": 390, "aspectRatio": 1, "flexShrink": 1, "alignItems": "center", "justifyContent": "center" },
+                    "children": [
+                      {
+                        "type": "box",
+                        "when": "=!vizOn || lyricsOn",
+                        "style": { "width": "100%", "height": "100%", "aspectRatio": 1, "padding": 10, "alignItems": "center", "justifyContent": "center" },
+                        "children": [
+                          {
+                            "type": "shader",
+                            "shader": "iosstage",
+                            "uniforms": {
+                              "era": "=era",
+                              "coverA": "=coverA",
+                              "tiltBal": "=floor(tiltBal * 30.0) / 30.0",
+                              "midE": "=floor(midE * 30.0) / 30.0"
+                            },
+                            "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                          },
+                          { "type": "art", "radius": "=era < 0.5 ? 3 : (era < 2.5 ? 12 : 16)", "contain": true, "containAlign": "center", "style": { "width": "100%", "height": "100%", "aspectRatio": 1 } }
+                        ]
+                      },
+                      { "use": "iosVizStage" }
+                    ]
                   },
-                  { "type": "art", "radius": "=era < 0.5 ? 2 : (era < 2.5 ? 10 : 14)", "contain": true, "containAlign": "center", "style": { "width": "100%", "height": "100%", "aspectRatio": 1 } }
+                  {
+                    "type": "box",
+                    "style": { "flex": 1, "minWidth": 0, "maxWidth": 480, "height": "100%", "justifyContent": "center", "gap": 12 },
+                    "children": [
+                      { "use": "iosFloatingMeta" },
+                      { "use": "iosLyricsPane", "with": { "sz": 21 } },
+                      {
+                        "type": "box",
+                        "style": { "width": "100%", "gap": 3, "flexShrink": 0 },
+                        "children": [
+                          {
+                            "type": "box",
+                            "style": { "height": 28 },
+                            "children": [
+                              {
+                                "type": "shader",
+                                "shader": "iosseek",
+                                "data": { "print": "seekprint" },
+                                "uniforms": {
+                                  "era": "=era",
+                                  "val": "=floor(progress * 200.0) / 200.0",
+                                  "lit": "=nodes.iosSeekL.hovered ? 1.0 : 0.0",
+                                  "tiltBal": "=floor(tiltBal * 30.0) / 30.0",
+                                  "midE": "=floor(midE * 30.0) / 30.0"
+                                },
+                                "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                              },
+                              { "type": "seek", "as": "iosSeekL", "focusRing": true, "color": "#00000000", "track": "#00000000", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } }
+                            ]
+                          },
+                          {
+                            "type": "box",
+                            "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+                            "children": [
+                              { "type": "text", "text": "{time}", "font": "fonts/notosans-semibold.ttf", "size": 11, "lineHeight": 15, "color": "=dockMuted", "lines": 1, "style": { "minWidth": 42 } },
+                              { "type": "text", "text": "{end}", "font": "fonts/notosans-semibold.ttf", "size": 11, "lineHeight": 15, "color": "=dockMuted", "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+                            ]
+                          }
+                        ]
+                      },
+                      { "use": "iosTransportCapsule" },
+                      {
+                        "type": "box",
+                        "when": "=!tv && volumeControl < 2",
+                        "style": { "width": "100%", "flexDirection": "row", "alignItems": "center", "gap": 8, "flexShrink": 0 },
+                        "children": [
+                          { "use": "iosDualBtn", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 30, "h": 28, "size": 14, "kind": 2, "active": "=muted ? 1.0 : 0.0", "iconCol": "=muted ? btnActiveInk : btnInk" } },
+                          {
+                            "type": "box",
+                            "style": { "flex": 1, "height": 24 },
+                            "children": [
+                              {
+                                "type": "shader",
+                                "shader": "iosslider",
+                                "uniforms": {
+                                  "era": "=era",
+                                  "val": "=floor(volume * 200.0) / 200.0",
+                                  "lit": "=nodes.iosVolL.hovered ? 1.0 : 0.0",
+                                  "tiltBal": "=floor(tiltBal * 30.0) / 30.0",
+                                  "midE": "=floor(midE * 30.0) / 30.0"
+                                },
+                                "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                              },
+                              { "type": "volume", "as": "iosVolL", "focusRing": true, "color": "#00000000", "track": "#00000000", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
                 ]
-              },
-              {
-                "type": "box",
-                "when": "=!lyricsOn && vizOn",
-                "style": { "height": "100%", "maxWidth": "46%", "aspectRatio": 1, "flexShrink": 1 },
-                "children": [ { "use": "iosVizStage" } ]
-              },
-              { "use": "iosLyricsPane", "with": { "sz": 22 } },
-              { "type": "box", "when": "=!lyricsOn", "style": { "flex": 1, "minWidth": 0, "justifyContent": "center" }, "children": [ { "use": "iosMetaCard" } ] }
+              }
             ]
-          },
-          { "use": "iosDock", "with": { "dockId": "iosDockL", "seekId": "iosSeekL", "volId": "iosVolL" } }
+          }
         ]
       },
       {

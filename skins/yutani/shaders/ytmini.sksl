@@ -1,0 +1,125 @@
+uniform float2 resolution;
+uniform float animT;
+uniform float stereoPan;
+uniform float centroid;
+uniform float bBeat;
+uniform float clipLamp;
+uniform float4 deepCol;
+uniform float4 lineCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float4 dangerCol;
+uniform shader bars; // 16x1 specB
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = deepCol.rgb;
+
+  // Outer 1px CRT instrumentation bezel (flashes dangerCol when clipping).
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.0) {
+    float3 bCol = mix(lineCol.rgb, dangerCol.rgb, clamp(clipLamp, 0.0, 1.0));
+    return half4(half3(clamp(bCol, 0.0, 1.0)), 1.0);
+  }
+
+  float radarW = clamp(h * 1.48, 56.0, w * 0.36);
+
+  if (p.x < radarW) {
+    // Left compartment: Compact MU/TH/UR Ultrasonic Mini-Radar Scope.
+    float2 orig = float2(radarW * 0.5, h - 5.0);
+    float scale = min(radarW * 0.54, h - 8.0);
+    float2 rel = (p - orig) / max(scale, 1.0);
+    float rad = length(rel);
+    float ang = atan(rel.x, -rel.y);
+    float coneHalf = 0.98;
+    float inCone = step(abs(ang), coneHalf) * step(rad, 0.92) * step(0.05, rad);
+
+    // 2 concentric range arcs + 3 radial spokes.
+    float arcD = min(abs(rad - 0.45), abs(rad - 0.88));
+    float arcL = smoothstep(0.030, 0.008, arcD) * step(abs(ang), coneHalf);
+    float spkD = min(abs(ang), abs(abs(ang) - coneHalf));
+    float spkL = smoothstep(0.032, 0.008, spkD * max(rad, 0.15)) * step(rad, 0.92) * step(0.05, rad);
+    col = mix(col, lineCol.rgb, max(arcL * 0.72, spkL * 0.58));
+
+    // Sweeping azimuth beam driven by 30Hz animT (0 redraws when paused).
+    float scanAng = sin(animT * 1.15) * (coneHalf - 0.05);
+    float angDiff = abs(ang - scanAng);
+    float beam = exp(-angDiff * 7.5) * inCone * 0.28;
+    float beamCore = smoothstep(0.035, 0.008, angDiff * max(rad, 0.16)) * inCone * 0.60;
+    col += accentCol.rgb * (beam + beamCore);
+
+    // Live acoustic contact blip driven by stereoPan, centroid, and low-end specB energy.
+    float lowE = (bars.eval(float2(0.5, 0.5)).r + bars.eval(float2(1.5, 0.5)).r + bars.eval(float2(2.5, 0.5)).r) / 3.0;
+    float midE = (bars.eval(float2(6.5, 0.5)).r + bars.eval(float2(7.5, 0.5)).r + bars.eval(float2(8.5, 0.5)).r) / 3.0;
+    float bAng = clamp(stereoPan * 0.55 + (centroid - 0.5) * 0.65, -coneHalf + 0.12, coneHalf - 0.12);
+    float bRad = clamp(0.70 - lowE * 0.34, 0.22, 0.76);
+    float2 blipPos = float2(sin(bAng) * bRad, -cos(bAng) * bRad);
+    float bd = length(rel - blipPos);
+    float blip = smoothstep(0.085, 0.020, bd) * (0.35 + 0.65 * max(lowE, midE) + 0.25 * bBeat)
+               + exp(-bd * 14.0) * (0.45 * max(lowE, midE) + 0.25 * bBeat);
+    float3 blipCol = mix(accent2Col.rgb, dangerCol.rgb, clamp(clipLamp * 1.4, 0.0, 1.0));
+    col += blipCol * blip;
+
+    if (bBeat > 0.02) {
+      float pR = 0.06 + (1.0 - bBeat) * 0.26;
+      col += accentCol.rgb * smoothstep(0.032, 0.008, abs(bd - pR)) * bBeat * 0.85;
+    }
+
+    // Emitter origin pip.
+    float origPip = smoothstep(0.07, 0.03, length(rel));
+    col = mix(col, accent2Col.rgb, origPip);
+  } else if (abs(p.x - radarW) < 1.0) {
+    col = lineCol.rgb;
+  } else {
+    // Right compartment: 16-band phosphor acoustic activity histogram + spectral centroid marker.
+    float padX = 5.0;
+    float padY = 5.0;
+    float x0 = radarW + padX;
+    float x1 = w - padX;
+    float sw = max(x1 - x0, 16.0);
+    float sh = max(h - padY * 2.0, 8.0);
+    float ix = p.x - x0;
+    float iy = (h - padY) - p.y;
+
+    // Subtle horizontal dB graticule lines.
+    if (abs(p.y - h * 0.5) < 0.55) {
+      col = mix(col, lineCol.rgb, 0.25);
+    }
+
+    if (ix >= 0.0 && ix < sw && iy >= 0.0 && iy <= sh) {
+      float bands = 16.0;
+      float cellW = sw / bands;
+      float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+      float cellX = ix - bIdx * cellW;
+      float gapX = max(1.5, cellW * 0.22);
+
+      // Spectral centroid bearing pip along the top edge.
+      float centX = clamp(centroid, 0.0, 1.0) * sw;
+      if (iy > sh - 3.5 && abs(ix - centX) < 3.0) {
+        col = mix(col, accent2Col.rgb, 0.85);
+      }
+
+      if (cellX < cellW - gapX) {
+        float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+        float normY = clamp(iy / sh, 0.0, 1.0);
+        float brickPitch = max(3.5, sh / 9.0);
+        float inBrick = step(mod(iy, brickPitch), brickPitch * 0.68);
+        if (inBrick > 0.5) {
+          float3 litCol = normY < 0.62
+            ? accentCol.rgb
+            : (normY < 0.84 ? accent2Col.rgb : dangerCol.rgb);
+          float3 offCol = mix(deepCol.rgb, lineCol.rgb, 0.16);
+          col = (normY <= lvl && lvl > 0.015) ? litCol : offCol;
+        }
+      }
+    }
+  }
+
+  // Subtle CRT scanlines.
+  float scan = mod(p.y, 3.0) < 1.0 ? 0.84 : 1.0;
+  col *= scan;
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

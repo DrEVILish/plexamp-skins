@@ -1,0 +1,109 @@
+uniform float2 resolution;
+uniform float val;       // 0..1 track progress
+uniform float lit;       // 0..1 hover/focus
+uniform float4 trackCol;
+uniform float4 lineCol;
+uniform float4 accentCol;
+uniform float4 liveCol;
+uniform float4 yellowCol;
+uniform shader print;    // 64x1 seekprint[] loudness profile
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float cut = clamp(h * 0.28, 4.5, 7.5);
+
+  // Chamfered outer housing (45-deg cut at bottom-right).
+  float dLeft = -p.x;
+  float dRight = p.x - w;
+  float dTop = -p.y;
+  float dBot = p.y - h;
+  float dChamfer = ((p.x - (w - cut)) + (p.y - h)) * 0.70710678;
+  float sd = max(max(max(dLeft, dRight), max(dTop, dBot)), dChamfer);
+
+  float mask = smoothstep(0.6, -0.6, sd);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float3 col = trackCol.rgb;
+
+  // Inner slanted coral-red cyberware seekbar sculpted by real seekprint[] neural-link waveform!
+  float padX = 5.0;
+  float padY = 3.5;
+  float innerW = max(w - padX * 2.0, 1.0);
+  float innerH = max(h - padY * 2.0, 4.0);
+  float ix = p.x - padX;
+  float iy = p.y - padY;
+
+  if (ix >= 0.0 && ix <= innerW && iy >= 0.0 && iy <= innerH) {
+    float u = clamp(ix / innerW, 0.0, 1.0);
+    float du = 1.0 / innerW;
+    float v = clamp(val, 0.0, 1.0);
+    float headDist = abs(ix - v * innerW);
+
+    // Sample seekprint[] loudness curve (0.18..1.0 so quiet passages remain crisp & legible).
+    float loud = mix(0.22, 1.0, samplePrint(u));
+    float loudPrev = mix(0.22, 1.0, samplePrint(u - du));
+    float loudNext = mix(0.22, 1.0, samplePrint(u + du));
+    float fromBot = clamp((innerH - iy) / innerH, 0.0, 1.0);
+    float waveY = innerH * (1.0 - loud);
+    float slope = (loudNext - loudPrev) * 0.5 * innerH;
+    float dWave = abs(iy - waveY) / sqrt(1.0 + slope * slope);
+
+    // Slanted parallelogram cyberware blocks.
+    float skew = (innerH - iy) * 0.35;
+    float sx = ix - skew;
+    float segStep = 8.0;
+    float inSeg = step(mod(sx + segStep * 100.0, segStep), 5.8);
+
+    bool playedSide = u <= v;
+
+    if (inSeg > 0.5) {
+      if (fromBot <= loud) {
+        if (playedSide) {
+          float sheen = smoothstep(loud - 0.25, loud, fromBot) * 0.22;
+          col = mix(accentCol.rgb, float3(1.0, 1.0, 1.0), sheen);
+          float nearHead = exp(-headDist * 0.12) * 0.45;
+          col = mix(col, liveCol.rgb, nearHead);
+        } else {
+          col = mix(trackCol.rgb, lineCol.rgb, 0.42);
+        }
+      } else {
+        // Subtle background grid ghost above waveform envelope.
+        col = mix(trackCol.rgb, lineCol.rgb, playedSide ? 0.14 : 0.08);
+      }
+    }
+
+    // Razor-sharp neural-link seekprint[] contour polyline tracing the loudness crest!
+    if (dWave < 1.35) {
+      float lineA = smoothstep(1.35, 0.25, dWave);
+      float3 traceCol = playedSide ? liveCol.rgb : mix(lineCol.rgb, accentCol.rgb, 0.55);
+      col = mix(col, traceCol, lineA * (playedSide ? 0.95 : 0.72));
+    }
+
+    // Electric-cyan + cyber-yellow tactical playhead cursor.
+    if (headDist < 2.0) {
+      col = iy < 3.5 ? yellowCol.rgb : liveCol.rgb;
+    }
+  }
+
+  // Outer chamfered border (blazing cyan on hover / TV focus).
+  float bw = lit > 0.05 ? 2.1 : 1.15;
+  float borderMask = smoothstep(bw + 0.4, bw - 0.4, -sd);
+  float3 bCol = lit > 0.05 ? liveCol.rgb : lineCol.rgb;
+  col = mix(col, bCol, borderMask);
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}
