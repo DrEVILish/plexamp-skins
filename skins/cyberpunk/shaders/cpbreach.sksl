@@ -28,7 +28,7 @@ float hexBits(float d) {
   if (d < 7.5) return 9511.0;   // 7
   if (d < 8.5) return 31727.0;  // 8
   if (d < 9.5) return 31215.0;  // 9
-  if (d < 10.5) return 23530.0; // A
+  if (d < 10.5) return 23535.0; // A (bold flat-top cyberpunk A, scanline-safe)
   if (d < 11.5) return 15083.0; // B
   if (d < 12.5) return 29263.0; // C
   if (d < 13.5) return 15211.0; // D

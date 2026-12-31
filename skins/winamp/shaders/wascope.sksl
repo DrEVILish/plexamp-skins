@@ -6,6 +6,14 @@ uniform shader bars;     // 16x1 data texture: specB[0..15]
 uniform shader peaks;    // 16x1 data texture: specP[0..15]
 uniform shader scope;    // 64x1 data texture: waveBuf[0..63]
 
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(dot(ba, ba), 0.00001);
+  float t = clamp(dot(pa, ba) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
 half4 main(float2 p) {
   float pr = max(pixelRatio, 1.0);
   float px = max(1.0, floor(pr * 0.5 + 0.5));
@@ -25,23 +33,27 @@ half4 main(float2 p) {
     }
 
     float u = clamp(p.x / w, 0.0, 1.0);
-    float fIdx = u * 63.0;
-    float i0 = floor(fIdx);
-    float i1 = i0 < 63.0 ? i0 + 1.0 : 63.0;
-    float s0 = scope.eval(float2(i0 + 0.5, 0.5)).r;
-    float s1 = scope.eval(float2(i1 + 0.5, 0.5)).r;
-    float s = mix(s0, s1, fract(fIdx));
-    float traceY = h * (0.5 - clamp(s, -0.95, 0.95) * 0.44);
+    float segW = w / 63.0;
+    float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+    float iM = max(i0 - 1.0, 0.0);
+    float i1 = min(i0 + 1.0, 63.0);
+    float i2 = min(i0 + 2.0, 63.0);
 
-    // Neighbor sample for crisp continuous diagonal segments.
-    float prevIdx = max(i0 - 1.0, 0.0);
-    float sPrev = scope.eval(float2(prevIdx + 0.5, 0.5)).r;
-    float prevY = h * (0.5 - clamp(sPrev, -0.95, 0.95) * 0.44);
-    float yLo = min(traceY, prevY);
-    float yHi = max(traceY, prevY);
-    float dist = p.y < yLo ? (yLo - p.y) : (p.y > yHi ? (p.y - yHi) : 0.0);
+    float sM = clamp(scope.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float s0 = clamp(scope.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float s1 = clamp(scope.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float s2 = clamp(scope.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
 
-    float core = smoothstep(2.0, 0.4, dist);
+    float midY = h * 0.5;
+    float amp = h * 0.44;
+    float2 ptM = float2(iM * segW, midY - sM * amp);
+    float2 pt0 = float2(i0 * segW, midY - s0 * amp);
+    float2 pt1 = float2(i1 * segW, midY - s1 * amp);
+    float2 pt2 = float2(i2 * segW, midY - s2 * amp);
+
+    float dist = min(segDist(p, pt0, pt1), min(segDist(p, ptM, pt0), segDist(p, pt1, pt2)));
+
+    float core = smoothstep(2.0, 0.45, dist);
     float glow = smoothstep(7.0, 0.8, dist) * 0.38;
     col += lcdCol.rgb * (core + glow);
     col += float3(0.55, 1.0, 0.55) * smoothstep(1.0, 0.0, dist) * 0.55;

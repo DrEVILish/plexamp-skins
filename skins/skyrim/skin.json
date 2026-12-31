@@ -164,8 +164,7 @@
           "type": "box",
           "style": { "position": "absolute", "left": 10, "right": 10, "bottom": 8, "flexDirection": "row", "justifyContent": "space-between", "alignItems": "center" },
           "children": [
-            { "type": "text", "text": "CONSTELLATION", "font": "fonts/sofiasanscondensed-medium.ttf", "case": "upper", "size": 13, "lineHeight": 16, "tracking": 0.6, "color": "=silverHi", "lines": 1 },
-            { "type": "text", "text": "{format}", "when": "=quality > 0 || bitrate > 0", "font": "fonts/sofiasanscondensed-regular.ttf", "case": "upper", "size": 13, "lineHeight": 16, "color": "=mutedInk", "lines": 1 }
+            { "type": "text", "text": "CONSTELLATION", "font": "fonts/sofiasanscondensed-medium.ttf", "case": "upper", "size": 13, "lineHeight": 16, "tracking": 0.6, "color": "=silverHi", "lines": 1 }
           ]
         }
       ]

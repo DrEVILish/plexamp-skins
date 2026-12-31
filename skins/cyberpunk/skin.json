@@ -521,6 +521,7 @@
         "fixed": true,
         "density": 1,
         "uniforms": {
+          "isTv": "=tv ? 1.0 : 0.0",
           "bgCol": "=bgCol",
           "bgBot": "=bgBot",
           "accentCol": "=accent",

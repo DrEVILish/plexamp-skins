@@ -106,12 +106,16 @@ half4 main(float2 p) {
     }
   }
 
-  // Geometry for left (supply) & right (take-up) tape reels.
-  float cy = compact > 0.5 ? h * 0.45 : h * 0.415;
-  float spanX = compact > 0.5 ? min(w * 0.24, h * 0.95) : min(w * 0.27, h * 0.46);
+  // Geometry for left (supply) & right (take-up) tape reels (strictly bounded inside inner shell frame).
+  float cy = compact > 0.5 ? h * 0.41 : h * 0.41;
+  float spanX = compact > 0.5 ? min(w * 0.24, h * 0.90) : min(w * 0.255, h * 0.44);
   float2 leftC = float2(w * 0.5 - spanX, cy);
   float2 rightC = float2(w * 0.5 + spanX, cy);
-  float maxR = compact > 0.5 ? min(h * 0.34, spanX * 0.72) : min(h * 0.37, spanX * 0.86);
+  float roomX = max(leftC.x - shellPadX - 6.0, 6.0);
+  float roomY = max(cy - shellPadY - 6.0, 6.0);
+  float maxR = compact > 0.5
+    ? min(min(h * 0.30, spanX * 0.68), min(roomX, roomY))
+    : min(min(h * 0.34, spanX * 0.80), min(roomX, roomY));
   float hubR = maxR * 0.40;
 
   // Tape pack fractions: left shrinks with progress, right grows with progress.
@@ -202,13 +206,13 @@ half4 main(float2 p) {
   drawReel(p, leftC, maxR, hubR, leftPack, spinL, stripeOrg.rgb, col);
   drawReel(p, rightC, maxR, hubR, rightPack, spinR, stripeOrg.rgb, col);
 
-  // Compact strip mode: crisp dual stereo VFD level bar along the bottom edge.
+  // Compact strip mode: crisp dual stereo VFD level bar cleanly inset above the inner frame bottom.
   if (compact > 0.5) {
     float barH = 3.5;
-    float barY = h - barH - 2.5;
-    if (p.y >= barY && p.y <= barY + barH && p.x >= shellPadX + 2.0 && p.x <= w - shellPadX - 2.0) {
-      float bw = max(w - (shellPadX + 2.0) * 2.0, 1.0);
-      float bx = p.x - (shellPadX + 2.0);
+    float barY = h - shellPadY - barH - 2.5;
+    if (p.y >= barY && p.y <= barY + barH && p.x >= shellPadX + 4.0 && p.x <= w - shellPadX - 4.0) {
+      float bw = max(w - (shellPadX + 4.0) * 2.0, 1.0);
+      float bx = p.x - (shellPadX + 4.0);
       float u = clamp(bx / bw, 0.0, 1.0);
       float isRight = u >= 0.5 ? 1.0 : 0.0;
       float localU = isRight > 0.5 ? (u - 0.5) * 2.0 : (0.5 - u) * 2.0;

@@ -16,7 +16,7 @@ half4 main(float2 p) {
   float midY = h * 0.5;
   float barH = clamp(h * 0.36, 5.0, 8.0);
   float r = barH * 0.5;
-  float padX = 8.0;
+  float padX = 12.0;
   float innerW = max(w - padX * 2.0, 4.0);
   float v = clamp(val, 0.0, 1.0);
 
@@ -39,7 +39,7 @@ half4 main(float2 p) {
   }
 
   // Soft outer glow around the played section, cleanly faded near edges.
-  float edgeFade = smoothstep(0.0, 3.0, min(p.x, w - p.x));
+  float edgeFade = smoothstep(0.0, 6.0, min(p.x, w - p.x));
   float headX = padX + v * innerW;
   if (p.x <= headX + 6.0) {
     float glowTrack = exp(-max(dTrack, 0.0) * 0.45) * 0.34 * edgeFade;

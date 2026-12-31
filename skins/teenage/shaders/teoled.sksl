@@ -110,20 +110,27 @@ half4 main(float2 p) {
     // Crisp teal vector oscilloscope waveform trace overlaid across center.
     if (ix >= 0.0 && ix <= iw) {
       float u = clamp(ix / iw, 0.0, 1.0);
-      float fIdx = u * 63.0;
-      float i0 = floor(fIdx);
-      float i1 = i0 < 63.0 ? i0 + 1.0 : 63.0;
-      float s0 = scope.eval(float2(i0 + 0.5, 0.5)).r;
-      float s1 = scope.eval(float2(i1 + 0.5, 0.5)).r;
-      float s = mix(s0, s1, fract(fIdx));
-      float prevIdx = max(i0 - 1.0, 0.0);
-      float sPrev = scope.eval(float2(prevIdx + 0.5, 0.5)).r;
-      float y0 = h * (0.48 - clamp(s, -0.95, 0.95) * 0.36);
-      float y1 = h * (0.48 - clamp(sPrev, -0.95, 0.95) * 0.36);
-      float yLo = min(y0, y1);
-      float yHi = max(y0, y1);
-      float dist = p.y < yLo ? (yLo - p.y) : (p.y > yHi ? (p.y - yHi) : 0.0);
-      float lineA = smoothstep(1.9, 0.4, dist);
+      float segW = iw / 63.0;
+      float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+      float iM = max(i0 - 1.0, 0.0);
+      float i1 = min(i0 + 1.0, 63.0);
+      float i2 = min(i0 + 2.0, 63.0);
+
+      float sM = clamp(scope.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+      float s0 = clamp(scope.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+      float s1 = clamp(scope.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+      float s2 = clamp(scope.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+
+      float midY = h * 0.48;
+      float amp = h * 0.36;
+      float2 q = float2(ix, p.y);
+      float2 ptM = float2(iM * segW, midY - sM * amp);
+      float2 pt0 = float2(i0 * segW, midY - s0 * amp);
+      float2 pt1 = float2(i1 * segW, midY - s1 * amp);
+      float2 pt2 = float2(i2 * segW, midY - s2 * amp);
+
+      float dist = min(segDist(q, pt0, pt1), min(segDist(q, ptM, pt0), segDist(q, pt1, pt2)));
+      float lineA = smoothstep(1.9, 0.45, dist);
       col = mix(col, tealCol.rgb, lineA);
       col += glyphCol.rgb * smoothstep(0.95, 0.0, dist) * 0.55;
     }

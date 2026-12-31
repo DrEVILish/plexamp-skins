@@ -13,6 +13,14 @@ uniform shader peaks;   // 16x1 specP
 uniform shader scopeL;  // 64x1 waveLBuf
 uniform shader scopeR;  // 64x1 waveRBuf
 
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(dot(ba, ba), 0.00001);
+  float t = clamp(dot(pa, ba) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
 // LCARS 47-TEL Real Stereo Subspace Oscilloscope & 16-Band Peak-Hold EQ
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
@@ -60,50 +68,58 @@ half4 main(float2 p) {
   // 2. Upper Viewport (0..0.44): Real Dual-Channel Stereo Subspace Oscilloscope.
   if (iuv.y < divY) {
     float scopeY = iuv.y / divY; // 0 top .. 1 bottom
+    float scopeH = max(ih * divY, 1.0);
     float center = 0.5;
 
     // Centre horizon tick line.
     float midTick = smoothstep(0.010, 0.0, abs(scopeY - center)) * step(0.42, fract(iuv.x * 24.0));
     col = mix(col, offCol.rgb * 1.5, midTick * 0.72);
 
-    // Continuous adjacent-sample segment distance so sharp audio transients never break.
-    float fIdx = clamp(iuv.x, 0.0, 1.0) * 63.0;
-    float i0 = floor(fIdx);
-    float i1 = i0 < 63.0 ? i0 + 1.0 : 63.0;
-    float iPrev = i0 > 0.0 ? i0 - 1.0 : 0.0;
-    float fracI = fract(fIdx);
+    // True 2D polyline segment distance in pixel coordinates (zero rectangular wedges).
+    float lx = iuv.x * iw;
+    float ly = scopeY * scopeH;
+    float2 q = float2(lx, ly);
+    float segW = iw / 63.0;
+    float i0 = clamp(floor(clamp(iuv.x, 0.0, 1.0) * 63.0), 0.0, 63.0);
+    float iM = max(i0 - 1.0, 0.0);
+    float i1 = min(i0 + 1.0, 63.0);
+    float i2 = min(i0 + 2.0, 63.0);
+    float midY = scopeH * 0.5;
+    float amp = scopeH * 0.44;
 
     // Left channel (periwinkle + bright phosphor glow).
-    float l0 = scopeL.eval(float2(i0 + 0.5, 0.5)).r;
-    float l1 = scopeL.eval(float2(i1 + 0.5, 0.5)).r;
-    float lPrev = scopeL.eval(float2(iPrev + 0.5, 0.5)).r;
-    float yL = center - clamp(mix(l0, l1, fracI), -0.95, 0.95) * 0.44;
-    float yLPrev = center - clamp(lPrev, -0.95, 0.95) * 0.44;
-    float yLLo = min(yL, yLPrev);
-    float yLHi = max(yL, yLPrev);
-    float dL = scopeY < yLLo ? (yLLo - scopeY) : (scopeY > yLHi ? (scopeY - yLHi) : 0.0);
+    float lM = clamp(scopeL.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float l0 = clamp(scopeL.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float l1 = clamp(scopeL.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float l2 = clamp(scopeL.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+    float2 pLM = float2(iM * segW, midY - lM * amp);
+    float2 pL0 = float2(i0 * segW, midY - l0 * amp);
+    float2 pL1 = float2(i1 * segW, midY - l1 * amp);
+    float2 pL2 = float2(i2 * segW, midY - l2 * amp);
+    float dL = min(segDist(q, pL0, pL1), min(segDist(q, pLM, pL0), segDist(q, pL1, pL2)));
 
-    float lineL = smoothstep(0.028, 0.005, dL);
-    float glowL = exp(-dL * 20.0) * (0.28 + 0.48 * levelL);
+    float lineL = smoothstep(2.1, 0.45, dL);
+    float glowL = exp(-dL * 0.34) * (0.28 + 0.46 * levelL);
 
     // Right channel (warm tan/lavender + subtle glow).
-    float r0 = scopeR.eval(float2(i0 + 0.5, 0.5)).r;
-    float r1 = scopeR.eval(float2(i1 + 0.5, 0.5)).r;
-    float rPrev = scopeR.eval(float2(iPrev + 0.5, 0.5)).r;
-    float yR = center - clamp(mix(r0, r1, fracI), -0.95, 0.95) * 0.44;
-    float yRPrev = center - clamp(rPrev, -0.95, 0.95) * 0.44;
-    float yRLo = min(yR, yRPrev);
-    float yRHi = max(yR, yRPrev);
-    float dR = scopeY < yRLo ? (yRLo - scopeY) : (scopeY > yRHi ? (scopeY - yRHi) : 0.0);
+    float rM = clamp(scopeR.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float r0 = clamp(scopeR.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float r1 = clamp(scopeR.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float r2 = clamp(scopeR.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+    float2 pRM = float2(iM * segW, midY - rM * amp);
+    float2 pR0 = float2(i0 * segW, midY - r0 * amp);
+    float2 pR1 = float2(i1 * segW, midY - r1 * amp);
+    float2 pR2 = float2(i2 * segW, midY - r2 * amp);
+    float dR = min(segDist(q, pR0, pR1), min(segDist(q, pRM, pR0), segDist(q, pR1, pR2)));
 
-    float lineR = smoothstep(0.024, 0.004, dR);
-    float glowR = exp(-dR * 24.0) * (0.22 + 0.44 * levelR);
+    float lineR = smoothstep(1.9, 0.4, dR);
+    float glowR = exp(-dR * 0.38) * (0.22 + 0.42 * levelR);
 
     float3 rTint = mix(tanCol.rgb, lavCol.rgb, 0.42);
     col += periCol.rgb * glowL + rTint * glowR;
     col = mix(col, rTint, lineR * 0.88);
     col = mix(col, periCol.rgb, lineL);
-    col += float3(0.85, 0.92, 1.0) * smoothstep(0.010, 0.0, dL) * 0.45;
+    col += float3(0.85, 0.92, 1.0) * smoothstep(0.95, 0.0, dL) * 0.45;
 
     // Subtle L/R edge amplitude pips along left/right scope rails.
     if (iuv.x < 0.018 && (1.0 - scopeY) <= levelL && levelL > 0.02) {
@@ -125,15 +141,15 @@ half4 main(float2 p) {
 
     bool isDom = (domBand >= -0.5) && (abs(idx - floor(domBand + 0.5)) < 0.5);
 
-    // Top & bottom LCARS Frequency Lock Marker strips framing the dominant active band.
-    if (eqV < 0.07 || eqV > 0.93) {
+    // Sleek thin LCARS Frequency Lock cursor ticks framing the dominant active band.
+    if (eqV < 0.045 || eqV > 0.955) {
       if (inBar > 0.5 && isDom) {
-        col = accentCol.rgb;
+        col = tanCol.rgb;
       } else if (inBar > 0.5) {
-        col = mix(col, offCol.rgb, 0.45);
+        col = mix(col, offCol.rgb, 0.35);
       }
     } else {
-      float specY = 1.0 - (eqV - 0.07) / 0.86; // 0 bottom .. 1 top
+      float specY = 1.0 - (eqV - 0.045) / 0.91; // 0 bottom .. 1 top
       float barLvl = clamp(bars.eval(float2(idx + 0.5, 0.5)).r, 0.0, 1.0);
       float peakLvl = clamp(peaks.eval(float2(idx + 0.5, 0.5)).r, 0.0, 1.0);
 

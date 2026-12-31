@@ -4,6 +4,14 @@ uniform shader bars;  // 16x1 data texture: specB[0..15]
 uniform shader peaks; // 16x1 data texture: specP[0..15]
 uniform shader scope; // 64x1 data texture: waveBuf[0..63]
 
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(dot(ba, ba), 0.00001);
+  float t = clamp(dot(pa, ba) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
@@ -84,28 +92,30 @@ half4 main(float2 p) {
   // Horizon subtle hairline.
   col += glowCol * smoothstep(0.008, 0.0, abs(uv.y - horizon)) * 0.22;
 
-  // Real stereo-summed oscilloscope plasma wave across upper stage (continuous segment distance).
+  // Real stereo-summed oscilloscope plasma wave across upper stage (2D polyline segment distance).
   float uWave = clamp(p.x / w, 0.0, 1.0);
-  float fIdx = uWave * 63.0;
-  float i0 = floor(fIdx);
-  float i1 = i0 < 63.0 ? i0 + 1.0 : 63.0;
-  float s0 = scope.eval(float2(i0 + 0.5, 0.5)).r;
-  float s1 = scope.eval(float2(i1 + 0.5, 0.5)).r;
-  float sCur = mix(s0, s1, fract(fIdx));
+  float segW = w / 63.0;
+  float i0 = clamp(floor(uWave * 63.0), 0.0, 63.0);
+  float iM = max(i0 - 1.0, 0.0);
+  float i1 = min(i0 + 1.0, 63.0);
+  float i2 = min(i0 + 2.0, 63.0);
 
-  float prevIdx = max(i0 - 1.0, 0.0);
-  float sPrev = scope.eval(float2(prevIdx + 0.5, 0.5)).r;
+  float sM = clamp(scope.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+  float s0 = clamp(scope.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+  float s1 = clamp(scope.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+  float s2 = clamp(scope.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
 
   float waveMidY = h * 0.27;
   float waveAmp = h * 0.17;
-  float traceY = waveMidY - clamp(sCur, -0.95, 0.95) * waveAmp;
-  float prevY  = waveMidY - clamp(sPrev, -0.95, 0.95) * waveAmp;
-  float yLo = min(traceY, prevY);
-  float yHi = max(traceY, prevY);
-  float wDist = p.y < yLo ? (yLo - p.y) : (p.y > yHi ? (p.y - yHi) : 0.0);
+  float2 ptM = float2(iM * segW, waveMidY - sM * waveAmp);
+  float2 pt0 = float2(i0 * segW, waveMidY - s0 * waveAmp);
+  float2 pt1 = float2(i1 * segW, waveMidY - s1 * waveAmp);
+  float2 pt2 = float2(i2 * segW, waveMidY - s2 * waveAmp);
+
+  float wDist = min(segDist(p, pt0, pt1), min(segDist(p, ptM, pt0), segDist(p, pt1, pt2)));
 
   float wGlow = smoothstep(8.5, 0.6, wDist) * 0.48;
-  float wCore = smoothstep(2.0, 0.35, wDist) * 0.92;
+  float wCore = smoothstep(2.1, 0.4, wDist) * 0.92;
   float wHot  = smoothstep(1.0, 0.0, wDist) * 0.55;
   col += glowCol * (wGlow + wCore) + float3(1.0) * wHot;
 

@@ -212,26 +212,27 @@
           "style": { "width": "100%" }
         },
         {
+          "type": "text",
+          "text": "{albumYear}[ · {queuePosition}/{queueLength}]",
+          "font": "fonts/mplus1p-regular.ttf",
+          "size": 13,
+          "lineHeight": 18,
+          "color": "=accent",
+          "align": "center",
+          "lines": 1,
+          "style": { "width": "100%" }
+        },
+        {
           "type": "box",
-          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 10 },
+          "when": "=rating >= 0",
+          "style": { "width": "100%", "alignItems": "center", "justifyContent": "center", "paddingTop": 2 },
           "children": [
-            {
-              "type": "text",
-              "text": "{albumYear}[ · {queuePosition}/{queueLength}]",
-              "font": "fonts/mplus1p-regular.ttf",
-              "size": 13,
-              "lineHeight": 18,
-              "color": "=accent",
-              "lines": 1,
-              "style": { "flexShrink": 1, "minWidth": 0 }
-            },
             {
               "type": "rating",
               "color": "#f2f7ff",
               "track": "#40ffffff",
               "size": 9,
-              "gap": 2,
-              "style": { "flexShrink": 0 }
+              "gap": 2
             }
           ]
         }
