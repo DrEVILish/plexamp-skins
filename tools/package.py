@@ -8,6 +8,7 @@ import os
 import pathlib
 import re
 import struct
+import sys
 import wave
 import zipfile
 
@@ -75,6 +76,8 @@ def validate_font(path: pathlib.Path, label: str) -> None:
         off = 12 + i * 16
         if off + 4 <= len(data) and data[off : off + 4] == b"fvar":
             raise ValueError(f"{label}: font {path.name} is a variable font (fvar); Caldera requires static fonts")
+    if b"reserved font name" in data.lower() or "reserved font name" in data.decode("utf-16-be", errors="ignore").lower():
+        raise ValueError(f"{label}: font {path.name} declares a Reserved Font Name (RFN); use a zero-RFN or built-in font")
 
 
 def minify_sksl(src: str) -> str:
@@ -169,7 +172,14 @@ def validate_skin(skin_dir: pathlib.Path, seen_names: dict[str, str]) -> tuple[d
             raise ValueError(f"{slug}: referenced asset {aref!r} missing from bundle")
 
     for rel in sorted(files):
-        if rel.startswith("fonts/") and pathlib.PurePosixPath(rel).suffix.lower() in FONT_EXTS:
+        if rel.startswith("shaders/"):
+            sname = pathlib.PurePosixPath(rel).stem
+            if sname not in shader_refs:
+                raise ValueError(f"{slug}: unreferenced shader {rel!r} in shaders/ (delete dead shader)")
+        elif rel.startswith(("sounds/", "pictures/")):
+            if rel not in asset_refs:
+                raise ValueError(f"{slug}: unreferenced asset {rel!r} (delete dead file)")
+        elif rel.startswith("fonts/") and pathlib.PurePosixPath(rel).suffix.lower() in FONT_EXTS:
             if rel not in asset_refs:
                 raise ValueError(f"{slug}: unreferenced font {rel!r} in fonts/ (delete dead font)")
 
@@ -239,13 +249,22 @@ def package_skin(skin_dir: pathlib.Path, data: dict, files: dict[str, pathlib.Pa
 def main() -> None:
     if not SKINS_DIR.is_dir():
         raise SystemExit("No skins/ directory found.")
-    dirs = sorted(p for p in SKINS_DIR.iterdir() if p.is_dir() and (p / "skin.json").is_file())
+    requested = [a for a in sys.argv[1:] if not a.startswith("-")]
+    if requested:
+        dirs = []
+        for slug in requested:
+            d = SKINS_DIR / slug
+            if not (d / "skin.json").is_file():
+                raise SystemExit(f"Unknown skin slug: {slug}")
+            dirs.append(d)
+    else:
+        dirs = sorted(p for p in SKINS_DIR.iterdir() if p.is_dir() and (p / "skin.json").is_file())
     if not dirs:
         raise SystemExit("No skins found in skins/.")
     seen_names: dict[str, str] = {}
     validated = [(d, *validate_skin(d, seen_names)) for d in dirs]
-    active_slugs = {d.name for d, _, _ in validated}
-    if DIST_DIR.is_dir():
+    if not requested and DIST_DIR.is_dir():
+        active_slugs = {d.name for d, _, _ in validated}
         for stale in list(DIST_DIR.glob("*.json")) + list(DIST_DIR.glob("*.plexampskin")):
             if stale.stem not in active_slugs:
                 stale.unlink()

@@ -120,7 +120,7 @@ All **47 skins** cover **93 / 93** themes from `ftl-themes` plus 5 iconic hardwa
   - `preview.png` (optional thumbnail; not read by the engine and ignored by Caldera Skins upload — choose the site's sample cover with `"preview": { "cover": "sunburst|night|mono|busy|type|pale" }`)
 - **Static icon names:** `icon` requires a static literal glyph name from `icons.json` (not an `"=..."` expression). To switch icons dynamically, toggle two `icon` nodes with `when` or `opacity`.
 - **Layout & audit rules:** Include an `"action": "menu"` button (unless using the `buttons` widget), `"bleed": true` on full-bleed backdrops, `"safe"` insets, landscape support, TV layout (`when: "!tv"` on volume, close, cast, speakers, and queue controls, plus visible focus/hover), beside-queue layout, and Listen Together party & pool views.
-- **What each tool checks:** `tools/skin-lint.mjs` runs the Caldera Skins site's exact CanvasKit WASM engine (compile, minimum engine level, and audit), but does not load the icon font. `tools/lint-all.mjs` additionally loads `icons.json` via `SkinEngine.setIconFont()` to validate icon names the way Plexamp does. Asset and package rules are checked by the site's upload page and enforced locally by `tools/package.py` (which also rejects `"=..."` expressions in `icon` and `with.glyph`).
+- **What each tool checks:** All three Node tools share `tools/lib-engine.mjs` for atomic CanvasKit WASM cache management and shader inlining. `tools/skin-lint.mjs` runs the Caldera Skins site's exact WASM engine with the skin's bundled fonts loaded. `tools/lint-all.mjs` additionally loads `icons.json`, audits every non-default setting variant, and checks runtime invariants (0 ongoing paused redraws, 100% silent default controls, and clean endless-queue/radio text). Asset, RFN-free font, WAV, and dead-file checks are enforced locally by `tools/package.py` (which also rejects `"=..."` expressions in `icon` and `with.glyph`). GitHub Actions (`.github/workflows/ci.yml`) runs `package.py` and `lint-all.mjs --strict` on push and pull request.
 
 ## Building & Validating Locally
 
@@ -128,13 +128,13 @@ All **47 skins** cover **93 / 93** themes from `ftl-themes` plus 5 iconic hardwa
   ```sh
   node tools/skin-lint.mjs skins/<slug>
   ```
-- **Lint all skins and non-default variants (strict — fails on errors or warnings):**
+- **Lint all skins (or specific slugs) with variants, bundled fonts & runtime checks (strict — fails on errors or warnings):**
   ```sh
-  node tools/lint-all.mjs --strict --notes
+  node tools/lint-all.mjs --strict --notes [slug ...]
   ```
-- **Validate and package `dist/<slug>.json` and `dist/<slug>.plexampskin`:**
+- **Validate and package `dist/<slug>.json` and `dist/<slug>.plexampskin` (all skins or specific slugs):**
   ```sh
-  python3 tools/package.py
+  python3 tools/package.py [slug ...]
   ```
   (You can also export directly from Plexamp with **Package Skin…** or `/debug/skin/package?dest=<path.plexampskin>`.)
 - **Lint every packaged shader-inlined `.json`:**

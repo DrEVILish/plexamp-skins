@@ -538,7 +538,7 @@
             },
             {
               "type": "text",
-              "text": "Track {queuePosition} of {queueLength}[ · {albumYear}]",
+              "text": "{albumYear}[ · Track {queuePosition} of {queueLength}]",
               "font": "fonts/notosans-semibold.ttf",
               "size": 11,
               "lineHeight": 15,

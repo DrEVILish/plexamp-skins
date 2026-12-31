@@ -1,15 +1,18 @@
 #!/usr/bin/env node
+// Lint skins + variants + bundled fonts + runtime invariants (0 paused redraws, silent defaults, clean endless-queue text).
+// Usage: node tools/lint-all.mjs [--strict] [--notes] [slug ...]
+
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { loadEngine, loadSkinFonts, readSkin } from './lib-engine.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const skinsDir = path.join(root, 'skins');
-const SITE = process.env.CALDERA_SKINS_SITE || 'https://caldera.homes/music/skins';
-const strict = process.argv.includes('--strict');
-const showNotes = process.argv.includes('--notes');
+const args = process.argv.slice(2);
+const strict = args.includes('--strict');
+const showNotes = args.includes('--notes');
+const filterSlugs = args.filter(a => !a.startsWith('--'));
 
 const VALID_YOGA_KEYS = new Set([
   'flex', 'flexGrow', 'flexShrink', 'flexBasis', 'flexDirection', 'flexWrap',
@@ -21,24 +24,7 @@ const VALID_YOGA_KEYS = new Set([
 ]);
 const NOT_NODES = new Set(['shaders', 'settings', 'author', 'credits']);
 const COLOR_KEYS = new Set(['fill', 'stroke', 'color', 'track', 'shadow']);
-
-function readSkin(dir) {
-  const skin = JSON.parse(fs.readFileSync(path.join(dir, 'skin.json'), 'utf8'));
-  const shaderFiles = {};
-  const shaderDir = path.join(dir, 'shaders');
-  if (fs.existsSync(shaderDir)) {
-    const shaders = { ...(skin.shaders ?? {}) };
-    for (const name of fs.readdirSync(shaderDir).sort()) {
-      const m = /^([^/]+)\.sksl$/.exec(name);
-      if (!m) continue;
-      const src = fs.readFileSync(path.join(shaderDir, name), 'utf8');
-      shaderFiles[m[1]] = src;
-      if (shaders[m[1]] === undefined) shaders[m[1]] = src;
-    }
-    if (Object.keys(shaders).length) skin.shaders = shaders;
-  }
-  return { skin, shaderFiles };
-}
+const ENDLESS_BAD_RE = /(\b0\s*\/\s*0\b|#\/|\/\s*$|^\/\d|Track\s+of\b|LAP\s+\/|REC\s+\/|TRK\s+\/|\[\s*\/\s*\])/i;
 
 function staticChecks(skin, shaderFiles) {
   const issues = [];
@@ -102,6 +88,61 @@ function staticChecks(skin, shaderFiles) {
   return issues;
 }
 
+function runtimeChecks(SkinEngine, json) {
+  const issues = [];
+  const e = new SkinEngine(json, () => {});
+  if (e.error()) {
+    issues.push({ severity: 'error', topic: 'runtime', code: 'runtime.init', message: e.error() });
+    e.delete();
+    return issues;
+  }
+  e.setText({
+    title: 'Midnight Signal', artist: 'Mono Quartet', album: 'Nocturne',
+    albumYear: 'Nocturne · 1998', year: '1998', format: '', codec: '',
+    time: '1:12', end: '-2:40', duration: '3:52', remaining: '-2:40',
+    queuePosition: '', queueLength: '', source: '', app: 'Plexamp', player: 'Studio',
+    party: '', partyStatus: '', roomStatus: '',
+  });
+  e.setPlayback({
+    playing: true, progress: 0.4, duration: 232, position: 92,
+    queuePosition: 0, queueLength: 0, volume: 0.7, rating: -1,
+    quality: 0, bitrate: 0, levelL: 0.8, levelR: 0.8, bass_beat: true, mesh: 1,
+  });
+  e.setBeside(true);
+  e.layout(1024, 640, 0, 0, 0, 0, 1, true, 0, false);
+  for (let t = 0; t < 10; t++) e.frame(1.0 + t * 0.04);
+
+  // 1. Default controls must be silent.
+  const noisy = e.controls().filter(c => c.sound || c.soundUp || c.soundEnd);
+  if (noisy.length) {
+    issues.push({ severity: 'error', topic: 'runtime', code: 'runtime.default-sound', message: `${noisy.length} control(s) emit sound by default (uiSounds must default to off)` });
+  }
+
+  // 2. Endless-queue / radio strings must not show broken empty placeholders.
+  for (const tn of e.textNodes()) {
+    const t = (tn.text || '').trim();
+    if (ENDLESS_BAD_RE.test(t)) {
+      issues.push({ severity: 'warn', topic: 'runtime', code: 'runtime.endless-queue-text', message: `broken endless-queue/radio text "${t}"` });
+    }
+  }
+
+  // 3. Settled paused playback must have zero ongoing redraws.
+  e.setPlayback({
+    playing: false, progress: 0.4, duration: 232, position: 92,
+    queuePosition: 0, queueLength: 0, volume: 0.7, rating: -1,
+    quality: 0, bitrate: 0, levelL: 0, levelR: 0, bass_beat: false, mesh: 1,
+  });
+  for (let t = 0; t < 50; t++) e.frame(2.0 + t * 0.05);
+  e.setRedraws(true);
+  for (let t = 50; t < 65; t++) e.frame(2.0 + t * 0.05);
+  const redraws = JSON.parse(e.redraws());
+  if (redraws.length) {
+    issues.push({ severity: 'error', topic: 'performance', code: 'runtime.paused-redraws', message: `${redraws.length} node(s) still redraw while paused` });
+  }
+  e.delete();
+  return issues;
+}
+
 function nodeTypes(value, out = new Set()) {
   if (Array.isArray(value)) value.forEach(item => nodeTypes(item, out));
   else if (value && typeof value === 'object') {
@@ -111,69 +152,34 @@ function nodeTypes(value, out = new Set()) {
   return out;
 }
 
-async function loadEngine() {
-  const cache = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'caldera-skins-lint');
-  fs.mkdirSync(cache, { recursive: true });
-  const wasmGlue = path.join(cache, 'canvaskit.cjs');
-  const wasmBin = path.join(cache, 'canvaskit.wasm');
-  const iconsFile = path.join(cache, 'icons.json');
-  const stamp = path.join(cache, 'REVISION');
-
-  const fetchChecked = async url => {
-    const resp = await fetch(url, { signal: AbortSignal.timeout(15000) });
-    if (!resp.ok) throw new Error(`${url}: ${resp.status}`);
-    return resp;
-  };
-  const writeAtomic = (dest, data) => {
-    const tmp = `${dest}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, data);
-    fs.renameSync(tmp, dest);
-  };
-
-  let revision = null;
-  try {
-    revision = (await (await fetchChecked(`${SITE}/engine/REVISION`)).text()).trim();
-  } catch (e) {
-    if (!fs.existsSync(wasmGlue) || !fs.existsSync(wasmBin)) throw e;
-  }
-  const have = fs.existsSync(stamp) ? fs.readFileSync(stamp, 'utf8').trim() : null;
-  const stale = revision && revision !== have;
-  if (stale || !fs.existsSync(wasmGlue) || !fs.existsSync(wasmBin)) {
-    for (const name of ['canvaskit.js', 'canvaskit.wasm']) {
-      const bytes = Buffer.from(await (await fetchChecked(`${SITE}/engine/${name}`)).arrayBuffer());
-      writeAtomic(path.join(cache, name === 'canvaskit.js' ? 'canvaskit.cjs' : name), bytes);
-    }
-    if (revision) writeAtomic(stamp, revision);
-  }
-  if (stale || !fs.existsSync(iconsFile)) {
-    try {
-      writeAtomic(iconsFile, await (await fetchChecked(`${SITE}/docs/icons.json`)).text());
-    } catch (e) {
-      if (!fs.existsSync(iconsFile)) throw e;
-    }
-  }
-  const init = createRequire(import.meta.url)(wasmGlue);
-  const kit = await init({ locateFile: name => path.join(cache, name), print: () => {}, printErr: () => {} });
-  kit.SkinEngine.setIconFont(fs.readFileSync(iconsFile, 'utf8'));
-  return kit.SkinEngine;
-}
-
 if (!fs.existsSync(skinsDir)) {
   console.error('No skins/ directory found.');
   process.exit(2);
 }
 
-const dirs = fs.readdirSync(skinsDir)
+const allDirs = fs.readdirSync(skinsDir)
   .map(name => path.join(skinsDir, name))
   .filter(dir => fs.statSync(dir).isDirectory() && fs.existsSync(path.join(dir, 'skin.json')))
   .sort();
+
+const dirs = filterSlugs.length
+  ? filterSlugs.map(slug => {
+      const dir = path.join(skinsDir, slug);
+      if (!fs.existsSync(path.join(dir, 'skin.json'))) {
+        console.error(`Unknown skin slug: ${slug}`);
+        process.exit(2);
+      }
+      return dir;
+    })
+  : allDirs;
 
 if (!dirs.length) {
   console.error('No skins found in skins/.');
   process.exit(2);
 }
 
-const SkinEngine = await loadEngine();
+const kit = await loadEngine({ withIcons: true });
+const SkinEngine = kit.SkinEngine;
 const table = JSON.parse(SkinEngine.levelTable());
 const engineLevel = table.engineLevel;
 const knownTypes = new Set(table.known?.type ?? []);
@@ -184,6 +190,7 @@ const details = [];
 
 for (const dir of dirs) {
   const slug = path.basename(dir);
+  loadSkinFonts(SkinEngine, dir);
   const { skin, shaderFiles } = readSkin(dir);
   const json = JSON.stringify(skin);
   const unknown = [...nodeTypes(skin)].filter(type => knownTypes.size && !knownTypes.has(type));
@@ -195,6 +202,7 @@ for (const dir of dirs) {
   const findings = [
     ...staticChecks(skin, shaderFiles),
     ...((audit?.findings ?? []).filter(f => f.code !== 'hygiene.compile')),
+    ...(compileError ? [] : runtimeChecks(SkinEngine, json)),
   ];
 
   let variantsChecked = 0;

@@ -681,6 +681,7 @@
     "macVizFull": {
       "type": "shader",
       "shader": "macviz",
+      "density": 1,
       "data": {
         "bars": "specB",
         "peaks": "specP",
@@ -700,6 +701,7 @@
       "with": { "h": 22 },
       "type": "shader",
       "shader": "macviz",
+      "density": 1,
       "when": "=!lyricsOn && vizActiveOut < 0.5",
       "data": {
         "bars": "specB",

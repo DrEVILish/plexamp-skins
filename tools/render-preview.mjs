@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Render headless CanvasKit previews (desktop 1024x640 beside + phone 402x874) and optional
-// contact sheets for any skin(s) using the same cached Caldera WASM engine as tools/skin-lint.mjs.
+// contact sheets for any skin(s) using the shared Caldera WASM engine loader.
 //
 // Usage:
 //   node tools/render-preview.mjs                    # render all skins in skins/
@@ -10,8 +10,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { loadEngine, loadSkinFonts, readSkin } from './lib-engine.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -37,37 +37,8 @@ const targetSlugs = slugs.length
 
 fs.mkdirSync(outDir, { recursive: true });
 
-const cache = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'caldera-skins-lint');
-const init = createRequire(import.meta.url)(path.join(cache, 'canvaskit.cjs'));
-const kit = await init({ locateFile: n => path.join(cache, n), print: () => {}, printErr: () => {} });
+const kit = await loadEngine({ withIcons: true, withBuiltinFonts: true });
 const SE = kit.SkinEngine;
-SE.setIconFont(fs.readFileSync(path.join(cache, 'icons.json'), 'utf8'));
-
-const builtinFonts = {
-  regular: 'fonts/Inter-Regular.ttf',
-  semibold: 'fonts/Inter-SemiBold.ttf',
-  bold: 'fonts/Inter-Bold.ttf',
-  mono: 'fonts/ShareTechMono-Regular.ttf',
-  display: 'fonts/Orbitron.ttf',
-  pixel: 'fonts/KenPixel.ttf',
-  serif: 'fonts/InstrumentSerif-Regular.ttf',
-  italic: 'fonts/InstrumentSerif-Italic.ttf',
-  blackletter: 'fonts/Fraktur.ttf',
-  groovy: 'fonts/Shrikhand.ttf',
-  typewriter: 'fonts/SpecialElite.ttf',
-  heavy: 'fonts/BowlbyOne.ttf',
-  marker: 'fonts/PermanentMarker.ttf',
-  chicago: 'fonts/ChiKareGo2.ttf',
-  symbols: 'fonts/Symbols.ttf',
-};
-for (const [alias, rel] of Object.entries(builtinFonts)) {
-  const fpath = path.join(cache, `font_${alias}_${path.basename(rel)}`);
-  if (fs.existsSync(fpath)) {
-    const bytes = new Uint8Array(fs.readFileSync(fpath));
-    SE.setFont(alias, bytes);
-    SE.setFont(rel, bytes);
-  }
-}
 
 function makeArt(c1, c2, c3, sz = 400) {
   const s = kit.MakeSurface(sz, sz);
@@ -115,29 +86,6 @@ const waveL = Array.from({ length: 576 }, (_, i) => 0.65 * Math.sin(i * 0.055) +
 const waveR = Array.from({ length: 576 }, (_, i) => 0.58 * Math.cos(i * 0.050) + 0.22 * Math.sin(i * 0.14 + 0.9));
 const chroma = Array.from({ length: 12 }, (_, i) => 0.25 + 0.70 * Math.abs(Math.sin(i * 0.85 + 0.3)));
 
-function readInlineSkin(slug) {
-  const dir = path.join(repo, 'skins', slug);
-  const skin = JSON.parse(fs.readFileSync(path.join(dir, 'skin.json'), 'utf8'));
-  const sdir = path.join(dir, 'shaders');
-  if (fs.existsSync(sdir)) {
-    const shaders = { ...(skin.shaders ?? {}) };
-    for (const f of fs.readdirSync(sdir).sort()) {
-      const m = /^([^/]+)\.sksl$/.exec(f);
-      if (m && shaders[m[1]] === undefined) shaders[m[1]] = fs.readFileSync(path.join(sdir, f), 'utf8');
-    }
-    if (Object.keys(shaders).length) skin.shaders = shaders;
-  }
-  const fdir = path.join(dir, 'fonts');
-  if (fs.existsSync(fdir)) {
-    for (const fn of fs.readdirSync(fdir).sort()) {
-      if (fn.endsWith('.ttf') || fn.endsWith('.otf')) {
-        try { SE.setFont(`fonts/${fn}`, new Uint8Array(fs.readFileSync(path.join(fdir, fn)))); } catch {}
-      }
-    }
-  }
-  return JSON.stringify(skin);
-}
-
 function renderOne(slug, json, { label, w, h, landscape, beside, insets }) {
   const e = new SE(json, () => {});
   if (e.error()) throw new Error(`${slug} (${label}): ${e.error()}`);
@@ -165,14 +113,12 @@ function renderOne(slug, json, { label, w, h, landscape, beside, insets }) {
   for (let i = 0; i < queueItems.length; i++) e.setItemImage('queue', qCovers[i], i);
   e.setBeside(beside);
   e.layout(w, h, insets[0], insets[1], insets[2], insets[3], 1, landscape, 0, false);
-  // Step enough frames for cover crossfade and 30Hz DSP buffers to populate fully.
   for (let t = 0; t < 24; t++) e.frame(1.0 + t * 0.04);
   const surf = kit.MakeSurface(w, h);
   e.render(surf.getCanvas());
   const img = surf.makeImageSnapshot();
-  const bytes = Buffer.from(img.encodeToBytes());
   const outPath = path.join(outDir, `${slug}-${label}.png`);
-  fs.writeFileSync(outPath, bytes);
+  fs.writeFileSync(outPath, Buffer.from(img.encodeToBytes()));
   const warns = e.warnings();
   surf.delete();
   e.delete();
@@ -181,7 +127,6 @@ function renderOne(slug, json, { label, w, h, landscape, beside, insets }) {
 
 function writeContactSheets(entries, label, cellW, cellH, cols = 3, perSheet = 9) {
   const pad = 14;
-  const rows = Math.ceil(perSheet / cols);
   for (let s = 0; s < entries.length; s += perSheet) {
     const chunk = entries.slice(s, s + perSheet);
     const actualRows = Math.ceil(chunk.length / cols);
@@ -213,7 +158,10 @@ const deskEntries = [];
 const phoneEntries = [];
 
 for (const slug of targetSlugs) {
-  const json = readInlineSkin(slug);
+  const dir = path.join(repo, 'skins', slug);
+  loadSkinFonts(SE, dir);
+  const { skin } = readSkin(dir);
+  const json = JSON.stringify(skin);
   if (wantDesktop) {
     const res = renderOne(slug, json, { label: 'desktop', w: 1024, h: 640, landscape: true, beside: true, insets: [0, 0, 0, 0] });
     if (res.warns) console.error(`WARN ${slug}-desktop: ${res.warns}`);
