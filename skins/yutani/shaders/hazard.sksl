@@ -1,9 +1,10 @@
-uniform float lit; // 0..1 active warning/overload lamp
+uniform float lit; // 0..1 active danger/overload/muted lamp
 
 half4 main(float2 p) {
-  // 45-degree yellow/black hazard striping — strictly for danger/overload lamps, never behind text.
+  // 45-degree yellow/black hazard striping — strictly for active danger/overload/mute states.
   float stripe = step(0.5, fract((p.x + p.y) / 10.0));
-  float3 yellow = mix(float3(0.28, 0.22, 0.04), float3(0.961, 0.769, 0.0), lit);
+  float3 yellow = mix(float3(0.42, 0.33, 0.05), float3(0.961, 0.769, 0.0), clamp(lit, 0.0, 1.0));
   float3 black = float3(0.055, 0.051, 0.039);
-  return half4(half3(mix(black, yellow, stripe)), 1.0);
+  float3 col = clamp(mix(black, yellow, stripe), 0.0, 1.0);
+  return half4(half3(col), 1.0);
 }

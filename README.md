@@ -6,21 +6,27 @@ Every skin is authored in the Caldera skin language (engine level 37, verified o
 
 ## Skins
 
-| Skin | Folder | Aesthetic | Built-in Variant Settings |
-|---|---|---|---|
-| **LCARS** | [`skins/lcars/`](skins/lcars/) | Star Trek Okuda design aligned with `ftl-themes/themes/lcars` & `RESEARCH.md`: bundled SIL OFL Antonio font, canonical `#ff9900` TNG flush thick→thin elbows, joined square-interior/end-capped bars, functional rail keys, segmented volume & seek bars, square queue state legs | **Era Palette:** Classic TNG, Voyager, Picard (2399)<br>**Alert Status:** Normal, Red Alert, Yellow Alert, Blue Alert, Gray Alert, Black Alert |
-| **Windows XP** | [`skins/winxp/`](skins/winxp/) | Full-bleed Luna chrome edge-to-edge (no floating desktop margins), glossy title strip & rebar, green Start/GO, white playlist | **Luna Color Scheme:** Luna Blue, Olive Green, Silver, Royale Noir, Zune |
-| **XMB** | [`skins/xmb/`](skins/xmb/) | PS3 / PSP Cross Media Bar over deep translucent glass wave with OKLCH Dynamic Cover contrast | **Wave Palette:** Original Blue, Midnight Obsidian, Crimson PSP, Emerald Wave, Dynamic Cover |
-| **Windows 7** | [`skins/win7/`](skins/win7/) | Full-bleed Windows Media Player 12 Aero Now Playing: translucent glass dock, circular sapphire Play/Pause orb, curved Prev/Next glass wings, glowing seek bar, white Play list | **Aero Glass Color:** Sky, Frost, Twilight, Sea, Ruby, Slate |
-| **Skyrim** | [`skins/skyrim/`](skins/skyrim/) | Smoke panels, silver knotwork corners, chevron bars, SkyUI queue | **Attribute Bar:** Level (Frost), Health (Red), Magicka (Blue), Stamina (Green) |
-| **Weyland-Yutani** | [`skins/yutani/`](skins/yutani/) | Freighter steel, bone-beige header plate, CRT readouts, Emergency hazard lamp | **Terminal Variant:** Nostromo (Amber), MU/TH/UR 6000 (Green), Emergency (Red), Alien: Earth (Cyan) |
-| **Windows 95** | [`skins/win95/`](skins/win95/) | Full-bleed zero-radius pixel-snapped 3D bevel CD Player chrome (no teal wallpaper margin) | **Color Scheme:** Windows Standard, Rainy Day, Desert, BSOD |
+| Skin | Folder | Aesthetic | Bundled Fonts (SIL OFL) | Special Feature | Built-in Variant Settings |
+|---|---|---|---|---|---|
+| **LCARS** | [`skins/lcars/`](skins/lcars/) | Star Trek Okuda TNG frame (`#ff9900` flush thick→thin elliptical elbows, strict 3-size ramp, joined square/capped bars, candy-banded meter) | `Antonio` (Regular, Bold) | **`47-TEL` Subspace Telemetry** spectrum/warp scope + tap-banner Alert Cycle | **Era Palette:** Classic TNG, Voyager, Picard (2399)<br>**Alert Status:** Normal, Red, Yellow, Blue, Gray, Black |
+| **Windows XP** | [`skins/winxp/`](skins/winxp/) | Full-bleed Luna chrome edge-to-edge, glossy pill-right italic `start` button, XP trackbar volume, white playlist | `Noto Sans` (Regular, SemiBold, Bold, Bold Italic) | **Luna Visualizations** (`Viz` toggle: glowing scheme-tinted energy bars + plasma wave) | **Luna Color Scheme:** Luna Blue, Olive Green, Silver, Royale Noir, Zune |
+| **XMB** | [`skins/xmb/`](skins/xmb/) | PS3 / PSP Cross Media Bar over silk translucent wave ribbons, glass lift selection, OKLCH Dynamic Cover | `M PLUS 1p` (Light, Regular, Medium) | **PS3 Dynamic Wave Visualizer** (`Viz` toggle: full-bleed silk ribbons + bokeh motes) | **Wave Palette:** Original Blue, Midnight Obsidian, Crimson PSP, Emerald Wave, Dynamic Cover |
+| **Windows 7** | [`skins/win7/`](skins/win7/) | Full-bleed WMP 12 Aero Now Playing: dark-glazed glass dock, sapphire Play orb, curved wings, white Play list | `Selawik` (Light, Regular, Semibold) | **WMP 12 Glass Stadium Capsule** + **Bars & Waves** visualizer tab | **Aero Glass Color:** Sky, Frost, Twilight, Sea, Ruby, Slate |
+| **Skyrim** | [`skins/skyrim/`](skins/skyrim/) | Smoke panels, silver AA knotwork corners, chevron bars, SkyUI arrow-tip queue | `Sofia Sans Condensed` (Regular, Medium, SemiBold) | **Compass Progress HUD** + **Constellation / Magic Nebula** visualizer | **Attribute Bar:** Level (Frost), Health (Red), Magicka (Blue), Stamina (Green) |
+| **Weyland-Yutani** | [`skins/yutani/`](skins/yutani/) | Freighter steel ruler, bone-beige riveted plate, CRT readouts, danger-gated hazard lamp | `Michroma`, `Share Tech` (+ built-in `mono`) | **MU/TH/UR 6000 Motion Tracker** (`TRK` ultrasonic radar sweep & acoustic pings) | **Terminal Variant:** Nostromo (Amber), MU/TH/UR 6000 (Green), Emergency (Red), Alien: Earth (Cyan) |
+| **Windows 95** | [`skins/win95/`](skins/win95/) | Full-bleed zero-radius 3D bevel CD Player chrome (0px beveled trackbar volume, no teal margin) | `W95FA`, `DSEG7 Classic` | **3-Mode CD Player LCD** (tap LCD: Stereo Peak / 16-Band Green Scope / Enlarged Time) | **Color Scheme:** Windows Standard, Rainy Day, Desert, BSOD |
+| **Winamp Classic** | [`skins/winamp/`](skins/winamp/) | Brushed indigo-grey ridged chassis, gold-lined titlebar, green LCD marquee, black/green Playlist | `W95FA`, `DSEG7 Classic` (+ built-in `mono`) | **16-Band Peak-Hold Spectrum & Green CRT Oscilloscope** inside LCD well | **Chassis Variant:** Classic 2.x Indigo, Modern Slate, Bento Dark, Amber Gold |
+| **Cassette Futurism** | [`skins/cassette/`](skins/cassette/) | Warm beige molded ABS deck, triple racing stripes, chunky 3D keycaps, embossed Dymo labels | `DSEG7 Classic`, `Noto Sans` Bold (+ built-in `mono`) | **Live Animated Dual Spinning Cassette Reels** (spool radii track song `progress`) | **Hardware Finish:** Warm Beige ABS, Technics Charcoal, TR-808 Ivory, Nostromo Olive |
+| **Teenage Engineering** | [`skins/teenage/`](skins/teenage/) | Bead-blasted aluminum chassis, circular dish keycaps, jet-black `#131416` OLED display | `Lexend Exa` (Light, Regular) (+ built-in `mono`) | **4-Color Interactive Rotary `dial` Encoders** + Vector Tape / Synth OLED modes | **Body Edition:** OP-1 Field Aluminium, OP-Z Graphite, KO-II Slate |
+| **Cyberpunk 2077** | [`skins/cyberpunk/`](skins/cyberpunk/) | Maroon/teal-black Night City HUD, 45° chamfered coral-red frames, cyan active/focus, yellow tags | `Rajdhani` (Medium, SemiBold, Bold) (+ built-in `mono`) | **`BREACH` Kiroshi HUD** (scanning hex matrix + beat-reactive RGB glitch streaks) | **HUD Profile:** Night City Red, Edgerunner Yellow, Netrunner Cyan, Arasaka Black |
+| **Vaporwave** | [`skins/vaporwave/`](skins/vaporwave/) | Deep midnight purple glass cards, magenta-to-cyan neon rims, chrome Play key, sunset queue scrim | `Audiowide` (+ built-in `inter`/`mono`) | **Animated Outrun Sun & Scrolling Perspective Grid** + `SUN` full-horizon mode | **Horizon Palette:** Outrun Sunset, Miami Vice, Tokyo Midnight, Laser Chrome |
 
 ## Compatibility & Requirements
 
-- **Player:** Plexamp `5.1.0-beta.3+` desktop/mobile/TV or Caldera Music (`caldera-skins >= 0.37.0`).
-- **Engine level:** All 7 skins include synced `lyrics` views toggled by `lyricsOn` and `action: "lyrics"`, which require **engine level 37**, verified on **engine level 40** (`caldera-skins v0.40.0`).
+- **Player:** Plexamp `5.1.0-beta.3+` desktop/mobile/TV (verified live on `5.1.0-beta.5` macOS) or Caldera Music (`caldera-skins >= 0.37.0`).
+- **Engine level:** All 12 skins include synced `lyrics` views toggled by `lyricsOn` and `action: "lyrics"`, which require **engine level 37**, verified on **engine level 40** (`caldera-skins v0.40.0`).
 - **Local tooling:** Node.js 18+ and Python 3.10+.
+- **macOS `5.1.0-beta.5+` debug path note:** `/debug/skin/folder?path=...` and `/debug/skin/package?dest=...` only access paths inside Plexamp's configured `skinsFolder`.
 
 ## Documentation
 

@@ -1,0 +1,47 @@
+uniform float2 resolution;
+uniform float4 bgCol;
+uniform float4 bgBot;
+uniform float4 accentCol;
+uniform float4 liveCol;
+
+half4 main(float2 p) {
+  float2 sz = max(resolution, float2(1.0));
+  float2 uv = p / sz;
+
+  // Base Night City vertical gradient: near-black maroon at top falling into cool teal-black below.
+  float3 col = mix(bgCol.rgb, bgBot.rgb, smoothstep(0.28, 0.88, uv.y));
+
+  // Top-edge maroon HUD illumination wash (authentic to Cyberpunk 2077 menus).
+  float2 glowVec = float2((uv.x - 0.5) / 0.65, uv.y / 0.38);
+  float topWash = exp(-dot(glowVec, glowVec) * 1.65) * 0.14;
+  col += accentCol.rgb * topWash;
+
+  // Subtle ambient cyan corner telemetry haze at bottom-right.
+  float2 botVec = float2((uv.x - 0.88) / 0.55, (uv.y - 0.94) / 0.45);
+  col += liveCol.rgb * exp(-dot(botVec, botVec) * 2.2) * 0.045;
+
+  // Faint tactical reticle crosshairs (+) on a 56pt grid (like inventorySlots backdrop).
+  float2 cell = mod(p + float2(28.0, 28.0), float2(56.0, 56.0)) - float2(28.0, 28.0);
+  float crossH = smoothstep(0.9, 0.2, abs(cell.y)) * smoothstep(4.2, 3.2, abs(cell.x));
+  float crossV = smoothstep(0.9, 0.2, abs(cell.x)) * smoothstep(4.2, 3.2, abs(cell.y));
+  float ret = max(crossH, crossV);
+  col += accentCol.rgb * ret * 0.055;
+
+  // Left-edge Night City micro-data tick rail.
+  if (p.x < 10.0) {
+    float majorTick = mod(p.y, 32.0) < 1.3 ? 1.0 : 0.0;
+    float minorTick = mod(p.y, 8.0) < 1.0 ? 1.0 : 0.0;
+    if (majorTick > 0.5 && p.x < 7.0) {
+      col = mix(col, liveCol.rgb, 0.28);
+    } else if (minorTick > 0.5 && p.x < 4.0) {
+      col = mix(col, accentCol.rgb, 0.22);
+    }
+  }
+
+  // Subtle static CRT scanlines (1px every 3px).
+  float scan = mod(p.y, 3.0) < 1.0 ? 0.92 : 1.0;
+  col *= scan;
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

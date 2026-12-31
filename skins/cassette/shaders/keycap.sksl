@@ -1,0 +1,119 @@
+uniform float2 resolution;
+uniform float4 capCol;
+uniform float4 edgeCol;
+uniform float4 glassCol;
+uniform float4 ledCol;
+uniform float4 focusCol;
+uniform float kind;      // 0 = sculpted keycap, 1 = smoked glass window, 2 = embossed Dymo tape strip
+uniform float down;      // 1 = pressed tactile drop
+uniform float active;    // 1 = latched / LED lit
+uniform float hasLed;    // 1 = TR-808 style round LED pip on keycap
+uniform float focused;   // 1 = cool-blue TV/hover focus frame
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+
+  if (kind > 1.5) {
+    // Kind 2: Embossed Dymo tape label strip.
+    float d = sdRoundBox(rel, halfSz - float2(0.5), 2.0);
+    float a = smoothstep(0.8, -0.6, d);
+    float v = clamp(p.y / h, 0.0, 1.0);
+    float3 col = capCol.rgb * (1.06 - 0.14 * v);
+    if (p.y < 1.5) { col = mix(col, float3(1.0), 0.16); }
+    if (p.y > h - 1.5) { col *= 0.65; }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(a), half(a));
+  }
+
+  if (kind > 0.5) {
+    // Kind 1: Recessed smoked-glass instrument window.
+    float d = sdRoundBox(rel, halfSz - float2(0.5), 3.0);
+    float a = smoothstep(0.8, -0.6, d);
+    float3 col = glassCol.rgb;
+
+    // Subtle recessed bezel rim + faint acrylic top-left sheen.
+    float bevel = smoothstep(-3.0, -0.5, d);
+    col = mix(col, edgeCol.rgb, bevel * 0.75);
+    float sheen = smoothstep(0.38, 0.0, (p.x / w) * 0.35 + (p.y / h) * 0.95) * 0.07;
+    col += float3(sheen);
+
+    if (focused > 0.5 && d > -3.2) {
+      col = focusCol.rgb;
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(a), half(a));
+  }
+
+  // Kind 0: Chunky sculpted TR-808 / HP-35 hardware keycap with 3D bottom lip & tactile press drop.
+  float dropShift = down > 0.5 ? 2.0 : 0.0;
+  float lipH = down > 0.5 ? 2.0 : 4.5;
+
+  // Hard 2px bottom shadow ledge under the keycap.
+  float dShadow = sdRoundBox(rel - float2(0.0, 1.0), halfSz - float2(0.5, 1.0), 3.5);
+  float aShadow = smoothstep(0.8, -0.6, dShadow);
+
+  // Main keycap body shifted down on press.
+  float2 bodyCenter = float2(w * 0.5, h * 0.5 - 1.0 + dropShift * 0.5);
+  float2 bodyHalf = float2(w * 0.5 - 1.0, h * 0.5 - 1.5);
+  float dBody = sdRoundBox(p - bodyCenter, bodyHalf, 3.2);
+  float aBody = smoothstep(0.8, -0.6, dBody);
+
+  float a = max(aShadow, aBody);
+  float3 col = edgeCol.rgb * 0.55;
+
+  if (aBody > 0.01) {
+    float ly = clamp((p.y - (bodyCenter.y - bodyHalf.y)) / max(bodyHalf.y * 2.0, 1.0), 0.0, 1.0);
+    float3 topFace = mix(capCol.rgb * 1.09, capCol.rgb * 0.92, ly);
+    float3 skirtCol = capCol.rgb * 0.66;
+
+    float fromBot = (bodyCenter.y + bodyHalf.y) - p.y;
+    float isSkirt = smoothstep(lipH + 0.8, lipH - 0.8, fromBot);
+    float3 kCol = mix(topFace, skirtCol, isSkirt);
+
+    // Subtle top lit highlight edge.
+    float fromTop = p.y - (bodyCenter.y - bodyHalf.y);
+    if (fromTop < 1.6) {
+      kCol = mix(kCol, float3(1.0), 0.28);
+    }
+
+    // Crisp dark molded keycap outline.
+    if (dBody > -1.2) {
+      kCol = edgeCol.rgb;
+    }
+
+    // Optional TR-808 style round LED indicator near top-center of cap.
+    if (hasLed > 0.5) {
+      float2 ledPt = float2(w * 0.5, bodyCenter.y - bodyHalf.y + 4.5);
+      float ld = length(p - ledPt);
+      if (ld < 3.0) {
+        float3 pip = active > 0.5 ? ledCol.rgb : edgeCol.rgb * 0.45;
+        if (active > 0.5 && ld < 1.4) {
+          pip = mix(pip, float3(1.0), 0.45);
+        }
+        kCol = ld > 2.2 ? edgeCol.rgb * 0.6 : pip;
+      }
+    }
+
+    col = mix(col, kCol, aBody);
+  }
+
+  // Unmistakable TV / hover focus highlight: cool-blue ring (#1f6fd1).
+  if (focused > 0.5) {
+    float dRing = abs(sdRoundBox(rel, halfSz - float2(1.5), 3.5));
+    if (dRing < 1.8) {
+      col = focusCol.rgb;
+      a = 1.0;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

@@ -3,7 +3,6 @@ uniform float4 col;
 uniform float corner; // 0=TL, 1=BL, 2=TR, 3=BR
 uniform float barH;
 uniform float railW;
-uniform float outerR;
 uniform float innerR;
 
 half4 main(float2 p) {
@@ -12,13 +11,17 @@ half4 main(float2 p) {
   float px = (corner > 1.5) ? (w - p.x) : p.x;
   float py = (corner > 0.5 && corner < 1.5) || (corner > 2.5) ? (h - p.y) : p.y;
 
-  // Strictly circular outer and inner curves (lcars-spec G2, G3).
-  float R = min(outerR, min(w, h));
+  // Canonical LCARS elbow: true circular inner fillet r, elliptical outer curve (railW + r) x (barH + r).
   float r = min(innerR, max(0.0, min(w - railW, h - barH)));
+  float rx = min(railW + r, w);
+  float ry = min(barH + r, h);
 
   float mask = (py <= barH || px <= railW || (px <= railW + r && py <= barH + r)) ? 1.0 : 0.0;
-  if (px < R && py < R) {
-    float dOut = length(float2(px - R, py - R)) - R;
+  if (px < rx && py < ry) {
+    float2 q = float2((px - rx) / max(rx, 1.0), (py - ry) / max(ry, 1.0));
+    float qLen = length(q);
+    float grad = length(float2(q.x / max(rx, 1.0), q.y / max(ry, 1.0))) / max(qLen, 0.0001);
+    float dOut = (qLen - 1.0) / max(grad, 0.0001);
     mask = smoothstep(0.75, -0.75, dOut);
   }
   if (px > railW && py > barH) {
@@ -29,6 +32,7 @@ half4 main(float2 p) {
       mask = 0.0;
     }
   }
-  float a = col.a * mask;
-  return half4(half3(col.rgb) * half(a), half(a));
+  float3 rgb = clamp(col.rgb, 0.0, 1.0);
+  float a = clamp(col.a * mask, 0.0, 1.0);
+  return half4(half3(rgb) * half(a), half(a));
 }

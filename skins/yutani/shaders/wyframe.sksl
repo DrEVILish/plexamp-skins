@@ -17,5 +17,6 @@ half4 main(float2 p) {
   float br = (p.x > w - 10.0 && p.y > h - 2.2) || (p.y > h - 10.0 && p.x > w - 2.2) ? 1.0 : 0.0;
   if (max(tl, br) > 0.5) { col = accentCol.rgb; }
 
+  col = clamp(col, 0.0, 1.0);
   return half4(half3(col), 1.0);
 }

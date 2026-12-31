@@ -16,26 +16,41 @@ half4 main(float2 p) {
   float x = q.x;
   float y = q.y;
 
-  float3 white = float3(1.0);
-  float3 hi = faceCol.rgb;
-  float3 sh = float3(0.502, 0.502, 0.502);
-  float3 blk = float3(0.0);
+  float3 hi = clamp(faceCol.rgb, 0.0, 1.0);
   bool darkFace = dot(hi, float3(0.299, 0.587, 0.114)) < 0.35;
+  float3 white = darkFace ? float3(0.753, 0.753, 0.753) : float3(1.0);
+  float3 sh = darkFace ? float3(0.0, 0.0, 0.333) : float3(0.502, 0.502, 0.502);
+  float3 blk = float3(0.0);
 
   if (mode > 2.5) {
     // Mode 3: recessed 1px status bar field (#808080 top/left, #ffffff bottom/right).
-    if (x < px || y < px) { return half4(half3(sh), 1.0); }
-    if (x >= W - px || y >= H - px) { return half4(half3(white), 1.0); }
-    return half4(half3(hi), 1.0);
+    float3 col3 = hi;
+    if (x < px || y < px) { col3 = sh; }
+    else if (x >= W - px || y >= H - px) { col3 = white; }
+    col3 = clamp(col3, 0.0, 1.0);
+    return half4(half3(col3), 1.0);
   }
 
   if (mode > 1.5) {
     // Mode 2: sunken 2px content well (#808080 outer + #000000 inner top/left, #ffffff outer + face inner bottom/right).
-    if (x < px || y < px) { return half4(half3(sh), 1.0); }
-    if (x >= W - px || y >= H - px) { return half4(half3(white), 1.0); }
-    if (x < px * 2.0 || y < px * 2.0) { return half4(half3(blk), 1.0); }
-    if (x >= W - px * 2.0 || y >= H - px * 2.0) { return half4(half3(hi), 1.0); }
-    return half4(half3(wellCol.rgb), 1.0);
+    float3 col2 = clamp(wellCol.rgb, 0.0, 1.0);
+    if (x < px || y < px) { col2 = sh; }
+    else if (x >= W - px || y >= H - px) { col2 = white; }
+    else if (x < px * 2.0 || y < px * 2.0) { col2 = blk; }
+    else if (x >= W - px * 2.0 || y >= H - px * 2.0) { col2 = hi; }
+    else if (focused > 0.5) {
+      // Interactive sunken well focus (e.g. CD Player LCD toggle): 2px high-contrast dashed border.
+      float pad2 = 3.0 * px;
+      float thick2 = 2.0 * px;
+      bool topBot2 = ((y >= pad2 && y < pad2 + thick2) || (y >= H - pad2 - thick2 && y < H - pad2)) && x >= pad2 && x < W - pad2;
+      bool side2 = ((x >= pad2 && x < pad2 + thick2) || (x >= W - pad2 - thick2 && x < W - pad2)) && y >= pad2 && y < H - pad2;
+      if (topBot2 || side2) {
+        float dash2 = mod(floor(x / (2.0 * px)) + floor(y / (2.0 * px)), 2.0);
+        col2 = dash2 < 0.5 ? float3(0.0, 1.0, 0.0) : float3(1.0);
+      }
+    }
+    col2 = clamp(col2, 0.0, 1.0);
+    return half4(half3(col2), 1.0);
   }
 
   float inset = isDef > 0.5 ? px : 0.0;
@@ -49,30 +64,42 @@ half4 main(float2 p) {
   float lh = H - inset * 2.0;
   float checker = mod(floor(x / px) + floor(y / px), 2.0);
 
+  float3 col = hi;
+  bool isInterior = true;
+
   if (mode > 0.5) {
-    // Mode 1: pressed / toggled push button (inverted bevel + 50% dither; dark tint on dark/BSOD face so white ink stays legible).
-    if (lx < px || ly < px) { return half4(half3(blk), 1.0); }
-    if (lx >= lw - px || ly >= lh - px) { return half4(half3(white), 1.0); }
-    if (lx < px * 2.0 || ly < px * 2.0) { return half4(half3(sh), 1.0); }
-    if (lx >= lw - px * 2.0 || ly >= lh - px * 2.0) { return half4(half3(hi), 1.0); }
-    float3 ditherAlt = darkFace ? hi * 0.55 : white;
-    float3 dither = mix(hi, ditherAlt, checker);
-    return half4(half3(dither), 1.0);
+    // Mode 1: pressed / toggled push button (inverted bevel + 50% dither).
+    if (lx < px || ly < px) { col = blk; isInterior = false; }
+    else if (lx >= lw - px || ly >= lh - px) { col = white; isInterior = false; }
+    else if (lx < px * 2.0 || ly < px * 2.0) { col = sh; isInterior = false; }
+    else if (lx >= lw - px * 2.0 || ly >= lh - px * 2.0) { col = hi; isInterior = false; }
+    else {
+      float3 ditherAlt = darkFace ? hi * 0.55 : white;
+      col = mix(hi, ditherAlt, checker);
+    }
+  } else {
+    // Mode 0: classic Windows 95 raised 3D bevel (#ffffff top/left, #000000 then #808080 bottom/right).
+    if (lx >= lw - px || ly >= lh - px) { col = blk; isInterior = false; }
+    else if (lx < px || ly < px) { col = white; isInterior = false; }
+    else if (lx >= lw - px * 2.0 || ly >= lh - px * 2.0) { col = sh; isInterior = false; }
   }
 
-  // Mode 0: classic Windows 95 raised 3D bevel (#ffffff top/left, #000000 then #808080 bottom/right).
-  if (lx >= lw - px || ly >= lh - px) { return half4(half3(blk), 1.0); }
-  if (lx < px || ly < px) { return half4(half3(white), 1.0); }
-  if (lx >= lw - px * 2.0 || ly >= lh - px * 2.0) { return half4(half3(sh), 1.0); }
-
-  // Dotted marching-ants focus rectangle on hover/TV focus.
-  if (focused > 0.5) {
+  // Unmistakable 2px dashed marching-ants focus rectangle on BOTH raised (mode 0) and active/pressed (mode 1) buttons.
+  if (isInterior && focused > 0.5) {
     float pad = 3.0 * px;
-    bool onTopBot = ((ly >= pad && ly < pad + px) || (ly >= lh - pad - px && ly < lh - pad)) && lx >= pad && lx < lw - pad;
-    bool onSide = ((lx >= pad && lx < pad + px) || (lx >= lw - pad - px && lx < lw - pad)) && ly >= pad && ly < lh - pad;
-    if ((onTopBot || onSide) && checker < 0.5) {
-      return half4(half3(darkFace ? white : blk), 1.0);
+    float thick = 2.0 * px;
+    bool onTopBot = ((ly >= pad && ly < pad + thick) || (ly >= lh - pad - thick && ly < lh - pad)) && lx >= pad && lx < lw - pad;
+    bool onSide = ((lx >= pad && lx < pad + thick) || (lx >= lw - pad - thick && lx < lw - pad)) && ly >= pad && ly < lh - pad;
+    if (onTopBot || onSide) {
+      float dash = mod(floor(lx / (2.0 * px)) + floor(ly / (2.0 * px)), 2.0);
+      if (darkFace) {
+        col = dash < 0.5 ? float3(1.0, 1.0, 0.0) : blk;
+      } else {
+        col = dash < 0.5 ? blk : float3(1.0);
+      }
     }
   }
-  return half4(half3(hi), 1.0);
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
 }

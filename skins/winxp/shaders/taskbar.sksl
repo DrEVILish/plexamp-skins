@@ -24,5 +24,6 @@ half4 main(float2 p) {
     lip = float3(0.286, 0.576, 0.902);
   }
   if (p.y < 1.5) { col = lip; }
+  col = clamp(col, 0.0, 1.0);
   return half4(half3(col), 1.0);
 }

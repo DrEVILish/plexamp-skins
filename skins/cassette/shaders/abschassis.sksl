@@ -1,0 +1,69 @@
+uniform float2 resolution;
+uniform float pixelRatio;
+uniform float4 bodyCol;
+uniform float4 plateCol;
+uniform float4 seamHi;
+uniform float4 seamSh;
+uniform float4 stripeOrg;
+uniform float4 stripeOch;
+uniform float4 stripeRed;
+
+float stipple(float2 c) {
+  return fract(sin(c.x * 12.9898 + c.y * 78.233) * 43758.5453);
+}
+
+half4 main(float2 p) {
+  float pr = max(pixelRatio, 1.0);
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+
+  // Molded ABS plastic base with subtle warm vertical lighting falloff.
+  float v = clamp(p.y / h, 0.0, 1.0);
+  float3 col = mix(plateCol.rgb, bodyCol.rgb, v * 0.65);
+
+  // Faint molded-plastic ABS stipple grain.
+  float2 cell = floor(p * 0.8);
+  float n = (stipple(cell) - 0.5) * 0.028;
+  col += float3(n);
+
+  // Outer molded housing inset seam (subtle frame 4pt from edges).
+  float m = 4.0;
+  float inFrame = (p.x >= m && p.x <= w - m && p.y >= m && p.y <= h - m) ? 1.0 : 0.0;
+  if (inFrame < 0.5) {
+    col = mix(bodyCol.rgb, seamSh.rgb, 0.22);
+  }
+  if (abs(p.x - m) < 1.0 || abs(p.y - m) < 1.0) {
+    col = seamHi.rgb;
+  } else if (abs(p.x - (w - m)) < 1.0 || abs(p.y - (h - m)) < 1.0) {
+    col = seamSh.rgb;
+  }
+
+  // Subtle horizontal molded panel seam near the lower third.
+  float seamY = h * 0.72;
+  if (abs(p.y - seamY) < 0.8 && p.x > m + 2.0 && p.x < w - m - 2.0) {
+    col = p.y < seamY ? seamSh.rgb : seamHi.rgb;
+  }
+
+  // Signature triple horizontal racing stripes (orange / ochre / red) near the top bezel.
+  float sY = 8.0;
+  float bandH = 3.0;
+  if (p.x > m + 2.0 && p.x < w - m - 2.0) {
+    if (p.y >= sY && p.y < sY + bandH) {
+      col = stripeOrg.rgb;
+    } else if (p.y >= sY + bandH && p.y < sY + bandH * 2.0) {
+      col = stripeOch.rgb;
+    } else if (p.y >= sY + bandH * 2.0 && p.y < sY + bandH * 3.0) {
+      col = stripeRed.rgb;
+    } else if (p.y >= sY + bandH * 3.0 && p.y < sY + bandH * 3.0 + 1.0) {
+      col = seamSh.rgb;
+    }
+  }
+
+  // Keep pixelRatio used cleanly for crisp 1px outer trim.
+  if (floor(p.y * pr) < 1.0) {
+    col = seamHi.rgb;
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

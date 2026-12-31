@@ -1,0 +1,143 @@
+uniform float2 resolution;
+uniform float animT;
+uniform float bassLvl;
+uniform float soloMode;
+uniform float4 skyTop;
+uniform float4 skyMid;
+uniform float4 skyHaze;
+uniform float4 sunTop;
+uniform float4 sunBot;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float4 gridFloor;
+
+float starHash(float2 q) {
+  return fract(sin(q.x * 127.1 + q.y * 311.7) * 43758.5453123);
+}
+
+// Low-poly angular mountain silhouette height above horizon (0..0.18).
+float mtnProfile(float x) {
+  float tri1 = max(0.0, 1.0 - abs(x - 0.24) * 5.2) * 0.125;
+  float tri2 = max(0.0, 1.0 - abs(x - 0.37) * 6.8) * 0.085;
+  float tri3 = max(0.0, 1.0 - abs(x - 0.72) * 5.0) * 0.135;
+  float tri4 = max(0.0, 1.0 - abs(x - 0.85) * 6.4) * 0.090;
+  float tri5 = max(0.0, 1.0 - abs(x - 0.08) * 6.0) * 0.075;
+  float tri6 = max(0.0, 1.0 - abs(x - 0.94) * 6.5) * 0.070;
+  return max(max(max(tri1, tri2), max(tri3, tri4)), max(tri5, tri6));
+}
+
+half4 main(float2 p) {
+  float2 sz = max(resolution, float2(1.0));
+  float2 uv = p / sz;
+  float aspect = sz.x / sz.y;
+
+  // Horizon line sits slightly below midpoint so the striped sun & mountains crown the middle.
+  float hy = mix(0.58, 0.55, soloMode);
+  float pulse = clamp(bassLvl, 0.0, 1.0);
+  float3 col = skyTop.rgb;
+
+  if (uv.y < hy) {
+    // Sky gradient: deep midnight purple -> mid indigo -> warm violet-magenta horizon haze.
+    float sy = clamp(uv.y / max(hy, 0.001), 0.0, 1.0);
+    col = mix(skyTop.rgb, skyMid.rgb, smoothstep(0.0, 0.58, sy));
+    col = mix(col, skyHaze.rgb, smoothstep(0.52, 1.0, sy));
+
+    // Sparse crisp starfield in upper sky (twinkles gently only while animT advances).
+    float2 starCell = floor(uv * float2(42.0 * min(aspect, 1.8), 26.0));
+    float2 starF = fract(uv * float2(42.0 * min(aspect, 1.8), 26.0));
+    float rnd = starHash(starCell);
+    if (rnd > 0.90 && sy < 0.82) {
+      float2 sc = float2(fract(rnd * 13.7), fract(rnd * 29.3)) * 0.6 + 0.2;
+      float sd = distance(starF, sc);
+      float twinkle = 0.65 + 0.35 * sin(animT * 2.2 + rnd * 40.0);
+      float starMask = smoothstep(0.11, 0.015, sd) * (1.0 - smoothstep(0.58, 0.84, sy)) * twinkle;
+      float3 starCol = rnd > 0.97 ? accent2Col.rgb : (rnd > 0.94 ? accentCol.rgb : float3(1.0, 0.98, 1.0));
+      col += starCol * starMask * 0.85;
+    }
+
+    // Iconic Outrun Striped Sun centered on the horizon.
+    float sunRad = mix(0.24, 0.28, soloMode) * (1.0 + pulse * 0.025);
+    sunRad = min(sunRad, aspect * 0.45);
+    float2 sunCenter = float2(0.5, hy - sunRad * 0.56);
+    float2 sunDelta = float2((uv.x - sunCenter.x) * aspect, uv.y - sunCenter.y);
+    float sunDist = length(sunDelta);
+
+    // Warm atmospheric sunset halo behind the sun.
+    float halo = exp(-pow(sunDist / max(sunRad * 1.45, 0.01), 1.8)) * (0.38 + pulse * 0.16);
+    col += mix(sunBot.rgb, sunTop.rgb, 0.35) * halo;
+
+    if (sunDist < sunRad) {
+      float sunU = clamp((uv.y - (sunCenter.y - sunRad)) / max(sunRad * 2.0, 0.001), 0.0, 1.0);
+      float3 sunCol = mix(sunTop.rgb, sunBot.rgb, smoothstep(0.08, 0.95, sunU));
+
+      // Classic horizontal horizon slits on lower half of the sun, widening toward the horizon.
+      float slitMask = 1.0;
+      if (sunU > 0.44) {
+        float tSlit = (sunU - 0.44) / 0.56;
+        float wave = fract(tSlit * 6.5 - animT * 0.18);
+        float gapWidth = mix(0.10, 0.48, tSlit) * (1.0 - pulse * 0.12);
+        slitMask = smoothstep(gapWidth - 0.03, gapWidth + 0.03, wave);
+      }
+
+      float discEdge = smoothstep(sunRad, sunRad - 0.004, sunDist);
+      col = mix(col, sunCol * (1.0 + pulse * 0.14), discEdge * slitMask);
+    }
+
+    // Wireframe Outrun Mountain Ridge along the horizon (matching Vaporwave.webp).
+    float mh = mtnProfile(uv.x);
+    float mtnTopY = hy - mh;
+    if (uv.y >= mtnTopY) {
+      float depthInMtn = (uv.y - mtnTopY) / max(mh, 0.001);
+      // Dark violet mountain body occludes the lower sun cleanly.
+      float3 mtnBody = mix(skyTop.rgb * 0.72, gridFloor.rgb * 1.15, depthInMtn);
+      // Faceted cyan wireframe triangulation lines inside the mountains.
+      float diagA = abs(fract((uv.x * 11.0 + uv.y * 14.0)) - 0.5);
+      float diagB = abs(fract((uv.x * 11.0 - uv.y * 14.0)) - 0.5);
+      float horiz = abs(fract(uv.y * 28.0) - 0.5);
+      float wire = max(max(smoothstep(0.045, 0.008, diagA), smoothstep(0.045, 0.008, diagB)),
+                       smoothstep(0.055, 0.01, horiz));
+      float ridgeLine = smoothstep(0.007, 0.001, abs(uv.y - mtnTopY));
+      float3 mtnCol = mtnBody + accent2Col.rgb * wire * (0.28 + 0.16 * pulse)
+                              + accent2Col.rgb * ridgeLine * (0.85 + 0.15 * pulse);
+      col = mtnCol;
+    }
+  } else {
+    // Below horizon: forward-scrolling Neon Perspective Grid Floor.
+    float dy = max(uv.y - hy, 0.0015);
+    float z = 0.20 / dy;
+    float gx = (uv.x - 0.5) * aspect * z * 1.75;
+    float gz = z - animT * 1.65;
+
+    // Anti-aliased perspective grid lines using distance-proportional thickness.
+    float lineWidthX = clamp(0.028 + dy * 0.06, 0.025, 0.075);
+    float lineWidthZ = clamp(0.032 + dy * 0.07, 0.030, 0.090);
+    float fx = abs(fract(gx + 0.5) - 0.5);
+    float fz = abs(fract(gz) - 0.5);
+
+    float rayCore = smoothstep(lineWidthX, 0.0, fx);
+    float rayGlow = exp(-fx * 14.0) * 0.35;
+    float crossCore = smoothstep(lineWidthZ, 0.0, fz);
+    float crossGlow = exp(-fz * 12.0) * 0.38;
+
+    // Horizon distance fog so distant lines merge smoothly into the horizon glow.
+    float distFade = smoothstep(0.0, 0.11, dy);
+    float beatBoost = 1.0 + pulse * 0.42;
+
+    col = mix(skyHaze.rgb * 0.55, gridFloor.rgb, smoothstep(0.0, 0.24, dy));
+    col += accent2Col.rgb * (rayCore * 0.85 + rayGlow) * distFade * beatBoost;
+    col += accentCol.rgb * (crossCore * 0.92 + crossGlow) * distFade * beatBoost;
+  }
+
+  // Blazing neon pink-magenta horizon seam across the full width.
+  float hDist = abs(uv.y - hy);
+  float hCore = smoothstep(0.005, 0.0, hDist);
+  float hBloom = exp(-hDist * 26.0) * (0.48 + pulse * 0.22);
+  col += mix(accentCol.rgb, sunBot.rgb, 0.4) * (hCore * 0.95 + hBloom);
+
+  // Subtle top/bottom vignette to keep UI chrome effortless to read.
+  float vig = smoothstep(0.0, 0.22, uv.y) * 0.14 + 0.86;
+  col *= vig;
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

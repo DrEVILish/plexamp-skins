@@ -13,24 +13,32 @@ half4 main(float2 p) {
   float x = q.x;
   float y = q.y;
 
+  float3 hi = clamp(faceCol.rgb, 0.0, 1.0);
+  bool darkFace = dot(hi, float3(0.299, 0.587, 0.114)) < 0.35;
+  float3 white = darkFace ? float3(0.753, 0.753, 0.753) : float3(1.0);
+  float3 sh = darkFace ? float3(0.0, 0.0, 0.333) : float3(0.502, 0.502, 0.502);
+  float3 blk = float3(0.0);
+
   // Sunken 2px bevel well matching bevel.sksl across 1x/2x/3x displays.
-  if (x < px || y < px) { return half4(0.502, 0.502, 0.502, 1.0); }
-  if (x >= W - px || y >= H - px) { return half4(1.0, 1.0, 1.0, 1.0); }
-  if (x < px * 2.0 || y < px * 2.0) { return half4(0.0, 0.0, 0.0, 1.0); }
-  if (x >= W - px * 2.0 || y >= H - px * 2.0) { return half4(half3(faceCol.rgb), 1.0); }
+  if (x < px || y < px) { return half4(half3(sh), 1.0); }
+  if (x >= W - px || y >= H - px) { return half4(half3(white), 1.0); }
+  if (x < px * 2.0 || y < px * 2.0) { return half4(half3(blk), 1.0); }
+  if (x >= W - px * 2.0 || y >= H - px * 2.0) { return half4(half3(hi), 1.0); }
 
   float w = max(resolution.x, 1.0);
   float padPt = px * 2.0 / pr + 1.0;
   float ix = p.x - padPt;
   float innerW = max(w - padPt * 2.0, 1.0);
+  float3 col = hi;
   if (ix >= 0.0 && ix <= innerW && p.y >= padPt && p.y <= resolution.y - padPt) {
     // Classic Win95 progress: 8pt solid navy blocks with 2pt gaps.
     float cell = 10.0;
     float inBlock = step(mod(ix, cell), 7.8);
     float blockU = (floor(ix / cell) + 0.5) * cell / innerW;
     if (inBlock > 0.5 && blockU <= clamp(progress, 0.0, 1.0)) {
-      return half4(half3(accentCol.rgb), 1.0);
+      col = clamp(accentCol.rgb, 0.0, 1.0);
     }
   }
-  return half4(half3(faceCol.rgb), 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
 }

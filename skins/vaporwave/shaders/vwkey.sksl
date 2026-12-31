@@ -1,0 +1,73 @@
+uniform float2 resolution;
+uniform float4 glassCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float primary; // 1 = chrome-lit Play/Pause button
+uniform float lit;     // 0..1 hover / TV focus
+uniform float down;    // 0..1 pressed
+uniform float active;  // 0..1 toggled on
+
+float sdRoundBox(float2 q, float2 b, float r) {
+  float2 d = abs(q) - b + r;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float pad = 2.0;
+  float r = min(min(w, h) * 0.28, 10.0);
+  float2 center = float2(w, h) * 0.5;
+  float2 halfSz = max(center - float2(pad, pad), float2(2.0, 2.0));
+  float d = sdRoundBox(p - center, halfSz, r);
+
+  float u = clamp(p.x / w, 0.0, 1.0);
+  float v = clamp(p.y / h, 0.0, 1.0);
+  float3 pairGrad = mix(accentCol.rgb, accent2Col.rgb, u);
+
+  // Subtle outer neon halo when hovered or primary.
+  float haloA = clamp(exp(-max(d, 0.0) * 0.75) * (lit * 0.58 + primary * 0.28 + active * 0.22), 0.0, 1.0);
+  float3 haloCol = lit > 0.05 ? accent2Col.rgb : pairGrad;
+
+  float fillMask = smoothstep(0.7, -0.7, d);
+  float3 fillCol = glassCol.rgb;
+  float fillA = 0.84;
+
+  if (primary > 0.5) {
+    // Chrome-lit sunset gradient with metallic top reflection; shifts bright ice-cyan chrome on hover!
+    float sheen = smoothstep(0.55, 0.05, v) * 0.32;
+    float3 chromeGrad = mix(pairGrad, float3(1.0, 0.96, 1.0), sheen);
+    float3 hoverChrome = mix(accent2Col.rgb, float3(1.0, 1.0, 1.0), 0.52);
+    fillCol = mix(chromeGrad, hoverChrome, lit * 0.85);
+    fillA = 0.98;
+  } else if (active > 0.5) {
+    // Toggled on: magenta-to-cyan gradient; shifts bright cyan-white when hovered for unmistakable TV focus.
+    fillCol = mix(pairGrad, mix(accent2Col.rgb, float3(1.0, 1.0, 1.0), 0.45), lit * 0.78);
+    fillA = 0.94;
+  } else {
+    // Normal translucent neon glass key; fills with bright cyan-violet glow on hover.
+    fillCol = mix(glassCol.rgb, mix(glassCol.rgb, accent2Col.rgb, 0.38), lit);
+    fillA = mix(0.78, 0.94, lit);
+  }
+
+  // Press highlight flash.
+  fillCol = mix(fillCol, float3(1.0, 1.0, 1.0), down * 0.28);
+
+  // Crisp glowing rim border: thick bright cyan/white on hover/focus.
+  float bw = lit > 0.05 ? 2.2 : (primary > 0.5 ? 1.4 : 1.15);
+  float borderMask = smoothstep(bw + 0.5, bw - 0.5, abs(d)) * fillMask;
+  float3 borderCol = lit > 0.05 ? (primary > 0.5 ? float3(1.0, 1.0, 1.0) : accent2Col.rgb)
+                   : (primary > 0.5 ? float3(1.0, 0.92, 1.0) : pairGrad);
+
+  // Source-over composition in premultiplied alpha.
+  float3 rgb = fillCol * (fillA * fillMask) + haloCol * haloA * (1.0 - fillA * fillMask);
+  float a = fillA * fillMask + haloA * (1.0 - fillA * fillMask);
+
+  float bA = borderMask * (lit > 0.05 ? 1.0 : 0.78);
+  rgb = borderCol * bA + rgb * (1.0 - bA);
+  a = bA + a * (1.0 - bA);
+
+  a = clamp(a, 0.0, 1.0);
+  float3 unpre = a > 0.001 ? clamp(rgb / a, 0.0, 1.0) : float3(0.0);
+  return half4(half3(unpre) * half(a), half(a));
+}

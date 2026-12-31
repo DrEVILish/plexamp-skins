@@ -1,0 +1,67 @@
+uniform float2 resolution;
+uniform float progress;
+uniform float4 accentCol;
+uniform float4 goldCol;
+
+// Skyrim HUD Compass Progress Strip (cardinal ticks + diamond quest marker tracking progress)
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float mid = h * 0.5;
+  float halfH = max(h * 0.5 - 1.0, 2.0);
+  float tip = min(halfH, 8.0);
+
+  // Tapered chevron-ended compass housing.
+  float dy = abs(p.y - mid);
+  float dx = max(0.0, max(tip - p.x, p.x - (w - tip)));
+  float slope = halfH / max(tip, 1.0);
+  float invNorm = 1.0 / sqrt(slope * slope + 1.0);
+  float dEdge = max(dy - halfH, (dx * slope + dy - halfH) * invNorm);
+  float mask = smoothstep(0.75, -0.75, dEdge);
+  if (mask <= 0.001) { return half4(0.0); }
+
+  float3 col = float3(0.045, 0.045, 0.041);
+  float a = 0.72;
+
+  // Inner scrolling compass ticks panning smoothly with track progress.
+  float padX = tip + 6.0;
+  float innerW = max(w - padX * 2.0, 1.0);
+  float pr = clamp(progress, 0.0, 1.0);
+  if (p.x >= padX && p.x <= w - padX) {
+    float u = (p.x - padX) / innerW;
+    float edgeFade = smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.88, u);
+
+    // Minor degree ticks + major cardinal ticks.
+    float worldX = (u + pr * 0.5) * 32.0;
+    float minorF = abs(fract(worldX) - 0.5);
+    float majorF = abs(fract(worldX * 0.25) - 0.5);
+    float minorTick = smoothstep(0.45, 0.5, minorF) * step(dy, halfH * 0.40) * 0.35;
+    float majorTick = smoothstep(0.47, 0.5, majorF) * step(dy, halfH * 0.72) * 0.65;
+    float tick = max(minorTick, majorTick) * edgeFade;
+    col = mix(col, float3(0.68, 0.68, 0.66), tick);
+
+    // Subtle played frost-silver horizon line.
+    float played = smoothstep(pr + 0.004, pr - 0.004, u) * step(0.001, pr);
+    float horizon = smoothstep(1.2, 0.2, dy) * played * 0.45;
+    col = mix(col, accentCol.rgb, horizon);
+
+    // Iconic Skyrim diamond quest marker riding at exact song progress.
+    float mx = padX + pr * innerW;
+    float mDist = abs(p.x - mx) + abs(p.y - mid);
+    float mR = min(halfH * 0.72, 4.8);
+    float mFill = smoothstep(mR + 0.6, mR - 0.5, mDist);
+    float mCore = smoothstep(mR * 0.42 + 0.5, mR * 0.42 - 0.4, mDist);
+    col = mix(col, goldCol.rgb, mFill);
+    col = mix(col, float3(1.0), mCore * 0.85);
+    a = max(a, mFill);
+  }
+
+  // Thin silver top/bottom & diagonal chevron outline.
+  float border = smoothstep(-1.25, -0.2, dEdge);
+  col = mix(col, float3(0.50, 0.50, 0.48), border);
+  a = max(a, border * 0.92) * mask;
+
+  col = clamp(col, 0.0, 1.0);
+  a = clamp(a, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

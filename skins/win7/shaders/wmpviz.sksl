@@ -1,0 +1,86 @@
+uniform float2 resolution;
+uniform float3 tintCol;
+uniform float animT;
+uniform float vzBass;
+uniform float vzMid;
+uniform float vzTreb;
+uniform float vzBeat;
+uniform float levelL;
+uniform float levelR;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 uv = p / float2(w, h);
+
+  // Glossy dark WMP 11/12 "Bars & Waves" visualization canvas with blue-silk ambient glow.
+  float3 deepBg = mix(float3(0.015, 0.035, 0.085), tintCol * 0.14, 0.32);
+  float3 midBg  = mix(float3(0.03, 0.10, 0.22), tintCol * 0.26, 0.32);
+  float3 col = mix(deepBg, midBg, smoothstep(0.0, 0.68, uv.y));
+
+  float3 barLo = mix(float3(0.06, 0.34, 0.78), tintCol * 0.82, 0.30);
+  float3 barHi = mix(float3(0.32, 0.82, 1.0), float3(0.70, 0.95, 1.0), 0.35);
+
+  // Ambient sapphire bloom behind bars reacting to bass/beat.
+  float2 bDist = (uv - float2(0.5, 0.68)) / float2(0.58, 0.42);
+  col += barLo * exp(-dot(bDist, bDist) * 2.1) * (0.30 + 0.30 * vzBass + 0.18 * vzBeat);
+
+  // 20 glossy cyan/sapphire WMP "Bars" with floating white-cyan peak caps & floor reflection.
+  float horizon = 0.74;
+  float bands = 20.0;
+  float cellW = w / bands;
+  float idx = floor(p.x / cellW);
+  float fx = fract(p.x / cellW);
+  float inBar = smoothstep(0.10, 0.20, fx) * smoothstep(0.90, 0.80, fx);
+  float u = (idx + 0.5) / bands;
+
+  float wB = exp(-pow((u - 0.14) / 0.20, 2.0));
+  float wM = exp(-pow((u - 0.50) / 0.24, 2.0));
+  float wT = exp(-pow((u - 0.86) / 0.20, 2.0));
+  float stereo = mix(levelL, levelR, u);
+  float motion = 0.78 + 0.22 * sin(animT * (3.2 + idx * 0.33) + idx * 1.4);
+  float barH = clamp((vzBass * wB * 1.05 + vzMid * wM * 1.0 + vzTreb * wT * 1.05) * 0.66 + stereo * 0.36 + vzBeat * wB * 0.18, 0.0, 1.0) * motion;
+  barH = clamp(barH, 0.04, 0.92);
+
+  if (uv.y <= horizon) {
+    float barY = (horizon - uv.y) / horizon;
+    if (barY <= barH) {
+      float3 bCol = mix(barLo, barHi, smoothstep(0.0, 0.85, barY));
+      // Glassy horizontal specular sheen on left half of each bar.
+      float glassSheen = smoothstep(0.55, 0.22, fx) * 0.35;
+      col += (bCol + float3(0.45, 0.85, 1.0) * glassSheen) * inBar * 0.92;
+    }
+    // Floating bright cyan-white peak cap.
+    float peakY = clamp(barH + 0.05, 0.07, 0.96);
+    float cap = smoothstep(0.020, 0.004, abs(barY - peakY)) * inBar;
+    col += float3(0.84, 0.97, 1.0) * cap;
+  } else {
+    // Glass mirror floor reflection below horizon.
+    float refY = (uv.y - horizon) / max(1.0 - horizon, 0.01);
+    float fade = (1.0 - refY) * 0.36;
+    if (refY * 0.62 <= barH) {
+      col += mix(barLo, barHi, 0.40) * inBar * fade;
+    }
+  }
+
+  // Horizon glass hairline.
+  col += float3(0.45, 0.82, 1.0) * smoothstep(0.008, 0.0, abs(uv.y - horizon)) * 0.30;
+
+  // Dual flowing WMP "Waves" cyan oscilloscope ribbons across upper field.
+  float w1 = 0.28 + 0.11 * sin(uv.x * 6.2832 * 1.6 + animT * 2.6) * (0.25 + vzMid * 0.90)
+                  + 0.05 * cos(uv.x * 6.2832 * 3.4 - animT * 4.0) * (0.20 + vzTreb * 0.85);
+  float w2 = 0.32 + 0.09 * cos(uv.x * 6.2832 * 1.2 - animT * 2.1) * (0.25 + vzBass * 0.90);
+  float dw1 = abs(uv.y - w1);
+  float dw2 = abs(uv.y - w2);
+  col += barHi * smoothstep(0.045, 0.0, dw1) * (0.38 + 0.42 * vzMid);
+  col += float3(0.92, 0.98, 1.0) * smoothstep(0.007, 0.0, dw1) * (0.55 + 0.40 * vzBeat);
+  col += barLo * smoothstep(0.055, 0.0, dw2) * (0.32 + 0.38 * vzBass);
+
+  // Aero glass inner 1px specular border.
+  if (p.x < 1.2 || p.y < 1.2 || p.x > w - 1.2 || p.y > h - 1.2) {
+    col = mix(col, float3(0.75, 0.90, 1.0), 0.35);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

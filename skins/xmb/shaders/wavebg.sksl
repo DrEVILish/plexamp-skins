@@ -6,18 +6,34 @@ uniform float3 botLeft;
 half4 main(float2 p) {
   float2 uv = p / max(resolution, float2(1.0));
   // Diagonal PS3 XMB sweep: royal blue upper-left -> deep navy bottom-left.
-  float3 col = mix(topLeft, botLeft, smoothstep(0.0, 1.0, uv.y * 0.92 + (1.0 - uv.x) * 0.25));
-  // Broad top-right highlight ellipse (xmb/README.md: ellipse 60% 40% at 60%).
-  float2 g = (uv - float2(0.86, 0.14)) / float2(0.60, 0.42);
-  float bloom = exp(-dot(g, g) * 1.45) * 0.62;
-  col += glowCol * bloom;
-  // Subtle static translucent ribbon sheen across lower middle so the wave always reads.
-  float y1 = 0.56 + 0.08 * sin(uv.x * 3.14159 - 0.6) + 0.025 * cos(uv.x * 6.28318);
-  float y2 = 0.62 + 0.06 * sin(uv.x * 3.8 + 0.4);
-  float s1 = exp(-pow((uv.y - y1) * 9.5, 2.0)) * 0.075 * sin(uv.x * 3.14159);
-  float s2 = exp(-pow((uv.y - y2) * 11.0, 2.0)) * (0.02 + 0.11 * uv.x);
-  float strand = smoothstep(0.005, 0.0, abs(uv.y - y1)) * 0.12
-               + smoothstep(0.004, 0.0, abs(uv.y - y2)) * 0.09;
-  col += float3(1.0) * (s1 + s2 + strand);
-  return half4(half3(clamp(col, 0.0, 1.0)), 1.0);
+  float3 col = mix(topLeft, botLeft, smoothstep(0.0, 1.0, uv.y * 0.92 + (1.0 - uv.x) * 0.26));
+
+  // Smooth non-additive top-right highlight ellipse anchored at (1.0, 0.0).
+  float2 g = (uv - float2(1.0, 0.0)) / float2(0.62, 0.44);
+  float bloom = exp(-dot(g, g) * 1.35) * 0.56;
+  col = mix(col, glowCol, bloom);
+
+  // Gossamer multi-layer PS3 silk ribbons sweeping across the lower middle (sub-8% white sheets for AA text).
+  float y1 = 0.54 + 0.075 * sin(uv.x * 3.14159 - 0.55) + 0.022 * cos(uv.x * 6.28318);
+  float y2 = 0.59 + 0.060 * sin(uv.x * 3.7 + 0.45);
+  float y3 = 0.565 + 0.050 * sin(uv.x * 2.6 + 1.15) - 0.018 * uv.x;
+
+  float taper = sin(clamp(uv.x, 0.0, 1.0) * 3.14159);
+  float d1 = (uv.y - y1) * 10.5;
+  float d2 = (uv.y - y2) * 12.5;
+  float d3 = (uv.y - y3) * 8.5;
+  float s1 = exp(-(d1 * d1)) * 0.072 * taper;
+  float s2 = exp(-(d2 * d2)) * 0.045 * taper;
+  float s3 = exp(-(d3 * d3)) * mix(0.018, 0.095, uv.x);
+
+  // Three crisp gossamer edge strands tracing the ribbons.
+  float st1 = smoothstep(0.0042, 0.0, abs(uv.y - y1)) * 0.12 * (0.35 + 0.65 * taper);
+  float st2 = smoothstep(0.0036, 0.0, abs(uv.y - y2)) * 0.09 * (0.35 + 0.65 * taper);
+  float st3 = smoothstep(0.0032, 0.0, abs(uv.y - y3)) * 0.07 * uv.x;
+
+  float ribbon = clamp(s1 + s2 + s3 + st1 + st2 + st3, 0.0, 0.28);
+  col = mix(col, float3(1.0), ribbon);
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
 }

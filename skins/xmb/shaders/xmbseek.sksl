@@ -6,23 +6,29 @@ half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
   float mid = h * 0.5;
-  float xHead = clamp(progress, 0.0, 1.0) * w;
+  float pad = 7.0;
+  float span = max(w - pad * 2.0, 1.0);
+  float xHead = pad + clamp(progress, 0.0, 1.0) * span;
 
-  // Translucent 55% white track (README: ~3:1 on wave).
-  float trackH = 1.5;
-  float inTrack = smoothstep(trackH + 0.5, trackH - 0.5, abs(p.y - mid));
-  float played = step(p.x, xHead);
-  float trackA = inTrack * (played > 0.5 ? 0.92 : 0.40);
+  // Inset rounded capsule track so the glowing orb never clips at 0% or 100%.
+  float trackR = 1.6;
+  float cx = clamp(p.x, pad, w - pad);
+  float dTrack = length(p - float2(cx, mid)) - trackR;
+  float inTrack = smoothstep(0.75, -0.75, dTrack);
+  float played = smoothstep(xHead + 0.6, xHead - 0.6, p.x);
+  float trackA = inTrack * mix(0.42, 0.94, played);
 
-  // Soft white-blue glow under played segment.
-  float glow = exp(-abs(p.y - mid) * 0.55) * played * 0.28;
+  // Soft white-blue glow along the played segment, faded inside horizontal bounds.
+  float xFade = smoothstep(0.0, pad, p.x) * smoothstep(w, w - pad, p.x);
+  float glow = exp(-abs(p.y - mid) * 0.62) * played * 0.28 * xFade;
 
-  // Glowing circular white orb playhead.
+  // Anti-aliased glowing white orb playhead.
   float hd = length(p - float2(xHead, mid));
-  float orb = smoothstep(5.5, 4.2, hd);
-  float orbGlow = exp(-hd * 0.28) * 0.65;
+  float orb = smoothstep(5.0, 3.8, hd);
+  float orbGlow = exp(-hd * 0.34) * 0.58 * smoothstep(0.0, 3.0, min(p.x, w - p.x));
 
-  float3 col = mix(accentCol.rgb, float3(1.0), max(played * 0.85, orb));
+  float3 col = mix(accentCol.rgb, float3(1.0), clamp(max(played * 0.85, orb), 0.0, 1.0));
   float a = clamp(trackA + glow + orb + orbGlow, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
   return half4(half3(col) * half(a), half(a));
 }

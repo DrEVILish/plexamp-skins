@@ -5,11 +5,16 @@ half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
   float2 uv = p / float2(w, h);
-  // Translucent blue-grey Aero taskbar (rgb(40 70 100 / 0.55) + subtle tint).
-  float3 col = mix(float3(0.157, 0.275, 0.392), tintCol * 0.45, 0.35);
-  col += float3(1.0) * smoothstep(0.06, 0.0, abs(uv.x * 0.5 + uv.y * 0.5 - 0.32)) * 0.14;
-  float a = 0.80;
-  if (p.y < 1.2) { col = float3(0.08, 0.14, 0.22); a = 0.95; }
-  else if (p.y < 2.5) { col = float3(0.88, 0.94, 1.0); a = 0.75; }
+  // Translucent dark-indigo WMP / Aero top glass bar with subtle diagonal glare.
+  float3 topBand = mix(float3(0.24, 0.32, 0.44), tintCol * 0.58, 0.38);
+  float3 botBand = mix(float3(0.09, 0.14, 0.22), tintCol * 0.36, 0.38);
+  float3 col = uv.y < 0.48
+    ? mix(topBand, mix(topBand, botBand, 0.45), smoothstep(0.0, 0.48, uv.y))
+    : mix(botBand * 0.92, mix(botBand, tintCol * 0.45, 0.20), smoothstep(0.48, 1.0, uv.y));
+  col += float3(1.0) * smoothstep(0.06, 0.0, abs(uv.x * 0.5 + uv.y * 0.5 - 0.32)) * 0.12;
+  float a = 0.86;
+  if (p.y > h - 1.2) { col = float3(0.04, 0.09, 0.16); a = 0.95; }
+  else if (p.y < 1.5) { col = float3(0.86, 0.94, 1.0); a = 0.55; }
+  col = clamp(col, 0.0, 1.0);
   return half4(half3(col) * half(a), half(a));
 }

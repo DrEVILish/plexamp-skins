@@ -2,11 +2,21 @@ uniform float2 resolution;
 
 half4 main(float2 p) {
   float2 uv = p / max(resolution, float2(1.0));
-  // Cold slate night behind Skyrim's smoky translucent menus (#101213 -> #1d2124).
-  float3 base = mix(float3(0.11, 0.125, 0.135), float3(0.055, 0.062, 0.066), smoothstep(0.0, 1.0, uv.y));
-  // Subtle mountain mist ridge wash across the middle.
+  // Cold slate night behind Skyrim's smoky translucent menus (#1a1d1f -> #101213).
+  float3 base = mix(float3(0.106, 0.118, 0.125), float3(0.058, 0.064, 0.068), smoothstep(0.0, 0.65, uv.y));
+
+  // Subtle upper-left and lower-right atmospheric mist pools (skyrim/theme.css).
+  float2 dTop = (uv - float2(0.25, 0.0)) / float2(0.68, 0.55);
+  float2 dBot = (uv - float2(0.85, 1.0)) / float2(0.60, 0.50);
+  float poolTop = exp(-dot(dTop, dTop) * 1.8) * 0.075;
+  float poolBot = exp(-dot(dBot, dBot) * 1.8) * 0.058;
+
+  // Mountain mist ridge wash across the middle.
   float ridge = 0.54 + 0.08 * sin(uv.x * 3.6 + 1.2) + 0.04 * cos(uv.x * 7.8);
   float mist = exp(-pow((uv.y - ridge) * 4.5, 2.0)) * 0.065;
-  float vig = 1.0 - 0.35 * pow(length(uv - 0.5) * 1.25, 2.0);
-  return half4(half3((base + mist) * vig), 1.0);
+
+  float3 col = base + float3(0.51, 0.56, 0.59) * (poolTop + poolBot) + float3(0.75, 0.80, 0.84) * mist;
+  float vig = 1.0 - 0.34 * pow(length(uv - 0.5) * 1.25, 2.0);
+  col = clamp(col * vig, 0.0, 1.0);
+  return half4(half3(col), 1.0);
 }

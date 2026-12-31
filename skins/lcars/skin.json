@@ -38,7 +38,7 @@
       ]
     }
   ],
-  "program": "// LCARS — aligned with ftl-themes/themes/lcars & references/lcars/RESEARCH.md\n// Canonical TNG orange elbows, flush thick->thin sweeps, bundled Antonio, 3 sizes, joined square-interior/capped-end bars.\nstate bool lowBat;\nout color accent, frameCol, titleCol, peach, tan, lavender, periwinkle, ink, trackOff, dangerCol;\nout color onAccent, onFrame, onPeach, onTan, onLav, onPeri;\nout string bannerTitle;\nout float meterL, meterR;\n\ncolor inkFor(color bg) {\n    return skin.contrast(bg, #000000) >= skin.contrast(bg, #ffffff) ? #000000 : #ffffff;\n}\n\nvoid main() {\n    // Classic TNG (canonical Okuda palette)\n    color eFrame = #ff9900;\n    color ePeach = #ff9966;\n    color eLav = #cc99cc;\n    color ePeri = #9999ff;\n    color eAccent = #ff9900;\n    color eTan = #ffcc99;\n    color eInk = #ffcc99;\n    color eTitle = #ff9900;\n    color eDanger = #cc6666;\n    string bTitle = \"LCARS 47\";\n\n    if (era > 0.5 && era < 1.5) {\n        // Voyager / DS9\n        eFrame = #cc9966;\n        ePeach = #cc6666;\n        eLav = #9999cc;\n        ePeri = #6688cc;\n        eAccent = #fb9004;\n        eTan = #ddbb88;\n        eInk = #ffe1ca;\n        eTitle = #ddbb88;\n        eDanger = #e98181;\n    } else if (era > 1.5) {\n        // Picard (2399)\n        eFrame = #8c9ab4;\n        ePeach = #6d748c;\n        eLav = #7a8aa8;\n        ePeri = #4fb3f6;\n        eAccent = #e8553f;\n        eTan = #b9c4d6;\n        eInk = #dde6f2;\n        eTitle = #dde6f2;\n        eDanger = #ff6753;\n    }\n\n    if (alert > 0.5 && alert < 1.5) {\n        eFrame = #ff4d4d;\n        ePeach = #ff3333;\n        eLav = #d44d4d;\n        ePeri = #ff6666;\n        eAccent = #ff2200;\n        eTan = #ff9999;\n        eInk = #ff9999;\n        eTitle = #ff4d4d;\n        eDanger = #ff2200;\n        bTitle = \"RED ALERT\";\n    } else if (alert > 1.5 && alert < 2.5) {\n        eFrame = #ffcc33;\n        ePeach = #ff9900;\n        eLav = #e6a825;\n        ePeri = #ffaa33;\n        eAccent = #ffcc33;\n        eTan = #ffe080;\n        eInk = #ffcc99;\n        eTitle = #ffcc33;\n        bTitle = \"YELLOW ALERT\";\n    } else if (alert > 2.5 && alert < 3.5) {\n        eFrame = #55aaff;\n        ePeach = #3b82e6;\n        eLav = #4088dd;\n        ePeri = #77bbff;\n        eAccent = #55aaff;\n        eTan = #99ccff;\n        eInk = #99ccff;\n        eTitle = #55aaff;\n        bTitle = \"BLUE ALERT\";\n    } else if (alert > 3.5 && alert < 4.5) {\n        eFrame = #a8a8a8;\n        ePeach = #8e8e8e;\n        eLav = #767676;\n        ePeri = #bcbcbc;\n        eAccent = #e0e0e0;\n        eTan = #cccccc;\n        eInk = #e6e6e6;\n        eTitle = #e6e6e6;\n        eDanger = #b8b8b8;\n        bTitle = \"GRAY ALERT\";\n    } else if (alert > 4.5) {\n        eFrame = #32343a;\n        ePeach = #282a30;\n        eLav = #22242a;\n        ePeri = #6e7382;\n        eAccent = #9096a6;\n        eTan = #dcdde2;\n        eInk = #f0f0f4;\n        eTitle = #f0f0f4;\n        eDanger = #a0a4b0;\n        bTitle = \"BLACK ALERT\";\n    }\n\n    frameCol = eFrame;\n    peach = ePeach;\n    lavender = eLav;\n    periwinkle = ePeri;\n    accent = eAccent;\n    tan = eTan;\n    ink = eInk;\n    titleCol = eTitle;\n    dangerCol = eDanger;\n    bannerTitle = bTitle;\n    trackOff = skin.mixc(#000000, eLav, 0.24);\n\n    onFrame = inkFor(eFrame);\n    onPeach = inkFor(ePeach);\n    onLav = inkFor(eLav);\n    onPeri = inkFor(ePeri);\n    onAccent = inkFor(eAccent);\n    onTan = inkFor(eTan);\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    float rawL = (playing && !lowBat) ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = (playing && !lowBat) ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n}\n",
+  "program": "// LCARS — aligned with ftl-themes/themes/lcars & references/lcars/RESEARCH.md\n// Canonical Okuda elbows, 3-size Antonio ramp (28/20/14), interactive 47-TEL subspace analyzer & tap-to-cycle alert banner.\nstate bool lowBat;\nstate bool telOn;\nstate float alertOverride;\nstate float animT;\nout color accent, frameCol, titleCol, peach, tan, lavender, periwinkle, ink, trackOff, dangerCol;\nout color onAccent, onFrame, onPeach, onTan, onLav, onPeri, onDanger;\nout string bannerTitle;\nout float meterL, meterR, sBass, sMid, sTreb;\n\ncolor inkFor(color bg) {\n    return skin.contrast(bg, #000000) >= skin.contrast(bg, #ffffff) ? #000000 : #ffffff;\n}\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.telBtnP || t.node == nodes.telBtnB || t.node == nodes.telBtnL) {\n        telOn = !telOn;\n        skin.haptic(\"tick\");\n    } else if (t.node == nodes.alertBannerP || t.node == nodes.alertBannerB || t.node == nodes.alertBannerL) {\n        alertOverride = mod(alertOverride + 1.0, 4.0);\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // Classic TNG (canonical Okuda palette)\n    color eFrame = #ff9900;\n    color ePeach = #ff9966;\n    color eLav = #cc99cc;\n    color ePeri = #9999ff;\n    color eAccent = #ff9900;\n    color eTan = #ffcc99;\n    color eInk = #ffcc99;\n    color eTitle = #ff9900;\n    color eDanger = #cc6666;\n    string bTitle = \"LCARS 47\";\n\n    if (era > 0.5 && era < 1.5) {\n        // Voyager / DS9\n        eFrame = #cc9966;\n        ePeach = #cc6666;\n        eLav = #9999cc;\n        ePeri = #6688cc;\n        eAccent = #cc9966;\n        eTan = #ddbb88;\n        eInk = #ffcc99;\n        eTitle = #ddbb88;\n        eDanger = #e98181;\n    } else if (era > 1.5) {\n        // Picard (2399): slate structure, cyan active/selected only\n        eFrame = #8c9ab4;\n        ePeach = #e8553f;\n        eLav = #8c9ab4;\n        ePeri = #7a8aa8;\n        eAccent = #4fb3f6;\n        eTan = #b9c4d6;\n        eInk = #dde6f2;\n        eTitle = #dde6f2;\n        eDanger = #ff6753;\n    }\n\n    float effAlert = alertOverride > 0.5 ? alertOverride : alert;\n    if (effAlert > 0.5 && effAlert < 1.5) {\n        eFrame = #ff4d4d;\n        ePeach = #ff3333;\n        eLav = #d44d4d;\n        ePeri = #ff6666;\n        eAccent = #ff2200;\n        eTan = #ff9999;\n        eInk = #ff9999;\n        eTitle = #ff4d4d;\n        eDanger = #ff2200;\n        bTitle = \"RED ALERT\";\n    } else if (effAlert > 1.5 && effAlert < 2.5) {\n        eFrame = #ffcc33;\n        ePeach = #ff9900;\n        eLav = #e6a825;\n        ePeri = #ffaa33;\n        eAccent = #ffcc33;\n        eTan = #ffe080;\n        eInk = #ffcc99;\n        eTitle = #ffcc33;\n        bTitle = \"YELLOW ALERT\";\n    } else if (effAlert > 2.5 && effAlert < 3.5) {\n        eFrame = #55aaff;\n        ePeach = #3b82e6;\n        eLav = #4088dd;\n        ePeri = #77bbff;\n        eAccent = #55aaff;\n        eTan = #99ccff;\n        eInk = #99ccff;\n        eTitle = #55aaff;\n        bTitle = \"BLUE ALERT\";\n    } else if (effAlert > 3.5 && effAlert < 4.5) {\n        eFrame = #a8a8a8;\n        ePeach = #8e8e8e;\n        eLav = #767676;\n        ePeri = #bcbcbc;\n        eAccent = #e0e0e0;\n        eTan = #cccccc;\n        eInk = #e6e6e6;\n        eTitle = #e6e6e6;\n        eDanger = #b8b8b8;\n        bTitle = \"GRAY ALERT\";\n    } else if (effAlert > 4.5) {\n        eFrame = #32343a;\n        ePeach = #282a30;\n        eLav = #22242a;\n        ePeri = #6e7382;\n        eAccent = #9096a6;\n        eTan = #dcdde2;\n        eInk = #f0f0f4;\n        eTitle = #f0f0f4;\n        eDanger = #a0a4b0;\n        bTitle = \"BLACK ALERT\";\n    }\n\n    frameCol = eFrame;\n    peach = ePeach;\n    lavender = eLav;\n    periwinkle = ePeri;\n    accent = eAccent;\n    tan = eTan;\n    ink = eInk;\n    titleCol = eTitle;\n    dangerCol = eDanger;\n    bannerTitle = bTitle;\n    trackOff = effAlert > 4.5 ? #24262e : skin.mixc(#000000, eLav, 0.24);\n\n    onFrame = inkFor(eFrame);\n    onPeach = inkFor(ePeach);\n    onLav = inkFor(eLav);\n    onPeri = inkFor(ePeri);\n    onAccent = inkFor(eAccent);\n    onTan = inkFor(eTan);\n    onDanger = inkFor(eDanger);\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    if (playing && !lowBat && telOn && !lyricsOn) {\n        animT = mod(animT + dt, 628.3185);\n    }\n    float rawL = (playing && !lowBat) ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = (playing && !lowBat) ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    float rawB = (playing && !lowBat) ? clamp(bass_att * 0.58, 0.0, 1.0) : 0.0;\n    float rawM = (playing && !lowBat) ? clamp(mid_att * 0.58, 0.0, 1.0) : 0.0;\n    float rawT = (playing && !lowBat) ? clamp(treb_att * 0.58, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n    sBass = skin.decay(rawB, 0.88);\n    sMid = skin.decay(rawM, 0.88);\n    sTreb = skin.decay(rawT, 0.88);\n}\n",
   "parts": {
     "capBar": {
       "with": { "col": "=frameCol", "ends": 0, "w": 22, "h": 14 },
@@ -48,7 +48,7 @@
       "style": { "width": "$w", "height": "$h" }
     },
     "blockKey": {
-      "with": { "glyph": "next", "size": 16, "w": 46, "h": 38, "bg": "=lavender", "fg": "=onLav", "nudge": 0 },
+      "with": { "glyph": "next", "size": 16, "w": 46, "h": 38, "bg": "=lavender", "fg": "=onLav" },
       "type": "button",
       "label": "$label",
       "action": "$action",
@@ -58,34 +58,34 @@
       "hovered": { "fill": "=tan" },
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
-        { "type": "icon", "icon": "$glyph", "color": "$fg", "hovered": { "color": "=onTan" }, "translateX": "$nudge", "style": { "width": "$size", "height": "$size" } }
+        { "type": "icon", "icon": "$glyph", "color": "$fg", "hovered": { "color": "=onTan" }, "style": { "width": "$size", "height": "$size" } }
       ]
     },
     "capKey": {
-      "with": { "glyph": "next", "size": 15, "w": 44, "h": 38, "ends": 1, "bg": "=lavender", "fg": "=onLav", "nudge": 0 },
+      "with": { "glyph": "next", "size": 15, "w": 44, "h": 38, "ends": 1, "bg": "=lavender", "fg": "=onLav" },
       "type": "button",
       "label": "$label",
       "action": "$action",
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
         { "type": "shader", "shader": "cap", "uniforms": { "col": "$bg", "hoverCol": "=tan", "lit": "=hovered ? 1.0 : 0.0", "ends": "$ends" }, "transition": { "uniforms": { "lit": 0.12 } }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
-        { "type": "icon", "icon": "$glyph", "color": "$fg", "hovered": { "color": "=onTan" }, "translateX": "$nudge", "style": { "width": "$size", "height": "$size" } }
+        { "type": "icon", "icon": "$glyph", "color": "$fg", "hovered": { "color": "=onTan" }, "style": { "width": "$size", "height": "$size" } }
       ]
     },
     "capDualKey": {
-      "with": { "glyph": "next", "glyphOn": "next", "cond": "false", "size": 15, "w": 44, "h": 38, "ends": 2, "bg": "=lavender", "fg": "=onLav", "nudge": 0 },
+      "with": { "glyph": "next", "glyphOn": "next", "cond": "false", "size": 15, "w": 44, "h": 38, "ends": 2, "bg": "=lavender", "fg": "=onLav" },
       "type": "button",
       "label": "$label",
       "action": "$action",
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
         { "type": "shader", "shader": "cap", "uniforms": { "col": "$bg", "hoverCol": "=tan", "lit": "=hovered ? 1.0 : 0.0", "ends": "$ends" }, "transition": { "uniforms": { "lit": 0.12 } }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
-        { "type": "icon", "icon": "$glyph", "when": "=!($cond)", "color": "$fg", "hovered": { "color": "=onTan" }, "translateX": "$nudge", "style": { "width": "$size", "height": "$size" } },
-        { "type": "icon", "icon": "$glyphOn", "when": "=$cond", "color": "$fg", "hovered": { "color": "=onTan" }, "translateX": "$nudge", "style": { "width": "$size", "height": "$size" } }
+        { "type": "icon", "icon": "$glyph", "when": "=!($cond)", "color": "$fg", "hovered": { "color": "=onTan" }, "style": { "width": "$size", "height": "$size" } },
+        { "type": "icon", "icon": "$glyphOn", "when": "=$cond", "color": "$fg", "hovered": { "color": "=onTan" }, "style": { "width": "$size", "height": "$size" } }
       ]
     },
     "railKey": {
-      "with": { "text": "KEY", "w": 76, "h": 38, "bg": "=lavender", "fg": "=onLav" },
+      "with": { "text": "KEY", "w": 76, "h": 36, "bg": "=lavender", "fg": "=onLav" },
       "type": "button",
       "label": "$label",
       "action": "$action",
@@ -95,11 +95,11 @@
       "hovered": { "fill": "=tan" },
       "style": { "width": "$w", "height": "$h", "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 6, "paddingBottom": 3 },
       "children": [
-        { "type": "text", "text": "$text", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 13, "lineHeight": 15, "tracking": 0.3, "color": "$fg", "hovered": { "color": "=onTan" }, "lines": 1 }
+        { "type": "text", "text": "$text", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 16, "tracking": 0.3, "color": "$fg", "hovered": { "color": "=onTan" }, "lines": 1 }
       ]
     },
     "stripTagKey": {
-      "with": { "text": "KEY", "bg": "=lavender", "fg": "=onLav", "w": 0, "h": 30 },
+      "with": { "text": "KEY", "bg": "=lavender", "fg": "=onLav", "h": 30 },
       "type": "button",
       "label": "$label",
       "action": "$action",
@@ -107,20 +107,20 @@
       "radius": 0,
       "transition": 0.12,
       "hovered": { "fill": "=tan" },
-      "style": { "flex": 1, "minWidth": "$w", "height": "$h", "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 5, "paddingBottom": 3 },
+      "style": { "flex": 1, "height": "$h", "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 5, "paddingBottom": 3 },
       "children": [
-        { "type": "text", "text": "$text", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 13, "lineHeight": 15, "tracking": 0.2, "color": "$fg", "hovered": { "color": "=onTan" }, "lines": 1 }
+        { "type": "text", "text": "$text", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 16, "tracking": 0.2, "color": "$fg", "hovered": { "color": "=onTan" }, "lines": 1 }
       ]
     },
     "stripCapTagKey": {
-      "with": { "text": "KEY", "bg": "=lavender", "fg": "=onLav", "ends": 1, "w": 42, "h": 30 },
+      "with": { "text": "KEY", "bg": "=lavender", "fg": "=onLav", "ends": 1, "w": 44, "h": 30 },
       "type": "button",
       "label": "$label",
       "action": "$action",
       "style": { "minWidth": "$w", "height": "$h", "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 7, "paddingLeft": 8, "paddingBottom": 3 },
       "children": [
         { "type": "shader", "shader": "cap", "uniforms": { "col": "$bg", "hoverCol": "=tan", "lit": "=hovered ? 1.0 : 0.0", "ends": "$ends" }, "transition": { "uniforms": { "lit": 0.12 } }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
-        { "type": "text", "text": "$text", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 13, "lineHeight": 15, "tracking": 0.2, "color": "$fg", "hovered": { "color": "=onTan" }, "lines": 1 }
+        { "type": "text", "text": "$text", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 16, "tracking": 0.2, "color": "$fg", "hovered": { "color": "=onTan" }, "lines": 1 }
       ]
     },
     "stripDualKey": {
@@ -153,6 +153,39 @@
         { "type": "icon", "icon": "play", "color": "=onAccent", "hovered": { "color": "=onTan" }, "opacity": "=playing || buffering ? 0.0 : 1.0", "translateX": 1.6, "style": { "position": "absolute", "width": 20, "height": 20 } }
       ]
     },
+    "telemetryPanel": {
+      "type": "box",
+      "style": { "flex": 1, "width": "100%", "height": "100%", "minHeight": 0 },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "telemetry",
+          "uniforms": {
+            "animT": "=animT",
+            "bass": "=sBass",
+            "mid": "=sMid",
+            "treb": "=sTreb",
+            "levelL": "=meterL",
+            "levelR": "=meterR",
+            "frameCol": "=frameCol",
+            "accentCol": "=accent",
+            "periCol": "=periwinkle",
+            "lavCol": "=lavender",
+            "tanCol": "=tan",
+            "offCol": "=trackOff"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "box",
+          "style": { "position": "absolute", "left": 18, "right": 18, "top": 10, "flexDirection": "row", "justifyContent": "space-between", "alignItems": "center" },
+          "children": [
+            { "type": "text", "text": "47-TEL // SUBSPACE", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 14, "lineHeight": 16, "color": "=tan", "lines": 1 },
+            { "type": "text", "text": "{format}", "when": "=quality > 0 || bitrate > 0", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 16, "color": "=periwinkle", "lines": 1 }
+          ]
+        }
+      ]
+    },
     "seekBlock": {
       "type": "box",
       "style": { "gap": 4 },
@@ -165,7 +198,7 @@
               "type": "shader",
               "shader": "seekbar",
               "uniforms": {
-                "progress": "=floor(progress * 400.0) / 400.0",
+                "progress": "=floor(progress * 112.0) / 112.0",
                 "litCol": "=periwinkle",
                 "headCol": "=accent",
                 "trackCol": "=trackOff"
@@ -217,12 +250,19 @@
           "type": "box",
           "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 10 },
           "children": [
-            { "type": "text", "text": "{title}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 28, "lineHeight": 32, "landscape": { "size": 30, "lineHeight": 34 }, "color": "=titleCol", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
-            { "type": "rating", "color": "=accent", "track": "=trackOff", "size": 10, "gap": 2, "style": { "flexShrink": 0 } }
+            { "type": "text", "text": "{title}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 28, "minSize": 20, "lineHeight": 32, "color": "=titleCol", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "rating", "when": "!beside", "color": "=accent", "track": "=trackOff", "size": 10, "gap": 2, "style": { "flexShrink": 0 } }
           ]
         },
         { "type": "text", "text": "{artist}", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 20, "lineHeight": 24, "color": "=ink", "lines": 1 },
-        { "type": "text", "text": "{albumYear}[ · {queuePosition}/{queueLength}]", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 18, "color": "=periwinkle", "lines": 1 }
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+          "children": [
+            { "type": "text", "text": "{albumYear}[ · {queuePosition}/{queueLength}]", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 18, "color": "=periwinkle", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "rating", "when": "beside", "color": "=accent", "track": "=trackOff", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
+          ]
+        }
       ]
     },
     "volumeStrip": {
@@ -230,10 +270,10 @@
       "when": "=!tv && volumeControl < 2",
       "style": { "flexDirection": "row", "alignItems": "center", "gap": 4 },
       "children": [
-        { "use": "capDualKey", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "size": 15, "w": 38, "h": 28, "ends": 1, "bg": "=muted ? dangerCol : lavender", "fg": "=muted ? #000000 : onLav" } },
+        { "use": "capDualKey", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "size": 14, "w": 38, "h": 24, "ends": 1, "bg": "=muted ? dangerCol : lavender", "fg": "=muted ? onDanger : onLav" } },
         {
           "type": "box",
-          "style": { "flex": 1, "height": 28, "justifyContent": "center" },
+          "style": { "flex": 1, "height": 24, "justifyContent": "center" },
           "children": [
             {
               "type": "shader",
@@ -253,32 +293,58 @@
     },
     "phoneUtilityStrip": {
       "type": "box",
-      "style": { "flexDirection": "row", "alignItems": "center", "gap": 3, "height": 30 },
+      "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "height": 30 },
       "children": [
-        { "use": "stripCapTagKey", "action": "dj", "with": { "text": "DJ", "label": "Guest DJ", "ends": 1, "w": 36, "h": 30, "bg": "=dj > 0.5 ? accent : lavender", "fg": "=dj > 0.5 ? onAccent : onLav" } },
+        { "use": "stripCapTagKey", "action": "dj", "with": { "text": "DJ", "label": "Guest DJ", "ends": 1, "w": 44, "h": 30, "bg": "=dj > 0.5 ? accent : lavender", "fg": "=dj > 0.5 ? onAccent : onLav" } },
         { "use": "stripTagKey", "action": "eq", "with": { "text": "EQ", "label": "Equalizer", "h": 30, "bg": "=eq ? accent : lavender", "fg": "=eq ? onAccent : onLav" } },
         { "use": "stripTagKey", "action": "lyrics", "with": { "text": "LYR", "label": "Lyrics", "h": 30, "bg": "=lyricsOn ? accent : lavender", "fg": "=lyricsOn ? onAccent : onLav" } },
+        {
+          "type": "box",
+          "as": "telBtnP",
+          "role": "button",
+          "label": "Subspace telemetry",
+          "fill": "=telOn ? accent : periwinkle",
+          "transition": 0.12,
+          "hovered": { "fill": "=tan" },
+          "style": { "flex": 1, "height": 30, "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 5, "paddingBottom": 3 },
+          "children": [
+            { "type": "text", "text": "TEL", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 16, "tracking": 0.2, "color": "=telOn ? onAccent : onPeri", "hovered": { "color": "=onTan" }, "lines": 1 }
+          ]
+        },
         { "use": "stripTagKey", "action": "signalPath", "when": "=quality > 0", "with": { "text": "SIG", "label": "Signal path", "h": 30, "bg": "=periwinkle", "fg": "=onPeri" } },
         { "use": "stripDualKey", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 32, "h": 30, "size": 14, "bg": "=casting ? accent : peach", "fg": "=casting ? onAccent : onPeach" } },
         { "use": "blockKey", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 32, "h": 30, "size": 14, "bg": "=rooms > 1 ? accent : peach", "fg": "=rooms > 1 ? onAccent : onPeach" } },
         { "use": "blockKey", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue", "w": 32, "h": 30, "size": 14, "bg": "=periwinkle", "fg": "=onPeri" } },
-        { "use": "stripCapTagKey", "action": "menu", "with": { "text": "MENU", "label": "Menu", "ends": 2, "w": 46, "h": 30, "bg": "=tan", "fg": "=onTan" } }
+        { "use": "stripCapTagKey", "action": "menu", "with": { "text": "MENU", "label": "Menu", "ends": 2, "w": 46, "h": 30, "bg": "=peach", "fg": "=onPeach" } }
       ]
     },
     "railButtons": {
-      "with": { "w": 76, "h": 36 },
+      "with": { "w": 76, "h": 34, "telId": "telBtnL" },
       "type": "box",
       "style": { "flex": 1, "minHeight": 0, "gap": 4 },
       "children": [
         { "use": "railKey", "action": "dj", "with": { "text": "47-DJ", "label": "Guest DJ", "w": "$w", "h": "$h", "bg": "=dj > 0.5 ? accent : lavender", "fg": "=dj > 0.5 ? onAccent : onLav" } },
         { "use": "railKey", "action": "eq", "with": { "text": "09-EQ", "label": "Equalizer", "w": "$w", "h": "$h", "bg": "=eq ? accent : lavender", "fg": "=eq ? onAccent : onLav" } },
         { "use": "railKey", "action": "lyrics", "with": { "text": "14-LYR", "label": "Lyrics", "w": "$w", "h": "$h", "bg": "=lyricsOn ? accent : lavender", "fg": "=lyricsOn ? onAccent : onLav" } },
+        {
+          "type": "box",
+          "as": "$telId",
+          "role": "button",
+          "label": "Subspace telemetry",
+          "fill": "=telOn ? accent : periwinkle",
+          "transition": 0.12,
+          "hovered": { "fill": "=tan" },
+          "style": { "width": "$w", "height": "$h", "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 6, "paddingBottom": 3 },
+          "children": [
+            { "type": "text", "text": "47-TEL", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 16, "tracking": 0.3, "color": "=telOn ? onAccent : onPeri", "hovered": { "color": "=onTan" }, "lines": 1 }
+          ]
+        },
         { "use": "railKey", "action": "signalPath", "when": "=quality > 0", "with": { "text": "88-SIG", "label": "Signal path", "w": "$w", "h": "$h", "bg": "=periwinkle", "fg": "=onPeri" } },
-        { "use": "railKey", "action": "cast", "when": "!tv", "with": { "text": "CAST", "label": "Cast", "w": "$w", "h": 32, "bg": "=casting ? accent : peach", "fg": "=casting ? onAccent : onPeach" } },
-        { "use": "railKey", "action": "speakers", "when": "=!tv && mesh", "with": { "text": "SPK", "label": "Speakers", "w": "$w", "h": 32, "bg": "=rooms > 1 ? accent : peach", "fg": "=rooms > 1 ? onAccent : onPeach" } },
-        { "use": "railKey", "action": "queue", "when": "!tv", "with": { "text": "QUEUE", "label": "Queue", "w": "$w", "h": 32, "bg": "=periwinkle", "fg": "=onPeri" } },
-        { "type": "box", "fill": "=periwinkle", "style": { "width": "$w", "flex": 1, "minHeight": 18, "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 6, "paddingBottom": 3 }, "children": [ { "type": "text", "text": "04-92", "font": "fonts/antonio-regular.ttf", "size": 13, "lineHeight": 15, "color": "=onPeri", "lines": 1 } ] },
-        { "use": "railKey", "action": "menu", "with": { "text": "MENU", "label": "Menu", "w": "$w", "h": 40, "bg": "=tan", "fg": "=onTan" } }
+        { "use": "railKey", "action": "cast", "when": "!tv", "with": { "text": "CAST", "label": "Cast", "w": "$w", "h": 30, "bg": "=casting ? accent : peach", "fg": "=casting ? onAccent : onPeach" } },
+        { "use": "railKey", "action": "speakers", "when": "=!tv && mesh", "with": { "text": "SPK", "label": "Speakers", "w": "$w", "h": 30, "bg": "=rooms > 1 ? accent : peach", "fg": "=rooms > 1 ? onAccent : onPeach" } },
+        { "use": "railKey", "action": "queue", "when": "!tv", "with": { "text": "QUEUE", "label": "Queue", "w": "$w", "h": 30, "bg": "=periwinkle", "fg": "=onPeri" } },
+        { "type": "box", "fill": "=periwinkle", "style": { "width": "$w", "flex": 1, "minHeight": 16, "alignItems": "flex-end", "justifyContent": "flex-end", "paddingRight": 6, "paddingBottom": 3 }, "children": [ { "type": "text", "text": "04-92", "font": "fonts/antonio-regular.ttf", "size": 14, "lineHeight": 16, "color": "=onPeri", "lines": 1 } ] },
+        { "use": "railKey", "action": "menu", "with": { "text": "MENU", "label": "Menu", "w": "$w", "h": 38, "bg": "=peach", "fg": "=onPeach" } }
       ]
     }
   },
@@ -308,11 +374,23 @@
             "children": [
               {
                 "type": "box",
-                "style": { "flexDirection": "row", "alignItems": "flex-start", "gap": 4, "height": 30 },
+                "style": { "flexDirection": "row", "alignItems": "flex-start", "gap": 4, "height": 28 },
                 "children": [
-                  { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 0, "barH": 14, "railW": 24, "outerR": 16, "innerR": 6 }, "style": { "width": 34, "height": 30 } },
+                  { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 0, "barH": 14, "railW": 24, "innerR": 6 }, "style": { "width": 34, "height": 28 } },
                   { "type": "box", "fill": "=frameCol", "style": { "flex": 1, "height": 14 } },
-                  { "type": "text", "text": "{=bannerTitle}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 22, "lineHeight": 22, "tracking": 0.4, "color": "=titleCol", "lines": 1 },
+                  {
+                    "type": "box",
+                    "as": "alertBannerP",
+                    "role": "button",
+                    "label": "Cycle alert status",
+                    "fill": "#00000000",
+                    "transition": 0.12,
+                    "hovered": { "fill": "=skin.alpha(tan, 0.28)" },
+                    "style": { "height": 28, "minWidth": 88, "paddingHorizontal": 4, "justifyContent": "center", "alignItems": "flex-end" },
+                    "children": [
+                      { "type": "text", "text": "{=bannerTitle}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 28, "lineHeight": 28, "tracking": 0.3, "color": "=titleCol", "hovered": { "color": "=tan" }, "lines": 1 }
+                    ]
+                  },
                   { "use": "capKey", "action": "close", "when": "!tv", "with": { "glyph": "chevron-down", "label": "Close player", "size": 14, "w": 36, "h": 28, "ends": 2, "bg": "=peach", "fg": "=onPeach" } },
                   { "use": "capBar", "when": "tv", "with": { "col": "=peach", "ends": 2, "w": 20, "h": 14 } }
                 ]
@@ -321,8 +399,9 @@
                 "type": "box",
                 "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
                 "children": [
-                  { "type": "art", "when": "=!lyricsOn", "contain": true, "containAlign": "center", "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1 } },
-                  { "type": "lyrics", "when": "=lyricsOn", "font": "fonts/antonio-bold.ttf", "size": 24, "color": "=skin.alpha(ink, 0.45)", "sung": "=accent", "style": { "flex": 1, "width": "100%", "height": "100%" } }
+                  { "type": "art", "when": "=!lyricsOn && !telOn", "contain": true, "containAlign": "center", "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1 } },
+                  { "use": "telemetryPanel", "when": "=!lyricsOn && telOn" },
+                  { "type": "lyrics", "when": "=lyricsOn", "font": "fonts/antonio-bold.ttf", "size": 20, "color": "=skin.alpha(ink, 0.62)", "sung": "=accent", "style": { "flex": 1, "width": "100%", "height": "100%" } }
                 ]
               },
               { "use": "metaBlock" },
@@ -332,9 +411,9 @@
               { "use": "phoneUtilityStrip" },
               {
                 "type": "box",
-                "style": { "flexDirection": "row", "alignItems": "flex-end", "gap": 4, "height": 22 },
+                "style": { "flexDirection": "row", "alignItems": "flex-end", "gap": 4, "height": 26 },
                 "children": [
-                  { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 1, "barH": 12, "railW": 24, "outerR": 14, "innerR": 6 }, "style": { "width": 34, "height": 22 } },
+                  { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 1, "barH": 12, "railW": 24, "innerR": 6 }, "style": { "width": 34, "height": 26 } },
                   { "type": "box", "fill": "=frameCol", "style": { "width": 44, "height": 12 } },
                   { "type": "box", "fill": "=lavender", "style": { "flex": 1, "height": 12 } },
                   { "type": "box", "fill": "=periwinkle", "style": { "width": 38, "height": 12 } },
@@ -350,11 +429,11 @@
             "children": [
               {
                 "type": "box",
-                "style": { "width": 66, "gap": 4 },
+                "style": { "width": 76, "gap": 4 },
                 "children": [
-                  { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 0, "barH": 16, "railW": 52, "outerR": 28, "innerR": 12 }, "style": { "height": 34 } },
-                  { "use": "railButtons", "with": { "w": 52, "h": 34 } },
-                  { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 1, "barH": 16, "railW": 52, "outerR": 28, "innerR": 12 }, "style": { "height": 34 } }
+                  { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 0, "barH": 16, "railW": 62, "innerR": 12 }, "style": { "height": 34 } },
+                  { "use": "railButtons", "with": { "w": 62, "h": 32, "telId": "telBtnB" } },
+                  { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 1, "barH": 16, "railW": 62, "innerR": 12 }, "style": { "height": 34 } }
                 ]
               },
               {
@@ -363,10 +442,22 @@
                 "children": [
                   {
                     "type": "box",
-                    "style": { "flexDirection": "row", "alignItems": "flex-start", "gap": 4, "height": 24 },
+                    "style": { "flexDirection": "row", "alignItems": "flex-start", "gap": 4, "height": 28 },
                     "children": [
                       { "type": "box", "fill": "=frameCol", "style": { "flex": 1, "height": 16 } },
-                      { "type": "text", "text": "{=bannerTitle}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 22, "lineHeight": 22, "tracking": 0.4, "color": "=titleCol", "lines": 1 },
+                      {
+                        "type": "box",
+                        "as": "alertBannerB",
+                        "role": "button",
+                        "label": "Cycle alert status",
+                        "fill": "#00000000",
+                        "transition": 0.12,
+                        "hovered": { "fill": "=skin.alpha(tan, 0.28)" },
+                        "style": { "height": 28, "minWidth": 88, "paddingHorizontal": 4, "justifyContent": "center", "alignItems": "flex-end" },
+                        "children": [
+                          { "type": "text", "text": "{=bannerTitle}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 28, "lineHeight": 28, "tracking": 0.3, "color": "=titleCol", "hovered": { "color": "=tan" }, "lines": 1 }
+                        ]
+                      },
                       { "use": "capBar", "with": { "col": "=peach", "ends": 2, "w": 18, "h": 16 } }
                     ]
                   },
@@ -378,8 +469,9 @@
                         "type": "box",
                         "style": { "flexDirection": "row", "alignItems": "center", "gap": 12, "minHeight": 0, "flex": 1 },
                         "children": [
-                          { "type": "art", "when": "=!lyricsOn", "contain": true, "containAlign": "center", "style": { "width": 148, "height": 148, "aspectRatio": 1, "flexShrink": 0 } },
-                          { "type": "lyrics", "when": "=lyricsOn", "font": "fonts/antonio-bold.ttf", "size": 20, "color": "=skin.alpha(ink, 0.45)", "sung": "=accent", "style": { "flex": 1, "height": "100%" } },
+                          { "type": "art", "when": "=!lyricsOn && !telOn", "contain": true, "containAlign": "center", "style": { "width": 132, "height": 132, "aspectRatio": 1, "flexShrink": 0 } },
+                          { "type": "box", "when": "=!lyricsOn && telOn", "style": { "width": 156, "height": 132, "flexShrink": 0 }, "children": [ { "use": "telemetryPanel" } ] },
+                          { "type": "lyrics", "when": "=lyricsOn", "font": "fonts/antonio-bold.ttf", "size": 20, "color": "=skin.alpha(ink, 0.62)", "sung": "=accent", "style": { "flex": 1, "height": "100%" } },
                           { "type": "box", "when": "=!lyricsOn", "style": { "flex": 1, "minWidth": 0 }, "children": [ { "use": "metaBlock" } ] }
                         ]
                       },
@@ -407,15 +499,16 @@
         "when": "landscape",
         "type": "box",
         "safe": "both",
-        "style": { "flex": 1, "flexDirection": "row", "paddingHorizontal": 12, "paddingTop": 8, "paddingBottom": 8, "gap": 4 },
+        "style": { "flex": 1, "flexDirection": "row", "paddingHorizontal": 12, "paddingTop": 10, "paddingBottom": 8, "gap": 4 },
+        "styleTv": { "paddingTop": 8 },
         "children": [
           {
             "type": "box",
             "style": { "width": 96, "gap": 4 },
             "children": [
-              { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 0, "barH": 20, "railW": 76, "outerR": 38, "innerR": 16 }, "style": { "height": 44 } },
-              { "use": "railButtons", "with": { "w": 76, "h": 38 } },
-              { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 1, "barH": 20, "railW": 76, "outerR": 38, "innerR": 16 }, "style": { "height": 44 } }
+              { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 0, "barH": 20, "railW": 76, "innerR": 16 }, "style": { "height": 44 } },
+              { "use": "railButtons", "with": { "w": 76, "h": 34, "telId": "telBtnL" } },
+              { "type": "shader", "shader": "elbow", "uniforms": { "col": "=frameCol", "corner": 1, "barH": 20, "railW": 76, "innerR": 16 }, "style": { "height": 44 } }
             ]
           },
           {
@@ -428,7 +521,19 @@
                 "children": [
                   { "type": "box", "fill": "=frameCol", "style": { "flex": 1, "height": 20 } },
                   { "type": "text", "text": "{format}", "font": "fonts/antonio-regular.ttf", "size": 14, "lineHeight": 20, "color": "=periwinkle", "lines": 1, "when": "=quality > 0 || bitrate > 0" },
-                  { "type": "text", "text": "{=bannerTitle}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 26, "lineHeight": 24, "tracking": 0.5, "color": "=titleCol", "lines": 1 },
+                  {
+                    "type": "box",
+                    "as": "alertBannerL",
+                    "role": "button",
+                    "label": "Cycle alert status",
+                    "fill": "#00000000",
+                    "transition": 0.12,
+                    "hovered": { "fill": "=skin.alpha(tan, 0.28)" },
+                    "style": { "height": 28, "minWidth": 88, "paddingHorizontal": 4, "justifyContent": "center", "alignItems": "flex-end" },
+                    "children": [
+                      { "type": "text", "text": "{=bannerTitle}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 28, "lineHeight": 28, "tracking": 0.4, "color": "=titleCol", "hovered": { "color": "=tan" }, "lines": 1 }
+                    ]
+                  },
                   { "use": "capKey", "action": "close", "when": "!tv", "with": { "glyph": "chevron-down", "label": "Close player", "size": 14, "w": 36, "h": 28, "ends": 2, "bg": "=peach", "fg": "=onPeach" } },
                   { "use": "capBar", "when": "tv", "with": { "col": "=peach", "ends": 2, "w": 22, "h": 20 } }
                 ]
@@ -437,8 +542,9 @@
                 "type": "box",
                 "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 18, "paddingLeft": 10, "paddingVertical": 6 },
                 "children": [
-                  { "type": "art", "when": "=!lyricsOn", "contain": true, "containAlign": "center", "style": { "height": "100%", "maxWidth": "45%", "aspectRatio": 1, "flexShrink": 1 } },
-                  { "type": "lyrics", "when": "=lyricsOn", "font": "fonts/antonio-bold.ttf", "size": 24, "color": "=skin.alpha(ink, 0.45)", "sung": "=accent", "style": { "flex": 1, "height": "100%" } },
+                  { "type": "art", "when": "=!lyricsOn && !telOn", "contain": true, "containAlign": "center", "style": { "height": "100%", "maxWidth": "45%", "aspectRatio": 1, "flexShrink": 1 } },
+                  { "type": "box", "when": "=!lyricsOn && telOn", "style": { "height": "100%", "width": "44%", "minWidth": 180, "flexShrink": 1 }, "children": [ { "use": "telemetryPanel" } ] },
+                  { "type": "lyrics", "when": "=lyricsOn", "font": "fonts/antonio-bold.ttf", "size": 20, "color": "=skin.alpha(ink, 0.62)", "sung": "=accent", "style": { "flex": 1, "height": "100%" } },
                   {
                     "type": "box",
                     "style": { "flex": 1, "minWidth": 0, "justifyContent": "center", "gap": 12 },
@@ -484,8 +590,8 @@
             "style": { "flex": 1, "minWidth": 0, "gap": 2 },
             "children": [
               { "type": "text", "text": "{party}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 20, "lineHeight": 22, "color": "=titleCol", "lines": 1 },
-              { "type": "text", "text": "{partyStatus}", "when": "=listenTogether == 1", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 13, "lineHeight": 16, "color": "=periwinkle", "lines": 1 },
-              { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 13, "lineHeight": 16, "color": "=periwinkle", "lines": 1 }
+              { "type": "text", "text": "{partyStatus}", "when": "=listenTogether == 1", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 16, "color": "=periwinkle", "lines": 1 },
+              { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 16, "color": "=periwinkle", "lines": 1 }
             ]
           },
           { "use": "blockKey", "action": "room", "with": { "glyph": "watch-together", "label": "Room", "size": 16, "w": 38, "h": 34, "bg": "=lavender", "fg": "=onLav" } },
@@ -497,14 +603,15 @@
         "style": { "flexDirection": "row", "alignItems": "center", "gap": 4 },
         "children": [
           { "use": "capBar", "with": { "col": "=frameCol", "ends": 1, "w": 22, "h": 18 } },
-          { "type": "text", "text": "QUEUE MANIFEST", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 18, "lineHeight": 20, "tracking": 0.4, "color": "=titleCol", "lines": 1 },
-          { "type": "box", "fill": "=frameCol", "style": { "flex": 1, "height": 18, "alignItems": "flex-end", "justifyContent": "center", "paddingRight": 6 }, "children": [ { "type": "text", "text": "Q-01", "font": "fonts/antonio-regular.ttf", "size": 13, "lineHeight": 15, "color": "=onFrame", "lines": 1 } ] },
+          { "type": "text", "text": "QUEUE MANIFEST", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 20, "lineHeight": 22, "tracking": 0.4, "color": "=titleCol", "lines": 1 },
+          { "type": "box", "fill": "=frameCol", "style": { "flex": 1, "height": 18, "alignItems": "flex-end", "justifyContent": "center", "paddingRight": 6 }, "children": [ { "type": "text", "text": "Q-01", "font": "fonts/antonio-regular.ttf", "size": 14, "lineHeight": 16, "color": "=onFrame", "lines": 1 } ] },
           { "use": "capBar", "with": { "col": "=peach", "ends": 2, "w": 18, "h": 18 } }
         ]
       },
       {
         "type": "box",
         "scrolls": true,
+        "follow": "current",
         "styleBeside": { "flex": 1, "minHeight": 0 },
         "children": [
           {
@@ -517,21 +624,21 @@
               "action": "play",
               "fill": "#00000000",
               "transition": 0.12,
-              "hovered": { "fill": "=skin.alpha(tan, 0.22)" },
-              "style": { "flexDirection": "row", "alignItems": "center", "height": 52, "gap": 10, "paddingRight": 6 },
+              "hovered": { "fill": "=skin.alpha(tan, 0.38)" },
+              "style": { "flexDirection": "row", "alignItems": "center", "height": 50, "gap": 8, "paddingRight": 6 },
               "children": [
-                { "type": "box", "fill": "=periwinkle", "current": { "fill": "=accent" }, "style": { "width": 8, "height": 36 } },
-                { "type": "art", "image": "item", "style": { "width": 36, "height": 36 } },
+                { "type": "box", "fill": "=periwinkle", "current": { "fill": "=accent" }, "hovered": { "fill": "=tan" }, "style": { "width": 8, "height": 34 } },
+                { "type": "art", "image": "item", "style": { "width": 32, "height": 32, "flexShrink": 0 } },
                 {
                   "type": "box",
                   "style": { "flex": 1, "minWidth": 0, "gap": 1 },
                   "children": [
-                    { "type": "text", "text": "{item.title}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 16, "lineHeight": 19, "color": "=ink", "current": { "color": "=accent" }, "lines": 1 },
-                    { "type": "text", "text": "{item.artist}", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 13, "lineHeight": 16, "color": "=periwinkle", "lines": 1 }
+                    { "type": "text", "text": "{item.title}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 14, "lineHeight": 17, "color": "=ink", "current": { "color": "=accent" }, "hovered": { "color": "#ffffff" }, "lines": 1 },
+                    { "type": "text", "text": "{item.artist}", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 17, "color": "=periwinkle", "hovered": { "color": "=tan" }, "lines": 1 }
                   ]
                 },
-                { "type": "rating", "color": "=accent", "track": "=trackOff", "size": 8, "style": { "width": 46, "justifyContent": "flex-end" } },
-                { "type": "text", "text": "{item.duration}", "font": "fonts/antonio-bold.ttf", "size": 14, "lineHeight": 18, "color": "=periwinkle", "current": { "color": "=accent" }, "align": "right", "lines": 1, "style": { "minWidth": 38 } }
+                { "type": "rating", "color": "=accent", "track": "=trackOff", "size": 8, "style": { "flexShrink": 0 } },
+                { "type": "text", "text": "{item.duration}", "font": "fonts/antonio-bold.ttf", "size": 14, "lineHeight": 17, "color": "=periwinkle", "current": { "color": "=accent" }, "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 34, "flexShrink": 0 } }
               ]
             }
           },
@@ -546,28 +653,28 @@
               "action": "play",
               "fill": "#00000000",
               "transition": 0.12,
-              "hovered": { "fill": "=skin.alpha(tan, 0.22)" },
-              "style": { "flexDirection": "row", "alignItems": "center", "height": 56, "gap": 10, "paddingRight": 6 },
+              "hovered": { "fill": "=skin.alpha(tan, 0.38)" },
+              "style": { "flexDirection": "row", "alignItems": "center", "height": 54, "gap": 8, "paddingRight": 6 },
               "children": [
-                { "type": "box", "fill": "=periwinkle", "style": { "width": 8, "height": 38 } },
+                { "type": "box", "fill": "=periwinkle", "hovered": { "fill": "=tan" }, "style": { "width": 8, "height": 34 } },
                 {
                   "type": "box",
-                  "style": { "width": 38, "height": 38 },
+                  "style": { "width": 32, "height": 32, "flexShrink": 0 },
                   "children": [
-                    { "type": "art", "image": "item", "style": { "width": 38, "height": 38 } },
-                    { "type": "art", "image": "itemAddedBy", "radius": 999, "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 16, "height": 16 } }
+                    { "type": "art", "image": "item", "style": { "width": 32, "height": 32 } },
+                    { "type": "art", "image": "itemAddedBy", "radius": 999, "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 14, "height": 14 } }
                   ]
                 },
                 {
                   "type": "box",
                   "style": { "flex": 1, "minWidth": 0, "gap": 1 },
                   "children": [
-                    { "type": "text", "text": "{item.title}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 16, "lineHeight": 19, "color": "=ink", "lines": 1 },
-                    { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 13, "lineHeight": 16, "color": "=periwinkle", "lines": 1 },
-                    { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 13, "lineHeight": 16, "color": "=accent", "lines": 1 }
+                    { "type": "text", "text": "{item.title}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 14, "lineHeight": 17, "color": "=ink", "hovered": { "color": "#ffffff" }, "lines": 1 },
+                    { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 17, "color": "=periwinkle", "hovered": { "color": "=tan" }, "lines": 1 },
+                    { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 17, "color": "=accent", "hovered": { "color": "#ffffff" }, "lines": 1 }
                   ]
                 },
-                { "type": "text", "text": "{item.duration}", "font": "fonts/antonio-bold.ttf", "size": 14, "lineHeight": 18, "color": "=periwinkle", "align": "right", "lines": 1, "style": { "minWidth": 38 } }
+                { "type": "text", "text": "{item.duration}", "font": "fonts/antonio-bold.ttf", "size": 14, "lineHeight": 17, "color": "=periwinkle", "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 34, "flexShrink": 0 } }
               ]
             }
           },
@@ -581,31 +688,30 @@
                 "style": { "flexDirection": "row", "alignItems": "center", "gap": 4 },
                 "children": [
                   { "use": "capBar", "with": { "col": "=lavender", "ends": 1, "w": 18, "h": 14 } },
-                  { "type": "text", "text": "POOL", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 13, "lineHeight": 16, "color": "=lavender", "lines": 1 },
+                  { "type": "text", "text": "POOL", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 14, "lineHeight": 16, "color": "=lavender", "lines": 1 },
                   { "type": "box", "fill": "=lavender", "style": { "flex": 1, "height": 14 } },
-                  { "type": "text", "text": "{=poolSongs}", "font": "fonts/antonio-bold.ttf", "size": 13, "lineHeight": 16, "color": "=lavender", "lines": 1 }
+                  { "type": "text", "text": "{=poolSongs}", "font": "fonts/antonio-bold.ttf", "size": 14, "lineHeight": 16, "color": "=lavender", "lines": 1 }
                 ]
               },
               {
                 "type": "repeat",
                 "of": "queue",
                 "from": "pool",
-                "pool": false,
                 "item": {
                   "type": "button",
                   "action": "play",
                   "opacity": 0.8,
                   "fill": "#00000000",
                   "transition": 0.12,
-                  "hovered": { "fill": "=skin.alpha(tan, 0.22)", "opacity": 1.0 },
-                  "style": { "flexDirection": "row", "alignItems": "center", "height": 52, "gap": 10, "paddingRight": 6 },
+                  "hovered": { "fill": "=skin.alpha(tan, 0.38)", "opacity": 1.0 },
+                  "style": { "flexDirection": "row", "alignItems": "center", "height": 50, "gap": 8, "paddingRight": 6 },
                   "children": [
-                    { "type": "box", "fill": "=lavender", "style": { "width": 8, "height": 34 } },
+                    { "type": "box", "fill": "=lavender", "hovered": { "fill": "=tan" }, "style": { "width": 8, "height": 34 } },
                     {
                       "type": "box",
-                      "style": { "width": 36, "height": 36 },
+                      "style": { "width": 32, "height": 32, "flexShrink": 0 },
                       "children": [
-                        { "type": "art", "image": "item", "style": { "width": 36, "height": 36 } },
+                        { "type": "art", "image": "item", "style": { "width": 32, "height": 32 } },
                         { "type": "art", "image": "itemAddedBy", "radius": 999, "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 14, "height": 14 } }
                       ]
                     },
@@ -613,12 +719,12 @@
                       "type": "box",
                       "style": { "flex": 1, "minWidth": 0, "gap": 1 },
                       "children": [
-                        { "type": "text", "text": "{item.title}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 16, "lineHeight": 19, "color": "=ink", "lines": 1 },
-                        { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 13, "lineHeight": 16, "color": "=periwinkle", "lines": 1 },
-                        { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 13, "lineHeight": 16, "color": "=accent", "lines": 1 }
+                        { "type": "text", "text": "{item.title}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 14, "lineHeight": 17, "color": "=ink", "hovered": { "color": "#ffffff" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 17, "color": "=periwinkle", "hovered": { "color": "=tan" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 17, "color": "=accent", "hovered": { "color": "#ffffff" }, "lines": 1 }
                       ]
                     },
-                    { "type": "text", "text": "{item.duration}", "font": "fonts/antonio-bold.ttf", "size": 14, "lineHeight": 18, "color": "=periwinkle", "align": "right", "lines": 1, "style": { "minWidth": 38 } }
+                    { "type": "text", "text": "{item.duration}", "font": "fonts/antonio-bold.ttf", "size": 14, "lineHeight": 17, "color": "=periwinkle", "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 34, "flexShrink": 0 } }
                   ]
                 }
               }

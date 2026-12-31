@@ -12,22 +12,31 @@ half4 main(float2 p) {
   float dy = abs(p.y - mid);
   if (dy > barHalf + 1.0) { return half4(0.0); }
 
-  // Half-circle capped outer bounds (lcars-spec G6), flat discrete segments (L4, C6).
+  // Half-circle capped outer bounds, exact integer segments with uniform 2pt black joints.
   float r = barHalf;
   float dx = max(max(r - p.x, p.x - (w - r)), 0.0);
   float dCap = length(float2(dx, dy)) - r;
   float shape = smoothstep(0.75, -0.75, dCap);
 
-  float segW = max(10.0, floor(w / 24.0));
-  float inSeg = step(fract(p.x / segW), (segW - 2.0) / segW);
-  float segCenter = (floor(p.x / segW) + 0.5) * segW / w;
+  float segs = clamp(floor(w / 14.0), 16.0, 28.0);
+  float cellW = w / segs;
+  float idx = floor(clamp(p.x, 0.0, w - 0.001) / cellW);
+  float localX = p.x - idx * cellW;
+  float gap = 2.0;
+  float inSeg = (idx >= segs - 0.5) ? 1.0 : step(localX, max(cellW - gap, 1.0));
 
-  float isPlayed = step(segCenter, progress);
-  float4 segCol = mix(trackCol, segCenter > 0.88 ? headCol : litCol, isPlayed);
+  float pr = clamp(progress, 0.0, 1.0);
+  float headIdx = floor(clamp(pr * segs - 0.0001, 0.0, segs - 1.0));
+  float4 outCol = trackCol;
+  if (pr > 0.001) {
+    if (idx < headIdx - 0.5) {
+      outCol = litCol;
+    } else if (abs(idx - headIdx) < 0.5) {
+      outCol = headCol;
+    }
+  }
 
-  float headDist = abs(p.x - clamp(progress, 0.0, 1.0) * w);
-  float isHead = smoothstep(2.5, 1.5, headDist);
-  float alpha = shape * max(inSeg, isHead);
-  float4 outCol = isHead > 0.5 ? headCol : segCol;
-  return half4(half3(outCol.rgb) * half(outCol.a * alpha), half(outCol.a * alpha));
+  float3 rgb = clamp(outCol.rgb, 0.0, 1.0);
+  float a = clamp(outCol.a * shape * inSeg, 0.0, 1.0);
+  return half4(half3(rgb) * half(a), half(a));
 }

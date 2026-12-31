@@ -20,6 +20,6 @@ half4 main(float2 p) {
               : u < 0.86 ? float3(0.878, 0.604, 0.0)
               : float3(0.800, 0.169, 0.133);
   float3 glossy = ry < 0.5 ? mix(base, float3(1.0), 0.38) : base;
-  float3 col = u <= lvl ? glossy : track;
+  float3 col = clamp(u <= lvl ? glossy : track, 0.0, 1.0);
   return half4(half3(col), 1.0);
 }

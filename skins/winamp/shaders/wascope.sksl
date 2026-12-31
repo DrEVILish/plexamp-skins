@@ -1,0 +1,103 @@
+uniform float2 resolution;
+uniform float pixelRatio;
+uniform float vizMode;   // 0 or 1 = 16-band peak-hold spectrum, 2 = green CRT oscilloscope
+uniform float4 lcdCol;
+uniform shader bars;     // 16x1 data texture: specB[0..15]
+uniform shader peaks;    // 16x1 data texture: specP[0..15]
+uniform shader scope;    // 64x1 data texture: waveBuf[0..63]
+
+half4 main(float2 p) {
+  float pr = max(pixelRatio, 1.0);
+  float px = max(1.0, floor(pr * 0.5 + 0.5));
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = float3(0.0);
+
+  if (vizMode > 1.5) {
+    // Mode 2: Green CRT Oscilloscope Waveform with subtle graticule grid.
+    float gx = mod(p.x, max(w / 8.0, 8.0));
+    float gy = mod(p.y, max(h / 4.0, 8.0));
+    if (gx < 1.0 || gy < 1.0) {
+      col = lcdCol.rgb * 0.11;
+    }
+    if (abs(p.y - h * 0.5) < 0.75) {
+      col = lcdCol.rgb * 0.22;
+    }
+
+    float u = clamp(p.x / w, 0.0, 1.0);
+    float fIdx = u * 63.0;
+    float i0 = floor(fIdx);
+    float i1 = i0 < 63.0 ? i0 + 1.0 : 63.0;
+    float s0 = scope.eval(float2(i0 + 0.5, 0.5)).r;
+    float s1 = scope.eval(float2(i1 + 0.5, 0.5)).r;
+    float s = mix(s0, s1, fract(fIdx));
+    float traceY = h * (0.5 - clamp(s, -0.95, 0.95) * 0.44);
+
+    // Neighbor sample for crisp continuous diagonal segments.
+    float prevIdx = max(i0 - 1.0, 0.0);
+    float sPrev = scope.eval(float2(prevIdx + 0.5, 0.5)).r;
+    float prevY = h * (0.5 - clamp(sPrev, -0.95, 0.95) * 0.44);
+    float yLo = min(traceY, prevY);
+    float yHi = max(traceY, prevY);
+    float dist = p.y < yLo ? (yLo - p.y) : (p.y > yHi ? (p.y - yHi) : 0.0);
+
+    float core = smoothstep(2.0, 0.4, dist);
+    float glow = smoothstep(7.0, 0.8, dist) * 0.38;
+    col += lcdCol.rgb * (core + glow);
+    col += float3(0.55, 1.0, 0.55) * smoothstep(1.0, 0.0, dist) * 0.55;
+
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Mode 0 / 1: Classic Winamp 16-Band Llama-Green -> Yellow -> Red Peak-Hold Spectrum Analyzer.
+  float bands = 16.0;
+  float padX = 3.0;
+  float padY = 2.0;
+  float iw = max(w - padX * 2.0, 16.0);
+  float ih = max(h - padY * 2.0, 8.0);
+  float ix = p.x - padX;
+  float iy = (h - padY) - p.y; // 0 at bottom, ih at top
+
+  if (ix >= 0.0 && ix < iw && iy >= 0.0 && iy <= ih) {
+    float cellW = iw / bands;
+    float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+    float cellX = ix - bIdx * cellW;
+    float gapX = max(1.5, cellW * 0.16);
+    if (cellX < cellW - gapX) {
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float pk = clamp(peaks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+
+      // Discrete 2px LED brick rows with 1px black gaps (authentic Winamp analyzer).
+      float stepPx = max(px * 3.0, 3.0);
+      float yPix = floor(iy * pr);
+      float inBrick = step(mod(yPix, stepPx), stepPx - px * 1.1);
+      float normY = clamp(iy / ih, 0.0, 1.0);
+
+      // Classic Winamp vertical bar palette: green -> lime -> yellow -> orange -> red.
+      float3 barCol = normY < 0.45
+        ? mix(lcdCol.rgb * 0.78, lcdCol.rgb, normY / 0.45)
+        : normY < 0.76
+          ? mix(lcdCol.rgb, float3(1.0, 0.92, 0.0), (normY - 0.45) / 0.31)
+          : mix(float3(1.0, 0.92, 0.0), float3(1.0, 0.14, 0.06), (normY - 0.76) / 0.24);
+
+      if (inBrick > 0.5) {
+        if (normY <= lvl && lvl > 0.015) {
+          col = barCol;
+        } else {
+          // Very dim unlit analyzer matrix dots.
+          col = lcdCol.rgb * 0.055;
+        }
+      }
+
+      // Floating crisp white/silver peak-hold cap.
+      float pkY = pk * ih;
+      if (pk > 0.03 && abs(iy - pkY) <= max(1.4, ih * 0.03)) {
+        col = float3(0.86, 0.94, 0.88);
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

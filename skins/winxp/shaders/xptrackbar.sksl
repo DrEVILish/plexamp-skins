@@ -1,0 +1,61 @@
+uniform float2 resolution;
+uniform float volume;
+uniform float lit;
+uniform float scheme;
+
+float sdRBox(float2 q, float2 b, float r) {
+  float2 d = abs(q) - b + r;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float midY = h * 0.5;
+
+  float thumbW = 11.0;
+  float thumbH = min(20.0, h - 2.0);
+  float pad = thumbW * 0.5 + 1.0;
+  float trackW = max(w - pad * 2.0, 1.0);
+  float tx = pad + clamp(volume, 0.0, 1.0) * trackW;
+
+  // 4px XP recessed groove (#f1f1ed fill, #9d9da1 top/left edge, #ffffff bottom highlight).
+  float2 gCenter = float2(w * 0.5, midY);
+  float dGroove = sdRBox(p - gCenter, float2(trackW * 0.5, 2.2), 1.2);
+  float inGroove = smoothstep(0.65, -0.65, dGroove);
+
+  float3 accentCol = float3(0.192, 0.416, 0.773); // Luna selection blue
+  if (scheme > 3.5) { accentCol = float3(0.88, 0.44, 0.11); }
+  else if (scheme > 2.5) { accentCol = float3(0.32, 0.32, 0.36); }
+  else if (scheme > 1.5) { accentCol = float3(0.34, 0.36, 0.56); }
+  else if (scheme > 0.5) { accentCol = float3(0.35, 0.48, 0.20); }
+
+  float3 gCol = p.x <= tx
+    ? mix(accentCol * 1.15, accentCol * 0.85, clamp((p.y - (midY - 2.0)) / 4.0, 0.0, 1.0))
+    : float3(0.945, 0.945, 0.929);
+  if (dGroove > -1.0) {
+    gCol = p.y < midY ? float3(0.616, 0.616, 0.631) : float3(1.0);
+  }
+
+  // XP trackbar thumb: rounded vertical #f3f3ef -> #e1e1d9 knob with #778892 edge and orange/green tip.
+  float2 tq = p - float2(tx, midY);
+  float dThumb = sdRBox(tq, float2(thumbW * 0.5 - 0.5, thumbH * 0.5 - 0.5), 2.5);
+  float inThumb = smoothstep(0.75, -0.75, dThumb);
+
+  float yt = clamp((tq.y + thumbH * 0.5) / max(thumbH, 1.0), 0.0, 1.0);
+  float3 tCol = mix(float3(1.0, 1.0, 1.0), float3(0.882, 0.882, 0.851), yt);
+  float3 tipCol = lit > 0.05
+    ? float3(0.98, 0.64, 0.14)
+    : (scheme > 3.5 ? float3(0.88, 0.44, 0.11) : float3(0.16, 0.64, 0.18));
+
+  if (dThumb > -1.2) {
+    tCol = lit > 0.05 ? float3(0.78, 0.40, 0.04) : float3(0.467, 0.533, 0.573);
+  } else if (yt < 0.22 || yt > 0.78) {
+    tCol = mix(tCol, tipCol, lit > 0.05 ? 0.90 : 0.70);
+  }
+
+  float3 col = mix(gCol, tCol, inThumb);
+  float a = clamp(max(inGroove, inThumb), 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

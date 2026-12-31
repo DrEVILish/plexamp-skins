@@ -1,0 +1,81 @@
+uniform float2 resolution;
+uniform float pixelRatio;
+uniform float volume;
+uniform float focused;
+uniform float4 faceCol;
+
+half4 main(float2 p) {
+  float pr = max(pixelRatio, 1.0);
+  float px = max(1.0, floor(pr * 0.5 + 0.5));
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 q = floor(p * pr);
+  float W = floor(w * pr);
+  float H = floor(h * pr);
+
+  float3 hi = clamp(faceCol.rgb, 0.0, 1.0);
+  bool darkFace = dot(hi, float3(0.299, 0.587, 0.114)) < 0.35;
+  float3 white = darkFace ? float3(0.753, 0.753, 0.753) : float3(1.0);
+  float3 sh = darkFace ? float3(0.0, 0.0, 0.333) : float3(0.502, 0.502, 0.502);
+  float3 blk = float3(0.0);
+
+  float3 col = hi;
+  float a = 0.0;
+
+  // 11x21 raised beveled grey thumb centered vertically.
+  float thumbW = 11.0;
+  float thumbH = min(21.0, h - 2.0);
+  float halfTW = thumbW * 0.5;
+  float halfTH = thumbH * 0.5;
+  float trackL = halfTW;
+  float trackR = max(w - halfTW, trackL + 1.0);
+  float midY = h * 0.5;
+
+  // 4px sunken groove (#808080, #000000, faceCol, #ffffff).
+  float gy0 = floor((midY - 2.0) * pr);
+  float gy1 = gy0 + 4.0 * px;
+  float gx0 = floor(trackL * pr);
+  float gx1 = floor(trackR * pr);
+
+  if (q.x >= gx0 && q.x < gx1 && q.y >= gy0 && q.y < gy1) {
+    a = 1.0;
+    float ry = q.y - gy0;
+    if (ry < px || q.x < gx0 + px) { col = sh; }
+    else if (ry >= 3.0 * px || q.x >= gx1 - px) { col = white; }
+    else if (ry < 2.0 * px || q.x < gx0 + 2.0 * px) { col = blk; }
+    else { col = hi; }
+  }
+
+  // Raised beveled 11x21 pointer thumb over the groove.
+  float tx = trackL + clamp(volume, 0.0, 1.0) * (trackR - trackL);
+  float tx0 = floor((tx - halfTW) * pr);
+  float tx1 = floor((tx + halfTW) * pr);
+  float ty0 = floor((midY - halfTH) * pr);
+  float ty1 = floor((midY + halfTH) * pr);
+
+  if (q.x >= tx0 && q.x < tx1 && q.y >= ty0 && q.y < ty1) {
+    a = 1.0;
+    float lx = q.x - tx0;
+    float ly = q.y - ty0;
+    float tw = tx1 - tx0;
+    float th = ty1 - ty0;
+    if (lx >= tw - px || ly >= th - px) { col = blk; }
+    else if (lx < px || ly < px) { col = white; }
+    else if (lx >= tw - px * 2.0 || ly >= th - px * 2.0) { col = sh; }
+    else { col = hi; }
+  }
+
+  // Dotted focus rectangle around trackbar on hover/TV focus.
+  if (focused > 0.5) {
+    bool onTopBot = ((q.y < px) || (q.y >= H - px)) && q.x >= 0.0 && q.x < W;
+    bool onSide = ((q.x < px) || (q.x >= W - px)) && q.y >= 0.0 && q.y < H;
+    if (onTopBot || onSide) {
+      float dash = mod(floor(q.x / (2.0 * px)) + floor(q.y / (2.0 * px)), 2.0);
+      col = dash < 0.5 ? (darkFace ? float3(1.0, 1.0, 0.0) : blk) : white;
+      a = 1.0;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

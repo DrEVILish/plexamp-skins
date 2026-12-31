@@ -7,8 +7,8 @@ half4 main(float2 p) {
   float2 uv = p / float2(w, h);
 
   // Translucent dark-glazed WMP 12 bottom Aero glass transport dock.
-  float3 deep = mix(float3(0.06, 0.13, 0.22), tintCol * 0.32, 0.35);
-  float3 upper = mix(float3(0.16, 0.28, 0.42), tintCol * 0.52, 0.32);
+  float3 deep = mix(float3(0.06, 0.13, 0.22), tintCol * 0.34, 0.38);
+  float3 upper = mix(float3(0.16, 0.28, 0.42), tintCol * 0.54, 0.36);
   float3 col = uv.y < 0.42
     ? mix(upper, mix(upper, deep, 0.55), smoothstep(0.0, 0.42, uv.y))
     : mix(deep * 0.92, deep * 0.72, smoothstep(0.42, 1.0, uv.y));
@@ -18,7 +18,7 @@ half4 main(float2 p) {
   col += float3(1.0) * smoothstep(0.07, 0.01, abs(diag - 0.26)) * 0.09;
   col += float3(1.0) * smoothstep(0.04, 0.005, abs(diag - 0.62)) * 0.06;
 
-  float a = 0.84;
+  float a = 0.86;
   // Crisp outer 1px dark glass border + 1px inner white glass specular lip.
   if (p.y < 1.2) {
     col = float3(0.04, 0.09, 0.16);
@@ -27,5 +27,6 @@ half4 main(float2 p) {
     col = float3(0.86, 0.94, 1.0);
     a = 0.68;
   }
+  col = clamp(col, 0.0, 1.0);
   return half4(half3(col) * half(a), half(a));
 }

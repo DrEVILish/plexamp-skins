@@ -1,0 +1,94 @@
+uniform float2 resolution;
+uniform float pixelRatio;
+uniform float val;       // 0..1 position or volume
+uniform float kind;      // 0 = seek bar (ribbed gold thumb), 1 = volume bar (green->amber->red groove + silver notched thumb)
+uniform float4 faceCol;
+uniform float4 shadowCol;
+uniform float4 hiCol;
+uniform float4 ridgeCol;
+uniform float4 ridgeHi;
+uniform float4 lcdCol;
+
+half4 main(float2 p) {
+  float pr = max(pixelRatio, 1.0);
+  float px = max(1.0, floor(pr * 0.5 + 0.5));
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float vClamped = clamp(val, 0.0, 1.0);
+
+  // Start transparent so chassis shows cleanly behind groove margins.
+  float3 col = faceCol.rgb;
+  float a = 0.0;
+
+  // Recessed groove centered vertically (10pt tall for seek, 9pt for volume).
+  float grooveH = kind < 0.5 ? 10.0 : 9.0;
+  float gTop = (h - grooveH) * 0.5;
+  float gBot = gTop + grooveH;
+
+  if (p.y >= gTop && p.y <= gBot) {
+    a = 1.0;
+    float u = clamp(p.x / w, 0.0, 1.0);
+    if (p.y < gTop + 1.5 || p.x < 1.5) {
+      col = float3(0.05, 0.055, 0.08);
+    } else if (p.y > gBot - 1.5 || p.x > w - 1.5) {
+      col = hiCol.rgb;
+    } else if (kind < 0.5) {
+      // Seek groove: dark well with subtle lit progress bar in green->gold.
+      col = float3(0.07, 0.075, 0.12);
+      if (u <= vClamped) {
+        col = mix(lcdCol.rgb * 0.55, ridgeCol.rgb * 0.75, u);
+      }
+    } else {
+      // Volume groove: classic Winamp green -> yellow -> orange-red level ramp.
+      float3 ramp = u < 0.55
+        ? mix(float3(0.0, 0.68, 0.0), float3(0.85, 0.85, 0.0), u / 0.55)
+        : mix(float3(0.85, 0.85, 0.0), float3(0.92, 0.28, 0.08), (u - 0.55) / 0.45);
+      // Darken unreached portion slightly so thumb position pops immediately.
+      float lit = u <= vClamped ? 1.0 : 0.34;
+      col = ramp * lit;
+      // Subtle 1px dark horizontal scanline across groove.
+      if (mod(floor(p.y * pr / px), 2.0) < 0.5) {
+        col *= 0.82;
+      }
+    }
+  }
+
+  // Iconic Winamp notched rectangular thumb.
+  float thumbW = kind < 0.5 ? 24.0 : 18.0;
+  float thumbH = kind < 0.5 ? 14.0 : 13.0;
+  float thumbX = clamp(vClamped * (w - thumbW), 0.0, max(w - thumbW, 0.0));
+  float tTop = (h - thumbH) * 0.5;
+  float tBot = tTop + thumbH;
+
+  if (p.x >= thumbX && p.x <= thumbX + thumbW && p.y >= tTop && p.y <= tBot) {
+    a = 1.0;
+    float lx = p.x - thumbX;
+    float ly = p.y - tTop;
+    float3 tHi = kind < 0.5 ? ridgeHi.rgb : float3(0.94, 1.0, 1.0);
+    float3 tFace = kind < 0.5 ? ridgeCol.rgb : float3(0.87, 0.94, 0.95);
+    float3 tFoot = kind < 0.5 ? ridgeCol.rgb * 0.72 : float3(0.56, 0.61, 0.68);
+    float3 tEdge = shadowCol.rgb;
+
+    col = mix(tFace, tFoot, clamp(ly / thumbH, 0.0, 1.0));
+    if (lx < 1.2 || ly < 1.2) {
+      col = tHi;
+    } else if (lx > thumbW - 1.2 || ly > thumbH - 1.2) {
+      col = tEdge;
+    } else if (lx > thumbW - 2.4 || ly > thumbH - 2.4) {
+      col = tFoot;
+    } else {
+      // Iconic center grip notches (3 vertical ribs on volume, ribbed gold center on seek).
+      float cx = abs(lx - thumbW * 0.5);
+      if (ly > 2.5 && ly < thumbH - 2.5) {
+        if (cx < 0.7 || (cx > 2.6 && cx < 3.4)) {
+          col = tEdge;
+        } else if ((cx >= 0.7 && cx < 1.4) || (cx >= 3.4 && cx < 4.1)) {
+          col = tHi;
+        }
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

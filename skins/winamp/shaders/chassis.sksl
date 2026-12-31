@@ -1,0 +1,43 @@
+uniform float2 resolution;
+uniform float pixelRatio;
+uniform float4 faceCol;
+uniform float4 midCol;
+uniform float4 shadowCol;
+uniform float4 hiCol;
+
+half4 main(float2 p) {
+  float pr = max(pixelRatio, 1.0);
+  float px = max(1.0, floor(pr * 0.5 + 0.5));
+  float2 q = floor(p * pr);
+  float W = floor(resolution.x * pr);
+  float H = floor(resolution.y * pr);
+
+  // Authentic Winamp 2.x 4px horizontal brushed steel striping.
+  float row = mod(floor(q.y / px), 4.0);
+  float3 col = faceCol.rgb;
+  if (row < 0.5) {
+    col = mix(faceCol.rgb, midCol.rgb, 0.45);
+  } else if (row < 1.5) {
+    col = mix(faceCol.rgb, midCol.rgb, 0.18);
+  } else if (row > 2.5) {
+    col = mix(faceCol.rgb, shadowCol.rgb, 0.28);
+  }
+
+  // Subtle vertical brushed sheen across the faceplate.
+  float sheen = 0.03 * sin((p.x / max(resolution.x, 1.0)) * 3.14159);
+  col += float3(sheen);
+
+  // Outer 2px raised chassis bevel (Winamp main window frame).
+  if (q.x < px || q.y < px) {
+    col = hiCol.rgb;
+  } else if (q.x >= W - px || q.y >= H - px) {
+    col = shadowCol.rgb;
+  } else if (q.x < px * 2.0 || q.y < px * 2.0) {
+    col = mix(faceCol.rgb, hiCol.rgb, 0.55);
+  } else if (q.x >= W - px * 2.0 || q.y >= H - px * 2.0) {
+    col = mix(shadowCol.rgb, faceCol.rgb, 0.35);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

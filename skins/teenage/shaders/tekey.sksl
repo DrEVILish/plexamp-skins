@@ -1,0 +1,112 @@
+uniform float2 resolution;
+uniform float4 pocketCol;
+uniform float4 domeHi;
+uniform float4 domeLo;
+uniform float4 edgeCol;
+uniform float4 dotCol;
+uniform float4 screenCol;
+uniform float4 accentCol;
+uniform float4 focusCol;
+uniform float kind;      // 0 = OP-1 circular dish keycap, 1 = black round note-key Play cap, 2 = recessed OLED glass well
+uniform float down;      // 1 = pressed 1px travel
+uniform float active;    // 1 = selected/lit state
+uniform float hasDot;    // 1 = small encoder color pip in top-right corner
+uniform float focused;   // 1 = TV/hover blue focus frame
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+
+  if (kind > 1.5) {
+    // Kind 2: Jet-black recessed #131416 OLED glass display window.
+    float d = sdRoundBox(rel, halfSz - float2(0.5), 7.0);
+    float a = smoothstep(0.8, -0.6, d);
+    float3 col = screenCol.rgb;
+    // Crisp machined black bezel border + inner shadow lip.
+    if (d > -2.0) {
+      col = float3(0.03, 0.035, 0.04);
+    }
+    if (focused > 0.5 && d > -3.0) {
+      col = focusCol.rgb;
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(a), half(a));
+  }
+
+  // Sculpted rounded square aluminum keycap pocket with hard 2px bottom key side.
+  float travel = down > 0.5 ? 1.0 : 0.0;
+  float dSide = sdRoundBox(rel - float2(0.0, 1.0), halfSz - float2(0.5, 1.0), 7.0);
+  float aSide = smoothstep(0.8, -0.6, dSide);
+
+  float2 kCenter = float2(w * 0.5, h * 0.5 - 1.0 + travel);
+  float2 kHalf = float2(w * 0.5 - 0.8, h * 0.5 - 1.5);
+  float dKey = sdRoundBox(p - kCenter, kHalf, 6.5);
+  float aKey = smoothstep(0.8, -0.6, dKey);
+
+  float a = max(aSide, aKey);
+  float3 col = edgeCol.rgb;
+
+  if (aKey > 0.01) {
+    float3 face = active > 0.5 ? dotCol.rgb : pocketCol.rgb;
+    if (dKey > -1.0) {
+      face = edgeCol.rgb;
+    } else {
+      float domeR = min(kHalf.x, kHalf.y) * 0.78;
+      float2 dPt = p - kCenter;
+      if (kind > 0.5) {
+        // Kind 1: Iconic OP-1 round black note-key / Play dome inside square white keycap.
+        float rd = length(dPt);
+        float sh = length(dPt - float2(0.0, 1.5));
+        if (sh < domeR + 1.0 && rd >= domeR) {
+          face = mix(face, edgeCol.rgb, 0.65);
+        }
+        if (rd < domeR) {
+          float lv = clamp((dPt.y + domeR) / max(domeR * 2.0, 1.0), 0.0, 1.0);
+          face = mix(dotCol.rgb * 1.35, dotCol.rgb * 0.85, lv);
+          if (active > 0.5 && rd > domeR - 2.2) {
+            face = accentCol.rgb;
+          }
+        }
+      } else if (active < 0.5) {
+        // Kind 0: Sculpted circular white dish dome (--te-dish) inside square pocket.
+        float rd = length(dPt);
+        float sh = length(dPt - float2(0.0, 1.6));
+        if (sh < domeR + 0.8) {
+          face = mix(face, edgeCol.rgb, smoothstep(domeR + 1.0, domeR - 1.2, sh) * 0.85);
+        }
+        if (rd < domeR) {
+          float radial = clamp(rd / max(domeR, 1.0), 0.0, 1.0);
+          face = mix(domeHi.rgb, domeLo.rgb, smoothstep(0.55, 1.0, radial));
+        }
+      }
+
+      // Optional tiny encoder color dot in top-right corner of key face.
+      if (hasDot > 0.5) {
+        float2 pipPt = float2(kCenter.x + kHalf.x - 6.0, kCenter.y - kHalf.y + 6.0);
+        if (length(p - pipPt) < 2.6) {
+          face = accentCol.rgb;
+        }
+      }
+    }
+    col = mix(col, face, aKey);
+  }
+
+  // Unmistakable TV / hover focus highlight: OP-1 encoder blue 2px outline.
+  if (focused > 0.5) {
+    float dRing = abs(sdRoundBox(rel, halfSz - float2(1.5), 7.0));
+    if (dRing < 1.8) {
+      col = focusCol.rgb;
+      a = 1.0;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

@@ -1,0 +1,62 @@
+uniform float2 resolution;
+uniform float val;
+uniform float4 glassCol;
+uniform float4 edgeCol;
+uniform float4 accentCol;
+uniform float4 capCol;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float vClamped = clamp(val, 0.0, 1.0);
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  // Recessed 8pt slotted fader channel cut into the ABS deck.
+  float slotH = 8.0;
+  float sTop = (h - slotH) * 0.5;
+  float sBot = sTop + slotH;
+  if (p.y >= sTop && p.y <= sBot) {
+    a = 1.0;
+    if (p.y < sTop + 1.2 || p.x < 1.2) {
+      col = edgeCol.rgb * 0.55;
+    } else if (p.y > sBot - 1.2 || p.x > w - 1.2) {
+      col = float3(0.96, 0.94, 0.89);
+    } else {
+      col = glassCol.rgb;
+      // Segmented orange/amber LED ladder inside the recessed slot.
+      float u = clamp(p.x / w, 0.0, 1.0);
+      float inSeg = step(mod(p.x, 6.0), 4.2);
+      if (u <= vClamped && inSeg > 0.5) {
+        col = accentCol.rgb;
+      } else if (inSeg > 0.5) {
+        col = mix(glassCol.rgb, accentCol.rgb, 0.14);
+      }
+    }
+  }
+
+  // Sculpted rectangular cream mixer fader cap with dark center hairline.
+  float capW = 16.0;
+  float capH = 18.0;
+  float capX = clamp(vClamped * (w - capW), 0.0, max(w - capW, 0.0));
+  float cTop = (h - capH) * 0.5;
+  float cBot = cTop + capH;
+
+  if (p.x >= capX && p.x <= capX + capW && p.y >= cTop && p.y <= cBot) {
+    a = 1.0;
+    float lx = p.x - capX;
+    float ly = p.y - cTop;
+    col = mix(capCol.rgb * 1.06, capCol.rgb * 0.84, clamp(ly / capH, 0.0, 1.0));
+    if (lx < 1.2 || ly < 1.2 || lx > capW - 1.2 || ly > capH - 1.2) {
+      col = edgeCol.rgb;
+    } else if (abs(lx - capW * 0.5) < 1.1 && ly > 2.0 && ly < capH - 2.0) {
+      // Iconic vintage mixer fader center hairline.
+      col = edgeCol.rgb * 0.45;
+    } else if (ly > capH - 3.2) {
+      col = capCol.rgb * 0.65;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

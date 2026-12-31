@@ -1,7 +1,9 @@
 uniform float2 resolution;
-uniform float lit;      // 0..1 hover/focus glow
-uniform float selected; // 0..1 active white tile
+uniform float lit;      // 0..1 hover/TV focus
+uniform float selected; // 1.0 ONLY for hero Play/Pause tile
+uniform float active;   // 1.0 for active toggle (24% white glass lift + subtle accent glow)
 uniform float4 glowCol;
+uniform float4 tileBg;
 
 float sdRBox(float2 q, float2 b, float r) {
   float2 d = abs(q) - b + r;
@@ -11,23 +13,51 @@ float sdRBox(float2 q, float2 b, float r) {
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
-  float r = min(w, h) * 0.24;
-  float pad = 4.0;
+  float pad = 4.5;
+  float r = min(w - pad * 2.0, h - pad * 2.0) * 0.26;
   float d = sdRBox(p - float2(w, h) * 0.5, float2(w, h) * 0.5 - pad, r);
 
-  // Premultiplied source-over composition: halo -> fill -> border, keeping rgb <= a <= 1.
-  float haloA = clamp(exp(-max(d, 0.0) * 0.48) * (selected * 0.48 + lit * 0.36), 0.0, 1.0);
+  float fLit = clamp(lit, 0.0, 1.0);
+  float fSel = clamp(selected, 0.0, 1.0);
+  float fAct = clamp(active, 0.0, 1.0);
+
+  // Smooth edge fade so the outer halo never clips sharply against the node rect.
+  float edgeDist = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  float edgeFade = smoothstep(0.0, pad, edgeDist);
+
+  // Soft outer glow halo.
+  float haloStrength = max(fSel * (0.42 + 0.34 * fLit), max(fLit * 0.58, fAct * 0.30));
+  float haloA = clamp(exp(-max(d, 0.0) * 0.55) * haloStrength * edgeFade, 0.0, 1.0);
   float3 haloRgb = glowCol.rgb * haloA;
 
+  // Tile body:
+  // - Hero (selected == 1) OR focused/hovered (lit -> 1): solid frosted white tile.
+  // - Active toggle (active == 1, lit == 0): translucent 24% white glass lift over palette glass.
+  // - Idle: dark translucent palette glass (tileBg).
+  float heroAmt = max(fSel, fLit);
   float fillMask = smoothstep(0.8, -0.8, d);
-  float fillA = clamp(mix(0.24 + 0.14 * lit, 0.96, selected) * fillMask, 0.0, 1.0);
-  float3 fillCol = mix(float3(0.0, 0.09, 0.31), float3(0.95, 0.97, 1.0), selected);
+  float3 glassCol = mix(tileBg.rgb, float3(1.0), 0.24 * fAct);
+  float glassA = mix(0.28, 0.44, fAct);
+  float3 fillCol = mix(glassCol, float3(0.95, 0.98, 1.0), heroAmt);
+  float fillA = clamp(mix(glassA, 0.96, heroAmt) * fillMask, 0.0, 1.0);
+
+  // Subtle top-edge glass specular highlight inside non-hero tiles.
+  float topHi = smoothstep(pad + 2.4, pad + 0.4, p.y) * fillMask * (1.0 - heroAmt) * 0.22;
+  fillCol = mix(fillCol, float3(1.0), topHi);
+
   float3 rgb = fillCol * fillA + haloRgb * (1.0 - fillA);
   float a = fillA + haloA * (1.0 - fillA);
 
-  float borderA = clamp(smoothstep(1.2, 0.0, abs(d)) * (0.28 + 0.42 * lit + 0.45 * selected), 0.0, 1.0);
+  // Crisp inner glass rim + distinct outer TV focus ring on hovered (including Play/Pause).
+  float borderA = clamp(smoothstep(1.2, 0.0, abs(d)) * (0.28 + 0.34 * fAct + 0.38 * fLit + 0.35 * fSel), 0.0, 1.0);
   rgb = float3(borderA) + rgb * (1.0 - borderA);
   a = borderA + a * (1.0 - borderA);
+
+  // Crisp outer focus rim outside tile edge when focused so white Play tile has unmistakable TV focus.
+  float focusRim = smoothstep(1.1, 0.0, abs(d - 2.2)) * fLit * edgeFade * (0.55 + 0.45 * fSel);
+  float3 rimCol = mix(float3(1.0), glowCol.rgb, 0.35 * (1.0 - fSel));
+  rgb = rimCol * focusRim + rgb * (1.0 - focusRim);
+  a = focusRim + a * (1.0 - focusRim);
 
   a = clamp(a, 0.0, 1.0);
   rgb = clamp(rgb, float3(0.0), float3(a));

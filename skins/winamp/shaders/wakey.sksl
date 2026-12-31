@@ -1,0 +1,96 @@
+uniform float2 resolution;
+uniform float pixelRatio;
+uniform float mode;      // 0 = raised silver key, 1 = pressed/active key, 2 = sunken black LCD well
+uniform float active;    // 1 = active/toggled state (lights LED or dark-green indicator)
+uniform float hasLed;    // 1 = draw iconic Winamp square LED block in top-left of key
+uniform float focused;   // 1 = unmistakable TV/hover focus frame
+uniform float4 keyHi;
+uniform float4 keyFace;
+uniform float4 keyFoot;
+uniform float4 keyShadow;
+uniform float4 keyEdge;
+uniform float4 wellBg;
+uniform float4 lcdCol;
+uniform float4 focusCol;
+
+half4 main(float2 p) {
+  float pr = max(pixelRatio, 1.0);
+  float px = max(1.0, floor(pr * 0.5 + 0.5));
+  float2 q = floor(p * pr);
+  float W = floor(resolution.x * pr);
+  float H = floor(resolution.y * pr);
+  float x = q.x;
+  float y = q.y;
+
+  float3 col = keyFace.rgb;
+
+  if (mode > 1.5) {
+    // Mode 2: Recessed dark LCD display well (#0d0e14 top/left, #686883 bottom/right).
+    col = wellBg.rgb;
+    if (x < px || y < px) {
+      col = float3(0.05, 0.055, 0.08);
+    } else if (x >= W - px || y >= H - px) {
+      col = keyShadow.rgb;
+    } else if (x < px * 2.0 || y < px * 2.0) {
+      col = keyEdge.rgb;
+    } else if (x >= W - px * 2.0 || y >= H - px * 2.0) {
+      col = mix(wellBg.rgb, keyShadow.rgb, 0.4);
+    }
+    if (focused > 0.5) {
+      if (x < px * 2.0 || y < px * 2.0 || x >= W - px * 2.0 || y >= H - px * 2.0) {
+        col = focusCol.rgb;
+      }
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  float v = clamp(p.y / max(resolution.y, 1.0), 0.0, 1.0);
+  if (mode > 0.5) {
+    // Pressed silver key: inverted bevel, foot-first slightly darker gradient.
+    col = mix(keyFoot.rgb, keyFace.rgb, v);
+    if (x < px || y < px) {
+      col = keyEdge.rgb;
+    } else if (x >= W - px || y >= H - px) {
+      col = keyHi.rgb;
+    } else if (x < px * 2.0 || y < px * 2.0) {
+      col = keyShadow.rgb;
+    }
+  } else {
+    // Raised Winamp pale silver-blue key (#f0ffff hi -> #deeff1 face -> #d2dfe7 foot).
+    col = mix(keyFace.rgb, keyFoot.rgb, v);
+    if (x >= W - px || y >= H - px) {
+      col = keyEdge.rgb;
+    } else if (x < px || y < px) {
+      col = keyHi.rgb;
+    } else if (x >= W - px * 2.0 || y >= H - px * 2.0) {
+      col = keyShadow.rgb;
+    }
+  }
+
+  // Optional iconic Winamp square LED indicator on top-left (SHUFFLE / REPEAT / EQ / PL).
+  if (hasLed > 0.5) {
+    float ledX0 = 4.0;
+    float ledY0 = 4.0;
+    float ledW = 5.0;
+    float ledH = 4.0;
+    if (p.x >= ledX0 - 1.0 && p.x <= ledX0 + ledW + 1.0 && p.y >= ledY0 - 1.0 && p.y <= ledY0 + ledH + 1.0) {
+      if (p.x >= ledX0 && p.x <= ledX0 + ledW && p.y >= ledY0 && p.y <= ledY0 + ledH) {
+        col = active > 0.5 ? lcdCol.rgb : float3(0.11, 0.14, 0.12);
+      } else {
+        col = keyEdge.rgb;
+      }
+    }
+  }
+
+  // Unmistakable TV / hover focus highlight: bright gold 2px outer border + lifted silver tint.
+  if (focused > 0.5) {
+    col = mix(col, float3(1.0), 0.14);
+    if (x < px * 2.0 || y < px * 2.0 || x >= W - px * 2.0 || y >= H - px * 2.0) {
+      col = focusCol.rgb;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

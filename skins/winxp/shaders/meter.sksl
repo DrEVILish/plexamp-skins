@@ -19,11 +19,12 @@ half4 main(float2 p) {
   float inCell = step(fract(p.x / cellW), 0.76);
   float u = (idx + 0.5) / segs;
 
-  float3 offCol = float3(0.835, 0.820, 0.753);
+  // Warm beige off-segments for Luna/Olive; cool neutral grey for Silver/Royale Noir/Zune.
+  float3 offCol = scheme >= 1.5 ? float3(0.76, 0.77, 0.80) : float3(0.835, 0.820, 0.753);
   float3 litCol = u < 0.65 ? (scheme > 3.5 ? float3(0.88, 0.44, 0.11) : float3(0.180, 0.478, 0.078))
                 : u < 0.85 ? float3(0.878, 0.604, 0.0)
                 : float3(0.784, 0.196, 0.133);
-  float3 col = u <= lvl ? litCol : offCol;
+  float3 col = clamp(u <= lvl ? litCol : offCol, 0.0, 1.0);
   float a = inCell;
   return half4(half3(col) * half(a), half(a));
 }

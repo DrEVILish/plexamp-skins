@@ -1,0 +1,102 @@
+uniform float2 resolution;
+uniform float scheme; // 0=Luna, 1=Olive, 2=Silver, 3=Royale Noir, 4=Zune
+uniform float animT;
+uniform float vzBass;
+uniform float vzMid;
+uniform float vzTreb;
+uniform float vzBeat;
+uniform float levelL;
+uniform float levelR;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 uv = p / float2(w, h);
+
+  // Scheme-tinted Windows Media Player XP "Battery / Energy Bars" palette.
+  float3 primary = float3(0.10, 0.56, 1.0);
+  float3 glowCol = float3(0.42, 0.92, 1.0);
+  float3 tipCol  = float3(0.32, 0.96, 0.42);
+  if (scheme > 3.5) {
+    primary = float3(0.95, 0.38, 0.06);
+    glowCol = float3(1.0, 0.76, 0.28);
+    tipCol  = float3(1.0, 0.30, 0.52);
+  } else if (scheme > 2.5) {
+    primary = float3(0.18, 0.46, 0.96);
+    glowCol = float3(0.56, 0.84, 1.0);
+    tipCol  = float3(0.90, 0.96, 1.0);
+  } else if (scheme > 1.5) {
+    primary = float3(0.44, 0.50, 0.92);
+    glowCol = float3(0.76, 0.84, 1.0);
+    tipCol  = float3(0.94, 0.96, 1.0);
+  } else if (scheme > 0.5) {
+    primary = float3(0.30, 0.72, 0.16);
+    glowCol = float3(0.76, 0.98, 0.36);
+    tipCol  = float3(1.0, 0.86, 0.22);
+  }
+
+  // Deep XP WMP oscilloscope screen backdrop + subtle radial energy aura.
+  float3 col = mix(float3(0.02, 0.03, 0.06), float3(0.05, 0.08, 0.14), 1.0 - uv.y);
+  float2 cDist = (uv - float2(0.5, 0.62)) / float2(0.55, 0.45);
+  col += primary * exp(-dot(cDist, cDist) * 2.2) * (0.18 + 0.18 * vzBass + 0.12 * vzBeat);
+
+  // Faint CRT reticle gridlines.
+  float gx = smoothstep(0.94, 1.0, abs(sin(uv.x * 16.0 * 3.14159)));
+  float gy = smoothstep(0.94, 1.0, abs(sin(uv.y * 8.0 * 3.14159)));
+  col += primary * max(gx, gy) * 0.06;
+
+  // 16 glowing multi-band XP Energy Bars with floor reflection.
+  float horizon = 0.76;
+  float bands = 16.0;
+  float cellW = w / bands;
+  float idx = floor(p.x / cellW);
+  float fx = fract(p.x / cellW);
+  float inBar = smoothstep(0.08, 0.16, fx) * smoothstep(0.92, 0.84, fx);
+  float u = (idx + 0.5) / bands;
+
+  float wB = exp(-pow((u - 0.15) / 0.22, 2.0));
+  float wM = exp(-pow((u - 0.50) / 0.24, 2.0));
+  float wT = exp(-pow((u - 0.85) / 0.22, 2.0));
+  float stereo = mix(levelL, levelR, u);
+  float osc = 0.76 + 0.24 * sin(animT * (3.6 + idx * 0.37) + idx * 1.35);
+  float barH = clamp((vzBass * wB * 1.05 + vzMid * wM * 1.0 + vzTreb * wT * 1.05) * 0.66 + stereo * 0.34 + vzBeat * wB * 0.20, 0.0, 1.0) * osc;
+  barH = clamp(barH, 0.05, 0.94);
+
+  if (uv.y <= horizon) {
+    float barY = (horizon - uv.y) / horizon;
+    // Segmented glowing energy cells inside each bar.
+    float seg = step(0.16, fract(barY * 14.0));
+    if (barY <= barH) {
+      float3 bCol = mix(primary, glowCol, smoothstep(0.0, 0.75, barY));
+      bCol = mix(bCol, tipCol, smoothstep(0.70, 0.96, barY));
+      // Vertical glossy core sheen down center of bar.
+      float sheen = exp(-pow((fx - 0.5) / 0.18, 2.0)) * 0.32;
+      col += (bCol + sheen) * inBar * (0.45 + 0.55 * seg);
+    }
+    // Floating glowing peak cap above the bar.
+    float peakY = clamp(barH + 0.055, 0.08, 0.97);
+    float cap = smoothstep(0.022, 0.004, abs(barY - peakY)) * inBar;
+    col += mix(glowCol, float3(1.0), 0.55) * cap * 0.95;
+  } else {
+    // Glossy reflection floor below horizon.
+    float refY = (uv.y - horizon) / max(1.0 - horizon, 0.01);
+    float fade = (1.0 - refY) * 0.32;
+    if (refY * 0.65 <= barH) {
+      col += mix(primary, glowCol, 0.35) * inBar * fade;
+    }
+  }
+
+  // Flowing XP Media Player plasma wave across upper stage.
+  float waveY = 0.26 + 0.12 * sin(uv.x * 6.2832 * 1.5 + animT * 2.4) * (0.25 + vzMid * 0.85)
+                     + 0.06 * cos(uv.x * 6.2832 * 3.0 - animT * 3.8) * (0.20 + vzTreb * 0.80);
+  float dWave = abs(uv.y - waveY);
+  col += glowCol * smoothstep(0.045, 0.0, dWave) * (0.35 + 0.45 * vzMid);
+  col += float3(1.0) * smoothstep(0.008, 0.0, dWave) * (0.45 + 0.45 * vzBeat);
+
+  // Subtle 1px sunken screen bevel border.
+  if (p.x < 1.2 || p.y < 1.2) { col = mix(col, float3(0.05), 0.8); }
+  else if (p.x > w - 1.2 || p.y > h - 1.2) { col = mix(col, float3(0.45, 0.52, 0.60), 0.5); }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

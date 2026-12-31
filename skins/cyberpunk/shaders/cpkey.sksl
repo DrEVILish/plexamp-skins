@@ -1,0 +1,68 @@
+uniform float2 resolution;
+uniform float4 baseCol;
+uniform float4 lineCol;
+uniform float4 accentCol;
+uniform float4 liveCol;
+uniform float4 plateCol;
+uniform float primary; // 1 = Play/Pause solid red plate (turns electric cyan on hover)
+uniform float lit;     // 0..1 hover / TV focus
+uniform float down;    // 0..1 pressed
+uniform float active;  // 0..1 toggled on
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float cut = clamp(min(w, h) * 0.24, 5.0, 10.0);
+
+  // Subtle vertical shift when pressed.
+  float2 q = p - float2(0.0, down * 1.2);
+  float dLeft = -q.x;
+  float dRight = q.x - w;
+  float dTop = -q.y;
+  float dBot = q.y - h;
+  float dChamfer = ((q.x - (w - cut)) + (q.y - h)) * 0.70710678;
+  float sd = max(max(max(dLeft, dRight), max(dTop, dBot)), dChamfer);
+
+  float mask = smoothstep(0.7, -0.7, sd);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  // Base fill: primary gets deep red selected plate; active gets selected plate; normal gets dark red plate.
+  float3 fillCol = baseCol.rgb;
+  if (primary > 0.5) {
+    fillCol = mix(plateCol.rgb, liveCol.rgb, lit * 0.92);
+  } else if (active > 0.5) {
+    fillCol = mix(plateCol.rgb, mix(plateCol.rgb, liveCol.rgb, 0.42), lit);
+  } else {
+    fillCol = mix(baseCol.rgb, mix(baseCol.rgb, liveCol.rgb, 0.28), lit);
+  }
+
+  // Inner cyan focus/hover bloom along edges so TV focus is unmistakable from across the room.
+  float edgeDist = clamp(-sd / max(min(w, h) * 0.32, 4.0), 0.0, 1.0);
+  float innerGlow = (1.0 - edgeDist) * lit * 0.34;
+  fillCol = mix(fillCol, liveCol.rgb, innerGlow);
+
+  // Press flash feedback.
+  fillCol = mix(fillCol, float3(1.0, 1.0, 1.0), down * 0.22);
+
+  // Active top indicator strip (3px cyan/accent bar).
+  if (active > 0.5 && q.y < 3.0) {
+    fillCol = mix(accentCol.rgb, liveCol.rgb, max(lit, 0.65));
+  }
+
+  // Crisp chamfered border: thicker & blazing cyan when hovered/focused.
+  float borderW = lit > 0.05 ? 2.2 : (primary > 0.5 || active > 0.5 ? 1.5 : 1.15);
+  float borderMask = smoothstep(borderW + 0.5, borderW - 0.5, -sd);
+  float3 borderCol = lit > 0.05 ? liveCol.rgb : (primary > 0.5 || active > 0.5 ? accentCol.rgb : lineCol.rgb);
+  float3 col = mix(fillCol, borderCol, borderMask);
+
+  // Top-left focus notch on hover for extra TV legibility.
+  if (lit > 0.05 && q.x < 7.0 && q.y < 3.0) {
+    col = primary > 0.5 ? float3(1.0, 1.0, 1.0) : liveCol.rgb;
+  }
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

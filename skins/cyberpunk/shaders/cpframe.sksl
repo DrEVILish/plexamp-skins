@@ -1,0 +1,60 @@
+uniform float2 resolution;
+uniform float4 surfaceCol;
+uniform float4 lineCol;
+uniform float4 accentCol;
+uniform float4 liveCol;
+uniform float cutSize;
+uniform float brackets;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float cut = clamp(cutSize, 4.0, min(w, h) * 0.35);
+
+  // Signed distance to a rectangle with bottom-right 45-degree chamfer cut.
+  float dLeft = -p.x;
+  float dRight = p.x - w;
+  float dTop = -p.y;
+  float dBot = p.y - h;
+  float dChamfer = ((p.x - (w - cut)) + (p.y - h)) * 0.70710678;
+  float sd = max(max(max(dLeft, dRight), max(dTop, dBot)), dChamfer);
+
+  float inside = smoothstep(0.7, -0.7, sd);
+  if (inside <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  // Base surface with subtle red wash falling from the top edge.
+  float topGrad = exp(-p.y / max(h * 0.26, 24.0)) * 0.09;
+  float3 col = mix(surfaceCol.rgb, accentCol.rgb, topGrad);
+
+  // 1.25px chamfered frame line following all edges including the 45-deg diagonal.
+  float border = smoothstep(1.6, 0.6, abs(sd));
+  col = mix(col, lineCol.rgb, border * 0.85);
+
+  // Signature Cyberpunk top-left 3px thick coral tab bar.
+  float tabW = min(w * 0.22, 44.0);
+  float inTab = (p.x < tabW && p.y < 3.0) ? 1.0 : 0.0;
+  if (inTab > 0.5) {
+    col = accentCol.rgb;
+  }
+
+  // Optional cyan corner brackets (breach grid / framed hero art).
+  float inBrk = 0.0;
+  if (brackets > 0.5) {
+    float arm = 12.0;
+    float thick = 2.0;
+    float tl = (p.x < arm && p.y < thick) || (p.y < arm && p.x < thick) ? 1.0 : 0.0;
+    float tr = (p.x > w - arm && p.y < thick) || (p.y < arm && p.x > w - thick) ? 1.0 : 0.0;
+    float bl = (p.x < arm && p.y > h - thick) || (p.y > h - arm && p.x < thick) ? 1.0 : 0.0;
+    inBrk = max(tl, max(tr, bl));
+    if (inBrk > 0.5) {
+      col = liveCol.rgb;
+    }
+  }
+
+  float accentA = max(border * 0.92, max(inTab, inBrk));
+  float a = clamp(inside * max(surfaceCol.a, accentA), 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

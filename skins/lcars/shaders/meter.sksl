@@ -10,8 +10,8 @@ float barRow(float2 p, float w, float y0, float rowH, float lvl) {
   if (p.y < y0 || p.y > y0 + rowH) { return 0.0; }
   float segs = 24.0;
   float cellW = w / segs;
-  float idx = floor(p.x / cellW);
-  float inCell = step(fract(p.x / cellW), 0.78);
+  float idx = floor(clamp(p.x, 0.0, w - 0.001) / cellW);
+  float inCell = (idx >= segs - 0.5) ? 1.0 : step(fract(p.x / cellW), 0.78);
   float frac = (idx + 0.5) / segs;
   return inCell * (frac <= lvl ? 1.0 : 0.25);
 }
@@ -30,6 +30,7 @@ half4 main(float2 p) {
 
   float4 litCol = u < 0.62 ? lowCol : (u < 0.84 ? midCol : highCol);
   float4 outCol = m > 0.5 ? litCol : offCol;
-  float a = outCol.a;
-  return half4(half3(outCol.rgb) * half(a), half(a));
+  float3 rgb = clamp(outCol.rgb, 0.0, 1.0);
+  float a = clamp(outCol.a, 0.0, 1.0);
+  return half4(half3(rgb) * half(a), half(a));
 }

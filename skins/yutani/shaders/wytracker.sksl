@@ -1,0 +1,92 @@
+uniform float2 resolution;
+uniform float animT;
+uniform float bass;
+uniform float mid;
+uniform float treb;
+uniform float pulse;
+uniform float4 deepCol;
+uniform float4 lineCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float4 dangerCol;
+
+// MU/TH/UR 6000 Ultrasonic Motion Tracker / Nostromo Acoustic Radar
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = deepCol.rgb;
+
+  // Frame border + inner CRT phosphor bezel.
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.2) {
+    return half4(half3(clamp(lineCol.rgb, 0.0, 1.0)), 1.0);
+  }
+
+  float scale = min(w, h);
+  float2 origin = float2(w * 0.5, h * 0.88);
+  float2 rel = (p - origin) / max(scale, 1.0); // y negative going upward
+  float rad = length(rel);
+  float ang = atan(rel.x, -rel.y); // 0 = straight up, -/+ = left/right
+
+  float maxRad = 0.78;
+  float coneHalf = 0.98; // ~56 degrees each side (classic M314 wedge)
+  float inCone = step(abs(ang), coneHalf) * step(rad, maxRad) * step(0.03, rad);
+
+  // Subtle CRT grid lines behind the wedge.
+  float gx = smoothstep(0.96, 1.0, abs(cos(p.x * 0.14)));
+  float gy = smoothstep(0.96, 1.0, abs(cos(p.y * 0.14)));
+  col = mix(col, lineCol.rgb * 0.35, max(gx, gy) * 0.32);
+
+  // Concentric range arcs (4 bands) + radial spokes.
+  float arcDist = min(min(abs(rad - 0.20), abs(rad - 0.40)), min(abs(rad - 0.60), abs(rad - 0.78)));
+  float arcLine = smoothstep(0.009, 0.002, arcDist) * step(abs(ang), coneHalf);
+  float spokeDist = min(abs(ang), min(abs(abs(ang) - 0.49), abs(abs(ang) - coneHalf)));
+  float spokeLine = smoothstep(0.012, 0.003, spokeDist * max(rad, 0.15)) * step(rad, maxRad) * step(0.04, rad);
+  col = mix(col, lineCol.rgb, max(arcLine * 0.78, spokeLine * 0.65));
+
+  // Expanding ultrasonic sweep pulse driven by animT (freezes cleanly at 0 redraws when paused).
+  float sweepR = fract(animT * 0.42) * maxRad;
+  float sweepBand = smoothstep(0.06, 0.0, sweepR - rad) * step(rad, sweepR) * inCone;
+  float sweepHead = smoothstep(0.012, 0.002, abs(rad - sweepR)) * inCone;
+  col += accentCol.rgb * (sweepBand * (0.22 + 0.18 * bass) + sweepHead * 0.65);
+
+  // Rotating azimuth scan line across the wedge.
+  float scanAng = sin(animT * 1.15) * (coneHalf - 0.04);
+  float angDiff = abs(ang - scanAng);
+  float beam = exp(-angDiff * 9.0) * inCone * (0.18 + 0.22 * mid);
+  float beamCore = smoothstep(0.014, 0.003, angDiff * max(rad, 0.12)) * inCone;
+  col += accentCol.rgb * (beam + beamCore * 0.55);
+
+  // Three acoustic contact blips modulated by bass/mid/treb & beat pulse.
+  float2 c1 = float2(-0.22 + 0.08 * sin(animT * 0.7), -0.44 + 0.07 * cos(animT * 0.5) + bass * 0.08);
+  float2 c2 = float2(0.18 + 0.09 * cos(animT * 0.6), -0.52 + 0.06 * sin(animT * 0.8) + mid * 0.06);
+  float2 c3 = float2(0.02 + 0.12 * sin(animT * 0.9 + 1.4), -0.28 + 0.05 * cos(animT * 1.1) + treb * 0.05);
+
+  float d1 = length(rel - c1);
+  float d2 = length(rel - c2);
+  float d3 = length(rel - c3);
+
+  float activeLvl = clamp(bass + mid + treb, 0.0, 1.0);
+  float b1 = smoothstep(0.032, 0.008, d1) * (0.35 + 0.65 * bass) + exp(-d1 * 24.0) * 0.45 * bass;
+  float b2 = smoothstep(0.026, 0.007, d2) * (0.30 + 0.70 * mid) + exp(-d2 * 28.0) * 0.35 * mid;
+  float b3 = smoothstep(0.024, 0.006, d3) * (0.25 + 0.75 * treb) + exp(-d3 * 30.0) * 0.30 * treb;
+
+  // Sonar ping ring around primary contact on beat.
+  float pingR = 0.03 + (1.0 - pulse) * 0.11;
+  float pingRing = smoothstep(0.012, 0.002, abs(d1 - pingR)) * pulse * 0.85;
+
+  col += accent2Col.rgb * (b1 + b2 * 0.85 + b3 * 0.75) * step(0.005, activeLvl + 0.25);
+  col += mix(accentCol.rgb, dangerCol.rgb, step(0.55, bass)) * pingRing;
+
+  // Origin emitter diamond at bottom center.
+  float oDiamond = abs(rel.x) + abs(rel.y);
+  float oMark = smoothstep(0.028, 0.016, oDiamond);
+  col = mix(col, accent2Col.rgb, oMark);
+
+  // Subtle static horizontal CRT scanlines.
+  float scan = mod(p.y, 3.0) < 1.0 ? 0.84 : 1.0;
+  col *= scan;
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

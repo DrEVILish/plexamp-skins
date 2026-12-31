@@ -1,0 +1,42 @@
+uniform float2 resolution;
+uniform float4 bodyCol;
+uniform float4 grooveCol;
+uniform float4 dotCol;
+
+float grain(float2 c) {
+  return fract(sin(c.x * 91.7 + c.y * 269.5) * 43758.5453);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+
+  // Bead-blasted anodized aluminum body with ultra-fine matte grain.
+  float n = (grain(floor(p * 1.25)) - 0.5) * 0.018;
+  float3 col = bodyCol.rgb + float3(n);
+
+  // Precision OP-1 hairline keybed grid grooves (48pt module pitch).
+  float gx = mod(p.x, 48.0);
+  float gy = mod(p.y, 48.0);
+  if (gx < 0.85 || gy < 0.85) {
+    col = mix(col, grooveCol.rgb, 0.35);
+  }
+
+  // Subtle machined outer aluminum chamfer.
+  if (p.x < 1.5 || p.y < 1.5) {
+    col = mix(col, float3(1.0), 0.28);
+  } else if (p.x > w - 1.5 || p.y > h - 1.5) {
+    col = mix(col, grooveCol.rgb, 0.55);
+  }
+
+  // Iconic OP-1 speaker grille micro-dot matrix tucked in upper-left aluminum bezel.
+  if (p.x >= 10.0 && p.x <= 46.0 && p.y >= 10.0 && p.y <= 34.0) {
+    float2 cell = mod(p - float2(10.0, 10.0), 6.0) - float2(3.0);
+    if (length(cell) < 1.25) {
+      col = mix(col, dotCol.rgb, 0.55);
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

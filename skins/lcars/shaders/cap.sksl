@@ -17,6 +17,7 @@ half4 main(float2 p) {
     if (p.x > w - r) { mask = min(mask, smoothstep(0.75, -0.75, length(p - float2(w - r, cy)) - r)); }
   }
   float4 c = mix(col, hoverCol, clamp(lit, 0.0, 1.0));
-  float a = c.a * mask;
-  return half4(half3(c.rgb) * half(a), half(a));
+  float3 rgb = clamp(c.rgb, 0.0, 1.0);
+  float a = clamp(c.a * mask, 0.0, 1.0);
+  return half4(half3(rgb) * half(a), half(a));
 }

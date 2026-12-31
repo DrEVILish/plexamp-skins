@@ -1,0 +1,43 @@
+uniform float2 resolution;
+uniform float4 glassCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float rad;
+
+float sdRoundBox(float2 q, float2 b, float r) {
+  float2 d = abs(q) - b + r;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float r = clamp(rad, 2.0, min(w, h) * 0.45);
+  float d = sdRoundBox(p - float2(w, h) * 0.5, float2(w, h) * 0.5 - 1.0, r);
+
+  float inside = smoothstep(0.7, -0.7, d);
+  if (inside <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float u = clamp(p.x / w, 0.0, 1.0);
+  float3 neonSweep = mix(accentCol.rgb, accent2Col.rgb, u);
+
+  // Deep translucent violet glass with faint top sunset sheen.
+  float topSheen = exp(-p.y / max(h * 0.25, 18.0)) * 0.12;
+  float3 col = mix(glassCol.rgb, neonSweep, topSheen);
+
+  // Signature Vaporwave 2px magenta-to-cyan top accent bar inside the card.
+  if (p.y < 3.0) {
+    col = mix(col, neonSweep, 0.92);
+  }
+
+  // Crisp glowing neon border around the glass perimeter.
+  float rim = smoothstep(1.6, 0.4, abs(d));
+  col = mix(col, neonSweep, rim * 0.78);
+
+  float baseA = clamp(glassCol.a, 0.0, 1.0);
+  float a = clamp(inside * max(baseA, max(rim * 0.90, p.y < 3.0 ? 0.92 : 0.0)), 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

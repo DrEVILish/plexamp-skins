@@ -12,26 +12,37 @@ half4 main(float2 p) {
   float3 col = u < 0.55 ? mix(cL, cM, u / 0.55) : mix(cM, cR, (u - 0.55) / 0.45);
   float a = 0.84;
 
-  // Outer 1px silver rule (#6f6f6c) + faint inner second rule (#3a3a36).
+  // Distance to nearest edge and nearest corner for AA rules + clean corner knots.
   float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
-  if (edge < 1.2) {
-    col = float3(0.435, 0.435, 0.424);
-    a = 1.0;
-  } else if (edge > 3.8 && edge < 4.9) {
-    col = float3(0.24, 0.24, 0.22);
-    a = 0.92;
-  }
-
-  // Geometric Nordic diamond corner knots in all 4 corners (symmetric distance to nearest corner).
   float cx = min(p.x, w - p.x);
   float cy = min(p.y, h - p.y);
+
+  // Faint inner second rule (#3a3a36), masked out cleanly inside corner knot zones so it never slices diamonds.
+  float outsideCorner = step(14.5, max(cx, cy));
+  float innerRule = smoothstep(0.85, 0.15, abs(edge - 4.2)) * outsideCorner;
+  col = mix(col, float3(0.27, 0.27, 0.25), innerRule * 0.85);
+  a = max(a, innerRule * 0.92);
+
+  // Outer 1px AA silver rule (#6f6f6c).
+  float outerRule = smoothstep(1.3, 0.35, edge);
+  col = mix(col, float3(0.45, 0.45, 0.435), outerRule);
+  a = max(a, outerRule);
+
+  // Geometric Nordic diamond corner knots with dark under-stroke halo so crossings read crisply.
   if (cx < 18.0 && cy < 18.0) {
-    float diamond = abs(cx - 7.0) + abs(cy - 7.0);
-    float dRing = smoothstep(1.1, 0.2, abs(diamond - 4.0));
-    float dCore = smoothstep(1.2, 0.3, diamond - 1.2);
-    float knot = max(dRing, dCore * 0.7);
-    col = mix(col, float3(0.725, 0.725, 0.710), knot);
+    float diamond = abs(cx - 7.5) + abs(cy - 7.5);
+    float dBack = smoothstep(6.2, 4.8, diamond);
+    col = mix(col, float3(0.043, 0.043, 0.039), dBack * 0.85);
+    a = max(a, dBack * 0.95);
+
+    float dRing = smoothstep(1.05, 0.18, abs(diamond - 4.2));
+    float dCore = smoothstep(1.25, 0.25, diamond - 1.1);
+    float knot = max(dRing, dCore * 0.78);
+    col = mix(col, float3(0.74, 0.74, 0.72), knot);
     a = max(a, knot);
   }
+
+  col = clamp(col, 0.0, 1.0);
+  a = clamp(a, 0.0, 1.0);
   return half4(half3(col) * half(a), half(a));
 }

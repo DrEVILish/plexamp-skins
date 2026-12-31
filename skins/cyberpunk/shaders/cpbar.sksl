@@ -1,0 +1,71 @@
+uniform float2 resolution;
+uniform float val;       // 0..1 progress or volume
+uniform float lit;       // 0..1 hover/focus
+uniform float4 trackCol;
+uniform float4 lineCol;
+uniform float4 accentCol;
+uniform float4 liveCol;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float cut = clamp(h * 0.28, 4.0, 7.0);
+
+  // Chamfered outer housing (45-deg cut at bottom-right).
+  float dLeft = -p.x;
+  float dRight = p.x - w;
+  float dTop = -p.y;
+  float dBot = p.y - h;
+  float dChamfer = ((p.x - (w - cut)) + (p.y - h)) * 0.70710678;
+  float sd = max(max(max(dLeft, dRight), max(dTop, dBot)), dChamfer);
+
+  float mask = smoothstep(0.6, -0.6, sd);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float3 col = trackCol.rgb;
+
+  // Inner segmented cyberware health-bar track (angled parallelogram cells).
+  float padX = 4.0;
+  float padY = 4.0;
+  float innerW = max(w - padX * 2.0, 1.0);
+  float innerH = max(h - padY * 2.0, 2.0);
+  float ix = p.x - padX;
+  float iy = p.y - padY;
+
+  if (ix >= 0.0 && ix <= innerW && iy >= 0.0 && iy <= innerH) {
+    float skew = (innerH - iy) * 0.35;
+    float sx = ix - skew;
+    float segStep = 9.0;
+    float inSeg = step(mod(sx + segStep * 100.0, segStep), 6.6);
+    float u = clamp(ix / innerW, 0.0, 1.0);
+    float v = clamp(val, 0.0, 1.0);
+    float headDist = abs(ix - v * innerW);
+
+    if (headDist < 2.2) {
+      // Electric cyan tactical playhead cursor.
+      col = liveCol.rgb;
+    } else if (inSeg > 0.5) {
+      if (u <= v) {
+        float sheen = iy < innerH * 0.32 ? 0.18 : 0.0;
+        col = mix(accentCol.rgb, float3(1.0, 1.0, 1.0), sheen);
+        // Subtle glow near the playhead.
+        float nearHead = exp(-headDist * 0.12) * 0.45;
+        col = mix(col, liveCol.rgb, nearHead);
+      } else {
+        col = mix(trackCol.rgb, lineCol.rgb, 0.24);
+      }
+    }
+  }
+
+  // Outer chamfered border.
+  float bw = lit > 0.05 ? 2.0 : 1.1;
+  float borderMask = smoothstep(bw + 0.4, bw - 0.4, -sd);
+  float3 bCol = lit > 0.05 ? liveCol.rgb : lineCol.rgb;
+  col = mix(col, bCol, borderMask);
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

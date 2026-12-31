@@ -1,0 +1,49 @@
+uniform float2 resolution;
+uniform float pixelRatio;
+uniform float4 faceCol;
+uniform float4 midCol;
+uniform float4 shadowCol;
+uniform float4 hiCol;
+uniform float4 ridgeCol;
+uniform float4 ridgeHi;
+uniform float gapWidth;
+
+half4 main(float2 p) {
+  float pr = max(pixelRatio, 1.0);
+  float px = max(1.0, floor(pr * 0.5 + 0.5));
+  float2 q = floor(p * pr);
+  float W = floor(resolution.x * pr);
+  float H = floor(resolution.y * pr);
+  float v = clamp(p.y / max(resolution.y, 1.0), 0.0, 1.0);
+
+  // Winamp titlebar gradient (#484861 -> #32324f).
+  float3 col = mix(midCol.rgb, faceCol.rgb, v);
+
+  // 1px raised top/left, dark bottom/right strip edge.
+  if (q.y < px || q.x < px) {
+    col = hiCol.rgb;
+  } else if (q.y >= H - px || q.x >= W - px) {
+    col = shadowCol.rgb;
+  } else {
+    // Iconic gold ridge lines flanking the centered WINAMP title.
+    float midX = resolution.x * 0.5;
+    float halfGap = gapWidth * 0.5;
+    float sideMargin = 6.0;
+    float inRidgeX = (p.x >= sideMargin && p.x <= resolution.x - sideMargin && (p.x < midX - halfGap || p.x > midX + halfGap)) ? 1.0 : 0.0;
+    float midY = H * 0.5;
+    float dy = q.y - midY;
+    if (inRidgeX > 0.5 && abs(dy) <= px * 4.0) {
+      float band = mod(floor((dy + px * 4.0) / px), 3.0);
+      if (band < 0.5) {
+        col = ridgeHi.rgb;
+      } else if (band < 1.5) {
+        col = ridgeCol.rgb;
+      } else {
+        col = shadowCol.rgb;
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

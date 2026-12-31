@@ -1,0 +1,124 @@
+uniform float2 resolution;
+uniform float animT;
+uniform float progress;
+uniform float bass;
+uniform float mid;
+uniform float treb;
+uniform float pulse;
+uniform float4 attrCol;
+uniform float4 magickaCol;
+uniform float4 staminaCol;
+uniform float4 goldCol;
+
+// Distance from point q to segment a..b.
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(dot(ba, ba), 0.00001);
+  float h = clamp(dot(pa, ba) / denom, 0.0, 1.0);
+  return length(pa - ba * h);
+}
+
+// Skyrim Skills Menu Constellation & Magic Nebula Visualizer
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 uv = p / float2(w, h);
+  float aspect = w / h;
+
+  // Deep Sovngarde / Skills Menu cosmic indigo-black sky.
+  float3 col = mix(float3(0.025, 0.038, 0.062), float3(0.014, 0.018, 0.028), uv.y);
+
+  // Swirling layered Magicka/Stamina/Frost nebula clouds reacting to bass/mid/treb + animT.
+  float2 q1 = (uv - float2(0.32 + 0.05 * sin(animT * 0.35), 0.48 + 0.04 * cos(animT * 0.28))) * float2(aspect, 1.0);
+  float2 q2 = (uv - float2(0.68 + 0.05 * cos(animT * 0.31), 0.42 + 0.05 * sin(animT * 0.24))) * float2(aspect, 1.0);
+  float2 q3 = (uv - float2(0.50, 0.62 + 0.03 * sin(animT * 0.42))) * float2(aspect, 1.0);
+
+  float swirl1 = sin(q1.x * 5.2 + q1.y * 4.1 + 0.7 * sin(q1.y * 3.4 - animT * 0.22) + animT * 0.55) * 0.5 + 0.5;
+  float swirl2 = cos(q2.x * 4.6 - q2.y * 5.4 + 0.65 * cos(q2.x * 3.1 + animT * 0.19) - animT * 0.48) * 0.5 + 0.5;
+  float fil = sin((uv.x * aspect * 3.8 - uv.y * 4.7) + 0.8 * sin(uv.y * 5.2 + animT * 0.25) - animT * 0.32) * 0.5 + 0.5;
+  float neb1 = exp(-dot(q1, q1) * 3.2) * (0.35 + 0.36 * bass) * (0.58 + 0.42 * swirl1);
+  float neb2 = exp(-dot(q2, q2) * 3.0) * (0.30 + 0.34 * mid) * (0.58 + 0.42 * swirl2);
+  float neb3 = exp(-dot(q3, q3) * 4.0) * (0.20 + 0.28 * treb) * (0.65 + 0.35 * fil);
+
+  col += magickaCol.rgb * neb1 * 0.92;
+  col += mix(staminaCol.rgb, attrCol.rgb, 0.55) * neb2 * 0.98;
+  col += mix(attrCol.rgb, float3(0.28, 0.68, 0.82), 0.35) * neb3 * 0.82;
+
+  // Fine background starfield dust.
+  float2 cell = floor(uv * float2(28.0, 20.0));
+  float2 fuv = fract(uv * float2(28.0, 20.0)) - 0.5;
+  float rnd = fract(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
+  if (rnd > 0.76) {
+    float2 jitter = float2(fract(rnd * 13.7) - 0.5, fract(rnd * 29.3) - 0.5) * 0.55;
+    float sd = length(fuv - jitter);
+    float tw = 0.55 + 0.45 * sin(animT * (1.2 + rnd * 2.5) + rnd * 19.0);
+    float star = smoothstep(0.14, 0.02, sd) * tw * (0.35 + 0.35 * treb);
+    col += float3(0.85, 0.92, 1.0) * star;
+  }
+
+  // 7-star Skyrim Skill Constellation tree (points normalized in aspect-corrected space).
+  float2 c0 = float2(0.50, 0.80);
+  float2 c1 = float2(0.36, 0.62);
+  float2 c2 = float2(0.64, 0.60);
+  float2 c3 = float2(0.28, 0.42);
+  float2 c4 = float2(0.50, 0.45);
+  float2 c5 = float2(0.72, 0.38);
+  float2 c6 = float2(0.50, 0.22);
+
+  float2 sc = float2(aspect, 1.0);
+  float2 pA = uv * sc;
+  float pr = clamp(progress, 0.0, 1.0);
+
+  // Connecting constellation lines.
+  float l01 = segDist(pA, c0 * sc, c1 * sc);
+  float l02 = segDist(pA, c0 * sc, c2 * sc);
+  float l13 = segDist(pA, c1 * sc, c3 * sc);
+  float l14 = segDist(pA, c1 * sc, c4 * sc);
+  float l24 = segDist(pA, c2 * sc, c4 * sc);
+  float l25 = segDist(pA, c2 * sc, c5 * sc);
+  float l46 = segDist(pA, c4 * sc, c6 * sc);
+  float l36 = segDist(pA, c3 * sc, c6 * sc);
+  float l56 = segDist(pA, c5 * sc, c6 * sc);
+
+  float minL = min(min(min(l01, l02), min(l13, l14)), min(min(l24, l25), min(l46, min(l36, l56))));
+  float lineCore = smoothstep(0.006, 0.0012, minL) * (0.48 + 0.30 * mid);
+  float lineGlow = exp(-minL * 55.0) * (0.22 + 0.22 * bass);
+  col += mix(attrCol.rgb, float3(1.0), 0.45) * (lineCore + lineGlow);
+
+  // Draw the 7 perk stars; perks unlock/illuminate gold-white as song progress climbs!
+  for (int i = 0; i < 7; i++) {
+    float2 pt = c0;
+    if (i == 1) { pt = c1; }
+    else if (i == 2) { pt = c2; }
+    else if (i == 3) { pt = c3; }
+    else if (i == 4) { pt = c4; }
+    else if (i == 5) { pt = c5; }
+    else if (i == 6) { pt = c6; }
+
+    float dStar = length(pA - pt * sc);
+    float thresh = float(i) / 6.5;
+    float unlocked = smoothstep(thresh - 0.04, thresh + 0.04, pr);
+    float flare = 0.022 + 0.010 * unlocked + 0.008 * pulse;
+    float core = smoothstep(flare * 0.72, flare * 0.14, dStar);
+    float halo = exp(-dStar / max(flare, 0.008) * 1.35) * (0.38 + 0.45 * unlocked + 0.25 * pulse);
+
+    // 4-point star diffraction spikes on unlocked perks.
+    float2 dp = abs(pA - pt * sc);
+    float spike = (exp(-dp.x * 160.0) * exp(-dp.y * 22.0) + exp(-dp.y * 160.0) * exp(-dp.x * 22.0)) * (0.35 + 0.55 * unlocked);
+
+    float3 starTint = mix(attrCol.rgb, goldCol.rgb, unlocked * 0.65);
+    col += starTint * (halo + spike * 0.7) + float3(1.0) * core;
+  }
+
+  // Subtle dark smoke vignette + crisp 1px silver frame inside the viewport.
+  float vig = 1.0 - 0.35 * pow(length(uv - 0.5) * 1.35, 2.0);
+  col *= vig;
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.1) {
+    col = float3(0.45, 0.45, 0.435);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

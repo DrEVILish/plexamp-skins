@@ -1,0 +1,184 @@
+uniform float2 resolution;
+uniform float oledMode;  // 1 = OP-1 dual-reel vector tape, 2 = live teal/white synth waveform bars
+uniform float animT;
+uniform float progress;
+uniform float4 screenCol;
+uniform float4 glyphCol;
+uniform float4 tealCol;
+uniform float4 blueCol;
+uniform float4 orangeCol;
+uniform shader bars;     // 16x1 specB
+uniform shader scope;    // 64x1 waveBuf
+
+float ringLine(float r, float rad, float thick) {
+  return smoothstep(thick, thick * 0.25, abs(r - rad));
+}
+
+float drawVectorReel(float2 p, float2 c, float maxR, float hubR, float packFrac, float angle, inout float3 col, float3 whiteInk, float3 blueInk) {
+  float2 d = p - c;
+  float r = length(d);
+  float packR = mix(hubR + 4.0, maxR, clamp(packFrac, 0.0, 1.0));
+
+  // Crisp OP-1 outer tape reel outline ring (white) + subtle blue tape pack circle.
+  float outerA = ringLine(r, maxR, 1.45);
+  col = mix(col, whiteInk, outerA);
+
+  float packA = ringLine(r, packR, 1.3);
+  col = mix(col, blueInk, packA * 0.92);
+
+  // Inner concentric tape winding guide ring.
+  if (packR > hubR + 8.0) {
+    float midR = mix(hubR, packR, 0.52);
+    col = mix(col, blueInk * 0.55, ringLine(r, midR, 0.9));
+  }
+
+  // Rotating 3-spoke hub + inner mechanical ring.
+  float hubA = ringLine(r, hubR, 1.4);
+  col = mix(col, whiteInk, hubA);
+  float boreA = ringLine(r, hubR * 0.42, 1.2);
+  col = mix(col, whiteInk, boreA);
+
+  if (r > hubR * 0.42 && r < hubR) {
+    float ang = atan(d.y, d.x) - angle;
+    float spokeDist = abs(sin(ang * 1.5)) * r;
+    float spokeA = smoothstep(1.3, 0.35, spokeDist);
+    col = mix(col, whiteInk, spokeA);
+  }
+  // Small rotating blue hub marker dot on outer hub rim.
+  float2 markPt = c + float2(cos(angle), sin(angle)) * (hubR * 1.22);
+  float mA = smoothstep(2.1, 0.8, length(p - markPt));
+  col = mix(col, blueInk, mA);
+
+  return 0.0;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float prog = clamp(progress, 0.0, 1.0);
+  float3 col = screenCol.rgb;
+
+  // Fine OP-1 OLED coordinate dot grid.
+  float2 gPt = mod(p, 16.0) - float2(8.0);
+  if (length(gPt) < 0.75) {
+    col += float3(0.055, 0.06, 0.068);
+  }
+
+  if (oledMode >= 1.5) {
+    // Mode 2: Live Teal / White OP-1 Synth Waveform & Segmented Bar Analyzer!
+    float padX = 10.0;
+    float padY = 12.0;
+    float iw = max(w - padX * 2.0, 16.0);
+    float ih = max(h - padY * 2.0, 16.0);
+    float ix = p.x - padX;
+    float iy = (h - padY) - p.y; // 0 bottom -> ih top
+
+    // Horizontal synth reference axes.
+    if (abs(p.y - h * 0.5) < 0.6 && p.x > padX && p.x < w - padX) {
+      col = mix(col, float3(0.22, 0.24, 0.27), 0.75);
+    }
+
+    // 16 crisp white/teal segmented synthesizer bars in lower 60%.
+    if (ix >= 0.0 && ix < iw && iy >= 0.0 && iy <= ih) {
+      float bands = 16.0;
+      float cellW = iw / bands;
+      float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+      float cellX = ix - bIdx * cellW;
+      if (cellX < cellW * 0.68) {
+        float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+        float normY = iy / ih;
+        float segMask = step(mod(iy, 5.0), 3.1);
+        if (segMask > 0.5 && normY <= lvl * 0.85 && lvl > 0.02) {
+          float3 bCol = normY > 0.68 ? orangeCol.rgb : (normY > 0.36 ? tealCol.rgb : glyphCol.rgb);
+          col = mix(col, bCol, 0.75);
+        }
+      }
+    }
+
+    // Crisp teal vector oscilloscope waveform trace overlaid across center!
+    if (ix >= 0.0 && ix <= iw) {
+      float u = clamp(ix / iw, 0.0, 1.0);
+      float fIdx = u * 63.0;
+      float i0 = floor(fIdx);
+      float i1 = i0 < 63.0 ? i0 + 1.0 : 63.0;
+      float s0 = scope.eval(float2(i0 + 0.5, 0.5)).r;
+      float s1 = scope.eval(float2(i1 + 0.5, 0.5)).r;
+      float s = mix(s0, s1, fract(fIdx));
+      float prevIdx = max(i0 - 1.0, 0.0);
+      float sPrev = scope.eval(float2(prevIdx + 0.5, 0.5)).r;
+      float y0 = h * (0.48 - clamp(s, -0.95, 0.95) * 0.36);
+      float y1 = h * (0.48 - clamp(sPrev, -0.95, 0.95) * 0.36);
+      float yLo = min(y0, y1);
+      float yHi = max(y0, y1);
+      float dist = p.y < yLo ? (yLo - p.y) : (p.y > yHi ? (p.y - yHi) : 0.0);
+      float lineA = smoothstep(1.8, 0.4, dist);
+      col = mix(col, tealCol.rgb, lineA);
+      col += glyphCol.rgb * smoothstep(0.9, 0.0, dist) * 0.5;
+    }
+
+    // Bottom progress hairline with orange OP-1 cursor.
+    float tlY = h - 7.0;
+    if (p.x > padX && p.x < w - padX && abs(p.y - tlY) < 0.75) {
+      col = float3(0.28, 0.30, 0.33);
+    }
+    float curX = padX + iw * prog;
+    if (abs(p.x - curX) < 1.3 && abs(p.y - tlY) < 4.0) {
+      col = orangeCol.rgb;
+    }
+
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Mode 1: Iconic Teenage Engineering OP-1 Dual-Reel Vector Tape Screen!
+  float cy = h * 0.45;
+  float spanX = min(w * 0.25, h * 0.42);
+  float2 leftC = float2(w * 0.5 - spanX, cy);
+  float2 rightC = float2(w * 0.5 + spanX, cy);
+  float maxR = min(spanX * 0.74, h * 0.30);
+  float hubR = maxR * 0.34;
+
+  float leftPack = clamp(1.0 - prog * 0.82, 0.15, 1.0);
+  float rightPack = clamp(0.18 + prog * 0.82, 0.15, 1.0);
+
+  // Spin both vector reels smoothly while playing (frozen at 0 redraws when paused!).
+  drawVectorReel(p, leftC, maxR, hubR, leftPack, -animT * 2.2, col, glyphCol.rgb, blueCol.rgb);
+  drawVectorReel(p, rightC, maxR, hubR, rightPack, -animT * 1.9, col, glyphCol.rgb, blueCol.rgb);
+
+  // Vector tape path looping down from both reels across two tiny guide rollers & head.
+  float guideY = cy + maxR + 10.0;
+  float2 gL = float2(leftC.x - maxR * 0.38, guideY);
+  float2 gR = float2(rightC.x + maxR * 0.38, guideY);
+  if (p.x >= gL.x && p.x <= gR.x && abs(p.y - guideY) < 0.9) {
+    col = mix(col, glyphCol.rgb, 0.85);
+  }
+  col = mix(col, glyphCol.rgb, ringLine(length(p - gL), 3.6, 1.2));
+  col = mix(col, glyphCol.rgb, ringLine(length(p - gR), 3.6, 1.2));
+
+  // Center OP-1 tape head ticks & 1:1 speed glyph geometry.
+  if (abs(p.x - w * 0.5) < 6.0 && abs(p.y - (guideY - 2.0)) < 5.0) {
+    if (abs(abs(p.x - w * 0.5) - 5.0) < 0.9 || abs(p.y - (guideY - 6.0)) < 0.9) {
+      col = mix(col, tealCol.rgb, 0.9);
+    }
+  }
+
+  // Iconic bottom OP-1 4-track tape strip with crisp orange playhead line!
+  float trackLeft = 14.0;
+  float trackRight = w - 14.0;
+  float trackY = h - 12.0;
+  if (p.x >= trackLeft && p.x <= trackRight) {
+    if (abs(p.y - trackY) < 0.7 || abs(p.y - (trackY - 4.0)) < 0.6) {
+      col = float3(0.28, 0.31, 0.35);
+    }
+    float playX = mix(trackLeft, trackRight, prog);
+    if (p.x <= playX && abs(p.y - trackY) < 1.1) {
+      col = tealCol.rgb;
+    }
+    if (abs(p.x - playX) < 1.3 && p.y >= trackY - 7.0 && p.y <= trackY + 4.0) {
+      col = orangeCol.rgb;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

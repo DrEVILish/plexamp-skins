@@ -1,0 +1,105 @@
+uniform float2 resolution;
+uniform float4 pocketCol;
+uniform float4 edgeCol;
+uniform float4 capCol;
+uniform float4 arcCol;
+uniform float4 focusCol;
+uniform float val;       // 0..1 normalized value arc around encoder collar
+uniform float angle;     // radians for rotating center slot cut
+uniform float focused;   // 1 = TV/hover focus frame
+uniform float touched;   // 1 = actively turning
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+  float vClamped = clamp(val, 0.0, 1.0);
+
+  // Outer OP-1 square encoder pocket with 2px key-side ledge.
+  float dSide = sdRoundBox(rel - float2(0.0, 1.0), halfSz - float2(0.5, 1.0), 7.5);
+  float aSide = smoothstep(0.8, -0.6, dSide);
+  float dKey = sdRoundBox(rel - float2(0.0, -0.5), halfSz - float2(0.8, 1.5), 7.0);
+  float aKey = smoothstep(0.8, -0.6, dKey);
+  float a = max(aSide, aKey);
+  float3 col = edgeCol.rgb;
+
+  if (aKey > 0.01) {
+    float3 face = dKey > -1.0 ? edgeCol.rgb : pocketCol.rgb;
+
+    float2 c = float2(w * 0.5, h * 0.5 - 1.0);
+    float2 d = p - c;
+    float r = length(d);
+    float maxR = min(w, h) * 0.42;
+    float skirtR = maxR * 0.86;
+    float capR = maxR * 0.50;
+
+    // Value arc around the collar (sweeps from -135 deg to +135 deg from top).
+    if (r > skirtR + 0.8 && r < maxR + 0.8) {
+      float theta = atan(d.x, -d.y); // 0 at top, -pi..pi
+      float normA = (theta + 2.3562) / 4.7124; // 0..1 across 270 deg
+      if (normA >= 0.0 && normA <= 1.0) {
+        face = normA <= vClamped ? arcCol.rgb : mix(pocketCol.rgb, edgeCol.rgb, 0.7);
+      }
+    }
+
+    // Light-grey fixed conical collar skirt (does not turn).
+    if (r <= skirtR) {
+      float kr = clamp(r / max(skirtR, 1.0), 0.0, 1.0);
+      face = mix(float3(0.91, 0.92, 0.93), float3(0.76, 0.79, 0.80), kr);
+      if (r > skirtR - 1.1) {
+        face = edgeCol.rgb;
+      }
+    }
+
+    // Fixed 2.5px downward cylinder side shadow under the colored cap (stays underneath as cap turns!).
+    float rShadow = length(d - float2(0.0, 2.5));
+    if (rShadow <= capR + 0.5) {
+      face = capCol.rgb * 0.55;
+    }
+
+    // Flat matte colored cylinder cap top.
+    if (r <= capR) {
+      float3 topCol = touched > 0.5 ? mix(capCol.rgb, float3(1.0), 0.12) : capCol.rgb;
+      // 1px dark cap rim + subtle top-edge light rim.
+      if (r > capR - 1.0) {
+        topCol = capCol.rgb * 0.65;
+      } else if (r > capR - 2.0 && d.y < 0.0) {
+        topCol = mix(capCol.rgb, float3(1.0), 0.25);
+      }
+
+      // Rotating central straight slot cut across 70% of the cap top!
+      float ca = cos(angle);
+      float sa = sin(angle);
+      float2 rotD = float2(d.x * ca + d.y * sa, -d.x * sa + d.y * ca);
+      if (abs(rotD.x) < 1.35 && abs(rotD.y) < capR * 0.72) {
+        topCol = capCol.rgb * 0.45;
+      }
+      // Small directional notch dot at top end of slot so orientation reads immediately.
+      if (length(rotD - float2(0.0, -capR * 0.58)) < 1.8) {
+        topCol = capCol.rgb * 0.32;
+      }
+
+      face = topCol;
+    }
+
+    col = mix(col, face, aKey);
+  }
+
+  // Unmistakable TV / hover focus highlight.
+  if (focused > 0.5) {
+    float dRing = abs(sdRoundBox(rel, halfSz - float2(1.5), 7.5));
+    if (dRing < 1.8) {
+      col = focusCol.rgb;
+      a = 1.0;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

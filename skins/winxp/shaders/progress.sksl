@@ -27,7 +27,7 @@ half4 main(float2 p) {
     float cell = 10.0;
     float inBlock = step(mod(ix, cell), 7.8);
     float blockEnd = (floor(ix / cell) + 0.5) * cell / innerW;
-    if (inBlock > 0.5 && blockEnd <= progress) {
+    if (inBlock > 0.5 && blockEnd <= clamp(progress, 0.0, 1.0)) {
       float yt = clamp(iy / innerH, 0.0, 1.0);
       // Authentic XP glossy green stops (orange for Zune!)
       if (scheme > 3.5) {
@@ -46,5 +46,6 @@ half4 main(float2 p) {
   } else if (p.y < 2.2) {
     col = mix(col, float3(0.75, 0.75, 0.77), 0.7);
   }
+  col = clamp(col, 0.0, 1.0);
   return half4(half3(col) * half(shape), half(shape));
 }

@@ -1,0 +1,1090 @@
+{
+  "format": 0,
+  "name": "Cyberpunk 2077",
+  "author": {
+    "name": "Ryan Freeman",
+    "url": "https://github.com/DrEVILish/plexamp-skins"
+  },
+  "grabber": false,
+  "focusRing": false,
+  "landscape": "root",
+  "queueFade": 36,
+  "settings": [
+    {
+      "key": "hud",
+      "type": "enum",
+      "label": "HUD Variant",
+      "group": "Appearance",
+      "default": 0,
+      "options": [
+        { "value": 0, "label": "Night City Red" },
+        { "value": 1, "label": "Edgerunner Yellow" },
+        { "value": 2, "label": "Netrunner Cyan" },
+        { "value": 3, "label": "Arasaka Black" }
+      ]
+    }
+  ],
+  "program": "// Cyberpunk 2077 — Night City HUD & Breach Protocol skin\n// Coral-red chamfered HUD frames, electric cyan live/focus telemetry, yellow tags, interactive BREACH visualizer.\nstate bool lowBat;\nstate bool breachOn;\nstate float animT;\nout color bgCol, bgBot, surfaceCol, surface2Col, keyBg, lineCol, accent, liveCol, yellowCol;\nout color textInk, mutedInk, plateBg, plateFg, hoverRowBg, breachBg, breachFg, dangerCol, onLive, onYellow;\nout float meterL, meterR, bassLvl, midLvl, trebLvl, beatFlash;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.breachBtnP || e.node == nodes.breachBtnL) {\n        breachOn = !breachOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Night City Red (default)\n    bgCol = #10070c;\n    bgBot = #060f13;\n    surfaceCol = #eb1a1018;\n    surface2Col = #110c14;\n    keyBg = #241118;\n    lineCol = #a8383d;\n    accent = #f44943;\n    liveCol = #00f0ff;\n    yellowCol = #fcee0a;\n    textInk = #ff7875;\n    mutedInk = #e05b5d;\n    plateBg = #7c2527;\n    plateFg = #ffe4e1;\n    hoverRowBg = #143640;\n    breachBg = #101e1e;\n    breachFg = #cfec58;\n    dangerCol = #ff2a3c;\n    onLive = #0b0a0f;\n    onYellow = #0b0a0f;\n\n    if (hud > 0.5 && hud < 1.5) {\n        // 1: Edgerunner Yellow\n        bgCol = #110e06;\n        bgBot = #070c10;\n        surfaceCol = #eb1c170b;\n        surface2Col = #121008;\n        keyBg = #241e0c;\n        lineCol = #9e9414;\n        accent = #fcee0a;\n        liveCol = #00f0ff;\n        yellowCol = #f44943;\n        textInk = #fff27a;\n        mutedInk = #d6c858;\n        plateBg = #635c09;\n        plateFg = #fffde6;\n        hoverRowBg = #123640;\n        breachBg = #111e1a;\n        breachFg = #cfec58;\n        onYellow = #ffffff;\n    } else if (hud > 1.5 && hud < 2.5) {\n        // 2: Netrunner Cyan\n        bgCol = #061014;\n        bgBot = #05080d;\n        surfaceCol = #eb0d1c23;\n        surface2Col = #091318;\n        keyBg = #10252e;\n        lineCol = #1c8a96;\n        accent = #00f0ff;\n        liveCol = #f44943;\n        yellowCol = #cfec58;\n        textInk = #8ef8ff;\n        mutedInk = #56cad4;\n        plateBg = #0d4b57;\n        plateFg = #e6feff;\n        hoverRowBg = #3d161b;\n        breachBg = #0c1f1c;\n        breachFg = #cfec58;\n        onLive = #ffffff;\n        onYellow = #0b0a0f;\n    } else if (hud > 2.5) {\n        // 3: Arasaka Black\n        bgCol = #0c0a0b;\n        bgBot = #060608;\n        surfaceCol = #eb161214;\n        surface2Col = #100d0e;\n        keyBg = #20191c;\n        lineCol = #787276;\n        accent = #e0e0e0;\n        liveCol = #ff2a3c;\n        yellowCol = #ff2a3c;\n        textInk = #ebe8eb;\n        mutedInk = #aba2a6;\n        plateBg = #59111a;\n        plateFg = #ffffff;\n        hoverRowBg = #451018;\n        breachBg = #141012;\n        breachFg = #ff5a68;\n        onLive = #ffffff;\n        onYellow = #ffffff;\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat;\n    if (activeAnim && breachOn && !lyricsOn) {\n        animT = mod(animT + dt, 628.3185);\n    }\n\n    float rawL = activeAnim ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = activeAnim ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n\n    float rawBass = (activeAnim && breachOn && !lyricsOn) ? clamp(bass_att * 0.55, 0.0, 1.0) : 0.0;\n    float rawMid = (activeAnim && breachOn && !lyricsOn) ? clamp(mid_att * 0.55, 0.0, 1.0) : 0.0;\n    float rawTreb = (activeAnim && breachOn && !lyricsOn) ? clamp(treb_att * 0.55, 0.0, 1.0) : 0.0;\n    float rawBeat = (activeAnim && breachOn && !lyricsOn && (beat || bass_beat)) ? 1.0 : 0.0;\n    bassLvl = skin.decay(rawBass, 0.88);\n    midLvl = skin.decay(rawMid, 0.88);\n    trebLvl = skin.decay(rawTreb, 0.88);\n    beatFlash = skin.decay(rawBeat, 0.88);\n}\n",
+  "parts": {
+    "cpBtn": {
+      "with": {
+        "glyph": "next",
+        "w": 38,
+        "h": 34,
+        "size": 16,
+        "active": "0.0",
+        "iconCol": "=textInk"
+      },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "cpkey",
+          "uniforms": {
+            "baseCol": "=keyBg",
+            "lineCol": "=lineCol",
+            "accentCol": "=accent",
+            "liveCol": "=liveCol",
+            "plateCol": "=plateBg",
+            "primary": 0,
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": "$active"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyph",
+          "color": "$iconCol",
+          "hovered": { "color": "=liveCol" },
+          "style": { "width": "$size", "height": "$size" }
+        }
+      ]
+    },
+    "cpDualBtn": {
+      "with": {
+        "glyph": "next",
+        "glyphOn": "next",
+        "cond": "false",
+        "w": 38,
+        "h": 34,
+        "size": 16,
+        "active": "0.0",
+        "iconCol": "=textInk"
+      },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "cpkey",
+          "uniforms": {
+            "baseCol": "=keyBg",
+            "lineCol": "=lineCol",
+            "accentCol": "=accent",
+            "liveCol": "=liveCol",
+            "plateCol": "=plateBg",
+            "primary": 0,
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": "$active"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyph",
+          "when": "=!($cond)",
+          "color": "$iconCol",
+          "hovered": { "color": "=liveCol" },
+          "style": { "width": "$size", "height": "$size" }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyphOn",
+          "when": "=$cond",
+          "color": "$iconCol",
+          "hovered": { "color": "=liveCol" },
+          "style": { "width": "$size", "height": "$size" }
+        }
+      ]
+    },
+    "cpPlay": {
+      "type": "button",
+      "action": "toggle",
+      "buffering": "spinner",
+      "label": "Play or pause",
+      "style": { "width": 60, "height": 38, "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "cpkey",
+          "uniforms": {
+            "baseCol": "=keyBg",
+            "lineCol": "=lineCol",
+            "accentCol": "=accent",
+            "liveCol": "=liveCol",
+            "plateCol": "=plateBg",
+            "primary": 1,
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": 0
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "icon",
+          "icon": "pause",
+          "color": "=plateFg",
+          "hovered": { "color": "=onLive" },
+          "opacity": "=playing || buffering ? 1.0 : 0.0",
+          "style": { "position": "absolute", "width": 20, "height": 20 }
+        },
+        {
+          "type": "icon",
+          "icon": "play",
+          "color": "=plateFg",
+          "hovered": { "color": "=onLive" },
+          "opacity": "=playing || buffering ? 0.0 : 1.0",
+          "translateX": 1.6,
+          "style": { "position": "absolute", "width": 20, "height": 20 }
+        }
+      ]
+    },
+    "cpSoftKey": {
+      "with": { "text": "KEY", "active": "0.0", "fg": "=textInk" },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "style": { "minWidth": 30, "height": 28, "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "cpkey",
+          "uniforms": {
+            "baseCol": "=keyBg",
+            "lineCol": "=lineCol",
+            "accentCol": "=accent",
+            "liveCol": "=liveCol",
+            "plateCol": "=plateBg",
+            "primary": 0,
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": "$active"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "text",
+          "text": "$text",
+          "font": "fonts/rajdhani-semibold.ttf",
+          "case": "upper",
+          "size": 12,
+          "lineHeight": 16,
+          "tracking": 0.6,
+          "color": "$fg",
+          "hovered": { "color": "#ffffff" },
+          "lines": 1
+        }
+      ]
+    },
+    "cpRule": {
+      "type": "box",
+      "style": { "flexDirection": "row", "alignItems": "center", "height": 3, "gap": 6 },
+      "children": [
+        { "type": "box", "fill": "=accent", "style": { "flex": 1, "height": 1.5 } },
+        { "type": "box", "fill": "=liveCol", "style": { "width": 32, "height": 2.5 } },
+        { "type": "box", "fill": "=accent", "style": { "flex": 1, "height": 1.5 } }
+      ]
+    },
+    "headerHud": {
+      "type": "box",
+      "style": { "gap": 5 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+          "children": [
+            {
+              "type": "box",
+              "style": { "flexDirection": "row", "alignItems": "center", "gap": 8, "flex": 1, "minWidth": 0 },
+              "children": [
+                {
+                  "type": "box",
+                  "fill": "=yellowCol",
+                  "style": { "paddingHorizontal": 6, "paddingVertical": 2 },
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "NETLINK",
+                      "when": "=!breachOn",
+                      "font": "fonts/rajdhani-bold.ttf",
+                      "case": "upper",
+                      "size": 11,
+                      "lineHeight": 14,
+                      "tracking": 0.8,
+                      "color": "=onYellow",
+                      "lines": 1
+                    },
+                    {
+                      "type": "text",
+                      "text": "BREACH",
+                      "when": "=breachOn",
+                      "font": "fonts/rajdhani-bold.ttf",
+                      "case": "upper",
+                      "size": 11,
+                      "lineHeight": 14,
+                      "tracking": 0.8,
+                      "color": "=onYellow",
+                      "lines": 1
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "{app} // HUD",
+                  "font": "fonts/rajdhani-bold.ttf",
+                  "case": "upper",
+                  "size": 14,
+                  "lineHeight": 18,
+                  "tracking": 1.1,
+                  "color": "=textInk",
+                  "lines": 1,
+                  "style": { "flexShrink": 1, "minWidth": 0 }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "{format}",
+              "when": ["landscape", "=quality > 0 || bitrate > 0"],
+              "font": "mono",
+              "size": 11,
+              "lineHeight": 15,
+              "color": "=liveCol",
+              "lines": 1,
+              "style": { "flexShrink": 0 }
+            },
+            {
+              "type": "text",
+              "text": "{codec}",
+              "when": ["portrait", "=quality > 0 || bitrate > 0"],
+              "font": "mono",
+              "size": 11,
+              "lineHeight": 15,
+              "color": "=liveCol",
+              "lines": 1,
+              "style": { "flexShrink": 0 }
+            },
+            {
+              "use": "cpBtn",
+              "action": "close",
+              "when": "!tv",
+              "with": { "glyph": "chevron-down", "label": "Close player", "w": 30, "h": 26, "size": 14, "iconCol": "=liveCol" }
+            }
+          ]
+        },
+        { "use": "cpRule" }
+      ]
+    },
+    "metaBlock": {
+      "type": "box",
+      "style": { "gap": 3 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+          "children": [
+            {
+              "type": "text",
+              "text": "{title}",
+              "font": "fonts/rajdhani-bold.ttf",
+              "case": "upper",
+              "size": 22,
+              "lineHeight": 26,
+              "tracking": 0.6,
+              "color": "=textInk",
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            },
+            { "type": "rating", "color": "=yellowCol", "track": "=lineCol", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "{artist}",
+          "font": "fonts/rajdhani-semibold.ttf",
+          "case": "upper",
+          "size": 14,
+          "lineHeight": 18,
+          "tracking": 0.8,
+          "color": "=liveCol",
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "text": "{albumYear}[ · TRK {queuePosition}/{queueLength}]",
+          "font": "mono",
+          "case": "upper",
+          "size": 11,
+          "lineHeight": 15,
+          "color": "=mutedInk",
+          "lines": 1
+        }
+      ]
+    },
+    "seekBlock": {
+      "type": "box",
+      "style": { "gap": 6 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "height": 22 },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "cpbar",
+              "uniforms": {
+                "val": "=floor(progress * 400.0) / 400.0",
+                "lit": 0.0,
+                "trackCol": "=surface2Col",
+                "lineCol": "=lineCol",
+                "accentCol": "=accent",
+                "liveCol": "=liveCol"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            {
+              "type": "seek",
+              "focusRing": true,
+              "color": "#00000000",
+              "track": "#00000000",
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            }
+          ]
+        },
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "gap": 8 },
+          "children": [
+            {
+              "type": "text",
+              "text": "{time}",
+              "font": "mono",
+              "size": 12,
+              "lineHeight": 16,
+              "color": "=liveCol",
+              "lines": 1,
+              "style": { "minWidth": 46 }
+            },
+            {
+              "type": "shader",
+              "shader": "cpmeter",
+              "uniforms": {
+                "levelL": "=meterL",
+                "levelR": "=meterR",
+                "trackCol": "=surface2Col",
+                "lineCol": "=lineCol",
+                "liveCol": "=liveCol",
+                "accentCol": "=accent",
+                "yellowCol": "=yellowCol"
+              },
+              "style": { "flex": 1, "height": 14, "minWidth": 48 }
+            },
+            {
+              "type": "text",
+              "text": "{end}",
+              "font": "mono",
+              "size": 12,
+              "lineHeight": 16,
+              "color": "=liveCol",
+              "align": "right",
+              "lines": 1,
+              "style": { "minWidth": 46 }
+            }
+          ]
+        }
+      ]
+    },
+    "transportRow": {
+      "type": "box",
+      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 8 },
+      "children": [
+        { "use": "cpBtn", "action": "shuffle", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 36, "h": 34, "size": 15, "active": "=shuffled ? 1.0 : 0.0", "iconCol": "=shuffled ? liveCol : textInk" } },
+        { "use": "cpBtn", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "w": 42, "h": 34, "size": 16 } },
+        { "use": "cpPlay" },
+        { "use": "cpBtn", "action": "next", "with": { "glyph": "next", "label": "Next track", "w": 42, "h": 34, "size": 16 } },
+        { "use": "cpDualBtn", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 36, "h": 34, "size": 15, "active": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? liveCol : textInk" } }
+      ]
+    },
+    "volumeStrip": {
+      "type": "box",
+      "when": "=!tv && volumeControl < 2",
+      "style": { "flexDirection": "row", "alignItems": "center", "gap": 8 },
+      "children": [
+        { "use": "cpDualBtn", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 34, "h": 28, "size": 15, "active": "=muted ? 1.0 : 0.0", "iconCol": "=muted ? dangerCol : textInk" } },
+        {
+          "type": "box",
+          "style": { "flex": 1, "height": 20 },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "cpbar",
+              "uniforms": {
+                "val": "=muted ? 0.0 : volume",
+                "lit": 0.0,
+                "trackCol": "=surface2Col",
+                "lineCol": "=lineCol",
+                "accentCol": "=liveCol",
+                "liveCol": "=yellowCol"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            {
+              "type": "volume",
+              "focusRing": true,
+              "color": "#00000000",
+              "track": "#00000000",
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            }
+          ]
+        }
+      ]
+    },
+    "breachStage": {
+      "type": "box",
+      "style": { "flex": 1, "width": "100%", "height": "100%" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "cpbreach",
+          "uniforms": {
+            "animT": "=animT",
+            "bassLvl": "=bassLvl",
+            "midLvl": "=midLvl",
+            "trebLvl": "=trebLvl",
+            "beatFlash": "=beatFlash",
+            "breachBg": "=breachBg",
+            "breachFg": "=breachFg",
+            "liveCol": "=liveCol",
+            "accentCol": "=accent",
+            "yellowCol": "=yellowCol"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "box",
+          "style": { "paddingHorizontal": 8, "paddingTop": 2 },
+          "children": [
+            {
+              "type": "text",
+              "text": "CODE MATRIX // BREACH",
+              "font": "fonts/rajdhani-bold.ttf",
+              "case": "upper",
+              "size": 11,
+              "lineHeight": 15,
+              "tracking": 0.9,
+              "color": "#0b0a0f",
+              "lines": 1
+            }
+          ]
+        }
+      ]
+    },
+    "utilityRight": {
+      "type": "box",
+      "style": { "flexDirection": "row", "alignItems": "center", "gap": 3, "flexShrink": 0 },
+      "children": [
+        { "use": "cpDualBtn", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 30, "h": 28, "size": 14, "active": "=casting ? 1.0 : 0.0", "iconCol": "=casting ? liveCol : textInk" } },
+        { "use": "cpBtn", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 30, "h": 28, "size": 14, "active": "=rooms > 1 ? 1.0 : 0.0", "iconCol": "=rooms > 1 ? liveCol : textInk" } },
+        { "use": "cpBtn", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue", "w": 30, "h": 28, "size": 14 } },
+        { "use": "cpSoftKey", "action": "menu", "with": { "text": "MENU", "label": "Menu", "active": 0 } }
+      ]
+    }
+  },
+  "root": {
+    "type": "box",
+    "bleed": true,
+    "fill": "#10070c",
+    "style": { "flex": 1 },
+    "children": [
+      {
+        "type": "shader",
+        "shader": "cpbg",
+        "bleed": true,
+        "fixed": true,
+        "density": 1,
+        "uniforms": {
+          "bgCol": "=bgCol",
+          "bgBot": "=bgBot",
+          "accentCol": "=accent",
+          "liveCol": "=liveCol"
+        },
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+      },
+      {
+        "when": "portrait",
+        "type": "box",
+        "safe": "both",
+        "style": { "flex": 1, "paddingHorizontal": 12, "paddingTop": 14, "paddingBottom": 8, "gap": 8 },
+        "styleBeside": { "paddingHorizontal": 12, "paddingTop": 10, "paddingBottom": 8, "gap": 8 },
+        "children": [
+          { "use": "headerHud" },
+          {
+            "type": "box",
+            "style": { "flex": 1, "minHeight": 0, "padding": 10, "gap": 8, "justifyContent": "space-between" },
+            "children": [
+              {
+                "type": "shader",
+                "shader": "cpframe",
+                "uniforms": {
+                  "surfaceCol": "=surfaceCol",
+                  "lineCol": "=lineCol",
+                  "accentCol": "=accent",
+                  "liveCol": "=liveCol",
+                  "cutSize": 14.0,
+                  "brackets": 0.0
+                },
+                "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+              },
+              {
+                "when": "=!tv || !beside",
+                "type": "box",
+                "style": { "flex": 1, "minHeight": 0, "justifyContent": "center", "gap": 10 },
+                "children": [
+                  {
+                    "type": "box",
+                    "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
+                    "children": [
+                      {
+                        "type": "box",
+                        "when": "=!lyricsOn && !breachOn",
+                        "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "padding": 4 },
+                        "children": [
+                          {
+                            "type": "shader",
+                            "shader": "cpframe",
+                            "uniforms": {
+                              "surfaceCol": "=surface2Col",
+                              "lineCol": "=lineCol",
+                              "accentCol": "=accent",
+                              "liveCol": "=liveCol",
+                              "cutSize": 10.0,
+                              "brackets": 1.0
+                            },
+                            "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                          },
+                          {
+                            "type": "art",
+                            "contain": true,
+                            "containAlign": "center",
+                            "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 }
+                          }
+                        ]
+                      },
+                      {
+                        "type": "box",
+                        "when": "=!lyricsOn && breachOn",
+                        "style": { "flex": 1, "width": "100%", "height": "100%" },
+                        "children": [ { "use": "breachStage" } ]
+                      },
+                      {
+                        "type": "lyrics",
+                        "when": "=lyricsOn",
+                        "font": "fonts/rajdhani-semibold.ttf",
+                        "size": 20,
+                        "color": "=skin.alpha(textInk, 0.55)",
+                        "sung": "=liveCol",
+                        "style": { "flex": 1, "width": "100%", "height": "100%" }
+                      }
+                    ]
+                  },
+                  { "use": "metaBlock" }
+                ]
+              },
+              {
+                "when": "=tv && beside",
+                "type": "box",
+                "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 14 },
+                "children": [
+                  {
+                    "type": "box",
+                    "when": "=!lyricsOn && !breachOn",
+                    "style": { "width": 152, "height": 152, "padding": 4, "flexShrink": 0 },
+                    "children": [
+                      {
+                        "type": "shader",
+                        "shader": "cpframe",
+                        "uniforms": {
+                          "surfaceCol": "=surface2Col",
+                          "lineCol": "=lineCol",
+                          "accentCol": "=accent",
+                          "liveCol": "=liveCol",
+                          "cutSize": 10.0,
+                          "brackets": 1.0
+                        },
+                        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                      },
+                      { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } }
+                    ]
+                  },
+                  {
+                    "type": "box",
+                    "when": "=!lyricsOn && breachOn",
+                    "style": { "width": 152, "height": 152, "flexShrink": 0 },
+                    "children": [ { "use": "breachStage" } ]
+                  },
+                  {
+                    "type": "lyrics",
+                    "when": "=lyricsOn",
+                    "font": "fonts/rajdhani-semibold.ttf",
+                    "size": 18,
+                    "color": "=skin.alpha(textInk, 0.55)",
+                    "sung": "=liveCol",
+                    "style": { "flex": 1, "height": "100%" }
+                  },
+                  {
+                    "type": "box",
+                    "when": "=!lyricsOn",
+                    "style": { "flex": 1, "minWidth": 0 },
+                    "children": [ { "use": "metaBlock" } ]
+                  }
+                ]
+              },
+              { "use": "seekBlock" },
+              { "use": "transportRow" },
+              { "use": "volumeStrip" }
+            ]
+          },
+          {
+            "type": "box",
+            "style": { "gap": 5 },
+            "children": [
+              { "use": "cpRule" },
+              {
+                "type": "box",
+                "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 4 },
+                "children": [
+                  {
+                    "type": "box",
+                    "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 3 },
+                    "children": [
+                      {
+                        "type": "box",
+                        "as": "breachBtnP",
+                        "role": "button",
+                        "label": "Toggle Breach Protocol HUD",
+                        "style": { "minWidth": 38, "height": 28, "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
+                        "children": [
+                          {
+                            "type": "shader",
+                            "shader": "cpkey",
+                            "uniforms": {
+                              "baseCol": "=keyBg",
+                              "lineCol": "=lineCol",
+                              "accentCol": "=accent",
+                              "liveCol": "=liveCol",
+                              "plateCol": "=plateBg",
+                              "primary": 0,
+                              "lit": "=hovered ? 1.0 : 0.0",
+                              "down": 0.0,
+                              "active": "=breachOn ? 1.0 : 0.0"
+                            },
+                            "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                          },
+                          {
+                            "type": "text",
+                            "text": "BRCH",
+                            "when": "!tv",
+                            "font": "fonts/rajdhani-bold.ttf",
+                            "case": "upper",
+                            "size": 12,
+                            "lineHeight": 16,
+                            "tracking": 0.5,
+                            "color": "=breachOn ? yellowCol : liveCol",
+                            "hovered": { "color": "#ffffff" },
+                            "lines": 1
+                          },
+                          {
+                            "type": "text",
+                            "text": "BREACH",
+                            "when": "tv",
+                            "font": "fonts/rajdhani-bold.ttf",
+                            "case": "upper",
+                            "size": 12,
+                            "lineHeight": 16,
+                            "tracking": 0.6,
+                            "color": "=breachOn ? yellowCol : liveCol",
+                            "hovered": { "color": "#ffffff" },
+                            "lines": 1
+                          }
+                        ]
+                      },
+                      { "use": "cpSoftKey", "action": "dj", "with": { "text": "DJ", "label": "Guest DJ", "active": "=dj > 0.5 ? 1.0 : 0.0", "fg": "=dj > 0.5 ? plateFg : textInk" } },
+                      { "use": "cpSoftKey", "action": "eq", "with": { "text": "EQ", "label": "Equalizer", "active": "=eq ? 1.0 : 0.0", "fg": "=eq ? plateFg : textInk" } },
+                      { "use": "cpSoftKey", "action": "lyrics", "with": { "text": "LYR", "label": "Lyrics", "active": "=lyricsOn ? 1.0 : 0.0", "fg": "=lyricsOn ? plateFg : textInk" } },
+                      { "use": "cpSoftKey", "action": "signalPath", "when": "=quality > 0", "with": { "text": "SIG", "label": "Signal path" } }
+                    ]
+                  },
+                  { "use": "utilityRight" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "when": "landscape",
+        "type": "box",
+        "safe": "both",
+        "style": { "flex": 1, "paddingHorizontal": 14, "paddingTop": 14, "paddingBottom": 8, "gap": 8 },
+        "children": [
+          { "use": "headerHud" },
+          {
+            "type": "box",
+            "style": { "flex": 1, "minHeight": 0, "padding": 12, "flexDirection": "row", "alignItems": "center", "gap": 16 },
+            "children": [
+              {
+                "type": "shader",
+                "shader": "cpframe",
+                "uniforms": {
+                  "surfaceCol": "=surfaceCol",
+                  "lineCol": "=lineCol",
+                  "accentCol": "=accent",
+                  "liveCol": "=liveCol",
+                  "cutSize": 14.0,
+                  "brackets": 0.0
+                },
+                "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+              },
+              {
+                "type": "box",
+                "when": "=!lyricsOn && !breachOn",
+                "style": { "height": "100%", "maxWidth": "44%", "aspectRatio": 1, "padding": 4, "flexShrink": 1 },
+                "children": [
+                  {
+                    "type": "shader",
+                    "shader": "cpframe",
+                    "uniforms": {
+                      "surfaceCol": "=surface2Col",
+                      "lineCol": "=lineCol",
+                      "accentCol": "=accent",
+                      "liveCol": "=liveCol",
+                      "cutSize": 10.0,
+                      "brackets": 1.0
+                    },
+                    "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                  },
+                  { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } }
+                ]
+              },
+              {
+                "type": "box",
+                "when": "=!lyricsOn && breachOn",
+                "style": { "height": "100%", "maxWidth": "44%", "aspectRatio": 1, "flexShrink": 1 },
+                "children": [ { "use": "breachStage" } ]
+              },
+              {
+                "type": "lyrics",
+                "when": "=lyricsOn",
+                "font": "fonts/rajdhani-semibold.ttf",
+                "size": 20,
+                "color": "=skin.alpha(textInk, 0.55)",
+                "sung": "=liveCol",
+                "style": { "flex": 1, "height": "100%" }
+              },
+              {
+                "type": "box",
+                "style": { "flex": 1, "minWidth": 0, "gap": 10, "justifyContent": "center" },
+                "children": [
+                  { "use": "metaBlock" },
+                  { "use": "seekBlock" },
+                  { "use": "transportRow" },
+                  { "use": "volumeStrip" }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "style": { "gap": 5 },
+            "children": [
+              { "use": "cpRule" },
+              {
+                "type": "box",
+                "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 6 },
+                "children": [
+                  {
+                    "type": "box",
+                    "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 4, "flexWrap": "wrap" },
+                    "children": [
+                      {
+                        "type": "box",
+                        "as": "breachBtnL",
+                        "role": "button",
+                        "label": "Toggle Breach Protocol HUD",
+                        "style": { "minWidth": 52, "height": 28, "paddingHorizontal": 7, "alignItems": "center", "justifyContent": "center" },
+                        "children": [
+                          {
+                            "type": "shader",
+                            "shader": "cpkey",
+                            "uniforms": {
+                              "baseCol": "=keyBg",
+                              "lineCol": "=lineCol",
+                              "accentCol": "=accent",
+                              "liveCol": "=liveCol",
+                              "plateCol": "=plateBg",
+                              "primary": 0,
+                              "lit": "=hovered ? 1.0 : 0.0",
+                              "down": 0.0,
+                              "active": "=breachOn ? 1.0 : 0.0"
+                            },
+                            "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                          },
+                          {
+                            "type": "text",
+                            "text": "BREACH",
+                            "font": "fonts/rajdhani-bold.ttf",
+                            "case": "upper",
+                            "size": 12,
+                            "lineHeight": 16,
+                            "tracking": 0.6,
+                            "color": "=breachOn ? yellowCol : liveCol",
+                            "hovered": { "color": "#ffffff" },
+                            "lines": 1
+                          }
+                        ]
+                      },
+                      { "use": "cpSoftKey", "action": "dj", "with": { "text": "DJ", "label": "Guest DJ", "active": "=dj > 0.5 ? 1.0 : 0.0", "fg": "=dj > 0.5 ? plateFg : textInk" } },
+                      { "use": "cpSoftKey", "action": "eq", "with": { "text": "EQ", "label": "Equalizer", "active": "=eq ? 1.0 : 0.0", "fg": "=eq ? plateFg : textInk" } },
+                      { "use": "cpSoftKey", "action": "lyrics", "with": { "text": "LYR", "label": "Lyrics", "active": "=lyricsOn ? 1.0 : 0.0", "fg": "=lyricsOn ? plateFg : textInk" } },
+                      { "use": "cpSoftKey", "action": "signalPath", "when": "=quality > 0", "with": { "text": "SIG", "label": "Signal path" } }
+                    ]
+                  },
+                  { "use": "utilityRight" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "safe": "top",
+        "when": "=!tv && hasGrabber",
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 4, "alignItems": "center" },
+        "children": [
+          {
+            "type": "box",
+            "style": { "flexDirection": "row", "alignItems": "center", "gap": 3 },
+            "children": [
+              { "type": "box", "fill": "=accent", "style": { "width": 16, "height": 3 } },
+              { "type": "box", "fill": "=liveCol", "style": { "width": 10, "height": 3 } },
+              { "type": "box", "fill": "=accent", "style": { "width": 16, "height": 3 } }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "below": {
+    "type": "box",
+    "fill": "=bgBot",
+    "style": { "paddingHorizontal": 14, "paddingTop": 14, "paddingBottom": 24, "gap": 8 },
+    "styleBeside": { "flex": 1, "paddingHorizontal": 14, "paddingTop": 14, "paddingBottom": 24 },
+    "children": [
+      {
+        "type": "box",
+        "when": "=listenTogether > 0",
+        "fill": "=breachBg",
+        "stroke": "=liveCol",
+        "strokeWidth": 1.5,
+        "style": { "flexDirection": "row", "alignItems": "center", "padding": 10, "gap": 10 },
+        "children": [
+          { "type": "box", "fill": "=liveCol", "style": { "width": 6, "height": 30 } },
+          {
+            "type": "box",
+            "style": { "flex": 1, "minWidth": 0, "gap": 2 },
+            "children": [
+              { "type": "text", "text": "{party}", "font": "fonts/rajdhani-bold.ttf", "case": "upper", "size": 15, "lineHeight": 19, "tracking": 0.9, "color": "=liveCol", "lines": 1 },
+              { "type": "text", "text": "{partyStatus}", "when": "=listenTogether == 1", "font": "mono", "size": 11, "lineHeight": 15, "color": "=breachFg", "lines": 1 },
+              { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "mono", "size": 11, "lineHeight": 15, "color": "=breachFg", "lines": 1 }
+            ]
+          },
+          { "use": "cpBtn", "action": "room", "with": { "glyph": "watch-together", "label": "Room", "w": 36, "h": 34, "size": 16, "iconCol": "=liveCol" } },
+          {
+            "type": "box",
+            "when": "=partyQr",
+            "fill": "#ffffff",
+            "style": { "padding": 3 },
+            "children": [ { "type": "art", "image": "partyQr", "style": { "width": 48, "height": 48 } } ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "style": { "flex": 1, "minHeight": 0, "padding": 10, "gap": 6 },
+        "children": [
+          {
+            "type": "shader",
+            "shader": "cpframe",
+            "uniforms": {
+              "surfaceCol": "=breachBg",
+              "lineCol": "=breachFg",
+              "accentCol": "=accent",
+              "liveCol": "=liveCol",
+              "cutSize": 12.0,
+              "brackets": 1.0
+            },
+            "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+          },
+          {
+            "type": "box",
+            "fill": "=breachFg",
+            "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 8, "paddingVertical": 4 },
+            "children": [
+              { "type": "text", "text": "CODE MATRIX // QUEUE", "font": "fonts/rajdhani-bold.ttf", "case": "upper", "size": 12, "lineHeight": 16, "tracking": 1.0, "color": "#0b0a0f", "lines": 1 },
+              { "type": "text", "text": "LEN", "font": "mono", "case": "upper", "size": 11, "lineHeight": 15, "color": "#0b0a0f", "lines": 1 }
+            ]
+          },
+          {
+            "type": "box",
+            "scrolls": true,
+            "follow": "current",
+            "styleBeside": { "flex": 1, "minHeight": 0 },
+            "children": [
+              {
+                "type": "repeat",
+                "of": "queue",
+                "from": -2,
+                "when": "=listenTogether == 0",
+                "item": {
+                  "type": "button",
+                  "action": "play",
+                  "fill": "=breachBg",
+                  "stroke": "#00000000",
+                  "strokeWidth": 2,
+                  "current": { "fill": "=plateBg", "stroke": "=accent" },
+                  "hovered": { "fill": "=hoverRowBg", "stroke": "=liveCol" },
+                  "transition": 0.14,
+                  "style": { "flexDirection": "row", "alignItems": "center", "height": 50, "paddingHorizontal": 6, "gap": 8 },
+                  "children": [
+                    { "type": "box", "fill": "=skin.alpha(breachFg, 0.18)", "style": { "position": "absolute", "left": 0, "right": 0, "bottom": 0, "height": 1 } },
+                    { "type": "box", "fill": "=accent", "opacity": 0.0, "current": { "opacity": 1.0 }, "hovered": { "opacity": 1.0, "fill": "=liveCol" }, "style": { "width": 4, "height": 28 } },
+                    { "type": "art", "image": "item", "style": { "width": 34, "height": 34 } },
+                    {
+                      "type": "box",
+                      "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                      "children": [
+                        { "type": "text", "text": "{item.title}", "font": "fonts/rajdhani-semibold.ttf", "case": "upper", "size": 14, "lineHeight": 18, "tracking": 0.4, "color": "=breachFg", "current": { "color": "=plateFg" }, "hovered": { "color": "=liveCol" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist}", "font": "fonts/rajdhani-medium.ttf", "case": "upper", "size": 12, "lineHeight": 15, "color": "=mutedInk", "current": { "color": "=plateFg" }, "hovered": { "color": "=textInk" }, "lines": 1 }
+                      ]
+                    },
+                    { "type": "rating", "color": "=yellowCol", "track": "=lineCol", "size": 8, "style": { "width": 46, "justifyContent": "flex-end" } },
+                    { "type": "text", "text": "{item.duration}", "font": "mono", "size": 11, "lineHeight": 16, "color": "=liveCol", "current": { "color": "=plateFg" }, "hovered": { "color": "=liveCol" }, "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+                  ]
+                }
+              },
+              {
+                "type": "repeat",
+                "of": "queue",
+                "from": "next",
+                "pool": false,
+                "when": "=listenTogether > 0",
+                "item": {
+                  "type": "button",
+                  "action": "play",
+                  "fill": "=breachBg",
+                  "stroke": "#00000000",
+                  "strokeWidth": 2,
+                  "hovered": { "fill": "=hoverRowBg", "stroke": "=liveCol" },
+                  "transition": 0.14,
+                  "style": { "flexDirection": "row", "alignItems": "center", "height": 54, "paddingHorizontal": 6, "gap": 8 },
+                  "children": [
+                    { "type": "box", "fill": "=skin.alpha(breachFg, 0.18)", "style": { "position": "absolute", "left": 0, "right": 0, "bottom": 0, "height": 1 } },
+                    {
+                      "type": "box",
+                      "style": { "width": 34, "height": 34 },
+                      "children": [
+                        { "type": "art", "image": "item", "style": { "width": 34, "height": 34 } },
+                        { "type": "art", "image": "itemAddedBy", "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 16, "height": 16 } }
+                      ]
+                    },
+                    {
+                      "type": "box",
+                      "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                      "children": [
+                        { "type": "text", "text": "{item.title}", "font": "fonts/rajdhani-semibold.ttf", "case": "upper", "size": 14, "lineHeight": 18, "color": "=breachFg", "hovered": { "color": "=liveCol" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "mono", "case": "upper", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 },
+                        { "type": "text", "text": "{item.artist} · YOUR PICK", "when": "=item.addedByMe", "font": "mono", "case": "upper", "size": 11, "lineHeight": 15, "color": "=liveCol", "lines": 1 }
+                      ]
+                    },
+                    { "type": "text", "text": "{item.duration}", "font": "mono", "size": 11, "lineHeight": 16, "color": "=liveCol", "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+                  ]
+                }
+              },
+              {
+                "type": "box",
+                "when": "=poolSongs > 0",
+                "style": { "marginTop": 10, "gap": 4 },
+                "children": [
+                  {
+                    "type": "box",
+                    "fill": "=plateBg",
+                    "style": { "flexDirection": "row", "justifyContent": "space-between", "alignItems": "center", "paddingHorizontal": 8, "paddingVertical": 3 },
+                    "children": [
+                      { "type": "text", "text": "BUFFER POOL", "font": "fonts/rajdhani-bold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "tracking": 1.0, "color": "=plateFg", "lines": 1 },
+                      { "type": "text", "text": "{=poolSongs} QUEUED", "font": "mono", "size": 11, "lineHeight": 15, "color": "=yellowCol", "lines": 1 }
+                    ]
+                  },
+                  {
+                    "type": "repeat",
+                    "of": "queue",
+                    "from": "pool",
+                    "item": {
+                      "type": "button",
+                      "action": "play",
+                      "opacity": 0.84,
+                      "fill": "=breachBg",
+                      "stroke": "#00000000",
+                      "strokeWidth": 2,
+                      "hovered": { "fill": "=hoverRowBg", "stroke": "=liveCol", "opacity": 1.0 },
+                      "transition": 0.14,
+                      "style": { "flexDirection": "row", "alignItems": "center", "height": 50, "paddingHorizontal": 6, "gap": 8 },
+                      "children": [
+                        {
+                          "type": "box",
+                          "style": { "width": 32, "height": 32 },
+                          "children": [
+                            { "type": "art", "image": "item", "style": { "width": 32, "height": 32 } },
+                            { "type": "art", "image": "itemAddedBy", "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 14, "height": 14 } }
+                          ]
+                        },
+                        {
+                          "type": "box",
+                          "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                          "children": [
+                            { "type": "text", "text": "{item.title}", "font": "fonts/rajdhani-semibold.ttf", "case": "upper", "size": 14, "lineHeight": 18, "color": "=breachFg", "hovered": { "color": "=liveCol" }, "lines": 1 },
+                            { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "mono", "case": "upper", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 },
+                            { "type": "text", "text": "{item.artist} · YOUR PICK", "when": "=item.addedByMe", "font": "mono", "case": "upper", "size": 11, "lineHeight": 15, "color": "=liveCol", "lines": 1 }
+                          ]
+                        },
+                        { "type": "text", "text": "{item.duration}", "font": "mono", "size": 11, "lineHeight": 16, "color": "=liveCol", "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
