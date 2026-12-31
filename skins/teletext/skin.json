@@ -27,6 +27,14 @@
       ]
     },
     {
+      "key": "rawArt",
+      "type": "bool",
+      "label": "Original Smooth Cover",
+      "group": "Appearance",
+      "default": false,
+      "description": "Displays unmodified cover art instead of authentic 2x3 SAA5050 8-color Teletext mosaic graphics."
+    },
+    {
       "key": "page888",
       "type": "bool",
       "label": "Page 888 Subtitles Mode",
@@ -107,7 +115,8 @@
           "strokeWidth": 1,
           "style": { "flex": 1, "minWidth": 0, "paddingHorizontal": 4, "paddingVertical": 1 },
           "children": [
-            { "type": "text", "text": "{title}", "font": "fonts/bedstead.otf", "case": "upper", "size": 20, "lineHeight": 24, "color": "=bandInk", "lines": 1, "scroll": "once", "style": { "flex": 1, "minWidth": 0 } }
+            { "type": "text", "when": "!tv", "text": "{title}", "font": "fonts/bedstead.otf", "case": "upper", "size": 20, "lineHeight": 24, "color": "=bandInk", "lines": 1, "scroll": "once", "links": { "chip": "#4400ffff", "radius": 0, "pad": 1, "hoverColor": "=cWhite" }, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "when": "tv", "text": "{title}", "font": "fonts/bedstead.otf", "case": "upper", "size": 20, "lineHeight": 24, "color": "=bandInk", "lines": 1, "scroll": "once", "style": { "flex": 1, "minWidth": 0 } }
           ]
         },
         { "type": "rating", "color": "=cYellow", "track": "=cCyan", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
@@ -124,7 +133,8 @@
           "strokeWidth": 1,
           "style": { "paddingHorizontal": 4, "paddingVertical": 2 },
           "children": [
-            { "type": "text", "text": "{artist}", "font": "fonts/bedstead.otf", "case": "upper", "size": 15, "lineHeight": 19, "color": "=cCyan", "lines": 1 }
+            { "type": "text", "when": "!tv", "text": "{artist}", "font": "fonts/bedstead.otf", "case": "upper", "size": 15, "lineHeight": 19, "color": "=cCyan", "lines": 1, "links": { "chip": "#4400ffff", "radius": 0, "pad": 1, "hoverColor": "=cWhite" } },
+            { "type": "text", "when": "tv", "text": "{artist}", "font": "fonts/bedstead.otf", "case": "upper", "size": 15, "lineHeight": 19, "color": "=cCyan", "lines": 1 }
           ]
         },
         {
@@ -134,12 +144,31 @@
           "strokeWidth": 1,
           "style": { "paddingHorizontal": 4, "paddingVertical": 2, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
           "children": [
-            { "type": "text", "text": "{albumYear}", "font": "fonts/bedstead.otf", "size": 12, "lineHeight": 16, "color": "=cGreen", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "when": "!tv", "text": "{albumYear}", "font": "fonts/bedstead.otf", "size": 12, "lineHeight": 16, "color": "=cGreen", "lines": 1, "links": { "chip": "#4400ffff", "radius": 0, "pad": 1, "hoverColor": "=cWhite" }, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "text", "when": "tv", "text": "{albumYear}", "font": "fonts/bedstead.otf", "size": 12, "lineHeight": 16, "color": "=cGreen", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
             { "type": "text", "text": "{format}", "when": "=quality > 0 || bitrate > 0", "font": "fonts/bedstead.otf", "case": "upper", "size": 11, "lineHeight": 15, "color": "=cYellow", "align": "right", "lines": 1, "style": { "flexShrink": 0 } },
             { "type": "text", "text": "P{queuePosition}/{queueLength}", "when": "=quality == 0 && bitrate == 0 && queuePosition > 0 && queueLength > 1", "font": "fonts/bedstead.otf", "size": 11, "lineHeight": 15, "color": "=cYellow", "align": "right", "lines": 1, "style": { "flexShrink": 0 } }
           ]
         }
       ]
+    },
+    "ttCoverArt": {
+      "type": "art",
+      "contain": true,
+      "containAlign": "center",
+      "shader": "ttart",
+      "uniforms": {
+        "rawArt": "=rawArt > 0.5 ? 1.0 : 0.0",
+        "deepCol": "=deepCol",
+        "cRed": "=cRed",
+        "cGreen": "=cGreen",
+        "cYellow": "=cYellow",
+        "cCyan": "=cCyan",
+        "cMagenta": "=cMagenta",
+        "cBlue": "=cBlue",
+        "cWhite": "=cWhite"
+      },
+      "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 }
     },
     "ttMosaicShader": {
       "type": "shader",
@@ -242,6 +271,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "sound": "sounds/ttclick.wav",
       "fill": "=hovered ? cCyan : (($active) > 0.5 ? bandCol : deepCol)",
       "stroke": "=disabled ? #ff5a5a78 : (hovered ? cWhite : (($active) > 0.5 ? cYellow : borderCol))",
       "strokeWidth": 1,
@@ -338,6 +368,7 @@
               "type": "button",
               "action": "prev",
               "label": "Previous track",
+              "sound": "sounds/ttclick.wav",
               "fill": "=cRed",
               "stroke": "=hovered ? cWhite : #00000000",
               "strokeWidth": 2,
@@ -351,6 +382,7 @@
               "action": "toggle",
               "buffering": "spinner",
               "label": "Play or pause",
+              "sound": "sounds/ttclick.wav",
               "fill": "=cGreen",
               "stroke": "=hovered ? cWhite : #00000000",
               "strokeWidth": 2,
@@ -364,6 +396,7 @@
               "type": "button",
               "action": "next",
               "label": "Next track",
+              "sound": "sounds/ttclick.wav",
               "fill": "=cYellow",
               "stroke": "=hovered ? cWhite : #00000000",
               "strokeWidth": 2,
@@ -438,7 +471,7 @@
                         "strokeWidth": 2,
                         "style": { "flex": 1, "minHeight": 0, "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "padding": 2 },
                         "styleTv": { "maxWidth": 196, "maxHeight": 196 },
-                        "children": [ { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 } } ]
+                        "children": [ { "use": "ttCoverArt" } ]
                       },
                       {
                         "type": "box",
@@ -483,7 +516,7 @@
                 "stroke": "=hovered ? cWhite : borderCol",
                 "strokeWidth": 2,
                 "style": { "width": 184, "height": 184, "padding": 2, "flexShrink": 0 },
-                "children": [ { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } } ]
+                "children": [ { "use": "ttCoverArt" } ]
               },
               {
                 "type": "box",
@@ -545,7 +578,7 @@
                     "stroke": "=hovered ? cWhite : borderCol",
                     "strokeWidth": 2,
                     "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center", "padding": 2 },
-                    "children": [ { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 } } ]
+                    "children": [ { "use": "ttCoverArt" } ]
                   },
                   { "type": "box", "style": { "width": "100%", "height": 38, "flexShrink": 0 }, "children": [ { "use": "ttMosaicShader" } ] }
                 ]

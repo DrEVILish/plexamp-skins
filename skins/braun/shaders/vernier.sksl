@@ -9,10 +9,21 @@ uniform float4 redCol;
 uniform float4 focusCol;
 uniform float ramsTen;
 uniform float focused;
+uniform float scrubbing;
+uniform shader print;     // 64x1 seekprint[] loudness profile
 
 float sdRoundBox(float2 pt, float2 b, float r) {
   float2 q = abs(pt) - b + float2(r);
   return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float samplePrint(float u) {
+  float bf = clamp(u, 0.0, 1.0) * 63.0;
+  float k0 = clamp(floor(bf), 0.0, 63.0);
+  float k1 = min(k0 + 1.0, 63.0);
+  float v0 = clamp(print.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(print.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(bf));
 }
 
 half4 main(float2 p) {
@@ -51,62 +62,95 @@ half4 main(float2 p) {
   float x1 = max(w - padX, padX + 8.0);
   float sw = max(x1 - x0, 1.0);
   float nx = mix(x0, x1, prog);
+  float railY = h - 4.5;
+  float midRailY = h * 0.54;
 
-  // Subtle played region warm glaze inside the lower scale channel.
-  if (p.x >= x0 && p.x <= nx && p.y >= h * 0.56 && p.y <= h - 3.5) {
-    col = mix(col, redCol.rgb, 0.10);
+  // Subtle warm jewel backlight around the tuning needle while scrubbing or turning TUNING dial.
+  if (scrubbing > 0.5 && p.x >= x0 - 4.0 && p.x <= x1 + 4.0) {
+    float scrubGlow = exp(-abs(p.x - nx) * 0.065) * 0.14;
+    col = mix(col, redCol.rgb, scrubGlow);
+  }
+
+  // Whisper-thin museum-clean seekprint[] hairline loudness trace along the lower Vernier baseline.
+  if (p.x >= x0 && p.x <= x1 && p.y >= midRailY && p.y <= railY + 1.5) {
+    float u = (p.x - x0) / sw;
+    float du = 1.0 / sw;
+    float ampH = max(railY - (midRailY + 1.8), 4.0);
+    float loud = samplePrint(u);
+    float loudPrev = samplePrint(u - du);
+    float loudNext = samplePrint(u + du);
+    float waveY = railY - loud * ampH;
+    float slope = (loudNext - loudPrev) * 0.5 * ampH;
+    float dWave = abs(p.y - waveY) / sqrt(1.0 + slope * slope);
+
+    bool playedSide = p.x <= nx;
+    float3 traceCol = playedSide ? redCol.rgb : mix(hairCol.rgb, mutedCol.rgb, 0.55);
+
+    // Ultra-subtle glass glaze under the loudness hairline (only where loudness > 0).
+    if (loud > 0.01 && p.y >= waveY && p.y <= railY) {
+      float fillA = playedSide ? 0.15 : 0.08;
+      col = mix(col, traceCol, fillA);
+    }
+
+    // Crisp constant-width hairline contour along the loudness curve.
+    if (dWave < 1.25) {
+      float lineA = smoothstep(1.25, 0.25, dWave) * (playedSide ? 0.92 : 0.74);
+      col = mix(col, traceCol, lineA);
+    }
   }
 
   // Precision horizontal datum rail & played baseline hairline.
-  float railY = h - 5.5;
-  if (p.x >= x0 && p.x <= x1 && abs(p.y - railY) < 0.85) {
-    col = p.x <= nx ? redCol.rgb : mix(hairCol.rgb, mutedCol.rgb, 0.35);
+  if (p.x >= x0 && p.x <= x1 && abs(p.y - railY) < 0.78) {
+    col = p.x <= nx ? redCol.rgb : mix(hairCol.rgb, mutedCol.rgb, 0.38);
   }
-  float midRailY = h * 0.56;
-  if (p.x >= x0 && p.x <= x1 && abs(p.y - midRailY) < 0.45) {
+  if (p.x >= x0 && p.x <= x1 && abs(p.y - midRailY) < 0.48) {
     col = mix(col, hairCol.rgb, 0.45);
   }
 
-  // Precision millimeter & frequency graduation ticks (88 · 92 · 96 · 100 · 104 · 108 rhythm).
+  // Precision anti-aliased millimeter & frequency graduation ticks (88 · 92 · 96 · 100 · 104 · 108 rhythm).
   if (p.x >= x0 - 1.5 && p.x <= x1 + 1.5) {
     float u = (p.x - x0) / sw;
 
-    // 50 minor millimeter ticks across the scale.
+    // 50 minor millimeter ticks across the scale (anti-aliased for uniform crispness at density=1).
     float fMinor = abs(fract(u * 50.0 + 0.5) - 0.5) * (sw / 50.0);
-    if (fMinor < 0.55 && p.y >= h * 0.36 && p.y <= h * 0.56) {
-      col = mix(col, mutedCol.rgb, 0.52);
+    if (fMinor < 1.05 && p.y >= h * 0.35 && p.y <= midRailY) {
+      float aMin = smoothstep(1.05, 0.25, fMinor) * 0.56;
+      col = mix(col, mutedCol.rgb, aMin);
     }
 
     // 10 medium half-step ticks.
     float fMed = abs(fract(u * 10.0 + 0.5) - 0.5) * (sw / 10.0);
-    if (fMed < 0.72 && p.y >= h * 0.24 && p.y <= h * 0.56) {
-      col = mix(col, mutedCol.rgb, 0.82);
+    if (fMed < 1.15 && p.y >= h * 0.23 && p.y <= midRailY) {
+      float aMed = smoothstep(1.15, 0.30, fMed) * 0.84;
+      col = mix(col, mutedCol.rgb, aMed);
     }
 
     // 6 major frequency posts (0.0, 0.2, 0.4, 0.6, 0.8, 1.0 -> 88..108).
     float fMaj = abs(fract(u * 5.0 + 0.5) - 0.5) * (sw / 5.0);
-    if (fMaj < 0.92 && p.y >= h * 0.14 && p.y <= h * 0.62) {
-      col = mix(col, inkCol.rgb, 0.92);
+    if (fMaj < 1.35 && p.y >= h * 0.12 && p.y <= midRailY + 1.2) {
+      float aMaj = smoothstep(1.35, 0.40, fMaj) * 0.94;
+      col = mix(col, inkCol.rgb, aMaj);
     }
-    // Precision micro-index dot below each major frequency post.
+    // Precision micro-index dot right below the mid datum on each major frequency post.
     float majNearest = floor(u * 5.0 + 0.5) / 5.0;
     float majX = x0 + majNearest * sw;
-    float dPostDot = length(p - float2(majX, h * 0.72));
-    if (dPostDot < 1.35) {
-      col = mix(col, inkCol.rgb, smoothstep(1.35, 0.55, dPostDot) * 0.75);
+    float dPostDot = length(p - float2(majX, midRailY + 2.4));
+    if (dPostDot < 1.25) {
+      col = mix(col, inkCol.rgb, smoothstep(1.25, 0.45, dPostDot) * 0.72);
     }
 
     // Good Design Vernier Edition: ultra-fine 100-division sub-ticks + moving 5-tick Vernier caliper comb.
     if (ramsTen > 0.5) {
       float fSub = abs(fract(u * 100.0 + 0.5) - 0.5) * (sw / 100.0);
-      if (fSub < 0.42 && p.y >= h * 0.45 && p.y <= h * 0.56) {
-        col = mix(col, mutedCol.rgb, 0.42);
+      if (fSub < 0.92 && p.y >= h * 0.43 && p.y <= midRailY) {
+        float aSub = smoothstep(0.92, 0.20, fSub) * 0.44;
+        col = mix(col, mutedCol.rgb, aSub);
       }
       float relN = p.x - nx;
-      if (abs(relN) <= 13.0 && p.y >= h * 0.60 && p.y <= h * 0.80) {
+      if (abs(relN) <= 13.0 && p.y >= midRailY + 1.2 && p.y <= midRailY + 7.2) {
         float calDist = abs(fract(relN / 3.2 + 0.5) - 0.5) * 3.2;
-        if (calDist < 0.55) {
-          col = mix(col, redCol.rgb, 0.68);
+        if (calDist < 0.95) {
+          col = mix(col, redCol.rgb, smoothstep(0.95, 0.25, calDist) * 0.70);
         }
       }
     }
@@ -119,13 +163,14 @@ half4 main(float2 p) {
     col = mix(col, float3(0.0), shA);
   }
 
-  // Razor-sharp Braun signal red-orange vertical tuning needle.
+  // Razor-sharp Braun signal vermilion vertical tuning needle.
+  float needleHalf = scrubbing > 0.5 ? 1.55 : 1.35;
   float dxN = abs(p.x - nx);
-  if (dxN < 1.35 && p.y >= 2.0 && p.y <= h - 2.0) {
-    float nA = smoothstep(1.35, 0.45, dxN);
+  if (dxN < needleHalf && p.y >= 2.0 && p.y <= h - 2.0) {
+    float nA = smoothstep(needleHalf, 0.45, dxN);
     col = mix(col, redCol.rgb, nA);
-    if (dxN < 0.45) {
-      col = mix(col, float3(1.0, 0.92, 0.88), 0.28);
+    if (dxN < 0.50) {
+      col = mix(col, float3(1.0, 0.94, 0.90), scrubbing > 0.5 ? 0.45 : 0.28);
     }
   }
 

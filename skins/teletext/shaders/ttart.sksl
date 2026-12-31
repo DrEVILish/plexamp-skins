@@ -1,0 +1,68 @@
+uniform shader image;
+uniform float2 resolution;
+uniform float rawArt;
+uniform float4 deepCol;
+uniform float4 cRed;
+uniform float4 cGreen;
+uniform float4 cYellow;
+uniform float4 cCyan;
+uniform float4 cMagenta;
+uniform float4 cBlue;
+uniform float4 cWhite;
+
+half4 main(float2 p) {
+  if (rawArt > 0.5) {
+    return image.eval(p);
+  }
+
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+
+  // Authentic SAA5050 2x3 Teletext sixel blocks across a 40-sixel grid.
+  float sx = max(floor(w / 40.0), 3.0);
+  float sy = max(floor(sx * 1.15), 3.0);
+
+  float2 cell = floor(float2(p.x / sx, p.y / sy));
+  float2 local = p - cell * float2(sx, sy);
+
+  // Crisp 1px separated-mosaic black borders between sixels.
+  if (local.x >= sx - 1.0 || local.y >= sy - 1.0) {
+    return half4(half3(clamp(deepCol.rgb, 0.0, 1.0)), 1.0);
+  }
+
+  // Sample cover art at the sixel center, clamped safely within image bounds.
+  float2 q = clamp((cell + 0.5) * float2(sx, sy), float2(0.5), float2(w - 0.5, h - 0.5));
+  half4 tex = image.eval(q);
+  float3 src = float3(tex.rgb);
+
+  // Subtle 2x2 Bayer dither for authentic Teletext halftone shading.
+  float bx = mod(cell.x, 2.0);
+  float by = mod(cell.y, 2.0);
+  float bayer = (by < 0.5)
+    ? ((bx < 0.5) ? -0.375 : 0.125)
+    : ((bx < 0.5) ? 0.375 : -0.125);
+  float3 dithered = src + float3(bayer * 0.28);
+
+  // Quantize RGB channels independently into the active service's 8-color broadcast palette.
+  bool rOn = dithered.r > 0.48;
+  bool gOn = dithered.g > 0.48;
+  bool bOn = dithered.b > 0.48;
+
+  float3 col = deepCol.rgb;
+  if (rOn) {
+    if (gOn) {
+      col = bOn ? cWhite.rgb : cYellow.rgb;
+    } else {
+      col = bOn ? cMagenta.rgb : cRed.rgb;
+    }
+  } else {
+    if (gOn) {
+      col = bOn ? cCyan.rgb : cGreen.rgb;
+    } else {
+      col = bOn ? cBlue.rgb : deepCol.rgb;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

@@ -11,6 +11,7 @@
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
+  "landscapeAt": 0.96,
   "queueBackdrop": "continue",
   "queueFade": 20,
   "settings": [
@@ -28,6 +29,14 @@
       ]
     },
     {
+      "key": "rawArt",
+      "type": "bool",
+      "label": "Original Smooth Cover",
+      "group": "Appearance",
+      "default": false,
+      "description": "Displays unmodified cover art instead of authentic 12-bit Amiga OCS dithered CRT artwork."
+    },
+    {
       "key": "boingBall",
       "type": "bool",
       "label": "Boing Ball 3D Demo",
@@ -36,7 +45,7 @@
       "description": "Launches the iconic 1984 CES ray-traced 3D red-and-white checkered Amiga Boing Ball bouncing to real bass beats over a purple perspective grid."
     }
   ],
-  "program": "// Amiga Workbench — WB 1.3 / WB 2.04 / ProTracker 2.3D / Guru Meditation + 4-Ch Paula Scope & 1984 CES 3D Boing Ball Demo\nstate bool lowBat;\nstate float fAcc;\nstate float animT = 0.0;\nstate int stageView = 0;\nstate bool vizHot;\nstate bool meterHot;\nstate float mL = 0.0, mR = 0.0;\nstate float bBeat = 0.0, bEnergy = 0.0;\nstate float specB[16];\nstate float specP[16];\nstate float waveBufL[64];\nstate float waveBufR[64];\n\nout color screenBg, topBarInk, topBarSub, titleBg, titleInk, winBg, winInk;\nout color wellBg, wellBorder, wellTitle, wellAccent, wellMuted, ratingTrack;\nout color keyInk, keyActiveInk, keyHoverInk, playActiveInk;\nout color colHdrBg, colHdrInk, rowCurBg, rowCurInk, rowHovBg, rowHovInk;\nout color frameHi, focusCol, grabberCol;\nout float topBandY, topBandH, vizMode, meterL, meterR, beatOut, energyOut;\nout string wbBarLeft, wbBarRight, winTitle, demoBtnLabel;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.wbArtP || t.node == nodes.wbArtL || t.node == nodes.wbArtTv ||\n        t.node == nodes.wbVizP || t.node == nodes.wbVizL || t.node == nodes.wbVizTv ||\n        t.node == nodes.wbDemoP || t.node == nodes.wbDemoL ||\n        t.node == nodes.wbDepthP || t.node == nodes.wbDepthL) {\n        stageView = stageView >= 2 ? 0 : stageView + 1;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // Edition 0: Workbench 1.3 — Exact Commodore 12-bit RGB 4-color palette (#0055aa, #ff8800, #ffffff, #000022)\n    screenBg      = #0055aa;\n    topBarInk     = #000022;\n    topBarSub     = #0055aa;\n    titleBg       = #ffffff;\n    titleInk      = #000022;\n    winBg         = #0055aa;\n    winInk        = #ffffff;\n    wellBg        = #000022;\n    wellBorder    = #ffffff;\n    wellTitle     = #ffffff;\n    wellAccent    = #ff8800;\n    wellMuted     = #d4e4ff;\n    ratingTrack   = #5577aa;\n    keyInk        = #ffffff;\n    keyActiveInk  = #000022;\n    keyHoverInk   = #000022;\n    playActiveInk = #000022;\n    colHdrBg      = #ffffff;\n    colHdrInk     = #000022;\n    rowCurBg      = #ff8800;\n    rowCurInk     = #000022;\n    rowHovBg      = #ffffff;\n    rowHovInk     = #000022;\n    frameHi       = #ffffff;\n    focusCol      = #ff8800;\n    grabberCol    = #0055aa;\n    wbBarLeft     = \"AMIGA WORKBENCH 1.3\";\n    wbBarRight    = boingBall > 0.5 ? \"BOING 1984\" : \"512K CHIP\";\n    winTitle      = \"PLEXAMP · WB1.3\";\n\n    if (system > 0.5 && system < 1.5) {\n        // Edition 1: Workbench 2.04 — Iconic 1990s Amiga 1200/3000 3D beveled steel-grey & active sapphire\n        screenBg      = #aaaaaa;\n        topBarInk     = #000000;\n        topBarSub     = #223a66;\n        titleBg       = #6688bb;\n        titleInk      = #000000;\n        winBg         = #aaaaaa;\n        winInk        = #000000;\n        wellBg        = #e6e8ec;\n        wellBorder    = #000000;\n        wellTitle     = #000000;\n        wellAccent    = #1a3868;\n        wellMuted     = #2c3440;\n        ratingTrack   = #8b96a8;\n        keyInk        = #000000;\n        keyActiveInk  = #000000;\n        keyHoverInk   = #000000;\n        playActiveInk = #000000;\n        colHdrBg      = #6688bb;\n        colHdrInk     = #000000;\n        rowCurBg      = #6688bb;\n        rowCurInk     = #000000;\n        rowHovBg      = #1c3c70;\n        rowHovInk     = #ffffff;\n        frameHi       = #ffffff;\n        focusCol      = #000000;\n        grabberCol    = #000000;\n        wbBarLeft     = \"WORKBENCH 2.04\";\n        wbBarRight    = boingBall > 0.5 ? \"BOING 1984\" : \"1M CHIP\";\n        winTitle      = \"PLEXAMP · WB2.04\";\n    } else if (system > 1.5 && system < 2.5) {\n        // Edition 2: ProTracker 2.3D — Slate 3D bevels, charcoal wells, mint-cyan & tracker amber\n        screenBg      = #888888;\n        topBarInk     = #44e8a0;\n        topBarSub     = #ffaa22;\n        titleBg       = #262b33;\n        titleInk      = #ffffff;\n        winBg         = #888888;\n        winInk        = #000000;\n        wellBg        = #1a1d22;\n        wellBorder    = #2e343e;\n        wellTitle     = #f0f4f8;\n        wellAccent    = #44e8a0;\n        wellMuted     = #a8bacd;\n        ratingTrack   = #465060;\n        keyInk        = #000000;\n        keyActiveInk  = #44e8a0;\n        keyHoverInk   = #000000;\n        playActiveInk = #000000;\n        colHdrBg      = #262b33;\n        colHdrInk     = #ffaa22;\n        rowCurBg      = #44e8a0;\n        rowCurInk     = #000000;\n        rowHovBg      = #ffaa22;\n        rowHovInk     = #000000;\n        frameHi       = #cccccc;\n        focusCol      = #ffaa22;\n        grabberCol    = #44e8a0;\n        wbBarLeft     = \"PROTRACKER 2.3D\";\n        wbBarRight    = boingBall > 0.5 ? \"BOING 1984\" : \"4CH PAULA\";\n        winTitle      = \"PT2.3D · PAULA\";\n    } else if (system > 2.5) {\n        // Edition 3: Guru Meditation — Pure black with blazing #ff0000 double border & crisp red/white telemetry\n        screenBg      = #000000;\n        topBarInk     = #ff0000;\n        topBarSub     = #ff0000;\n        titleBg       = #000000;\n        titleInk      = #ff0000;\n        winBg         = #000000;\n        winInk        = #ffffff;\n        wellBg        = #000000;\n        wellBorder    = #ff0000;\n        wellTitle     = #ffffff;\n        wellAccent    = #ff0000;\n        wellMuted     = #ff7a7a;\n        ratingTrack   = #661111;\n        keyInk        = #ffffff;\n        keyActiveInk  = #000000;\n        keyHoverInk   = #000000;\n        playActiveInk = #000000;\n        colHdrBg      = #ff0000;\n        colHdrInk     = #000000;\n        rowCurBg      = #ff0000;\n        rowCurInk     = #000000;\n        rowHovBg      = #ffffff;\n        rowHovInk     = #000000;\n        frameHi       = #ff0000;\n        focusCol      = #ffffff;\n        grabberCol    = #ff0000;\n        wbBarLeft     = \"GURU MEDITATION\";\n        wbBarRight    = \"#00000004.0000AAC0\";\n        winTitle      = \"#00000004.0000AAC0\";\n    }\n\n    // Resolve active display mode: 0.0=Art, 1.0=ProTracker Paula Scope & Spectrum, 2.0=3D Boing Ball Demo\n    if (boingBall > 0.5) {\n        vizMode = stageView == 0 ? 2.0 : (stageView == 1 ? 1.0 : 0.0);\n    } else {\n        vizMode = stageView == 1 ? 1.0 : (stageView == 2 ? 2.0 : 0.0);\n    }\n\n    if (vizMode >= 1.5) {\n        demoBtnLabel = \"BOING\";\n        if (system < 2.5) { winTitle = \"BOING! 1984 DEMO\"; }\n    } else if (vizMode >= 0.5) {\n        demoBtnLabel = \"MOD\";\n        if (system < 2.5) { winTitle = \"PAULA 4CH SCOPE\"; }\n    } else {\n        demoBtnLabel = \"DEMO\";\n    }\n\n    // Measure top Workbench Screen Bar bounds for seamless wbscreen.sksl rendering\n    if (nodes.wbTopL.h > 0.0) {\n        topBandY = nodes.wbTopL.y;\n        topBandH = nodes.wbTopL.y + nodes.wbTopL.h;\n    } else if (nodes.wbTopP.h > 0.0) {\n        topBandY = nodes.wbTopP.y;\n        topBandH = nodes.wbTopP.y + nodes.wbTopP.h;\n    } else {\n        topBandY = 0.0;\n        topBandH = system > 2.5 ? 44.0 : 30.0;\n    }\n\n    // Battery guard with hysteresis\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim  = playing && !lowBat;\n    bool vizActive   = activeAnim && !lyricsOn && vizMode >= 0.5;\n    bool scopeActive = vizActive && vizMode < 1.5;\n    bool boingActive = vizActive && vizMode >= 1.5;\n\n    // 30 Hz adaptive DSP cadence (fAcc >= 0.032) with < 0.006 -> 0.0 snap for 0 ongoing paused redraws\n    bool doStep = false;\n    float stepDt = 0.0333;\n    if (activeAnim) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n        if (meterHot || vizHot) {\n            doStep = true;\n        }\n    }\n\n    if (doStep) {\n        // Stereo Paula DMA L/R meters\n        if (activeAnim) {\n            float rawL = clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0);\n            float rawR = clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0);\n            mL = max(rawL, mL * 0.74);\n            if (mL < 0.006) { mL = 0.0; }\n            mR = max(rawR, mR * 0.74);\n            if (mR < 0.006) { mR = 0.0; }\n            meterHot = (mL > 0.0 || mR > 0.0);\n        } else if (meterHot) {\n            mL = mL * 0.66;\n            if (mL < 0.006) { mL = 0.0; }\n            mR = mR * 0.66;\n            if (mR < 0.006) { mR = 0.0; }\n            meterHot = (mL > 0.0 || mR > 0.0);\n        }\n\n        // Boing Ball continuous animation clock (wrapped to 200*PI, freezes cleanly when paused)\n        if (boingActive) {\n            animT = mod(animT + stepDt, 628.3185);\n        }\n\n        // Visualizer spectrum, stereo Paula oscilloscope, and bass beat envelope\n        if (vizActive || vizHot) {\n            bool anyV = false;\n            float fall = stepDt * 0.44;\n            for (int i = 0; i < 16; i++) {\n                float rawS = 0.0;\n                if (vizActive) {\n                    int base = i * 4;\n                    float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                    rawS = clamp(sqrt(max(s, 0.0)) * 1.16, 0.0, 1.0);\n                }\n                float bVal = vizActive ? max(rawS, specB[i] * 0.70) : specB[i] * 0.62;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - (vizActive ? fall : 0.10));\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0) { anyV = true; }\n            }\n\n            float rawBeat = (vizActive && bass_beat) ? 1.0 : 0.0;\n            bBeat = max(rawBeat, bBeat * (vizActive ? 0.76 : 0.64));\n            if (bBeat < 0.006) { bBeat = 0.0; } else { anyV = true; }\n\n            float rawLow = vizActive ? clamp((specB[0] + specB[1] + specB[2]) * 0.3333, 0.0, 1.0) : 0.0;\n            bEnergy = vizActive ? max(rawLow, bEnergy * 0.74) : bEnergy * 0.64;\n            if (bEnergy < 0.006) { bEnergy = 0.0; } else { anyV = true; }\n\n            for (int j = 0; j < 64; j++) {\n                float wL = 0.0;\n                float wR = 0.0;\n                if (scopeActive) {\n                    int wi = j * 9;\n                    wL = clamp(waveL[wi] * 0.90, -0.95, 0.95);\n                    wR = clamp(waveR[wi] * 0.90, -0.95, 0.95);\n                } else {\n                    wL = waveBufL[j] * 0.52;\n                    wR = waveBufR[j] * 0.52;\n                    if (abs(wL) < 0.006) { wL = 0.0; }\n                    if (abs(wR) < 0.006) { wR = 0.0; }\n                }\n                waveBufL[j] = wL;\n                waveBufR[j] = wR;\n                if (wL != 0.0 || wR != 0.0) { anyV = true; }\n            }\n            vizHot = anyV;\n        }\n    }\n\n    meterL    = floor(mL * 24.0) / 24.0;\n    meterR    = floor(mR * 24.0) / 24.0;\n    beatOut   = floor(bBeat * 32.0) / 32.0;\n    energyOut = floor(bEnergy * 32.0) / 32.0;\n}\n",
+  "program": "// Amiga Workbench — WB 1.3 / WB 2.04 / ProTracker 2.3D / Guru Meditation + 4-Ch Paula Scope & 1984 CES 3D Boing Ball Demo\nstate bool lowBat;\nstate float fAcc;\nstate float animT = 0.0;\nstate int stageView = 0;\nstate bool vizHot;\nstate bool meterHot;\nstate float mL = 0.0, mR = 0.0;\nstate float bBeat = 0.0, bEnergy = 0.0;\nstate float specB[16];\nstate float specP[16];\nstate float waveBufL[64];\nstate float waveBufR[64];\n\nout color screenBg, topBarInk, topBarSub, titleBg, titleInk, winBg, winInk;\nout color wellBg, wellBorder, wellTitle, wellAccent, wellMuted, ratingTrack;\nout color accentCol, onAccent;\nout color keyInk, keyActiveInk, keyHoverInk, playActiveInk;\nout color colHdrBg, colHdrInk, rowCurBg, rowCurInk, rowHovBg, rowHovInk;\nout color frameHi, focusCol, grabberCol;\nout float topBandY, topBandH, vizMode, meterL, meterR, beatOut, energyOut;\nout string wbBarLeft, wbBarRight, winTitle, demoBtnLabel, consoleBadge;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.wbArtP || t.node == nodes.wbArtL || t.node == nodes.wbArtTv ||\n        t.node == nodes.wbVizP || t.node == nodes.wbVizL || t.node == nodes.wbVizTv ||\n        t.node == nodes.wbDemoP || t.node == nodes.wbDemoL ||\n        t.node == nodes.wbDepthP || t.node == nodes.wbDepthL) {\n        stageView = stageView >= 2 ? 0 : stageView + 1;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // Edition 0: Workbench 1.3 — Exact Commodore 12-bit RGB 4-color palette (#0055aa, #ff8800, #ffffff, #000022)\n    screenBg      = #0055aa;\n    topBarInk     = #000022;\n    topBarSub     = #0055aa;\n    titleBg       = #ffffff;\n    titleInk      = #000022;\n    winBg         = #0055aa;\n    winInk        = #ffffff;\n    wellBg        = #000022;\n    wellBorder    = #ffffff;\n    wellTitle     = #ffffff;\n    wellAccent    = #ff8800;\n    wellMuted     = #d4e4ff;\n    ratingTrack   = #5577aa;\n    accentCol     = #ff8800;\n    onAccent      = #000022;\n    keyInk        = #ffffff;\n    keyActiveInk  = #000022;\n    keyHoverInk   = #000022;\n    playActiveInk = #000022;\n    colHdrBg      = #ffffff;\n    colHdrInk     = #000022;\n    rowCurBg      = #ff8800;\n    rowCurInk     = #000022;\n    rowHovBg      = #ffffff;\n    rowHovInk     = #000022;\n    frameHi       = #ffffff;\n    focusCol      = #ff8800;\n    grabberCol    = #0055aa;\n    wbBarLeft     = \"AMIGA WORKBENCH 1.3\";\n    wbBarRight    = boingBall > 0.5 ? \"BOING 1984\" : \"512K CHIP\";\n    winTitle      = \"PLEXAMP · WB1.3\";\n    consoleBadge  = \"PAULA 8364\";\n\n    if (system > 0.5 && system < 1.5) {\n        // Edition 1: Workbench 2.04 — Iconic 1990s Amiga 1200/3000 3D beveled steel-grey & active sapphire\n        screenBg      = #aaaaaa;\n        topBarInk     = #000000;\n        topBarSub     = #223a66;\n        titleBg       = #6688bb;\n        titleInk      = #000000;\n        winBg         = #aaaaaa;\n        winInk        = #000000;\n        wellBg        = #e6e8ec;\n        wellBorder    = #000000;\n        wellTitle     = #000000;\n        wellAccent    = #1a3868;\n        wellMuted     = #2c3440;\n        ratingTrack   = #8b96a8;\n        accentCol     = #1c3c70;\n        onAccent      = #ffffff;\n        keyInk        = #000000;\n        keyActiveInk  = #000000;\n        keyHoverInk   = #000000;\n        playActiveInk = #000000;\n        colHdrBg      = #6688bb;\n        colHdrInk     = #000000;\n        rowCurBg      = #6688bb;\n        rowCurInk     = #000000;\n        rowHovBg      = #1c3c70;\n        rowHovInk     = #ffffff;\n        frameHi       = #ffffff;\n        focusCol      = #000000;\n        grabberCol    = #000000;\n        wbBarLeft     = \"WORKBENCH 2.04\";\n        wbBarRight    = boingBall > 0.5 ? \"BOING 1984\" : \"1M CHIP\";\n        winTitle      = \"PLEXAMP · WB2.04\";\n        consoleBadge  = \"PAULA ECS\";\n    } else if (system > 1.5 && system < 2.5) {\n        // Edition 2: ProTracker 2.3D — Slate 3D bevels, charcoal wells, mint-cyan & tracker amber\n        screenBg      = #888888;\n        topBarInk     = #44e8a0;\n        topBarSub     = #ffaa22;\n        titleBg       = #262b33;\n        titleInk      = #ffffff;\n        winBg         = #888888;\n        winInk        = #000000;\n        wellBg        = #1a1d22;\n        wellBorder    = #2e343e;\n        wellTitle     = #f0f4f8;\n        wellAccent    = #44e8a0;\n        wellMuted     = #a8bacd;\n        ratingTrack   = #465060;\n        accentCol     = #44e8a0;\n        onAccent      = #000000;\n        keyInk        = #000000;\n        keyActiveInk  = #44e8a0;\n        keyHoverInk   = #000000;\n        playActiveInk = #000000;\n        colHdrBg      = #262b33;\n        colHdrInk     = #ffaa22;\n        rowCurBg      = #44e8a0;\n        rowCurInk     = #000000;\n        rowHovBg      = #ffaa22;\n        rowHovInk     = #000000;\n        frameHi       = #cccccc;\n        focusCol      = #ffaa22;\n        grabberCol    = #44e8a0;\n        wbBarLeft     = \"PROTRACKER 2.3D\";\n        wbBarRight    = boingBall > 0.5 ? \"BOING 1984\" : \"4CH PAULA\";\n        winTitle      = \"PT2.3D · PAULA\";\n        consoleBadge  = \"PT2.3D DMA\";\n    } else if (system > 2.5) {\n        // Edition 3: Guru Meditation — Pure black with blazing #ff0000 double border & crisp red/white telemetry\n        screenBg      = #000000;\n        topBarInk     = #ff0000;\n        topBarSub     = #ff0000;\n        titleBg       = #000000;\n        titleInk      = #ff0000;\n        winBg         = #000000;\n        winInk        = #ffffff;\n        wellBg        = #000000;\n        wellBorder    = #ff0000;\n        wellTitle     = #ffffff;\n        wellAccent    = #ff0000;\n        wellMuted     = #ff7a7a;\n        ratingTrack   = #661111;\n        accentCol     = #ff0000;\n        onAccent      = #000000;\n        keyInk        = #ffffff;\n        keyActiveInk  = #000000;\n        keyHoverInk   = #000000;\n        playActiveInk = #000000;\n        colHdrBg      = #ff0000;\n        colHdrInk     = #000000;\n        rowCurBg      = #ff0000;\n        rowCurInk     = #000000;\n        rowHovBg      = #ffffff;\n        rowHovInk     = #000000;\n        frameHi       = #ff0000;\n        focusCol      = #ffffff;\n        grabberCol    = #ff0000;\n        wbBarLeft     = \"GURU MEDITATION\";\n        wbBarRight    = \"#00000004.0000AAC0\";\n        winTitle      = \"#00000004.0000AAC0\";\n        consoleBadge  = \"TRAP 0004\";\n    }\n\n    // Resolve active display mode: 0.0=Art, 1.0=ProTracker Paula Scope & Spectrum, 2.0=3D Boing Ball Demo\n    if (boingBall > 0.5) {\n        vizMode = stageView == 0 ? 2.0 : (stageView == 1 ? 1.0 : 0.0);\n    } else {\n        vizMode = stageView == 1 ? 1.0 : (stageView == 2 ? 2.0 : 0.0);\n    }\n\n    if (vizMode >= 1.5) {\n        demoBtnLabel = \"BOING\";\n        if (system < 2.5) { winTitle = \"BOING! 1984 DEMO\"; }\n    } else if (vizMode >= 0.5) {\n        demoBtnLabel = \"MOD\";\n        if (system < 2.5) { winTitle = \"PAULA 4CH SCOPE\"; }\n    } else {\n        demoBtnLabel = \"DEMO\";\n    }\n\n    // Measure top Workbench Screen Bar bounds for seamless wbscreen.sksl rendering\n    if (nodes.wbTopL.h > 0.0) {\n        topBandY = nodes.wbTopL.y;\n        topBandH = nodes.wbTopL.y + nodes.wbTopL.h;\n    } else if (nodes.wbTopP.h > 0.0) {\n        topBandY = nodes.wbTopP.y;\n        topBandH = nodes.wbTopP.y + nodes.wbTopP.h;\n    } else {\n        topBandY = 0.0;\n        topBandH = system > 2.5 ? 44.0 : 30.0;\n    }\n\n    // Battery guard with hysteresis\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim  = playing && !lowBat;\n    bool vizActive   = activeAnim && !lyricsOn && vizMode >= 0.5;\n    bool scopeActive = vizActive && vizMode < 1.5;\n    bool boingActive = vizActive && vizMode >= 1.5;\n\n    // 30 Hz adaptive DSP cadence (fAcc >= 0.032) with < 0.006 -> 0.0 snap for 0 ongoing paused redraws\n    bool doStep = false;\n    float stepDt = 0.0333;\n    if (activeAnim) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            doStep = true;\n        }\n    } else {\n        fAcc = 0.032;\n        if (meterHot || vizHot) {\n            doStep = true;\n        }\n    }\n\n    if (doStep) {\n        // Stereo Paula DMA L/R meters\n        if (activeAnim) {\n            float rawL = clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0);\n            float rawR = clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0);\n            mL = max(rawL, mL * 0.74);\n            if (mL < 0.006) { mL = 0.0; }\n            mR = max(rawR, mR * 0.74);\n            if (mR < 0.006) { mR = 0.0; }\n            meterHot = (mL > 0.0 || mR > 0.0);\n        } else if (meterHot) {\n            mL = mL * 0.66;\n            if (mL < 0.006) { mL = 0.0; }\n            mR = mR * 0.66;\n            if (mR < 0.006) { mR = 0.0; }\n            meterHot = (mL > 0.0 || mR > 0.0);\n        }\n\n        // Boing Ball continuous animation clock (wrapped to 200*PI, freezes cleanly when paused)\n        if (boingActive) {\n            animT = mod(animT + stepDt, 628.3185);\n        }\n\n        // Visualizer spectrum, stereo Paula oscilloscope, and bass beat envelope\n        if (vizActive || vizHot) {\n            bool anyV = false;\n            float fall = stepDt * 0.44;\n            for (int i = 0; i < 16; i++) {\n                float rawS = 0.0;\n                if (vizActive) {\n                    int base = i * 4;\n                    float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                    rawS = clamp(sqrt(max(s, 0.0)) * 1.16, 0.0, 1.0);\n                }\n                float bVal = vizActive ? max(rawS, specB[i] * 0.70) : specB[i] * 0.62;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                float pVal = max(bVal, specP[i] - (vizActive ? fall : 0.10));\n                if (pVal < 0.006) { pVal = 0.0; }\n                specP[i] = pVal;\n                if (pVal > 0.0) { anyV = true; }\n            }\n\n            float rawBeat = (vizActive && bass_beat) ? 1.0 : 0.0;\n            bBeat = max(rawBeat, bBeat * (vizActive ? 0.76 : 0.64));\n            if (bBeat < 0.006) { bBeat = 0.0; } else { anyV = true; }\n\n            float rawLow = vizActive ? clamp((specB[0] + specB[1] + specB[2]) * 0.3333, 0.0, 1.0) : 0.0;\n            bEnergy = vizActive ? max(rawLow, bEnergy * 0.74) : bEnergy * 0.64;\n            if (bEnergy < 0.006) { bEnergy = 0.0; } else { anyV = true; }\n\n            for (int j = 0; j < 64; j++) {\n                float wL = 0.0;\n                float wR = 0.0;\n                if (scopeActive) {\n                    int wi = j * 9;\n                    wL = clamp(waveL[wi] * 0.90, -0.95, 0.95);\n                    wR = clamp(waveR[wi] * 0.90, -0.95, 0.95);\n                } else {\n                    wL = waveBufL[j] * 0.52;\n                    wR = waveBufR[j] * 0.52;\n                    if (abs(wL) < 0.006) { wL = 0.0; }\n                    if (abs(wR) < 0.006) { wR = 0.0; }\n                }\n                waveBufL[j] = wL;\n                waveBufR[j] = wR;\n                if (wL != 0.0 || wR != 0.0) { anyV = true; }\n            }\n            vizHot = anyV;\n        }\n    }\n\n    meterL    = floor(mL * 24.0) / 24.0;\n    meterR    = floor(mR * 24.0) / 24.0;\n    beatOut   = floor(bBeat * 32.0) / 32.0;\n    energyOut = floor(bEnergy * 32.0) / 32.0;\n}\n",
   "parts": {
     "wbScreenBar": {
       "with": { "topId": "wbTopP" },
@@ -105,6 +114,7 @@
                 {
                   "type": "text",
                   "text": "SOFTWARE FAILURE. PRESS PLAY TO CONTINUE.",
+                  "glyphs": "void item(int i, int n, out Glyph p) { p.dy = mod(float(i), 2.0) > 0.5 ? 0.5 : -0.5; }",
                   "font": "fonts/spacemono-bold.ttf",
                   "size": 11,
                   "lineHeight": 14,
@@ -115,6 +125,7 @@
                 {
                   "type": "text",
                   "text": "#00000004.0000AAC0",
+                  "glyphs": "void item(int i, int n, out Glyph p) { p.dy = mod(float(i), 2.0) > 0.5 ? 0.5 : -0.5; }",
                   "font": "fonts/spacemono-bold.ttf",
                   "size": 11,
                   "lineHeight": 14,
@@ -141,6 +152,7 @@
         {
           "type": "button",
           "action": "close",
+          "sound": "sounds/amigaclick.wav",
           "when": "!tv",
           "label": "Close player",
           "style": { "width": 28, "height": 28, "flexShrink": 0 },
@@ -220,6 +232,7 @@
       },
       "type": "button",
       "action": "$action",
+      "sound": "sounds/amigaclick.wav",
       "label": "$label",
       "opacity": "=disabled ? 0.62 : 1.0",
       "style": {
@@ -265,6 +278,7 @@
       },
       "type": "button",
       "action": "$action",
+      "sound": "sounds/amigaclick.wav",
       "label": "$label",
       "opacity": "=disabled ? 0.62 : 1.0",
       "style": {
@@ -307,6 +321,7 @@
       },
       "type": "button",
       "action": "$action",
+      "sound": "sounds/amigaclick.wav",
       "label": "$label",
       "opacity": "=disabled ? 0.62 : 1.0",
       "style": {
@@ -347,6 +362,7 @@
     "wbPlayKey": {
       "type": "button",
       "action": "toggle",
+      "sound": "sounds/amigaclick.wav",
       "buffering": "spinner",
       "label": "Play or pause",
       "opacity": "=disabled ? 0.62 : 1.0",
@@ -387,6 +403,25 @@
         }
       ]
     },
+    "wbArtNode": {
+      "type": "art",
+      "shader": "wbart",
+      "uniforms": {
+        "rawArt": "=rawArt > 0.5 ? 1.0 : 0.0",
+        "system": "=system"
+      },
+      "style": { "flex": 1, "width": "100%", "height": "100%" }
+    },
+    "wbVScroll": {
+      "type": "shader",
+      "shader": "wbvscroll",
+      "density": 1,
+      "uniforms": {
+        "progress": "=floor(progress * 200.0) / 200.0",
+        "system": "=system"
+      },
+      "style": { "width": 12, "alignSelf": "stretch", "flexShrink": 0 }
+    },
     "wbVizShader": {
       "type": "shader",
       "shader": "wbviz",
@@ -419,6 +454,20 @@
           "children": [
             {
               "type": "text",
+              "when": "!tv",
+              "text": "{title}",
+              "links": { "chip": "=accentCol", "radius": 0, "pad": 1, "hoverColor": "=onAccent" },
+              "font": "fonts/spacemono-bold.ttf",
+              "size": 16,
+              "lineHeight": 20,
+              "color": "=wellTitle",
+              "lines": 1,
+              "scroll": "once",
+              "style": { "flex": 1, "minWidth": 0 }
+            },
+            {
+              "type": "text",
+              "when": "tv",
               "text": "{title}",
               "font": "fonts/spacemono-bold.ttf",
               "size": 16,
@@ -440,6 +489,18 @@
         },
         {
           "type": "text",
+          "when": "!tv",
+          "text": "{artist}",
+          "links": { "chip": "=accentCol", "radius": 0, "pad": 1, "hoverColor": "=onAccent" },
+          "font": "fonts/spacemono-bold.ttf",
+          "size": 13,
+          "lineHeight": 17,
+          "color": "=wellAccent",
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "when": "tv",
           "text": "{artist}",
           "font": "fonts/spacemono-bold.ttf",
           "size": 13,
@@ -453,10 +514,23 @@
           "children": [
             {
               "type": "text",
+              "when": "!tv",
+              "text": "{albumYear}",
+              "links": { "chip": "=accentCol", "radius": 0, "pad": 1, "hoverColor": "=onAccent" },
+              "font": "fonts/spacemono-regular.ttf",
+              "size": 11,
+              "lineHeight": 16,
+              "color": "=wellMuted",
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            },
+            {
+              "type": "text",
+              "when": "tv",
               "text": "{albumYear}",
               "font": "fonts/spacemono-regular.ttf",
               "size": 11,
-              "lineHeight": 15,
+              "lineHeight": 16,
               "color": "=wellMuted",
               "lines": 1,
               "style": { "flex": 1, "minWidth": 0 }
@@ -467,7 +541,7 @@
               "when": "=quality > 0 || bitrate > 0",
               "font": "fonts/spacemono-regular.ttf",
               "size": 11,
-              "lineHeight": 15,
+              "lineHeight": 16,
               "color": "=wellMuted",
               "align": "right",
               "lines": 1,
@@ -486,6 +560,360 @@
               "style": { "flexShrink": 0 }
             }
           ]
+        }
+      ]
+    },
+    "wbProTrackerConsole": {
+      "type": "box",
+      "fill": "=wellBg",
+      "stroke": "=wellBorder",
+      "strokeWidth": 2,
+      "style": { "flex": 1, "width": "100%", "minHeight": 146 },
+      "children": [
+        {
+          "type": "box",
+          "fill": "=colHdrBg",
+          "style": { "paddingHorizontal": 8, "paddingVertical": 3, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8, "flexShrink": 0 },
+          "children": [
+            {
+              "type": "text",
+              "text": "MOD / 4-CH",
+              "font": "fonts/silkscreen-bold.ttf",
+              "size": 11,
+              "lineHeight": 14,
+              "color": "=colHdrInk",
+              "lines": 1,
+              "style": { "flexShrink": 0 }
+            },
+            {
+              "type": "text",
+              "text": "{=consoleBadge}",
+              "font": "fonts/spacemono-bold.ttf",
+              "size": 11,
+              "lineHeight": 14,
+              "color": "=colHdrInk",
+              "align": "right",
+              "lines": 1,
+              "style": { "flex": 1, "minWidth": 0 }
+            }
+          ]
+        },
+        {
+          "type": "box",
+          "style": { "flex": 1, "minHeight": 0, "paddingHorizontal": 10, "paddingVertical": 8, "gap": 5, "justifyContent": "space-between" },
+          "children": [
+            {
+              "type": "box",
+              "style": { "gap": 3 },
+              "children": [
+                {
+                  "type": "box",
+                  "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+                  "children": [
+                    {
+                      "type": "text",
+                      "when": "!tv",
+                      "text": "{title}",
+                      "links": { "chip": "=accentCol", "radius": 0, "pad": 1, "hoverColor": "=onAccent" },
+                      "font": "fonts/spacemono-bold.ttf",
+                      "size": 16,
+                      "lineHeight": 20,
+                      "color": "=wellTitle",
+                      "lines": 1,
+                      "scroll": "once",
+                      "style": { "flex": 1, "minWidth": 0 }
+                    },
+                    {
+                      "type": "text",
+                      "when": "tv",
+                      "text": "{title}",
+                      "font": "fonts/spacemono-bold.ttf",
+                      "size": 16,
+                      "lineHeight": 20,
+                      "color": "=wellTitle",
+                      "lines": 1,
+                      "scroll": "once",
+                      "style": { "flex": 1, "minWidth": 0 }
+                    },
+                    {
+                      "type": "rating",
+                      "color": "=wellAccent",
+                      "track": "=ratingTrack",
+                      "size": 10,
+                      "gap": 2,
+                      "style": { "flexShrink": 0 }
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "when": "!tv",
+                  "text": "{artist}",
+                  "links": { "chip": "=accentCol", "radius": 0, "pad": 1, "hoverColor": "=onAccent" },
+                  "font": "fonts/spacemono-bold.ttf",
+                  "size": 13,
+                  "lineHeight": 18,
+                  "color": "=wellAccent",
+                  "lines": 1
+                },
+                {
+                  "type": "text",
+                  "when": "tv",
+                  "text": "{artist}",
+                  "font": "fonts/spacemono-bold.ttf",
+                  "size": 13,
+                  "lineHeight": 18,
+                  "color": "=wellAccent",
+                  "lines": 1
+                },
+                {
+                  "type": "box",
+                  "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+                  "children": [
+                    {
+                      "type": "text",
+                      "when": "!tv",
+                      "text": "{albumYear}",
+                      "links": { "chip": "=accentCol", "radius": 0, "pad": 1, "hoverColor": "=onAccent" },
+                      "font": "fonts/spacemono-regular.ttf",
+                      "size": 11,
+                      "lineHeight": 16,
+                      "color": "=wellMuted",
+                      "lines": 1,
+                      "style": { "flex": 1, "minWidth": 0 }
+                    },
+                    {
+                      "type": "text",
+                      "when": "tv",
+                      "text": "{albumYear}",
+                      "font": "fonts/spacemono-regular.ttf",
+                      "size": 11,
+                      "lineHeight": 16,
+                      "color": "=wellMuted",
+                      "lines": 1,
+                      "style": { "flex": 1, "minWidth": 0 }
+                    },
+                    {
+                      "type": "text",
+                      "text": "{format}",
+                      "when": "=quality > 0 || bitrate > 0",
+                      "font": "fonts/spacemono-regular.ttf",
+                      "size": 11,
+                      "lineHeight": 16,
+                      "color": "=wellMuted",
+                      "align": "right",
+                      "lines": 1,
+                      "style": { "flexShrink": 0 }
+                    },
+                    {
+                      "type": "text",
+                      "text": "TRK {queuePosition}/{queueLength}",
+                      "when": "=quality == 0 && bitrate == 0 && queuePosition > 0 && queueLength > 1",
+                      "font": "fonts/silkscreen-regular.ttf",
+                      "size": 11,
+                      "lineHeight": 14,
+                      "color": "=wellMuted",
+                      "align": "right",
+                      "lines": 1,
+                      "style": { "flexShrink": 0 }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "box",
+              "style": { "gap": 3 },
+              "children": [
+                {
+                  "type": "box",
+                  "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "PAULA L/R DMA",
+                      "font": "fonts/silkscreen-regular.ttf",
+                      "size": 11,
+                      "lineHeight": 14,
+                      "color": "=wellMuted",
+                      "lines": 1
+                    },
+                    {
+                      "type": "text",
+                      "text": "4-CH MOD",
+                      "font": "fonts/spacemono-bold.ttf",
+                      "size": 11,
+                      "lineHeight": 14,
+                      "color": "=wellAccent",
+                      "align": "right",
+                      "lines": 1
+                    }
+                  ]
+                },
+                {
+                  "type": "shader",
+                  "shader": "wbmeter",
+                  "uniforms": {
+                    "levelL": "=meterL",
+                    "levelR": "=meterR",
+                    "system": "=system"
+                  },
+                  "style": { "width": "100%", "height": 14 }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "wbCompactStrip": {
+      "type": "box",
+      "fill": "=wellBg",
+      "stroke": "=wellBorder",
+      "strokeWidth": 2,
+      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 8, "paddingVertical": 4, "gap": 8, "flexShrink": 0 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 6 },
+          "children": [
+            {
+              "type": "text",
+              "when": "!tv",
+              "text": "{title}",
+              "links": { "chip": "=accentCol", "radius": 0, "pad": 1, "hoverColor": "=onAccent" },
+              "font": "fonts/spacemono-bold.ttf",
+              "size": 12,
+              "lineHeight": 16,
+              "color": "=wellTitle",
+              "lines": 1,
+              "scroll": "once",
+              "style": { "flexShrink": 1, "minWidth": 0 }
+            },
+            {
+              "type": "text",
+              "when": "tv",
+              "text": "{title}",
+              "font": "fonts/spacemono-bold.ttf",
+              "size": 12,
+              "lineHeight": 16,
+              "color": "=wellTitle",
+              "lines": 1,
+              "scroll": "once",
+              "style": { "flexShrink": 1, "minWidth": 0 }
+            },
+            {
+              "type": "text",
+              "text": "·",
+              "font": "fonts/spacemono-bold.ttf",
+              "size": 12,
+              "lineHeight": 16,
+              "color": "=wellMuted",
+              "lines": 1,
+              "style": { "flexShrink": 0 }
+            },
+            {
+              "type": "text",
+              "when": "!tv",
+              "text": "{artist}",
+              "links": { "chip": "=accentCol", "radius": 0, "pad": 1, "hoverColor": "=onAccent" },
+              "font": "fonts/spacemono-bold.ttf",
+              "size": 12,
+              "lineHeight": 16,
+              "color": "=wellAccent",
+              "lines": 1,
+              "style": { "flexShrink": 1, "minWidth": 0 }
+            },
+            {
+              "type": "text",
+              "when": "tv",
+              "text": "{artist}",
+              "font": "fonts/spacemono-bold.ttf",
+              "size": 12,
+              "lineHeight": 16,
+              "color": "=wellAccent",
+              "lines": 1,
+              "style": { "flexShrink": 1, "minWidth": 0 }
+            }
+          ]
+        },
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "gap": 8, "flexShrink": 0 },
+          "children": [
+            {
+              "type": "rating",
+              "color": "=wellAccent",
+              "track": "=ratingTrack",
+              "size": 9,
+              "gap": 2,
+              "style": { "flexShrink": 0 }
+            },
+            {
+              "type": "text",
+              "text": "{format}",
+              "when": "=quality > 0 || bitrate > 0",
+              "font": "fonts/spacemono-regular.ttf",
+              "size": 11,
+              "lineHeight": 15,
+              "color": "=wellMuted",
+              "align": "right",
+              "lines": 1,
+              "style": { "flexShrink": 0 }
+            }
+          ]
+        }
+      ]
+    },
+    "wbSeekRowL": {
+      "type": "box",
+      "style": { "flexDirection": "row", "alignItems": "center", "gap": 8 },
+      "children": [
+        {
+          "type": "text",
+          "text": "{time}",
+          "font": "fonts/spacemono-regular.ttf",
+          "size": 11,
+          "lineHeight": 15,
+          "color": "=winInk",
+          "lines": 1,
+          "style": { "minWidth": 42 }
+        },
+        {
+          "type": "box",
+          "style": { "flex": 1, "height": 20 },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "wbseek",
+              "uniforms": {
+                "progress": "=floor(progress * 200.0) / 200.0",
+                "system": "=system",
+                "focused": "=nodes.wbSeekL.hovered ? 1.0 : 0.0",
+                "kind": 0
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            {
+              "type": "seek",
+              "as": "wbSeekL",
+              "focusRing": true,
+              "color": "#00000000",
+              "track": "#00000000",
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "{end}",
+          "font": "fonts/spacemono-regular.ttf",
+          "size": 11,
+          "lineHeight": 15,
+          "color": "=winInk",
+          "align": "right",
+          "lines": 1,
+          "style": { "minWidth": 42 }
         }
       ]
     },
@@ -730,42 +1158,106 @@
                   { "use": "wbWinTitle", "with": { "depthId": "wbDepthP" } },
                   {
                     "type": "box",
-                    "style": { "flex": 1, "minHeight": 0, "padding": 8, "gap": 6, "justifyContent": "space-between" },
+                    "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "marginHorizontal": 2, "marginBottom": 2 },
                     "children": [
                       {
-                        "when": "=!tv || !beside",
                         "type": "box",
-                        "style": { "flex": 1, "minHeight": 0, "gap": 6, "justifyContent": "space-between" },
+                        "style": { "flex": 1, "minWidth": 0, "minHeight": 0, "padding": 6, "gap": 6, "justifyContent": "space-between" },
                         "children": [
                           {
+                            "when": "=!tv || !beside",
                             "type": "box",
-                            "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
+                            "style": { "flex": 1, "minHeight": 0, "gap": 6, "justifyContent": "space-between" },
                             "children": [
                               {
                                 "type": "box",
-                                "as": "wbArtP",
+                                "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
+                                "children": [
+                                  {
+                                    "type": "box",
+                                    "as": "wbArtP",
+                                    "role": "button",
+                                    "label": "Switch to Paula Scope and Boing Ball Demo",
+                                    "when": "=!lyricsOn && vizMode < 0.5",
+                                    "contain": true,
+                                    "containAlign": "center",
+                                    "fill": "=wellBg",
+                                    "stroke": "=hovered ? focusCol : frameHi",
+                                    "strokeWidth": 2,
+                                    "style": { "width": "100%", "height": "100%", "maxWidth": 300, "maxHeight": 300, "aspectRatio": 1, "padding": 2 },
+                                    "styleTv": { "maxWidth": 210, "maxHeight": 210 },
+                                    "children": [
+                                      { "use": "wbArtNode" }
+                                    ]
+                                  },
+                                  {
+                                    "type": "box",
+                                    "as": "wbVizP",
+                                    "role": "button",
+                                    "label": "Cycle Visualizer and Album Art",
+                                    "when": "=!lyricsOn && vizMode >= 0.5",
+                                    "stroke": "=hovered ? focusCol : frameHi",
+                                    "strokeWidth": 2,
+                                    "clip": true,
+                                    "style": { "flex": 1, "width": "100%", "height": "100%" },
+                                    "children": [
+                                      { "use": "wbVizShader" }
+                                    ]
+                                  },
+                                  {
+                                    "type": "box",
+                                    "when": "=lyricsOn",
+                                    "fill": "=wellBg",
+                                    "stroke": "=wellBorder",
+                                    "strokeWidth": 2,
+                                    "style": { "flex": 1, "width": "100%", "height": "100%", "padding": 10 },
+                                    "children": [
+                                      {
+                                        "type": "lyrics",
+                                        "font": "fonts/spacemono-regular.ttf",
+                                        "size": 18,
+                                        "color": "=wellMuted",
+                                        "sung": "=wellAccent",
+                                        "style": { "flex": 1, "width": "100%", "height": "100%" }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              { "use": "wbMetaWell" }
+                            ]
+                          },
+                          {
+                            "when": "=tv && beside",
+                            "type": "box",
+                            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 10 },
+                            "children": [
+                              {
+                                "type": "box",
+                                "as": "wbArtTv",
                                 "role": "button",
                                 "label": "Switch to Paula Scope and Boing Ball Demo",
                                 "when": "=!lyricsOn && vizMode < 0.5",
+                                "contain": true,
+                                "containAlign": "center",
                                 "fill": "=wellBg",
                                 "stroke": "=hovered ? focusCol : frameHi",
                                 "strokeWidth": 2,
-                                "style": { "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "padding": 2 },
-                                "styleTv": { "maxWidth": 210, "maxHeight": 210 },
+                                "style": { "height": "100%", "maxHeight": 196, "maxWidth": "44%", "aspectRatio": 1, "padding": 2, "flexShrink": 0 },
                                 "children": [
-                                  { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 } }
+                                  { "use": "wbArtNode" }
                                 ]
                               },
                               {
                                 "type": "box",
-                                "as": "wbVizP",
+                                "as": "wbVizTv",
                                 "role": "button",
                                 "label": "Cycle Visualizer and Album Art",
                                 "when": "=!lyricsOn && vizMode >= 0.5",
                                 "stroke": "=hovered ? focusCol : frameHi",
                                 "strokeWidth": 2,
                                 "clip": true,
-                                "style": { "flex": 1, "width": "100%", "height": "100%" },
+                                "style": { "width": 200, "height": 180, "flexShrink": 0 },
                                 "children": [
                                   { "use": "wbVizShader" }
                                 ]
@@ -776,88 +1268,35 @@
                                 "fill": "=wellBg",
                                 "stroke": "=wellBorder",
                                 "strokeWidth": 2,
-                                "style": { "flex": 1, "width": "100%", "height": "100%", "padding": 10 },
+                                "style": { "flex": 1, "height": "100%", "padding": 8 },
                                 "children": [
                                   {
                                     "type": "lyrics",
                                     "font": "fonts/spacemono-regular.ttf",
-                                    "size": 18,
+                                    "size": 17,
                                     "color": "=wellMuted",
                                     "sung": "=wellAccent",
                                     "style": { "flex": 1, "width": "100%", "height": "100%" }
                                   }
                                 ]
-                              }
-                            ]
-                          },
-                          { "use": "wbMetaWell" }
-                        ]
-                      },
-                      {
-                        "when": "=tv && beside",
-                        "type": "box",
-                        "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 10 },
-                        "children": [
-                          {
-                            "type": "box",
-                            "as": "wbArtTv",
-                            "role": "button",
-                            "label": "Switch to Paula Scope and Boing Ball Demo",
-                            "when": "=!lyricsOn && vizMode < 0.5",
-                            "fill": "=wellBg",
-                            "stroke": "=hovered ? focusCol : frameHi",
-                            "strokeWidth": 2,
-                            "style": { "height": "100%", "maxHeight": 196, "maxWidth": "44%", "aspectRatio": 1, "padding": 2, "flexShrink": 0 },
-                            "children": [
-                              { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } }
-                            ]
-                          },
-                          {
-                            "type": "box",
-                            "as": "wbVizTv",
-                            "role": "button",
-                            "label": "Cycle Visualizer and Album Art",
-                            "when": "=!lyricsOn && vizMode >= 0.5",
-                            "stroke": "=hovered ? focusCol : frameHi",
-                            "strokeWidth": 2,
-                            "clip": true,
-                            "style": { "width": 200, "height": 180, "flexShrink": 0 },
-                            "children": [
-                              { "use": "wbVizShader" }
-                            ]
-                          },
-                          {
-                            "type": "box",
-                            "when": "=lyricsOn",
-                            "fill": "=wellBg",
-                            "stroke": "=wellBorder",
-                            "strokeWidth": 2,
-                            "style": { "flex": 1, "height": "100%", "padding": 8 },
-                            "children": [
+                              },
                               {
-                                "type": "lyrics",
-                                "font": "fonts/spacemono-regular.ttf",
-                                "size": 17,
-                                "color": "=wellMuted",
-                                "sung": "=wellAccent",
-                                "style": { "flex": 1, "width": "100%", "height": "100%" }
+                                "type": "box",
+                                "when": "=!lyricsOn",
+                                "style": { "flex": 1, "minWidth": 0 },
+                                "children": [
+                                  { "use": "wbMetaWell" }
+                                ]
                               }
                             ]
                           },
-                          {
-                            "type": "box",
-                            "when": "=!lyricsOn",
-                            "style": { "flex": 1, "minWidth": 0 },
-                            "children": [
-                              { "use": "wbMetaWell" }
-                            ]
-                          }
+                          { "use": "wbSeekBlock", "with": { "seekId": "wbSeekP" } },
+                          { "use": "wbTransportRow" },
+                          { "use": "wbVolumeStrip", "with": { "volId": "wbVolP" } },
+                          { "use": "wbUtilBar", "with": { "demoId": "wbDemoP" } }
                         ]
                       },
-                      { "use": "wbSeekBlock", "with": { "seekId": "wbSeekP" } },
-                      { "use": "wbTransportRow" },
-                      { "use": "wbVolumeStrip", "with": { "volId": "wbVolP" } },
-                      { "use": "wbUtilBar", "with": { "demoId": "wbDemoP" } }
+                      { "use": "wbVScroll", "when": "=width >= 360" }
                     ]
                   }
                 ]
@@ -898,66 +1337,140 @@
                   { "use": "wbWinTitle", "with": { "depthId": "wbDepthL" } },
                   {
                     "type": "box",
-                    "style": { "flex": 1, "minHeight": 0, "padding": 10, "flexDirection": "row", "alignItems": "center", "gap": 12 },
+                    "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "marginHorizontal": 2, "marginBottom": 2 },
                     "children": [
                       {
                         "type": "box",
-                        "as": "wbArtL",
-                        "role": "button",
-                        "label": "Switch to Paula Scope and Boing Ball Demo",
-                        "when": "=!lyricsOn && vizMode < 0.5",
-                        "fill": "=wellBg",
-                        "stroke": "=hovered ? focusCol : frameHi",
-                        "strokeWidth": 2,
-                        "style": { "height": "100%", "maxWidth": "44%", "aspectRatio": 1, "padding": 2, "flexShrink": 1 },
-                        "styleTv": { "width": 200, "height": 200, "flexShrink": 0 },
-                        "children": [
-                          { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 } }
-                        ]
-                      },
-                      {
-                        "type": "box",
-                        "as": "wbVizL",
-                        "role": "button",
-                        "label": "Cycle Visualizer and Album Art",
-                        "when": "=!lyricsOn && vizMode >= 0.5",
-                        "stroke": "=hovered ? focusCol : frameHi",
-                        "strokeWidth": 2,
-                        "clip": true,
-                        "style": { "height": "100%", "width": "44%", "minWidth": 170, "flexShrink": 1 },
-                        "children": [
-                          { "use": "wbVizShader" }
-                        ]
-                      },
-                      {
-                        "type": "box",
-                        "when": "=lyricsOn",
-                        "fill": "=wellBg",
-                        "stroke": "=wellBorder",
-                        "strokeWidth": 2,
-                        "style": { "flex": 1, "height": "100%", "padding": 10 },
+                        "style": { "flex": 1, "minWidth": 0, "minHeight": 0, "paddingHorizontal": 8, "paddingVertical": 6, "gap": 6 },
                         "children": [
                           {
-                            "type": "lyrics",
-                            "font": "fonts/spacemono-regular.ttf",
-                            "size": 18,
-                            "color": "=wellMuted",
-                            "sung": "=wellAccent",
-                            "style": { "flex": 1, "width": "100%", "height": "100%" }
+                            "when": "=!lyricsOn && vizMode < 0.5",
+                            "type": "box",
+                            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 10 },
+                            "children": [
+                              {
+                                "type": "box",
+                                "contain": true,
+                                "containAlign": "center",
+                                "style": { "height": "100%", "maxHeight": 300, "maxWidth": 268, "aspectRatio": 0.89, "alignItems": "center", "justifyContent": "center", "gap": 3, "flexShrink": 0 },
+                                "styleTv": { "maxHeight": 240, "maxWidth": 214 },
+                                "children": [
+                                  {
+                                    "type": "box",
+                                    "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
+                                    "children": [
+                                      {
+                                        "type": "box",
+                                        "as": "wbArtL",
+                                        "role": "button",
+                                        "label": "Switch to Paula Scope and Boing Ball Demo",
+                                        "contain": true,
+                                        "containAlign": "center",
+                                        "fill": "=wellBg",
+                                        "stroke": "=hovered ? focusCol : frameHi",
+                                        "strokeWidth": 2,
+                                        "style": { "width": "100%", "height": "100%", "aspectRatio": 1, "padding": 2 },
+                                        "children": [
+                                          { "use": "wbArtNode" }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "text",
+                                    "text": "DF0:COVER.IFF",
+                                    "font": "fonts/silkscreen-regular.ttf",
+                                    "size": 11,
+                                    "lineHeight": 14,
+                                    "color": "=winInk",
+                                    "align": "center",
+                                    "lines": 1,
+                                    "style": { "flexShrink": 0 }
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "box",
+                                "style": { "flex": 1, "minWidth": 0, "height": "100%", "maxHeight": 268, "justifyContent": "center" },
+                                "styleTv": { "maxHeight": 214 },
+                                "children": [
+                                  { "use": "wbProTrackerConsole" }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "when": "=!lyricsOn && vizMode >= 0.5",
+                            "type": "box",
+                            "style": { "flex": 1, "minHeight": 0, "gap": 5 },
+                            "children": [
+                              {
+                                "type": "box",
+                                "as": "wbVizL",
+                                "role": "button",
+                                "label": "Cycle Visualizer and Album Art",
+                                "stroke": "=hovered ? focusCol : frameHi",
+                                "strokeWidth": 2,
+                                "clip": true,
+                                "style": { "flex": 1, "width": "100%", "minHeight": 0 },
+                                "children": [
+                                  { "use": "wbVizShader" }
+                                ]
+                              },
+                              { "use": "wbCompactStrip" }
+                            ]
+                          },
+                          {
+                            "when": "=lyricsOn",
+                            "type": "box",
+                            "style": { "flex": 1, "minHeight": 0, "gap": 5 },
+                            "children": [
+                              {
+                                "type": "box",
+                                "fill": "=wellBg",
+                                "stroke": "=wellBorder",
+                                "strokeWidth": 2,
+                                "style": { "flex": 1, "width": "100%", "minHeight": 0, "padding": 10 },
+                                "children": [
+                                  {
+                                    "type": "lyrics",
+                                    "font": "fonts/spacemono-regular.ttf",
+                                    "size": 18,
+                                    "color": "=wellMuted",
+                                    "sung": "=wellAccent",
+                                    "style": { "flex": 1, "width": "100%", "height": "100%" }
+                                  }
+                                ]
+                              },
+                              { "use": "wbCompactStrip" }
+                            ]
+                          },
+                          {
+                            "type": "box",
+                            "style": { "gap": 5, "flexShrink": 0 },
+                            "children": [
+                              { "use": "wbSeekRowL" },
+                              {
+                                "type": "box",
+                                "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 10 },
+                                "children": [
+                                  { "use": "wbTransportRow" },
+                                  {
+                                    "type": "box",
+                                    "when": "=!tv && volumeControl < 2",
+                                    "style": { "flex": 1, "minWidth": 140, "maxWidth": 240 },
+                                    "children": [
+                                      { "use": "wbVolumeStrip", "with": { "volId": "wbVolL" } }
+                                    ]
+                                  }
+                                ]
+                              },
+                              { "use": "wbUtilBar", "with": { "demoId": "wbDemoL" } }
+                            ]
                           }
                         ]
                       },
-                      {
-                        "type": "box",
-                        "style": { "flex": 1, "minWidth": 0, "gap": 7, "justifyContent": "center" },
-                        "children": [
-                          { "use": "wbMetaWell" },
-                          { "use": "wbSeekBlock", "with": { "seekId": "wbSeekL" } },
-                          { "use": "wbTransportRow" },
-                          { "use": "wbVolumeStrip", "with": { "volId": "wbVolL" } },
-                          { "use": "wbUtilBar", "with": { "demoId": "wbDemoL" } }
-                        ]
-                      }
+                      { "use": "wbVScroll" }
                     ]
                   }
                 ]
@@ -1045,6 +1558,7 @@
               {
                 "type": "text",
                 "text": "QUEUE INTERRUPT",
+                "glyphs": "void item(int i, int n, out Glyph p) { p.dy = mod(float(i), 2.0) > 0.5 ? 0.5 : -0.5; }",
                 "font": "fonts/spacemono-bold.ttf",
                 "size": 11,
                 "lineHeight": 14,
@@ -1055,6 +1569,7 @@
               {
                 "type": "text",
                 "text": "TRK {queuePosition}/{queueLength}",
+                "glyphs": "void item(int i, int n, out Glyph p) { p.dy = mod(float(i), 2.0) > 0.5 ? 0.5 : -0.5; }",
                 "when": "=queuePosition > 0 && queueLength > 1",
                 "font": "fonts/spacemono-bold.ttf",
                 "size": 11,
@@ -1183,6 +1698,7 @@
                       {
                         "type": "button",
                         "action": "room",
+                        "sound": "sounds/amigaclick.wav",
                         "label": "Room",
                         "style": { "width": 34, "height": 32, "alignItems": "center", "justifyContent": "center" },
                         "children": [

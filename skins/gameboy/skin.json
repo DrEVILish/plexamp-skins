@@ -11,6 +11,7 @@
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
+  "queueWidth": "33%",
   "queueFade": 20,
   "queueBackdrop": "continue",
   "settings": [
@@ -36,6 +37,14 @@
       ]
     },
     {
+      "key": "colorArt",
+      "type": "bool",
+      "label": "Original Color Cover",
+      "group": "Appearance",
+      "default": false,
+      "description": "Shows unmodified full-color artwork instead of authentic 4-shade Game Boy pixel-dithered LCD artwork."
+    },
+    {
       "key": "tetrisMode",
       "type": "bool",
       "label": "Falling Blocks LCD",
@@ -43,7 +52,7 @@
       "default": false
     }
   ],
-  "program": "// Game Boy — molded DMG-01/Pocket/Light handheld console, 4-shade dot-matrix LCD, Cross D-Pad, magenta A/B, slanted SELECT/START, Falling Blocks LCD\nstate bool lowBat;\nstate float fAcc;\nstate float animT = 0.0;\nstate int lcdView = 0;\nstate float specB[16];\nstate float waveBuf[64];\nstate bool vizHot;\nstate bool waveHot;\nstate float beatHold = 0.0;\nstate float mL = 0.0;\nstate float mR = 0.0;\n\nout color shellHi, shellLo, grooveCol, slotCol, lensCol, lensHi, stripeA, stripeB;\nout color gb0, gb1, gb2, gb3, dpadCol, dpadEdge, dpadInk;\nout color abCol, abEdge, abInk, pillCol, pillEdge, shellInk, shellMuted, focusCol;\nout float activeMode, meterL, meterR, beatGlow;\nout string lcdBadge, modeLabel;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.btnBP || e.node == nodes.btnBL || e.node == nodes.lcdModeP || e.node == nodes.lcdModeL || e.node == nodes.selBtnP || e.node == nodes.selBtnL) {\n        lcdView = lcdView >= 2 ? 0 : lcdView + 1;\n        skin.haptic(\"select\");\n    }\n}\n\nvoid main() {\n    // 0: DMG-01 Classic (warm grey shell, magenta A/B, 4-shade olive LCD)\n    shellHi = #dad7cc;\n    shellLo = #c2beb2;\n    grooveCol = #938f82;\n    slotCol = #3d3b35;\n    lensCol = #585c66;\n    lensHi = #6c707a;\n    stripeA = #8b1e4c;\n    stripeB = #243478;\n    gb0 = #cadc9f;\n    gb1 = #8bac0f;\n    gb2 = #306230;\n    gb3 = #0f380f;\n    dpadCol = #23262b;\n    dpadEdge = #0f1114;\n    dpadInk = #e8eaee;\n    abCol = #8b1e4c;\n    abEdge = #4b0d28;\n    abInk = #ffffff;\n    pillCol = #5b5f6a;\n    pillEdge = #32353c;\n    shellInk = #202854;\n    shellMuted = #3d4354;\n    focusCol = #1f6fd1;\n\n    if (model > 0.5 && model < 1.5) {\n        // 1: Game Boy Pocket (silver-grey shell, crisp monochrome silver-olive LCD)\n        shellHi = #d2d6da;\n        shellLo = #b4b9bf;\n        grooveCol = #828890;\n        slotCol = #34383e;\n        lensCol = #30343a;\n        lensHi = #434850;\n        stripeA = #8c2438;\n        stripeB = #304c74;\n        gb0 = #d6dad2;\n        gb1 = #9ba196;\n        gb2 = #4a5046;\n        gb3 = #181c16;\n        dpadCol = #1d2024;\n        dpadEdge = #0b0d0f;\n        dpadInk = #f0f2f5;\n        abCol = #252930;\n        abEdge = #0e1014;\n        abInk = #ffffff;\n        pillCol = #4d525b;\n        pillEdge = #282b31;\n        shellInk = #1b1f26;\n        shellMuted = #3d434d;\n        focusCol = #1f6fd1;\n    } else if (model > 1.5) {\n        // 2: Game Boy Light (MGL-001: metallic champagne-gold shell, authentic Indiglo EL cyan-teal backlight)\n        shellHi = #dad0ae;\n        shellLo = #bcb089;\n        grooveCol = #877b58;\n        slotCol = #353022;\n        lensCol = #30343a;\n        lensHi = #444952;\n        stripeA = #8c2438;\n        stripeB = #284472;\n        gb0 = #98f0dc;\n        gb1 = #4ab5a6;\n        gb2 = #175c5b;\n        gb3 = #062126;\n        dpadCol = #20242a;\n        dpadEdge = #0c0e12;\n        dpadInk = #edf5f3;\n        abCol = #262b33;\n        abEdge = #101318;\n        abInk = #f0faf8;\n        pillCol = #505660;\n        pillEdge = #282c32;\n        shellInk = #1e2636;\n        shellMuted = #424854;\n        focusCol = #1d64c8;\n    }\n\n    // Resolve LCD view: tetrisMode setting promotes default stage to Falling Blocks LCD.\n    if (lcdView == 1) {\n        activeMode = 1.0;\n    } else if (lcdView == 2 || (tetrisMode > 0.5 && lcdView == 0)) {\n        activeMode = 2.0;\n    } else {\n        activeMode = 0.0;\n    }\n\n    if (lyricsOn) {\n        lcdBadge = \"LYRICS\";\n        modeLabel = \"LYR\";\n    } else if (activeMode >= 1.5) {\n        lcdBadge = \"BLOCKS\";\n        modeLabel = \"BLK\";\n    } else if (activeMode >= 0.5) {\n        lcdBadge = \"CHIPTUNE\";\n        modeLabel = \"WAV\";\n    } else {\n        lcdBadge = \"DMG-01\";\n        modeLabel = \"ART\";\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool lcdActive = playing && !lowBat && !lyricsOn;\n    bool scopeActive = lcdActive && activeMode >= 0.5 && activeMode < 1.5;\n    bool blocksActive = lcdActive && activeMode >= 1.5;\n    if (lcdActive) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            float stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            if (blocksActive) {\n                animT = mod(animT + stepDt, 628.3185);\n            }\n            bool anyHot = false;\n            float rawL = clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0);\n            float rawR = clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0);\n            mL = max(rawL, mL * 0.74);\n            if (mL < 0.006) { mL = 0.0; } else { anyHot = true; }\n            mR = max(rawR, mR * 0.74);\n            if (mR < 0.006) { mR = 0.0; } else { anyHot = true; }\n            float tBeat = bass_beat ? 1.0 : 0.0;\n            beatHold = max(tBeat, beatHold * 0.72);\n            if (beatHold < 0.006) { beatHold = 0.0; } else { anyHot = true; }\n            for (int i = 0; i < 16; i++) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                float rawS = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n                float bVal = max(rawS, specB[i] * 0.71);\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                if (bVal > 0.0) { anyHot = true; }\n            }\n            if (scopeActive || waveHot) {\n                bool anyW = false;\n                for (int j = 0; j < 64; j++) {\n                    float wVal = 0.0;\n                    if (scopeActive) {\n                        int wi = j * 9;\n                        wVal = clamp((waveL[wi] + waveR[wi]) * 0.68, -0.95, 0.95);\n                    } else {\n                        wVal = waveBuf[j] * 0.52;\n                        if (abs(wVal) < 0.006) { wVal = 0.0; }\n                    }\n                    waveBuf[j] = wVal;\n                    if (wVal != 0.0) { anyW = true; }\n                }\n                waveHot = anyW;\n                if (anyW) { anyHot = true; }\n            }\n            vizHot = anyHot;\n        }\n    } else {\n        fAcc = 0.032;\n        if (vizHot) {\n            bool anyHot = false;\n            mL = mL * 0.64;\n            if (mL < 0.006) { mL = 0.0; } else { anyHot = true; }\n            mR = mR * 0.64;\n            if (mR < 0.006) { mR = 0.0; } else { anyHot = true; }\n            beatHold = beatHold * 0.64;\n            if (beatHold < 0.006) { beatHold = 0.0; } else { anyHot = true; }\n            for (int i = 0; i < 16; i++) {\n                float bVal = specB[i] * 0.64;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                if (bVal > 0.0) { anyHot = true; }\n            }\n            if (waveHot) {\n                bool anyW = false;\n                for (int j = 0; j < 64; j++) {\n                    float wVal = waveBuf[j] * 0.52;\n                    if (abs(wVal) < 0.006) { wVal = 0.0; }\n                    waveBuf[j] = wVal;\n                    if (wVal != 0.0) { anyW = true; }\n                }\n                waveHot = anyW;\n                if (anyW) { anyHot = true; }\n            }\n            vizHot = anyHot;\n        }\n    }\n    meterL = floor(mL * 32.0) / 32.0;\n    meterR = floor(mR * 32.0) / 32.0;\n    beatGlow = floor(beatHold * 32.0) / 32.0;\n}\n",
+  "program": "// Game Boy — molded DMG-01/Pocket/Light handheld console, 4-shade dot-matrix LCD, Cross D-Pad, magenta A/B, slanted SELECT/START, Falling Blocks LCD\nstate bool lowBat;\nstate float fAcc;\nstate float animT = 0.0;\nstate int lcdView = 0;\nstate float specB[16];\nstate float waveBuf[64];\nstate bool vizHot;\nstate bool waveHot;\nstate float beatHold = 0.0;\nstate float mL = 0.0;\nstate float mR = 0.0;\n\nout color shellHi, shellLo, grooveCol, slotCol, lensCol, lensHi, stripeA, stripeB;\nout color gb0, gb1, gb2, gb3, dpadCol, dpadEdge, dpadInk;\nout color abCol, abEdge, abInk, pillCol, pillEdge, shellInk, shellMuted, focusCol;\nout float activeMode, meterL, meterR, beatGlow;\nout string lcdBadge, modeLabel;\n\nvoid main() {\n    // 0: DMG-01 Classic (warm grey shell, magenta A/B, 4-shade olive LCD)\n    shellHi = #dad7cc;\n    shellLo = #c2beb2;\n    grooveCol = #938f82;\n    slotCol = #3d3b35;\n    lensCol = #585c66;\n    lensHi = #6c707a;\n    stripeA = #8b1e4c;\n    stripeB = #243478;\n    gb0 = #cadc9f;\n    gb1 = #8bac0f;\n    gb2 = #306230;\n    gb3 = #0f380f;\n    dpadCol = #23262b;\n    dpadEdge = #0f1114;\n    dpadInk = #e8eaee;\n    abCol = #8b1e4c;\n    abEdge = #4b0d28;\n    abInk = #ffffff;\n    pillCol = #5b5f6a;\n    pillEdge = #32353c;\n    shellInk = #202854;\n    shellMuted = #3d4354;\n    focusCol = #1f6fd1;\n\n    if (model > 0.5 && model < 1.5) {\n        // 1: Game Boy Pocket (silver-grey shell, crisp monochrome silver-olive LCD)\n        shellHi = #d2d6da;\n        shellLo = #b4b9bf;\n        grooveCol = #828890;\n        slotCol = #34383e;\n        lensCol = #30343a;\n        lensHi = #434850;\n        stripeA = #8c2438;\n        stripeB = #304c74;\n        gb0 = #d6dad2;\n        gb1 = #9ba196;\n        gb2 = #4a5046;\n        gb3 = #181c16;\n        dpadCol = #1d2024;\n        dpadEdge = #0b0d0f;\n        dpadInk = #f0f2f5;\n        abCol = #252930;\n        abEdge = #0e1014;\n        abInk = #ffffff;\n        pillCol = #4d525b;\n        pillEdge = #282b31;\n        shellInk = #1b1f26;\n        shellMuted = #3d434d;\n        focusCol = #1f6fd1;\n    } else if (model > 1.5) {\n        // 2: Game Boy Light (MGL-001: metallic champagne-gold shell, authentic Indiglo EL cyan-teal backlight)\n        shellHi = #dad0ae;\n        shellLo = #bcb089;\n        grooveCol = #877b58;\n        slotCol = #353022;\n        lensCol = #30343a;\n        lensHi = #444952;\n        stripeA = #8c2438;\n        stripeB = #284472;\n        gb0 = #98f0dc;\n        gb1 = #4ab5a6;\n        gb2 = #175c5b;\n        gb3 = #062126;\n        dpadCol = #20242a;\n        dpadEdge = #0c0e12;\n        dpadInk = #edf5f3;\n        abCol = #262b33;\n        abEdge = #101318;\n        abInk = #f0faf8;\n        pillCol = #505660;\n        pillEdge = #282c32;\n        shellInk = #1e2636;\n        shellMuted = #424854;\n        focusCol = #1d64c8;\n    }\n\n    // Resolve LCD view: tetrisMode setting promotes default stage to Falling Blocks LCD.\n    if (lcdView == 1) {\n        activeMode = 1.0;\n    } else if (lcdView == 2 || (tetrisMode > 0.5 && lcdView == 0)) {\n        activeMode = 2.0;\n    } else {\n        activeMode = 0.0;\n    }\n\n    if (lyricsOn) {\n        lcdBadge = \"LYRICS\";\n        modeLabel = \"LYR\";\n    } else if (activeMode >= 1.5) {\n        lcdBadge = \"BLOCKS\";\n        modeLabel = \"BLK\";\n    } else if (activeMode >= 0.5) {\n        lcdBadge = \"CHIPTUNE\";\n        modeLabel = \"WAV\";\n    } else {\n        lcdBadge = \"DMG-01\";\n        modeLabel = \"ART\";\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool lcdActive = playing && !lowBat && !lyricsOn;\n    bool scopeActive = lcdActive && activeMode >= 0.5 && activeMode < 1.5;\n    bool blocksActive = lcdActive && activeMode >= 1.5;\n    if (lcdActive) {\n        fAcc += dt;\n        if (fAcc >= 0.032) {\n            float stepDt = min(fAcc, 0.1);\n            fAcc = mod(fAcc, 0.032);\n            if (blocksActive) {\n                animT = mod(animT + stepDt, 628.3185);\n            }\n            bool anyHot = false;\n            float rawL = clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0);\n            float rawR = clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0);\n            mL = max(rawL, mL * 0.74);\n            if (mL < 0.006) { mL = 0.0; } else { anyHot = true; }\n            mR = max(rawR, mR * 0.74);\n            if (mR < 0.006) { mR = 0.0; } else { anyHot = true; }\n            float tBeat = bass_beat ? 1.0 : 0.0;\n            beatHold = max(tBeat, beatHold * 0.72);\n            if (beatHold < 0.006) { beatHold = 0.0; } else { anyHot = true; }\n            for (int i = 0; i < 16; i++) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                float rawS = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n                float bVal = max(rawS, specB[i] * 0.71);\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                if (bVal > 0.0) { anyHot = true; }\n            }\n            if (scopeActive || waveHot) {\n                bool anyW = false;\n                for (int j = 0; j < 64; j++) {\n                    float wVal = 0.0;\n                    if (scopeActive) {\n                        int wi = j * 9;\n                        wVal = clamp((waveL[wi] + waveR[wi]) * 0.68, -0.95, 0.95);\n                    } else {\n                        wVal = waveBuf[j] * 0.52;\n                        if (abs(wVal) < 0.006) { wVal = 0.0; }\n                    }\n                    waveBuf[j] = wVal;\n                    if (wVal != 0.0) { anyW = true; }\n                }\n                waveHot = anyW;\n                if (anyW) { anyHot = true; }\n            }\n            vizHot = anyHot;\n        }\n    } else {\n        fAcc = 0.032;\n        if (vizHot) {\n            bool anyHot = false;\n            mL = mL * 0.64;\n            if (mL < 0.006) { mL = 0.0; } else { anyHot = true; }\n            mR = mR * 0.64;\n            if (mR < 0.006) { mR = 0.0; } else { anyHot = true; }\n            beatHold = beatHold * 0.64;\n            if (beatHold < 0.006) { beatHold = 0.0; } else { anyHot = true; }\n            for (int i = 0; i < 16; i++) {\n                float bVal = specB[i] * 0.64;\n                if (bVal < 0.006) { bVal = 0.0; }\n                specB[i] = bVal;\n                if (bVal > 0.0) { anyHot = true; }\n            }\n            if (waveHot) {\n                bool anyW = false;\n                for (int j = 0; j < 64; j++) {\n                    float wVal = waveBuf[j] * 0.52;\n                    if (abs(wVal) < 0.006) { wVal = 0.0; }\n                    waveBuf[j] = wVal;\n                    if (wVal != 0.0) { anyW = true; }\n                }\n                waveHot = anyW;\n                if (anyW) { anyHot = true; }\n            }\n            vizHot = anyHot;\n        }\n    }\n    meterL = floor(mL * 32.0) / 32.0;\n    meterR = floor(mR * 32.0) / 32.0;\n    beatGlow = floor(beatHold * 32.0) / 32.0;\n}\n",
   "parts": {
     "gbUtilText": {
       "with": {
@@ -55,6 +64,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "sound": "sounds/gbclick.wav",
       "opacity": "=disabled ? 0.72 : 1.0",
       "style": {
         "minWidth": "$w",
@@ -107,6 +117,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "sound": "sounds/gbclick.wav",
       "opacity": "=disabled ? 0.72 : 1.0",
       "style": {
         "width": "$w",
@@ -160,6 +171,7 @@
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "sound": "sounds/gbclick.wav",
       "opacity": "=disabled ? 0.72 : 1.0",
       "style": {
         "width": "$w",
@@ -343,9 +355,6 @@
       ]
     },
     "gbLcdStatus": {
-      "with": {
-        "modeAs": "lcdModeP"
-      },
       "type": "box",
       "fill": "=gb3",
       "style": {
@@ -388,9 +397,10 @@
               "lines": 1
             },
             {
-              "type": "box",
-              "as": "$modeAs",
-              "role": "button",
+              "type": "button",
+              "action": "cycle:lcdView=3",
+              "haptic": "tap",
+              "sound": "sounds/gbclick.wav",
               "label": "Cycle LCD display between Art, Chiptune Scope, and Falling Blocks",
               "fill": "=gb0",
               "stroke": "=gb2",
@@ -542,6 +552,7 @@
               "type": "button",
               "action": "shuffle",
               "label": "Shuffle",
+              "sound": "sounds/gbclick.wav",
               "opacity": "=disabled ? 0.72 : 1.0",
               "style": {
                 "width": "$arm",
@@ -596,6 +607,7 @@
               "type": "button",
               "action": "prev",
               "label": "Previous track",
+              "sound": "sounds/gbclick.wav",
               "opacity": "=disabled ? 0.72 : 1.0",
               "style": {
                 "width": "$arm",
@@ -663,6 +675,7 @@
               "type": "button",
               "action": "next",
               "label": "Next track",
+              "sound": "sounds/gbclick.wav",
               "opacity": "=disabled ? 0.72 : 1.0",
               "style": {
                 "width": "$arm",
@@ -716,6 +729,7 @@
               "type": "button",
               "action": "repeat",
               "label": "Repeat",
+              "sound": "sounds/gbclick.wav",
               "opacity": "=disabled ? 0.72 : 1.0",
               "style": {
                 "width": "$arm",
@@ -773,7 +787,6 @@
     },
     "gbABCluster": {
       "with": {
-        "bAs": "btnBP",
         "sz": 50
       },
       "type": "box",
@@ -792,9 +805,10 @@
           },
           "children": [
             {
-              "type": "box",
-              "as": "$bAs",
-              "role": "button",
+              "type": "button",
+              "action": "cycle:lcdView=3",
+              "haptic": "tap",
+              "sound": "sounds/gbclick.wav",
               "label": "B button: cycle LCD mode",
               "style": {
                 "width": "$sz",
@@ -812,7 +826,7 @@
                     "accentCol": "=abCol",
                     "focusCol": "=focusCol",
                     "kind": 1,
-                    "down": 0,
+                    "down": "=pressed ? 1.0 : 0.0",
                     "active": "=activeMode >= 0.5 ? 1.0 : 0.0",
                     "focused": "=hovered ? 1.0 : 0.0"
                   },
@@ -858,6 +872,7 @@
               "type": "button",
               "action": "toggle",
               "buffering": "spinner",
+              "sound": "sounds/gbclick.wav",
               "label": "A button: play or pause",
               "style": {
                 "width": "$sz",
@@ -927,7 +942,6 @@
     },
     "gbSelectStart": {
       "with": {
-        "selAs": "selBtnP",
         "rowAs": "selStartP"
       },
       "type": "box",
@@ -947,9 +961,10 @@
           },
           "children": [
             {
-              "type": "box",
-              "as": "$selAs",
-              "role": "button",
+              "type": "button",
+              "action": "cycle:lcdView=3",
+              "haptic": "tap",
+              "sound": "sounds/gbclick.wav",
               "label": "Select: cycle LCD display mode",
               "style": {
                 "width": 58,
@@ -967,7 +982,7 @@
                     "accentCol": "=abCol",
                     "focusCol": "=focusCol",
                     "kind": 2,
-                    "down": 0,
+                    "down": "=pressed ? 1.0 : 0.0",
                     "active": "=activeMode >= 0.5 ? 1.0 : 0.0",
                     "focused": "=hovered ? 1.0 : 0.0"
                   },
@@ -1002,6 +1017,7 @@
             {
               "type": "button",
               "action": "menu",
+              "sound": "sounds/gbclick.wav",
               "label": "Start: open player menu",
               "style": {
                 "width": 58,
@@ -1230,10 +1246,7 @@
                 },
                 "children": [
                   {
-                    "use": "gbLcdStatus",
-                    "with": {
-                      "modeAs": "lcdModeP"
-                    }
+                    "use": "gbLcdStatus"
                   },
                   {
                     "type": "box",
@@ -1276,6 +1289,14 @@
                                 "type": "art",
                                 "contain": true,
                                 "containAlign": "center",
+                                "shader": "gbart",
+                                "uniforms": {
+                                  "gb0": "=gb0",
+                                  "gb1": "=gb1",
+                                  "gb2": "=gb2",
+                                  "gb3": "=gb3",
+                                  "rawColor": "=colorArt > 0.5 ? 1.0 : 0.0"
+                                },
                                 "stroke": "=gb3",
                                 "strokeWidth": 2,
                                 "style": {
@@ -1303,6 +1324,12 @@
                                 "size": 12,
                                 "lineHeight": 18,
                                 "color": "=gb3",
+                                "links": {
+                                  "chip": "#330f380f",
+                                  "radius": 2,
+                                  "pad": 1,
+                                  "hoverColor": "=gb2"
+                                },
                                 "lines": 1
                               },
                               {
@@ -1312,6 +1339,12 @@
                                 "size": 12,
                                 "lineHeight": 16,
                                 "color": "=gb3",
+                                "links": {
+                                  "chip": "#330f380f",
+                                  "radius": 2,
+                                  "pad": 1,
+                                  "hoverColor": "=gb2"
+                                },
                                 "lines": 1
                               },
                               {
@@ -1392,6 +1425,12 @@
                             "size": 12,
                             "lineHeight": 15,
                             "color": "=gb3",
+                            "links": {
+                              "chip": "#330f380f",
+                              "radius": 2,
+                              "pad": 1,
+                              "hoverColor": "=gb2"
+                            },
                             "lines": 1,
                             "style": {
                               "flex": 1,
@@ -1405,6 +1444,12 @@
                             "size": 11,
                             "lineHeight": 14,
                             "color": "=gb2",
+                            "links": {
+                              "chip": "#330f380f",
+                              "radius": 2,
+                              "pad": 1,
+                              "hoverColor": "=gb2"
+                            },
                             "lines": 1,
                             "style": {
                               "maxWidth": "40%"
@@ -1499,7 +1544,6 @@
                   {
                     "use": "gbABCluster",
                     "with": {
-                      "bAs": "btnBP",
                       "sz": 50
                     }
                   }
@@ -1508,7 +1552,6 @@
               {
                 "use": "gbSelectStart",
                 "with": {
-                  "selAs": "selBtnP",
                   "rowAs": "selStartP"
                 }
               },
@@ -1593,10 +1636,7 @@
                     },
                     "children": [
                       {
-                        "use": "gbLcdStatus",
-                        "with": {
-                          "modeAs": "lcdModeL"
-                        }
+                        "use": "gbLcdStatus"
                       },
                       {
                         "type": "box",
@@ -1634,6 +1674,14 @@
                                     "type": "art",
                                     "contain": true,
                                     "containAlign": "center",
+                                    "shader": "gbart",
+                                    "uniforms": {
+                                      "gb0": "=gb0",
+                                      "gb1": "=gb1",
+                                      "gb2": "=gb2",
+                                      "gb3": "=gb3",
+                                      "rawColor": "=colorArt > 0.5 ? 1.0 : 0.0"
+                                    },
                                     "stroke": "=gb3",
                                     "strokeWidth": 2,
                                     "style": {
@@ -1661,6 +1709,12 @@
                                     "size": 13,
                                     "lineHeight": 20,
                                     "color": "=gb3",
+                                    "links": {
+                                      "chip": "#330f380f",
+                                      "radius": 2,
+                                      "pad": 1,
+                                      "hoverColor": "=gb2"
+                                    },
                                     "lines": 1
                                   },
                                   {
@@ -1670,6 +1724,12 @@
                                     "size": 13,
                                     "lineHeight": 17,
                                     "color": "=gb3",
+                                    "links": {
+                                      "chip": "#330f380f",
+                                      "radius": 2,
+                                      "pad": 1,
+                                      "hoverColor": "=gb2"
+                                    },
                                     "lines": 1
                                   },
                                   {
@@ -1749,6 +1809,12 @@
                                 "size": 13,
                                 "lineHeight": 16,
                                 "color": "=gb3",
+                                "links": {
+                                  "chip": "#330f380f",
+                                  "radius": 2,
+                                  "pad": 1,
+                                  "hoverColor": "=gb2"
+                                },
                                 "lines": 1,
                                 "style": {
                                   "flex": 1,
@@ -1762,6 +1828,12 @@
                                 "size": 11,
                                 "lineHeight": 14,
                                 "color": "=gb2",
+                                "links": {
+                                  "chip": "#330f380f",
+                                  "radius": 2,
+                                  "pad": 1,
+                                  "hoverColor": "=gb2"
+                                },
                                 "lines": 1,
                                 "style": {
                                   "maxWidth": "40%"
@@ -1857,7 +1929,6 @@
                       {
                         "use": "gbABCluster",
                         "with": {
-                          "bAs": "btnBL",
                           "sz": 50
                         }
                       }
@@ -1866,7 +1937,6 @@
                   {
                     "use": "gbSelectStart",
                     "with": {
-                      "selAs": "selBtnL",
                       "rowAs": "selStartL"
                     }
                   },

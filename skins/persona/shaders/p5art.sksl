@@ -1,0 +1,72 @@
+uniform shader image;
+uniform float2 resolution;
+uniform float cleanArt;
+uniform float4 accentCol;
+uniform float4 goldCol;
+
+half4 main(float2 p) {
+  if (cleanArt > 0.5) {
+    return image.eval(p);
+  }
+
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float minDim = min(w, h);
+
+  half4 src = image.eval(p);
+  float3 base = clamp(float3(src.rgb), 0.0, 1.0);
+
+  // Punchy comic-zine S-curve contrast + saturation pop (zero pow() calls).
+  float3 scurve = base * base * (3.0 - 2.0 * base);
+  float3 col = mix(base, scurve, 0.36);
+  float luma = dot(col, float3(0.299, 0.587, 0.114));
+  col = clamp(mix(float3(luma), col, 1.22), 0.0, 1.0);
+
+  // Subtle 30-degree rotated Ben-Day comic halftone ink stippling in shadows & print margins.
+  float2 pRot = float2(p.x * 0.8660254 - p.y * 0.5, p.x * 0.5 + p.y * 0.8660254);
+  float cell = clamp(minDim * 0.026, 4.8, 7.2);
+  float2 local = mod(pRot, cell) - cell * 0.5;
+  float dDot = length(local);
+
+  float edgeDist = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  float shadowW = smoothstep(0.54, 0.10, luma);
+  float edgeFringe = smoothstep(minDim * 0.12, 4.0, edgeDist) * 0.32;
+  float stippleDrive = clamp(max(shadowW, edgeFringe), 0.0, 1.0);
+  if (stippleDrive > 0.05) {
+    float rDot = stippleDrive * cell * 0.34;
+    float dotMask = smoothstep(rDot + 0.55, rDot - 0.55, dDot) * smoothstep(0.05, 0.22, stippleDrive);
+    float3 inkDot = mix(float3(0.04, 0.04, 0.06), accentCol.rgb * 0.32, 0.25);
+    col = mix(col, inkDot, dotMask * 0.44);
+  }
+
+  // Razor-sharp diagonal palette accent flashes in top-left & bottom-right corners.
+  float cSpan = clamp(minDim * 0.135, 18.0, 32.0);
+  float tl = p.x * 0.82 + p.y;
+  float br = (w - p.x) * 0.82 + (h - p.y);
+  float flashDot = smoothstep(cell * 0.28, cell * 0.14, dDot);
+  float3 flashCol = mix(accentCol.rgb, float3(0.04, 0.04, 0.06), flashDot * 0.18);
+
+  float tlFill = smoothstep(cSpan + 0.7, cSpan - 0.7, tl);
+  float tlInk = smoothstep(cSpan + 2.3, cSpan + 1.1, tl) * smoothstep(cSpan - 0.6, cSpan + 0.4, tl);
+  float tlGold = smoothstep(cSpan + 5.2, cSpan + 4.1, tl) * smoothstep(cSpan + 1.9, cSpan + 2.9, tl);
+  col = mix(col, flashCol, tlFill * 0.96);
+  col = mix(col, float3(0.03, 0.03, 0.04), tlInk * 0.95);
+  col = mix(col, goldCol.rgb, tlGold * 0.95);
+
+  float cSpanBR = cSpan * 0.88;
+  float brFill = smoothstep(cSpanBR + 0.7, cSpanBR - 0.7, br);
+  float brInk = smoothstep(cSpanBR + 2.2, cSpanBR + 1.0, br) * smoothstep(cSpanBR - 0.6, cSpanBR + 0.4, br);
+  float brGold = smoothstep(cSpanBR + 4.8, cSpanBR + 3.8, br) * smoothstep(cSpanBR + 1.8, cSpanBR + 2.7, br);
+  col = mix(col, flashCol, brFill * 0.96);
+  col = mix(col, float3(0.03, 0.03, 0.04), brInk * 0.95);
+  col = mix(col, goldCol.rgb, brGold * 0.95);
+
+  // Crisp 2px stark white + inner black comic ink framing.
+  float whiteRim = smoothstep(2.4, 1.7, edgeDist);
+  float blackInk = smoothstep(4.0, 3.3, edgeDist) * (1.0 - smoothstep(2.3, 1.7, edgeDist));
+  col = mix(col, float3(0.03, 0.03, 0.04), blackInk * 0.96);
+  col = mix(col, float3(1.0, 1.0, 1.0), whiteRim);
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

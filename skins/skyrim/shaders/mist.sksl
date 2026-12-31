@@ -1,24 +1,32 @@
 uniform float2 resolution;
 
 half4 main(float2 p) {
-  float2 uv = p / max(resolution, float2(1.0));
-  // Cold slate night behind Skyrim's smoky translucent menus (#1a1d1f -> #101213).
-  float3 base = mix(float3(0.106, 0.118, 0.125), float3(0.058, 0.064, 0.068), smoothstep(0.0, 0.65, uv.y));
+  float2 res = max(resolution, float2(1.0));
+  float2 uv = p / res;
+  // Cold slate night behind Skyrim's floating open-world HUD (#1a1d1f -> #0e1011).
+  float3 base = mix(float3(0.106, 0.118, 0.125), float3(0.052, 0.058, 0.062), smoothstep(0.0, 0.68, uv.y));
 
   // Subtle upper-left and lower-right atmospheric mist pools (skyrim/theme.css).
   float2 dTop = (uv - float2(0.25, 0.0)) / float2(0.68, 0.55);
   float2 dBot = (uv - float2(0.85, 1.0)) / float2(0.60, 0.50);
-  float poolTop = exp(-dot(dTop, dTop) * 1.8) * 0.075;
-  float poolBot = exp(-dot(dBot, dBot) * 1.8) * 0.058;
+  float poolTop = exp(-dot(dTop, dTop) * 1.8) * 0.072;
+  float poolBot = exp(-dot(dBot, dBot) * 1.8) * 0.050;
 
-  // Mountain mist ridge wash across the middle.
-  float ridge = 0.54 + 0.08 * sin(uv.x * 3.6 + 1.2) + 0.04 * cos(uv.x * 7.8);
-  float dMist = (uv.y - ridge) * 4.5;
-  float mist = exp(-dMist * dMist) * 0.065;
+  // Mountain mist ridge wash across the upper-mid vista.
+  float ridge = 0.48 + 0.07 * sin(uv.x * 3.6 + 1.2) + 0.035 * cos(uv.x * 7.8);
+  float dMist = (uv.y - ridge) * 4.4;
+  float mist = exp(-dMist * dMist) * 0.068;
 
   float3 col = base + float3(0.51, 0.56, 0.59) * (poolTop + poolBot) + float3(0.75, 0.80, 0.84) * mist;
-  float vd = length(uv - 0.5) * 1.25;
-  float vig = 1.0 - 0.34 * vd * vd;
-  col = clamp(col * vig, 0.0, 1.0);
+  float vd = length(uv - float2(0.5, 0.44)) * 1.25;
+  float vig = clamp(1.0 - 0.36 * vd * vd, 0.35, 1.0);
+  col *= vig;
+
+  // Gentle top & bottom smoke grounding for crisp floating HUD legibility.
+  float3 smokeDark = float3(0.038, 0.042, 0.046);
+  float topScrim = smoothstep(0.16, 0.0, uv.y) * 0.52;
+  float botScrim = smoothstep(0.52, 0.90, uv.y) * 0.58;
+  col = mix(col, smokeDark, max(topScrim, botScrim));
+  col = clamp(col, 0.0, 1.0);
   return half4(half3(col), 1.0);
 }

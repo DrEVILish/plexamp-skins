@@ -1,0 +1,61 @@
+uniform shader image;
+uniform float2 resolution;
+uniform float rawArt;
+uniform float system;
+
+float bayer2(float x, float y) {
+  return 2.0 * x + 3.0 * y - 4.0 * x * y;
+}
+
+float bayer4(float2 cell) {
+  float x = mod(cell.x, 4.0);
+  float y = mod(cell.y, 4.0);
+  float x0 = mod(x, 2.0);
+  float y0 = mod(y, 2.0);
+  float x1 = floor(x * 0.5);
+  float y1 = floor(y * 0.5);
+  float idx = 4.0 * bayer2(x0, y0) + bayer2(x1, y1);
+  return (idx + 0.5) * 0.0625 - 0.5;
+}
+
+half4 main(float2 p) {
+  if (rawArt > 0.5) {
+    return image.eval(p);
+  }
+
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float px = max(floor(min(w, h) / 96.0), 2.0);
+  float2 cell = floor(p / px);
+  float2 sp = clamp((cell + 0.5) * px, float2(0.5), float2(w - 0.5, h - 0.5));
+
+  half4 s = image.eval(sp);
+  float a = clamp(float(s.a), 0.0, 1.0);
+  float3 c = a > 0.001 ? clamp(float3(s.rgb) / a, 0.0, 1.0) : float3(0.0);
+
+  float d = bayer4(cell);
+  float3 col;
+
+  if (system > 2.5) {
+    // Guru Meditation: crisp dithered crimson-on-black monochrome CRT readout
+    float lum = dot(c, float3(0.299, 0.587, 0.114));
+    float q = floor(clamp(lum * 1.08 + d * 0.25, 0.0, 1.0) * 4.0 + 0.5) * 0.25;
+    col = float3(q, 0.0, 0.0);
+  } else {
+    // Authentic Amiga 12-bit OCS ordered-dither quantization
+    float3 dc = clamp(c + float3(d * 0.20), 0.0, 1.0);
+    col = floor(dc * 5.0 + 0.5) * 0.20;
+    if (system < 0.5) {
+      // Subtle Commodore 1084S CRT vibrancy on Workbench 1.3
+      col = clamp(col * 1.04, 0.0, 1.0);
+    } else if (system > 1.5) {
+      // ProTracker 2.3D crisp studio monitor balance
+      col = clamp(col * float3(0.98, 1.02, 1.01), 0.0, 1.0);
+    }
+  }
+
+  // Subtle PAL CRT 2px scanlines
+  float scan = mod(floor(p.y), 2.0) < 1.0 ? 0.92 : 1.0;
+  col = clamp(col * scan, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

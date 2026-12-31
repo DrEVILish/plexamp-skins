@@ -1,0 +1,174 @@
+uniform float2 resolution;
+uniform float scheme; // 0=Luna Blue, 1=Olive Green, 2=Silver, 3=Royale Noir, 4=Zune
+uniform float mode;   // 0=vertical Explorer Task Pane sidebar, 1=rounded-top accordion card header
+
+float sdRBox(float2 q, float2 b, float r) {
+  float2 d = abs(q) - b + r;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+}
+
+float sdSeg(float2 p, float2 a, float2 b) {
+  float2 pa = p - a;
+  float2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+
+  if (mode < 0.5) {
+    // Mode 0: Authentic Windows XP Explorer Left Task Pane vertical gradient sidebar.
+    float ty = clamp(p.y / h, 0.0, 1.0);
+    float3 topCol;
+    float3 botCol;
+    float3 topHi;
+    float3 rightEdge;
+
+    if (scheme > 3.5) {
+      // Zune: charcoal-warm #2a2625 -> #1b1817
+      topCol = float3(0.165, 0.149, 0.145);
+      botCol = float3(0.106, 0.094, 0.090);
+      topHi = float3(0.245, 0.215, 0.205);
+      rightEdge = float3(0.075, 0.066, 0.062);
+    } else if (scheme > 2.5) {
+      // Royale Noir: dark slate #2a2e38 -> #1b1e26
+      topCol = float3(0.165, 0.180, 0.220);
+      botCol = float3(0.106, 0.118, 0.149);
+      topHi = float3(0.235, 0.258, 0.314);
+      rightEdge = float3(0.068, 0.076, 0.098);
+    } else if (scheme > 1.5) {
+      // Silver: cool silver #d8dbe6 -> #b9bdd0
+      topCol = float3(0.847, 0.859, 0.902);
+      botCol = float3(0.725, 0.741, 0.816);
+      topHi = float3(0.925, 0.933, 0.960);
+      rightEdge = float3(0.573, 0.588, 0.678);
+    } else if (scheme > 0.5) {
+      // Olive Green: sage #b6c494 -> #9cb074
+      topCol = float3(0.714, 0.769, 0.580);
+      botCol = float3(0.612, 0.690, 0.455);
+      topHi = float3(0.808, 0.851, 0.694);
+      rightEdge = float3(0.494, 0.569, 0.341);
+    } else {
+      // Classic Luna Blue: #7aa1e6 -> #6375d6
+      topCol = float3(0.478, 0.631, 0.902);
+      botCol = float3(0.388, 0.459, 0.839);
+      topHi = float3(0.588, 0.725, 0.955);
+      rightEdge = float3(0.302, 0.384, 0.741);
+    }
+
+    float3 col = mix(topCol, botCol, smoothstep(0.0, 1.0, ty));
+    // Subtle inner bevel along top and left, crisp divider on right edge meeting the white Explorer canvas.
+    if (p.y < 1.0 || p.x < 1.0) {
+      col = mix(col, topHi, 0.45);
+    }
+    if (p.x > w - 1.2) {
+      col = rightEdge;
+    } else if (p.x > w - 2.2) {
+      col = mix(col, topHi, 0.28);
+    }
+
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Mode 1: Rounded-top Windows XP Explorer Accordion Card header bar with subtle horizontal gradient & collapse chevrons.
+  float rTop = p.y < h * 0.5 ? 4.0 : 0.0;
+  float d = sdRBox(p - float2(w, h) * 0.5, float2(w, h) * 0.5, rTop);
+  float shape = smoothstep(0.75, -0.75, d);
+  if (shape <= 0.001) { return half4(0.0); }
+
+  float tx = clamp(p.x / w, 0.0, 1.0);
+  float ty = clamp(p.y / h, 0.0, 1.0);
+
+  float3 leftCol;
+  float3 rightCol;
+  float3 botLine;
+  float3 circBg;
+  float3 circRing;
+  float3 chevCol;
+
+  if (scheme > 3.5) {
+    // Zune sleek warm-charcoal header with burnt-orange bottom rim
+    leftCol = float3(0.255, 0.220, 0.212);
+    rightCol = float3(0.145, 0.122, 0.118);
+    botLine = float3(0.790, 0.365, 0.070);
+    circBg = float3(0.280, 0.235, 0.220);
+    circRing = float3(0.540, 0.435, 0.390);
+    chevCol = float3(1.0, 0.600, 0.250);
+  } else if (scheme > 2.5) {
+    // Royale Noir dark steel-slate header
+    leftCol = float3(0.265, 0.296, 0.365);
+    rightCol = float3(0.155, 0.175, 0.222);
+    botLine = float3(0.105, 0.120, 0.155);
+    circBg = float3(0.275, 0.310, 0.388);
+    circRing = float3(0.460, 0.515, 0.625);
+    chevCol = float3(0.880, 0.915, 0.980);
+  } else if (scheme > 1.5) {
+    // Silver metallic header: #ffffff -> #d2d5e3
+    leftCol = float3(1.0, 1.0, 1.0);
+    rightCol = float3(0.816, 0.828, 0.886);
+    botLine = float3(0.706, 0.722, 0.800);
+    circBg = float3(0.960, 0.965, 0.985);
+    circRing = float3(0.640, 0.660, 0.755);
+    chevCol = float3(0.235, 0.243, 0.400);
+  } else if (scheme > 0.5) {
+    // Olive Green header: #ffffff -> #d5e0bb
+    leftCol = float3(1.0, 1.0, 1.0);
+    rightCol = float3(0.828, 0.875, 0.725);
+    botLine = float3(0.700, 0.768, 0.580);
+    circBg = float3(0.965, 0.980, 0.935);
+    circRing = float3(0.620, 0.702, 0.480);
+    chevCol = float3(0.290, 0.392, 0.157);
+  } else {
+    // Classic Luna Blue header: #ffffff -> #c6d3f7
+    leftCol = float3(1.0, 1.0, 1.0);
+    rightCol = float3(0.776, 0.827, 0.969);
+    botLine = float3(0.690, 0.760, 0.935);
+    circBg = float3(0.955, 0.972, 1.0);
+    circRing = float3(0.635, 0.720, 0.915);
+    chevCol = float3(0.129, 0.365, 0.776);
+  }
+
+  float3 col = mix(leftCol, rightCol, smoothstep(0.05, 0.95, tx));
+  // Subtle glossy top dome highlight along upper half of header strip.
+  float sheen = smoothstep(0.50, 0.0, ty) * (scheme > 2.5 ? 0.12 : 0.28);
+  col = mix(col, float3(1.0), sheen);
+
+  // Subtle 1px bottom rule separating header from card body.
+  if (p.y > h - 1.1) {
+    col = botLine;
+  }
+
+  // Iconic XP Explorer circular collapse double-chevron (^^) button on the right side.
+  float cRad = min(h * 0.33, 7.0);
+  float2 cc = float2(w - cRad - 5.0, h * 0.5);
+  float2 cq = p - cc;
+  float cd = length(cq) - cRad;
+  float inCirc = smoothstep(0.7, -0.7, cd);
+  if (inCirc > 0.001) {
+    float3 cFill = mix(float3(1.0), circBg, smoothstep(-cRad, cRad, cq.y));
+    float ring = smoothstep(-1.5, -0.5, cd);
+    cFill = mix(cFill, circRing, ring * 0.85);
+
+    // Double upward chevron (^^) centered inside the circle.
+    float cw = cRad * 0.42;
+    float ch = cRad * 0.28;
+    float dTop = min(
+      sdSeg(cq, float2(-cw, -ch * 0.25), float2(0.0, -ch * 1.45)),
+      sdSeg(cq, float2(0.0, -ch * 1.45), float2(cw, -ch * 0.25))
+    );
+    float dBot = min(
+      sdSeg(cq, float2(-cw, ch * 1.15), float2(0.0, -ch * 0.05)),
+      sdSeg(cq, float2(0.0, -ch * 0.05), float2(cw, ch * 1.15))
+    );
+    float chev = smoothstep(1.05, 0.35, min(dTop, dBot));
+    cFill = mix(cFill, chevCol, chev);
+
+    col = mix(col, cFill, inCirc);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(shape), half(shape));
+}

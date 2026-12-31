@@ -3,15 +3,15 @@ uniform float progress;
 uniform float4 accentCol;
 uniform float4 goldCol;
 
-// Skyrim HUD Compass Progress Strip (cardinal ticks + diamond quest marker tracking progress)
+// Skyrim Top-Center Open-World HUD Compass Progress Strip (cardinal ticks + diamond quest marker)
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
   float mid = h * 0.5;
   float halfH = max(h * 0.5 - 1.0, 2.0);
-  float tip = min(halfH, 8.0);
+  float tip = min(halfH * 1.15, 11.0);
 
-  // Tapered chevron-ended compass housing.
+  // Tapered chevron-ended open-world compass housing.
   float dy = abs(p.y - mid);
   float dx = max(0.0, max(tip - p.x, p.x - (w - tip)));
   float slope = halfH / max(tip, 1.0);
@@ -20,8 +20,11 @@ half4 main(float2 p) {
   float mask = smoothstep(0.75, -0.75, dEdge);
   if (mask <= 0.001) { return half4(0.0); }
 
-  float3 col = float3(0.045, 0.045, 0.041);
-  float a = 0.72;
+  // Translucent dark-smoke HUD backing, fading slightly softer near chevron ends.
+  float uAll = clamp(p.x / w, 0.0, 1.0);
+  float endSoft = smoothstep(0.0, 0.08, uAll) * smoothstep(1.0, 0.92, uAll);
+  float3 col = float3(0.042, 0.044, 0.043);
+  float a = mix(0.46, 0.68, endSoft);
 
   // Inner scrolling compass ticks panning smoothly with track progress.
   float padX = tip + 6.0;
@@ -35,34 +38,36 @@ half4 main(float2 p) {
     float worldX = (u + pr * 0.5) * 32.0;
     float minorF = abs(fract(worldX) - 0.5);
     float majorF = abs(fract(worldX * 0.25) - 0.5);
-    float minorTick = smoothstep(0.45, 0.5, minorF) * step(dy, halfH * 0.38) * 0.35;
-    float majorTick = smoothstep(0.47, 0.5, majorF) * step(dy, halfH * 0.78) * 0.75;
+    float minorTick = smoothstep(0.45, 0.5, minorF) * step(dy, halfH * 0.36) * 0.38;
+    float majorTick = smoothstep(0.47, 0.5, majorF) * step(dy, halfH * 0.78) * 0.82;
     float tick = max(minorTick, majorTick) * edgeFade;
-    col = mix(col, float3(0.74, 0.74, 0.71), tick);
+    col = mix(col, float3(0.78, 0.78, 0.75), tick);
 
-    // Subtle TES V center vertical reticle notch at u = 0.5.
-    float cNotch = smoothstep(1.1, 0.2, abs(p.x - w * 0.5)) * smoothstep(halfH * 0.55, halfH * 0.92, dy);
-    col = mix(col, float3(0.82, 0.82, 0.78), cNotch * 0.65);
+    // Iconic TES V top/bottom center reticle notches at u = 0.5.
+    float cNotch = smoothstep(1.15, 0.2, abs(p.x - w * 0.5)) * smoothstep(halfH * 0.48, halfH * 0.90, dy);
+    col = mix(col, float3(0.88, 0.88, 0.84), cNotch * 0.76);
 
     // Subtle played frost-silver horizon line.
     float played = smoothstep(pr + 0.004, pr - 0.004, u) * step(0.001, pr);
-    float horizon = smoothstep(1.2, 0.2, dy) * played * 0.45;
+    float horizon = smoothstep(1.25, 0.2, dy) * played * 0.52;
     col = mix(col, accentCol.rgb, horizon);
 
-    // Iconic Skyrim diamond quest marker riding at exact song progress.
+    // Iconic Skyrim diamond quest marker riding at exact song progress with soft gold glow.
     float mx = padX + pr * innerW;
     float mDist = abs(p.x - mx) + abs(p.y - mid);
-    float mR = min(halfH * 0.72, 4.8);
+    float mR = min(halfH * 0.72, 5.2);
+    float mHalo = exp(-mDist * 0.45) * 0.38;
     float mFill = smoothstep(mR + 0.6, mR - 0.5, mDist);
     float mCore = smoothstep(mR * 0.42 + 0.5, mR * 0.42 - 0.4, mDist);
+    col += goldCol.rgb * mHalo;
     col = mix(col, goldCol.rgb, mFill);
-    col = mix(col, float3(1.0), mCore * 0.85);
-    a = max(a, mFill);
+    col = mix(col, float3(1.0), mCore * 0.88);
+    a = max(a, max(mFill, mHalo * 0.7));
   }
 
-  // Thin silver top/bottom & diagonal chevron outline.
+  // Crisp 1px silver top/bottom & diagonal chevron outline.
   float border = smoothstep(-1.25, -0.2, dEdge);
-  col = mix(col, float3(0.50, 0.50, 0.48), border);
+  col = mix(col, float3(0.56, 0.56, 0.54), border);
   a = max(a, border * 0.92) * mask;
 
   col = clamp(col, 0.0, 1.0);

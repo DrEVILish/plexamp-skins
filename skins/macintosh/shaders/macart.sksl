@@ -1,0 +1,43 @@
+uniform shader image;
+uniform float2 resolution;
+uniform float rawColor;
+uniform float4 paperCol;
+uniform float4 inkCol;
+
+// Canonical 4x4 Bayer ordered-dither threshold matrix in [0.03125, 0.96875] using 2-level bit decomposition.
+float bayer4(float2 cell) {
+  float2 c = mod(floor(cell), 4.0);
+  float x0 = mod(c.x, 2.0);
+  float y0 = mod(c.y, 2.0);
+  float x1 = floor(c.x * 0.5);
+  float y1 = floor(c.y * 0.5);
+  float b0 = 2.0 * abs(x0 - y0) + y0;
+  float b1 = 2.0 * abs(x1 - y1) + y1;
+  return (4.0 * b0 + b1 + 0.5) / 16.0;
+}
+
+half4 main(float2 p) {
+  if (rawColor > 0.5) {
+    return image.eval(p);
+  }
+
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float px = max(floor(min(w, h) / 112.0), 1.5);
+  float2 cell = floor(p / px);
+  float2 q = clamp((cell + 0.5) * px, float2(0.5), float2(w - 0.5, h - 0.5));
+
+  half4 src = image.eval(q);
+  float a = clamp(float(src.a), 0.0, 1.0);
+  if (a < 0.01) {
+    return half4(0.0);
+  }
+
+  float3 rgb = clamp(float3(src.rgb) / max(a, 0.001), 0.0, 1.0);
+  float luma = dot(rgb, float3(0.2126, 0.7152, 0.0722));
+  float adj = clamp((luma - 0.5) * 1.16 + 0.5, 0.0, 1.0);
+  float thresh = bayer4(cell);
+  float3 col = adj >= thresh ? paperCol.rgb : inkCol.rgb;
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

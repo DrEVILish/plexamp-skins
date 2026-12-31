@@ -1,0 +1,139 @@
+uniform float2 resolution;
+uniform float progress; // Quantized 0..1 track progress
+uniform float system;   // 0=WB 1.3, 1=WB 2.04, 2=ProTracker 2.3D, 3=Guru Meditation
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 8.0);
+  float h = max(resolution.y, 32.0);
+  float pr = clamp(progress, 0.0, 1.0);
+  float capH = clamp(w, 10.0, min(14.0, h * 0.25));
+
+  float3 borderCol;
+  float3 hiCol;
+  float3 loCol;
+  float3 troughA;
+  float3 troughB;
+  float3 knobFace;
+  float3 knobCore;
+  float3 arrowBg;
+  float3 arrowInk;
+
+  if (system > 2.5) {
+    // Edition 3: Guru Meditation — pure black & blazing crimson
+    borderCol = float3(1.0, 0.0, 0.0);
+    hiCol     = float3(1.0, 0.0, 0.0);
+    loCol     = float3(0.60, 0.0, 0.0);
+    troughA   = float3(0.0, 0.0, 0.0);
+    troughB   = float3(0.42, 0.0, 0.0);
+    knobFace  = float3(1.0, 0.0, 0.0);
+    knobCore  = float3(1.0, 1.0, 1.0);
+    arrowBg   = float3(0.0, 0.0, 0.0);
+    arrowInk  = float3(1.0, 0.0, 0.0);
+  } else if (system > 1.5) {
+    // Edition 2: ProTracker 2.3D — dark gunmetal trough, mint/amber proportional knob
+    borderCol = float3(0.090, 0.102, 0.125);
+    hiCol     = float3(0.80, 0.82, 0.85);
+    loCol     = float3(0.06, 0.07, 0.09);
+    troughA   = float3(0.102, 0.114, 0.133);
+    troughB   = float3(0.24, 0.27, 0.32);
+    knobFace  = float3(0.267, 0.910, 0.627);
+    knobCore  = float3(1.0, 0.667, 0.133);
+    arrowBg   = float3(0.533, 0.533, 0.533);
+    arrowInk  = float3(0.0, 0.0, 0.0);
+  } else if (system > 0.5) {
+    // Edition 1: Workbench 2.04 — 3D beveled steel-grey arrows & sapphire proportional knob
+    borderCol = float3(0.0, 0.0, 0.0);
+    hiCol     = float3(1.0, 1.0, 1.0);
+    loCol     = float3(0.0, 0.0, 0.0);
+    troughA   = float3(0.667, 0.667, 0.667);
+    troughB   = float3(0.36, 0.36, 0.36);
+    knobFace  = float3(0.400, 0.533, 0.733);
+    knobCore  = float3(1.0, 1.0, 1.0);
+    arrowBg   = float3(0.667, 0.667, 0.667);
+    arrowInk  = float3(0.0, 0.0, 0.0);
+  } else {
+    // Edition 0: Workbench 1.3 — Royal Blue/Midnight hatched trough + White/Orange knob!
+    borderCol = float3(1.0, 1.0, 1.0);
+    hiCol     = float3(1.0, 1.0, 1.0);
+    loCol     = float3(0.0, 0.0, 0.133);
+    troughA   = float3(0.0, 0.0, 0.133);
+    troughB   = float3(0.0, 0.333, 0.667);
+    knobFace  = float3(1.0, 1.0, 1.0);
+    knobCore  = float3(1.0, 0.533, 0.0);
+    arrowBg   = float3(0.0, 0.333, 0.667);
+    arrowInk  = float3(1.0, 1.0, 1.0);
+  }
+
+  // Left vertical separator dividing the Intuition scrollbar from the window workspace
+  if (p.x < 1.5) {
+    return half4(half3(borderCol), 1.0);
+  }
+
+  float ix0 = 1.5;
+  float cx = (ix0 + w) * 0.5;
+  float3 col = troughA;
+
+  if (p.y < capH) {
+    // Top square arrow gadget box (Up arrow)
+    col = arrowBg;
+    if (p.y >= capH - 1.5) {
+      col = borderCol;
+    } else if (p.y < 1.2 || p.x < ix0 + 1.0) {
+      col = hiCol;
+    } else if (p.x >= w - 1.0 || p.y >= capH - 2.5) {
+      col = loCol;
+    } else {
+      float dy = p.y - (capH * 0.5);
+      if (dy >= -2.8 && dy <= 2.2 && abs(p.x - cx) <= (dy + 2.8) * 0.68 + 0.45) {
+        col = arrowInk;
+      }
+    }
+  } else if (p.y >= h - capH) {
+    // Bottom square arrow gadget box (Down arrow)
+    col = arrowBg;
+    if (p.y < h - capH + 1.5) {
+      col = borderCol;
+    } else if (p.y < h - capH + 2.5 || p.x < ix0 + 1.0) {
+      col = hiCol;
+    } else if (p.x >= w - 1.0 || p.y >= h - 1.2) {
+      col = loCol;
+    } else {
+      float dy = (h - capH * 0.5) - p.y;
+      if (dy >= -2.8 && dy <= 2.2 && abs(p.x - cx) <= (dy + 2.8) * 0.68 + 0.45) {
+        col = arrowInk;
+      }
+    }
+  } else {
+    // Middle proportional scrollbar trough with authentic Amiga 2px checkerboard hatch
+    float hatch = mod(floor(p.x * 0.5) + floor(p.y * 0.5), 2.0);
+    col = mix(troughA, troughB, hatch);
+
+    // Proportional elevator knob driven by quantized progress
+    float tTop = capH + 1.0;
+    float tBot = h - capH - 1.0;
+    float tH = max(tBot - tTop, 10.0);
+    float knobH = clamp(tH * 0.24, 18.0, 52.0);
+    float travel = max(tH - knobH, 1.0);
+    float kY0 = tTop + pr * travel;
+    float kY1 = kY0 + knobH;
+
+    if (p.x >= ix0 + 0.8 && p.x <= w - 0.8 && p.y >= kY0 && p.y <= kY1) {
+      col = knobFace;
+      if (p.x < ix0 + 2.0 || p.y < kY0 + 1.4) {
+        col = hiCol;
+      } else if (p.x > w - 2.0 || p.y > kY1 - 1.4) {
+        col = loCol;
+      } else {
+        // Signature Amiga proportional knob inner stripe / orange accent core
+        float kyMid = (kY0 + kY1) * 0.5;
+        float halfCore = max(knobH * 0.22, 3.0);
+        if (abs(p.y - kyMid) <= halfCore && p.x >= ix0 + 2.6 && p.x <= w - 2.6) {
+          col = knobCore;
+        }
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

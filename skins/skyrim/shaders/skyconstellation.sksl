@@ -64,8 +64,10 @@ half4 main(float2 p) {
   float h = max(resolution.y, 1.0);
   float2 uv = p / float2(w, h);
   float aspect = w / h;
-  float2 pA = (uv - float2(0.5, 0.47)) * float2(aspect, 1.0);
-  float fitScale = min(aspect, 1.0) * 1.56;
+  // Center the 3D constellation in the open sky clearing: upper-center in portrait, left-center in landscape/beside.
+  float2 centerUv = aspect > 1.25 ? float2(0.32, 0.46) : float2(0.50, 0.35);
+  float2 pA = (uv - centerUv) * float2(aspect, 1.0);
+  float fitScale = (aspect > 1.25 ? min(aspect * 0.54, 0.92) : min(aspect, 0.78)) * 1.56;
 
   // Deep Sovngarde / Skills archetype nebula skybox (Warrior crimson-amber, Mage arcane violet-blue, Thief emerald-teal, Level Sovngarde violet-indigo).
   float3 nebTint = float3(0.14, 0.07, 0.26);
@@ -265,14 +267,16 @@ half4 main(float2 p) {
     }
   }
 
-  // Subtle dark smoke vignette (safe x * x) + crisp 1px silver frame inside viewport.
-  float vd = length(uv - 0.5) * 1.35;
-  float vig = 1.0 - 0.35 * vd * vd;
+  // Subtle open-world smoke vignette + top/bottom HUD legibility scrims (no boxed border).
+  float vd = length(uv - centerUv) * 1.25;
+  float vig = clamp(1.0 - 0.34 * vd * vd, 0.32, 1.0);
   col *= vig;
-  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
-  if (edge < 1.1) {
-    col = float3(0.45, 0.45, 0.435);
-  }
+
+  float3 smokeDark = float3(0.022, 0.026, 0.036);
+  float topScrim = smoothstep(0.16, 0.0, uv.y) * 0.72;
+  float botScrim = smoothstep(0.54, 0.84, uv.y) * 0.80;
+  float sideScrim = aspect > 1.25 ? smoothstep(0.46, 0.74, uv.x) * 0.62 : 0.0;
+  col = mix(col, smokeDark, max(max(topScrim, botScrim), sideScrim));
 
   col = clamp(col, 0.0, 1.0);
   return half4(half3(col), 1.0);

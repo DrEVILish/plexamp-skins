@@ -11,17 +11,36 @@ uniform float meterL;
 uniform float meterR;
 uniform float ramsTen;
 uniform float isDark;
+uniform float compact;    // 1 = permanent SK 4 / T 3 perforated speaker grille, 0 = expanded acoustic field
 uniform shader bars;      // 16x1 smoothed spectrum (specB)
 uniform shader chromaBuf; // 12x1 smoothed chroma (chromaB)
 uniform shader scopeL;    // 64x1 waveLBuf
 uniform shader scopeR;    // 64x1 waveRBuf
 
-float segDist(float2 p, float2 a, float2 b) {
-  float2 pa = p - a;
+float segDist(float2 pt, float2 a, float2 b) {
+  float2 pa = pt - a;
   float2 ba = b - a;
   float denom = max(ba.x * ba.x + ba.y * ba.y, 0.0001);
   float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
   return length(pa - ba * t);
+}
+
+float sampleBars(float idxF) {
+  float f = clamp(idxF, 0.0, 15.0);
+  float k0 = floor(f);
+  float k1 = min(k0 + 1.0, 15.0);
+  float v0 = clamp(bars.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(bars.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(f));
+}
+
+float sampleChroma(float idxF) {
+  float f = clamp(idxF, 0.0, 11.0);
+  float k0 = floor(f);
+  float k1 = min(k0 + 1.0, 11.0);
+  float v0 = clamp(chromaBuf.eval(float2(k0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float v1 = clamp(chromaBuf.eval(float2(k1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(v0, v1, fract(f));
 }
 
 half4 main(float2 p) {
@@ -38,7 +57,94 @@ half4 main(float2 p) {
     col = mix(col, wellCol.rgb * 0.72, smoothstep(3.0, 0.0, p.y) * 0.45);
   }
 
-  // Precision 16x12 Dieter Rams perforated circular speaker lattice (T 3 / SK 4 geometry).
+  float avgMeter = clamp((meterL + meterR) * 0.5, 0.0, 1.0);
+  float3 holeDark = isDark > 0.5 ? wellCol.rgb * 0.40 : mix(wellCol.rgb, inkCol.rgb, 0.50);
+
+  if (compact > 0.5) {
+    // Permanent Dieter Rams SK 4 / T 3 uniform-pitch perforated speaker dot-grid gently breathing with live spectrum[].
+    float padX = max(min(w * 0.05, 10.0), 6.0);
+    float padY = max(min(h * 0.07, 10.0), 6.0);
+    float availW = max(w - padX * 2.0, 24.0);
+    float availH = max(h - padY * 2.0, 24.0);
+
+    // Uniform square perforation pitch across any aspect ratio (never squished!).
+    float pitch = clamp(min(availW, availH) / 7.5, 8.5, 12.5);
+    float cols = max(floor(availW / pitch), 6.0);
+    float rows = max(floor(availH / pitch), 4.0);
+    float gridW = cols * pitch;
+    float gridH = rows * pitch;
+    float offX = (w - gridW) * 0.5;
+    float offY = (h - gridH) * 0.5;
+
+    float gx = p.x - offX;
+    float gy = p.y - offY;
+    if (gx >= 0.0 && gx < gridW && gy >= 0.0 && gy < gridH) {
+      float cIdx = clamp(floor(gx / pitch), 0.0, cols - 1.0);
+      float rIdx = clamp(floor(gy / pitch), 0.0, rows - 1.0);
+      float2 cellCenter = float2((cIdx + 0.5) * pitch, (rIdx + 0.5) * pitch);
+      float dHole = length(float2(gx, gy) - cellCenter);
+
+      float colFrac = (cIdx + 0.5) / cols;
+      float rowFrac = (rIdx + 0.5) / rows;
+      float specVal = sampleBars(colFrac * 15.0);
+      float chromaVal = sampleChroma(rowFrac * 11.0);
+
+      // Gentle radial standing-wave acoustic breathing from speaker center (0 when paused!).
+      float2 normXY = float2(colFrac - 0.5, rowFrac - 0.5) * 2.0;
+      float radDist = length(normXY);
+      float rowFromBot = 1.0 - rowFrac;
+      float barMask = smoothstep(rowFromBot - 0.18, rowFromBot + 0.16, specVal * 1.04);
+      float breath = (0.5 + 0.5 * sin(radDist * 5.2 - animT * 3.1)) * avgMeter * (0.40 + 0.60 * chromaVal);
+      float energy = clamp(barMask * (0.55 + 0.45 * specVal) + chromaVal * 0.24 + breath * 0.26, 0.0, 1.0);
+      if (specVal < 0.004 && chromaVal < 0.004 && avgMeter < 0.004) {
+        energy = 0.0;
+      }
+
+      // Precision punched Braun circular aperture gently dilating with acoustic pressure.
+      float baseR = max(pitch * 0.24, 2.2);
+      float holeR = mix(baseR, max(pitch * 0.38, 3.3), energy);
+
+      // Subtle machined rim catch-light around punched speaker hole.
+      if (dHole < holeR + 1.0) {
+        float chamA = smoothstep(holeR + 1.0, holeR - 0.15, dHole);
+        col = mix(col, isDark > 0.5 ? float3(1.0) : float3(0.0), chamA * (isDark > 0.5 ? 0.05 : 0.07));
+      }
+
+      if (dHole <= holeR + 0.65) {
+        float hA = smoothstep(holeR + 0.65, holeR - 0.55, dHole);
+        float3 dotCol = holeDark;
+        if (energy > 0.06) {
+          float3 activeCol;
+          if (ramsTen > 0.5) {
+            if (colFrac < 0.25) {
+              activeCol = brickCol.rgb;
+            } else if (colFrac < 0.55) {
+              activeCol = greenCol.rgb;
+            } else if (colFrac < 0.80) {
+              activeCol = mustardCol.rgb;
+            } else {
+              activeCol = redCol.rgb;
+            }
+          } else {
+            if (energy > 0.78) {
+              activeCol = redCol.rgb;
+            } else if (energy > 0.46) {
+              activeCol = mix(greenCol.rgb, mustardCol.rgb, (energy - 0.46) / 0.32);
+            } else {
+              activeCol = mix(inkCol.rgb, greenCol.rgb, energy / 0.46);
+            }
+          }
+          dotCol = mix(holeDark, activeCol, clamp(energy * 0.92, 0.0, 0.95));
+        }
+        col = mix(col, dotCol, hA);
+      }
+    }
+
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Full Expanded Studio Acoustic Field (16x12 perforated lattice + live stereo oscilloscope + L/R hairlines).
   float padX = max(w * 0.06, 10.0);
   float padTop = max(h * 0.07, 10.0);
   float padBot = max(h * 0.10, 16.0);
@@ -52,7 +158,6 @@ half4 main(float2 p) {
 
   float gx = p.x - padX;
   float gy = p.y - padTop;
-  float avgMeter = clamp((meterL + meterR) * 0.5, 0.0, 1.0);
 
   if (gx >= 0.0 && gx < gw && gy >= 0.0 && gy < gh) {
     float cIdx = clamp(floor(gx / cellW), 0.0, cols - 1.0);
@@ -60,13 +165,11 @@ half4 main(float2 p) {
     float2 cellCenter = float2((cIdx + 0.5) * cellW, (rIdx + 0.5) * cellH);
     float dHole = length(float2(gx, gy) - cellCenter);
 
-    // Sample real 16-band spectrum & 12-pitch chroma acoustic field.
     float specVal = clamp(bars.eval(float2(cIdx + 0.5, 0.5)).r, 0.0, 1.0);
     float chromaVal = clamp(chromaBuf.eval(float2(rIdx + 0.5, 0.5)).r, 0.0, 1.0);
 
-    // Radial standing-wave pressure modulation anchored at baffle center (0 when paused!).
-    float2 normPos = float2((cIdx + 0.5) / cols - 0.5, (rIdx + 0.5) / rows - 0.5) * 2.0;
-    float radDist = length(normPos);
+    float2 normXY = float2((cIdx + 0.5) / cols - 0.5, (rIdx + 0.5) / rows - 0.5) * 2.0;
+    float radDist = length(normXY);
     float rowFromBot = 1.0 - (rIdx + 0.5) / rows;
     float barMask = smoothstep(rowFromBot - 0.14, rowFromBot + 0.12, specVal * 1.06);
     float ripple = (0.5 + 0.5 * sin(radDist * 6.8 - animT * 3.8)) * avgMeter * (0.45 + 0.55 * chromaVal);
@@ -75,24 +178,20 @@ half4 main(float2 p) {
       energy = 0.0;
     }
 
-    // Perforation expands smoothly from precision punched aperture with acoustic pressure.
-    float baseR = cellMin * 0.21;
-    float holeR = mix(baseR, cellMin * 0.41, energy);
+    float baseR = max(cellMin * 0.23, 2.2);
+    float holeR = mix(baseR, max(cellMin * 0.41, 3.8), energy);
 
-    // Crisp recessed chamfer halo around each punched circular perforation.
-    float3 holeDark = isDark > 0.5 ? wellCol.rgb * 0.42 : mix(wellCol.rgb, inkCol.rgb, 0.46);
     if (dHole < holeR + 1.0) {
       float chamA = smoothstep(holeR + 1.0, holeR - 0.2, dHole);
       col = mix(col, isDark > 0.5 ? float3(1.0) : float3(0.0), chamA * (isDark > 0.5 ? 0.06 : 0.08));
     }
 
-    if (dHole <= holeR + 0.4) {
-      float hA = smoothstep(holeR + 0.4, holeR - 0.6, dHole);
+    if (dHole <= holeR + 0.65) {
+      float hA = smoothstep(holeR + 0.65, holeR - 0.55, dHole);
       float3 dotCol = holeDark;
       if (energy > 0.04) {
         float3 activeCol;
         if (ramsTen > 0.5) {
-          // Good Design Vernier Edition: classic ET 66 functional color-coded acoustic bands.
           float bandPos = (cIdx + 0.5) / cols;
           if (bandPos < 0.25) {
             activeCol = brickCol.rgb;
@@ -104,7 +203,6 @@ half4 main(float2 p) {
             activeCol = redCol.rgb;
           }
         } else {
-          // Classic Braun Atelier functional progression: Ink -> Signal Green -> Mustard -> Signal Red.
           if (energy > 0.78) {
             activeCol = redCol.rgb;
           } else if (energy > 0.48) {

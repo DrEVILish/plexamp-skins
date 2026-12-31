@@ -1,0 +1,402 @@
+uniform float2 resolution;
+uniform float4 panelCol;
+uniform float4 wellCol;
+uniform float4 ruleCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float4 ledCol;
+uniform float4 ledOffCol;
+uniform float4 dialBodyCol;
+uniform float4 potC1;
+uniform float4 potC2;
+uniform float4 potC3;
+uniform float4 potC4;
+uniform float isLight;
+uniform float acid;
+uniform float vBD;
+uniform float vSD;
+uniform float vLT;
+uniform float vCH;
+uniform float pBD;
+uniform float pSD;
+uniform float pLT;
+uniform float pCH;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float3 drawRolandPot(
+  float3 bg,
+  float2 d,
+  float maxR,
+  float normVal,
+  float angle,
+  float3 bodyRGB,
+  float3 capRGB,
+  float3 tickLitRGB,
+  float3 ruleRGB,
+  float3 wellRGB,
+  float isLightFace,
+  float isSub
+) {
+  float r = length(d);
+  if (r > maxR + 2.5) {
+    return bg;
+  }
+
+  float3 col = bg;
+  float skirtR = maxR * 0.72;
+  float capR = maxR * (isSub > 0.5 ? 0.44 : 0.48);
+  float theta = atan(d.x, -d.y);
+  float normA = (theta + 2.3562) / 4.7124; // 0..1 across 270 deg
+
+  // Radial Roland calibration ticks outside knob skirt.
+  if (r >= skirtR + 1.2 && r <= maxR - 0.5 && normA >= -0.02 && normA <= 1.02) {
+    float nTicks = isSub > 0.5 ? 8.0 : 10.0;
+    float tickPos = clamp(normA, 0.0, 1.0) * nTicks;
+    float dTick = abs(tickPos - floor(tickPos + 0.5));
+    float angularPx = dTick * (4.7124 / nTicks) * r;
+    float isMajor = (tickPos < 0.4 || tickPos > nTicks - 0.4 || abs(tickPos - nTicks * 0.5) < 0.4) ? 1.0 : 0.0;
+    float tickLen = isMajor > 0.5 ? (maxR - skirtR - 1.3) : (maxR - skirtR - 2.6);
+    if (r <= skirtR + 1.5 + tickLen) {
+      float tA = smoothstep(1.1, 0.35, angularPx);
+      if (tA > 0.01) {
+        float activePos = clamp((angle + 2.3562) / 4.7124, 0.0, 1.0);
+        float3 baseTick = mix(ruleRGB, bg, isLightFace > 0.5 ? 0.25 : 0.35);
+        float3 tCol = normA <= activePos + 0.025 && normVal > 0.02 ? tickLitRGB : baseTick;
+        col = mix(col, tCol, tA);
+      }
+    }
+  }
+
+  // Grounded cylindrical drop shadow.
+  float rSh = length(d - float2(0.0, max(1.5, maxR * 0.08)));
+  float aSh = smoothstep(skirtR + 1.5, skirtR - 0.6, rSh);
+  if (aSh > 0.01) {
+    col = mix(col, float3(0.015, 0.015, 0.02), aSh * (isLightFace > 0.5 ? 0.46 : 0.70));
+  }
+
+  // Fluted matte cylindrical Roland knob body (flutes rotate with angle!).
+  float aSkirt = smoothstep(skirtR + 0.65, skirtR - 0.55, r);
+  if (aSkirt > 0.01) {
+    float flute = cos((theta - angle) * 18.0) * 0.5 + 0.5;
+    float lightGrad = clamp(0.5 - d.y / max(skirtR * 2.2, 1.0), 0.0, 1.0);
+    float3 body = bodyRGB * (0.80 + 0.26 * lightGrad + 0.14 * flute);
+    if (r > skirtR - 1.2) {
+      body = mix(body, wellRGB * 0.45, 0.65);
+    }
+    col = mix(col, body, aSkirt);
+  }
+
+  // Raised colored top cap (or dark cap with colored collar ring for secondary TONE/DECAY pot).
+  float aCap = smoothstep(capR + 0.65, capR - 0.55, r);
+  if (aCap > 0.01) {
+    float capGrad = clamp(0.5 - d.y / max(capR * 2.0, 1.0), 0.0, 1.0);
+    float3 faceCol = isSub > 0.5 ? mix(bodyRGB * 1.18, capRGB, 0.18) : capRGB;
+    float3 cap = faceCol * (0.88 + 0.22 * capGrad);
+    if (isSub > 0.5 && r > capR - 2.1) {
+      cap = mix(cap, capRGB, 0.88);
+    } else if (r > capR - 1.05) {
+      cap = mix(cap, d.y < 0.0 ? float3(1.0) : bodyRGB * 0.5, 0.34);
+    }
+    col = mix(col, cap, aCap);
+  }
+
+  // High-contrast indicator notch line from near center to outer skirt rim at `angle`.
+  float ca = cos(angle);
+  float sa = sin(angle);
+  float2 rotD = float2(d.x * ca + d.y * sa, -d.x * sa + d.y * ca);
+  if (rotD.y <= -capR * 0.08 && rotD.y >= -skirtR * 0.94) {
+    float notchHalf = max(0.85, maxR * 0.048);
+    float notchA = smoothstep(notchHalf + 0.55, notchHalf * 0.35, abs(rotD.x));
+    if (notchA > 0.01) {
+      float capLum = dot(capRGB, float3(0.299, 0.587, 0.114));
+      float onCap = r < capR + 0.3 ? 1.0 : 0.0;
+      float3 notchRGB = (onCap > 0.5 && isSub < 0.5 && capLum > 0.62)
+        ? float3(0.08, 0.09, 0.11)
+        : float3(0.96, 0.95, 0.92);
+      col = mix(col, notchRGB, notchA);
+    }
+  }
+
+  return col;
+}
+
+float3 drawHorizMeter(
+  float3 col,
+  float2 p,
+  float colCX,
+  float mCY,
+  float mW,
+  float meterH,
+  float vLvl,
+  float pLvl,
+  float3 potRGB,
+  float3 accent2RGB,
+  float3 ledRGB,
+  float3 wellRGB,
+  float3 ruleRGB,
+  float acidOn,
+  float3 acidYellow
+) {
+  float2 mHalf = float2(mW * 0.5, meterH * 0.5);
+  float dM = sdRoundBox(p - float2(colCX, mCY), mHalf, 2.2);
+  if (dM < 0.7) {
+    float3 slotCol = wellRGB * 0.92;
+    if (dM > -0.95) {
+      slotCol = mix(wellRGB, ruleRGB, 0.35);
+    } else {
+      float innerW = max(mW - 4.0, 14.0);
+      float relX = clamp((p.x - (colCX - innerW * 0.5)) / innerW, 0.0, 0.9999);
+      float segIdx = floor(relX * 6.0);
+      float segFrac = fract(relX * 6.0);
+      if (abs(p.y - mCY) < (meterH * 0.5 - 2.0) && segFrac > 0.14 && segFrac < 0.86) {
+        float thresh = (segIdx + 0.5) / 6.0;
+        float segOn = vLvl >= thresh ? 1.0 : (segIdx >= 5.0 && pLvl > 0.65 ? 1.0 : 0.0);
+        float3 litSegCol = segIdx >= 5.0 ? ledRGB : (segIdx >= 3.5 ? accent2RGB : potRGB);
+        if (acidOn > 0.5 && segIdx >= 4.0) {
+          litSegCol = mix(litSegCol, acidYellow, 0.72);
+        }
+        float3 dimSegCol = mix(wellRGB * 1.4, ruleRGB * 0.22, 0.28);
+        slotCol = mix(dimSegCol, litSegCol, segOn);
+      }
+    }
+    col = mix(col, slotCol, smoothstep(0.7, -0.4, dM));
+  }
+  return col;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+
+  float dOuter = sdRoundBox(rel, halfSz - float2(0.5), 4.5);
+  float a = smoothstep(0.8, -0.6, dOuter);
+  if (a <= 0.001) {
+    return half4(0.0);
+  }
+
+  // Anodized / brushed instrument channel sub-panel surface.
+  float vNorm = clamp(p.y / h, 0.0, 1.0);
+  float3 col = mix(panelCol.rgb * (isLight > 0.5 ? 1.03 : 1.08), panelCol.rgb * (isLight > 0.5 ? 0.94 : 0.88), vNorm);
+
+  // Subtle top studio lip highlight.
+  if (p.y < 2.2) {
+    col = mix(col, isLight > 0.5 ? float3(1.0) : ruleCol.rgb, isLight > 0.5 ? 0.32 : 0.14);
+  }
+
+  float padX = 4.0;
+  float iw = max(w - padX * 2.0, 32.0);
+  float colW = iw * 0.25;
+  float headerH = 21.0;
+  float3 acidYellow = float3(0.92, 1.0, 0.18);
+
+  // Top silkscreen header tray strip behind BD / SD / LT / CH legends.
+  if (p.y < headerH) {
+    float3 hdrTint = isLight > 0.5 ? mix(panelCol.rgb, wellCol.rgb, 0.08) : mix(wellCol.rgb, panelCol.rgb, 0.38);
+    col = mix(col, hdrTint, 0.72);
+  }
+
+  // Crisp silkscreen horizontal baseline rule under voice header.
+  if (p.x >= padX && p.x <= w - padX && abs(p.y - headerH) < 0.7) {
+    col = mix(col, ruleCol.rgb, isLight > 0.5 ? 0.48 : 0.35);
+  }
+
+  float ix = p.x - padX;
+  if (ix >= 0.0 && ix < iw) {
+    float cIdx = clamp(floor(ix / colW), 0.0, 3.0);
+    float inCol = ix - cIdx * colW;
+    float colCX = padX + (cIdx + 0.5) * colW;
+
+    // Select channel color, voice level, peak transient, and resting hardware angle.
+    float3 potRGB = potC1.rgb;
+    float vLvl = clamp(vBD, 0.0, 1.0);
+    float pLvl = clamp(pBD, 0.0, 1.0);
+    float baseAng = -1.55;
+    float subBase = -0.95;
+    if (cIdx > 0.5 && cIdx < 1.5) {
+      potRGB = potC2.rgb;
+      vLvl = clamp(vSD, 0.0, 1.0);
+      pLvl = clamp(pSD, 0.0, 1.0);
+      baseAng = -1.30;
+      subBase = -0.55;
+    } else if (cIdx > 1.5 && cIdx < 2.5) {
+      potRGB = potC3.rgb;
+      vLvl = clamp(vLT, 0.0, 1.0);
+      pLvl = clamp(pLT, 0.0, 1.0);
+      baseAng = -1.45;
+      subBase = -0.75;
+    } else if (cIdx > 2.5) {
+      potRGB = potC4.rgb;
+      vLvl = clamp(vCH, 0.0, 1.0);
+      pLvl = clamp(pCH, 0.0, 1.0);
+      baseAng = -1.20;
+      subBase = -0.45;
+    }
+
+    // Vertical silkscreen divider hairlines separating the 4 instrument strips.
+    if (cIdx > 0.5 && inCol < 0.9 && p.y > 3.0 && p.y < h - 3.5) {
+      col = mix(col, ruleCol.rgb, isLight > 0.5 ? 0.36 : 0.28);
+    }
+
+    // Iconic Roland color-coded voice band right beneath the BD/SD/LT/CH silkscreen text.
+    if (p.y >= headerH - 3.2 && p.y < headerH - 0.5 && inCol > 3.0 && inCol < colW - 3.0) {
+      col = potRGB;
+    }
+
+    // --- TOP PEAK LED (TLR124 red/amber/acid domed lens pulsing to sub-band + beat) ---
+    float ledR = clamp(min(colW * 0.075, 3.8), 2.4, 3.8);
+    float ledY = headerH + ledR + 5.0;
+    float2 ledPt = float2(colCX, ledY);
+    float dLed = length(p - ledPt);
+    float litLed = clamp(max(pLvl, smoothstep(0.38, 0.95, vLvl) * 0.72), 0.0, 1.0);
+    float3 activeLed = acid > 0.5 ? mix(ledCol.rgb, acidYellow, 0.65 * litLed) : ledCol.rgb;
+
+    if (litLed > 0.06 && dLed < ledR * 2.8) {
+      float halo = smoothstep(ledR * 2.8, ledR * 0.7, dLed);
+      col += activeLed * halo * litLed * (isLight > 0.5 ? 0.24 : 0.36);
+    }
+    if (dLed < ledR + 1.3) {
+      if (dLed >= ledR) {
+        col = mix(wellCol.rgb * 0.55, ruleCol.rgb * 0.45, smoothstep(ledR + 1.3, ledR, dLed));
+      } else {
+        float nr = clamp(dLed / max(ledR, 0.5), 0.0, 1.0);
+        float3 offLens = mix(ledOffCol.rgb * 1.25, ledOffCol.rgb * 0.55, nr * nr);
+        float3 onLens = mix(mix(activeLed, float3(1.0), 0.50), activeLed * 0.80, nr * nr);
+        float3 lens = mix(offLens, onLens, litLed);
+        float glint = smoothstep(ledR * 0.48, 0.0, length((p - ledPt) - float2(-ledR * 0.30, -ledR * 0.30)));
+        col = mix(lens, float3(1.0), glint * (0.28 + 0.44 * litLed));
+      }
+    }
+
+    // --- ADAPTIVE VOICE STRIP BODY ---
+    float bodyTop = ledY + ledR + 5.0;
+    float bodyBot = h - 6.0;
+    float bodyH = max(bodyBot - bodyTop, 28.0);
+    float3 tickLit = acid > 0.5 ? mix(potRGB, acidYellow, 0.52) : mix(potRGB, accentCol.rgb, 0.25);
+    float potAngle = clamp(baseAng + vLvl * 3.45 + pLvl * 0.32, -2.25, 2.25);
+    float subDrive = clamp(vLvl * 0.58 + pLvl * 0.42, 0.0, 1.0);
+    float subAngle = clamp(subBase + subDrive * 2.65, -2.25, 2.25);
+
+    if (bodyH >= 195.0) {
+      // Tall Studio Strip (Portrait Phone & Tall Desktop):
+      // Balanced vertical stack of LEVEL pot + TONE/DECAY pot + calibrated 8-segment vertical LED ladder.
+      float potR = clamp(min(colW * 0.42, bodyH * 0.165), 18.0, 36.0);
+      float subR = clamp(potR * 0.76, 14.0, 27.0);
+      float mH = clamp(bodyH - potR * 2.0 - subR * 2.0 - 44.0, 52.0, 128.0);
+      float totalH = potR * 2.0 + 18.0 + subR * 2.0 + 18.0 + mH;
+      float startY = bodyTop + max(0.0, (bodyH - totalH) * 0.42);
+
+      float potCY = startY + potR;
+      col = drawRolandPot(col, p - float2(colCX, potCY), potR, vLvl, potAngle, dialBodyCol.rgb, potRGB, tickLit, ruleCol.rgb, wellCol.rgb, isLight, 0.0);
+
+      float div1Y = potCY + potR + 9.0;
+      if (inCol > 5.0 && inCol < colW - 5.0 && abs(p.y - div1Y) < 0.6) {
+        col = mix(col, ruleCol.rgb, isLight > 0.5 ? 0.28 : 0.22);
+      }
+
+      float subCY = div1Y + 9.0 + subR;
+      col = drawRolandPot(col, p - float2(colCX, subCY), subR, subDrive, subAngle, dialBodyCol.rgb, potRGB, tickLit, ruleCol.rgb, wellCol.rgb, isLight, 1.0);
+
+      float div2Y = subCY + subR + 9.0;
+      if (inCol > 5.0 && inCol < colW - 5.0 && abs(p.y - div2Y) < 0.6) {
+        col = mix(col, ruleCol.rgb, isLight > 0.5 ? 0.24 : 0.18);
+      }
+
+      // Calibrated 8-segment vertical LED bargraph with flanking analog silkscreen dB ticks.
+      float mTop = div2Y + 9.0;
+      float mBot = mTop + mH;
+      float mW = clamp(colW * 0.36, 14.0, 26.0);
+      float2 mCenter = float2(colCX, (mTop + mBot) * 0.5);
+      float2 mHalf = float2(mW * 0.5, mH * 0.5);
+
+      // Flanking analog silkscreen dB scale ticks outside the meter trough.
+      float distFromSlot = abs(p.x - colCX) - mHalf.x;
+      if (distFromSlot >= 2.0 && distFromSlot <= 6.0 && p.y >= mTop + 2.5 && p.y <= mBot - 2.5) {
+        float segAreaH = max(mH - 5.0, 16.0);
+        float relTick = clamp((mBot - 2.5 - p.y) / segAreaH, 0.0, 0.9999) * 8.0;
+        float tickDist = abs(fract(relTick) - 0.5);
+        if (tickDist < 0.08 && (distFromSlot <= 4.2 || floor(relTick) == 0.0 || floor(relTick) == 4.0 || floor(relTick) == 7.0)) {
+          col = mix(col, ruleCol.rgb, isLight > 0.5 ? 0.42 : 0.30);
+        }
+      }
+
+      float dM = sdRoundBox(p - mCenter, mHalf, 2.5);
+      if (dM < 0.7) {
+        float3 slotCol = wellCol.rgb * 0.92;
+        if (dM > -1.0) {
+          slotCol = mix(wellCol.rgb, ruleCol.rgb, 0.35);
+        } else {
+          float segAreaH = max(mH - 5.0, 16.0);
+          float relY = clamp((mBot - 2.5 - p.y) / segAreaH, 0.0, 0.9999);
+          float segIdx = floor(relY * 8.0);
+          float segFrac = fract(relY * 8.0);
+          float segPadX = abs(p.x - colCX) < (mW * 0.5 - 2.4) ? 1.0 : 0.0;
+          if (segPadX > 0.5 && segFrac > 0.16 && segFrac < 0.84) {
+            float thresh = (segIdx + 0.5) / 8.0;
+            float segOn = vLvl >= thresh ? 1.0 : (segIdx >= 7.0 && pLvl > 0.65 ? 1.0 : 0.0);
+            float3 litSegCol = segIdx >= 7.0 ? ledCol.rgb : (segIdx >= 5.0 ? accent2Col.rgb : potRGB);
+            if (acid > 0.5 && segIdx >= 5.0) {
+              litSegCol = mix(litSegCol, acidYellow, 0.72);
+            }
+            float3 dimSegCol = mix(wellCol.rgb * 1.4, ruleCol.rgb * 0.22, 0.28);
+            slotCol = mix(dimSegCol, litSegCol, segOn);
+          }
+        }
+        col = mix(col, slotCol, smoothstep(0.7, -0.4, dM));
+      }
+    } else if (bodyH >= 128.0) {
+      // Medium-Tall Studio Strip (TV 960x540 & Medium Desktop):
+      // Primary LEVEL pot + Secondary TONE/DECAY pot + crisp 6-segment horizontal LED bar.
+      float meterH = 10.0;
+      float potZoneH = bodyH - meterH - 12.0;
+      float potR = clamp(min(colW * 0.40, potZoneH * 0.27), 16.0, 32.0);
+      float subR = clamp(potR * 0.72, 12.0, 23.0);
+      float stackH = potR * 2.0 + 12.0 + subR * 2.0;
+      float startY = bodyTop + max(0.0, (potZoneH - stackH) * 0.5);
+
+      float potCY = startY + potR;
+      col = drawRolandPot(col, p - float2(colCX, potCY), potR, vLvl, potAngle, dialBodyCol.rgb, potRGB, tickLit, ruleCol.rgb, wellCol.rgb, isLight, 0.0);
+
+      float divY = potCY + potR + 6.0;
+      if (inCol > 5.0 && inCol < colW - 5.0 && abs(p.y - divY) < 0.6) {
+        col = mix(col, ruleCol.rgb, isLight > 0.5 ? 0.28 : 0.22);
+      }
+
+      float subCY = divY + 6.0 + subR;
+      col = drawRolandPot(col, p - float2(colCX, subCY), subR, subDrive, subAngle, dialBodyCol.rgb, potRGB, tickLit, ruleCol.rgb, wellCol.rgb, isLight, 1.0);
+
+      float mW = clamp(colW - 14.0, 24.0, 92.0);
+      float mCY = bodyBot - meterH * 0.5 - 1.0;
+      col = drawHorizMeter(col, p, colCX, mCY, mW, meterH, vLvl, pLvl, potRGB, accent2Col.rgb, ledCol.rgb, wellCol.rgb, ruleCol.rgb, acid, acidYellow);
+    } else if (bodyH >= 78.0) {
+      // Medium-Compact Strip: Hero LEVEL pot + 6-segment horizontal LED bar.
+      float meterH = 10.0;
+      float potZoneH = bodyH - meterH - 7.0;
+      float potR = clamp(min(colW * 0.42, potZoneH * 0.48), 16.0, 34.0);
+      float potCY = bodyTop + potZoneH * 0.5;
+      col = drawRolandPot(col, p - float2(colCX, potCY), potR, vLvl, potAngle, dialBodyCol.rgb, potRGB, tickLit, ruleCol.rgb, wellCol.rgb, isLight, 0.0);
+
+      float mW = clamp(colW - 12.0, 22.0, 92.0);
+      float mCY = bodyBot - meterH * 0.5 - 1.0;
+      col = drawHorizMeter(col, p, colCX, mCY, mW, meterH, vLvl, pLvl, potRGB, accent2Col.rgb, ledCol.rgb, wellCol.rgb, ruleCol.rgb, acid, acidYellow);
+    } else {
+      // Compact Landscape Phone Strip: Hero LEVEL rotary pot cleanly centered.
+      float potR = clamp(min(colW * 0.42, bodyH * 0.48), 13.0, 30.0);
+      float potCY = bodyTop + bodyH * 0.5;
+      col = drawRolandPot(col, p - float2(colCX, potCY), potR, vLvl, potAngle, dialBodyCol.rgb, potRGB, tickLit, ruleCol.rgb, wellCol.rgb, isLight, 0.0);
+    }
+  }
+
+  // Outer machined chassis hairline bezel.
+  if (dOuter > -1.3) {
+    col = mix(panelCol.rgb * 0.7, ruleCol.rgb, isLight > 0.5 ? 0.55 : 0.42);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}
