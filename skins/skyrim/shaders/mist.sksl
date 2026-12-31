@@ -13,10 +13,12 @@ half4 main(float2 p) {
 
   // Mountain mist ridge wash across the middle.
   float ridge = 0.54 + 0.08 * sin(uv.x * 3.6 + 1.2) + 0.04 * cos(uv.x * 7.8);
-  float mist = exp(-pow((uv.y - ridge) * 4.5, 2.0)) * 0.065;
+  float dMist = (uv.y - ridge) * 4.5;
+  float mist = exp(-dMist * dMist) * 0.065;
 
   float3 col = base + float3(0.51, 0.56, 0.59) * (poolTop + poolBot) + float3(0.75, 0.80, 0.84) * mist;
-  float vig = 1.0 - 0.34 * pow(length(uv - 0.5) * 1.25, 2.0);
+  float vd = length(uv - 0.5) * 1.25;
+  float vig = 1.0 - 0.34 * vd * vd;
   col = clamp(col * vig, 0.0, 1.0);
   return half4(half3(col), 1.0);
 }

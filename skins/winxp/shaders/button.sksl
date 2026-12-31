@@ -22,7 +22,7 @@ half4 main(float2 p) {
     float2 halfBox = float2(w, h) * 0.5 - 0.5;
     float rCorner = q.x > 0.0 ? rRight : 1.0;
     float dStart = sdRBox(q, halfBox, rCorner);
-    float shapeS = smoothstep(0.75, -0.75, dStart);
+    float shapeS = smoothstep(0.9, -0.9, dStart);
     if (shapeS <= 0.001) { return half4(0.0); }
 
     float3 colS;
@@ -58,11 +58,11 @@ half4 main(float2 p) {
     float gloss = smoothstep(0.42, 0.04, t) * (0.34 + 0.14 * lit);
     colS = mix(colS, float3(1.0), gloss);
 
-    if (dStart > -1.3) {
-      colS = borderS;
-    } else if (dStart > -3.1) {
-      colS = mix(colS, rimS, lit > 0.05 ? 0.92 : 0.48);
-    }
+    // Smooth anti-aliased inner rim & outer border along the curved right edge.
+    float rimMask = smoothstep(-3.5, -2.5, dStart) * smoothstep(-0.9, -1.7, dStart);
+    colS = mix(colS, rimS, rimMask * (lit > 0.05 ? 0.92 : 0.48));
+    float borderMask = smoothstep(-1.7, -0.9, dStart);
+    colS = mix(colS, borderS, borderMask);
 
     colS = clamp(colS, 0.0, 1.0);
     return half4(half3(colS) * half(shapeS), half(shapeS));

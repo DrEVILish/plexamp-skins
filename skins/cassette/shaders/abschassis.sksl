@@ -38,12 +38,6 @@ half4 main(float2 p) {
     col = seamSh.rgb;
   }
 
-  // Subtle horizontal molded panel seam near the lower third.
-  float seamY = h * 0.72;
-  if (abs(p.y - seamY) < 0.8 && p.x > m + 2.0 && p.x < w - m - 2.0) {
-    col = p.y < seamY ? seamSh.rgb : seamHi.rgb;
-  }
-
   // Signature triple horizontal racing stripes (orange / ochre / red) near the top bezel.
   float sY = 8.0;
   float bandH = 3.0;

@@ -1,6 +1,8 @@
 uniform float2 resolution;
 uniform float animT;
 uniform float bassLvl;
+uniform float bBeat;
+uniform float mBeat;
 uniform float soloMode;
 uniform float4 skyTop;
 uniform float4 skyMid;
@@ -10,9 +12,20 @@ uniform float4 sunBot;
 uniform float4 accentCol;
 uniform float4 accent2Col;
 uniform float4 gridFloor;
+uniform shader bars; // 16x1 specB
 
 float starHash(float2 q) {
   return fract(sin(q.x * 127.1 + q.y * 311.7) * 43758.5453123);
+}
+
+// Smoothly interpolated real 16-band spectrum lookup.
+float sampleSpec(float u) {
+  float fIdx = clamp(u, 0.0, 1.0) * 15.0;
+  float i0 = floor(fIdx);
+  float i1 = min(i0 + 1.0, 15.0);
+  float s0 = clamp(bars.eval(float2(i0 + 0.5, 0.5)).r, 0.0, 1.0);
+  float s1 = clamp(bars.eval(float2(i1 + 0.5, 0.5)).r, 0.0, 1.0);
+  return mix(s0, s1, fract(fIdx));
 }
 
 // Low-poly angular mountain silhouette height above horizon (0..0.18).
@@ -26,6 +39,15 @@ float mtnProfile(float x) {
   return max(max(max(tri1, tri2), max(tri3, tri4)), max(tri5, tri6));
 }
 
+// Real sonic-reactive mountain ridge height with mirrored spectrum lift.
+float mtnHeight(float x) {
+  float baseH = mtnProfile(x);
+  float symU = clamp(abs(x - 0.5) * 2.0, 0.0, 1.0);
+  float sLvl = sampleSpec(symU);
+  float valleyGate = smoothstep(0.04, 0.22, symU);
+  return baseH + mix(0.03, 0.08, soloMode) * sLvl * valleyGate;
+}
+
 half4 main(float2 p) {
   float2 sz = max(resolution, float2(1.0));
   float2 uv = p / sz;
@@ -33,7 +55,8 @@ half4 main(float2 p) {
 
   // Horizon line sits slightly below midpoint so the striped sun & mountains crown the middle.
   float hy = mix(0.58, 0.55, soloMode);
-  float pulse = clamp(bassLvl, 0.0, 1.0);
+  float pulse = clamp(max(bassLvl, bBeat * 0.92), 0.0, 1.0);
+  float mPulse = clamp(mBeat, 0.0, 1.0);
   float3 col = skyTop.rgb;
 
   if (uv.y < hy) {
@@ -56,50 +79,66 @@ half4 main(float2 p) {
     }
 
     // Iconic Outrun Striped Sun centered on the horizon.
-    float sunRad = mix(0.24, 0.28, soloMode) * (1.0 + pulse * 0.025);
+    float sunRad = mix(0.24, 0.28, soloMode) * (1.0 + pulse * 0.028 + mPulse * 0.012);
     sunRad = min(sunRad, aspect * 0.45);
     float2 sunCenter = float2(0.5, hy - sunRad * 0.56);
     float2 sunDelta = float2((uv.x - sunCenter.x) * aspect, uv.y - sunCenter.y);
     float sunDist = length(sunDelta);
 
-    // Warm atmospheric sunset halo behind the sun.
-    float halo = exp(-pow(sunDist / max(sunRad * 1.45, 0.01), 1.8)) * (0.38 + pulse * 0.16);
+    // Warm atmospheric sunset halo behind the sun (Metal/GLES-safe x*x falloff).
+    float hn = sunDist / max(sunRad * 1.45, 0.01);
+    float halo = exp(-(hn * hn) * 0.92) * (0.38 + pulse * 0.16 + mPulse * 0.08);
     col += mix(sunBot.rgb, sunTop.rgb, 0.35) * halo;
 
     if (sunDist < sunRad) {
       float sunU = clamp((uv.y - (sunCenter.y - sunRad)) / max(sunRad * 2.0, 0.001), 0.0, 1.0);
       float3 sunCol = mix(sunTop.rgb, sunBot.rgb, smoothstep(0.08, 0.95, sunU));
 
-      // Classic horizontal horizon slits on lower half of the sun, widening toward the horizon.
+      // Classic horizontal horizon slits on lower half of the sun, pulsing on real beats.
       float slitMask = 1.0;
       if (sunU > 0.44) {
         float tSlit = (sunU - 0.44) / 0.56;
         float wave = fract(tSlit * 6.5 - animT * 0.18);
-        float gapWidth = mix(0.10, 0.48, tSlit) * (1.0 - pulse * 0.12);
+        float gapWidth = mix(0.10, 0.48, tSlit) * (1.0 - pulse * 0.14 - mPulse * 0.08);
         slitMask = smoothstep(gapWidth - 0.03, gapWidth + 0.03, wave);
       }
 
-      float discEdge = smoothstep(sunRad, sunRad - 0.004, sunDist);
-      col = mix(col, sunCol * (1.0 + pulse * 0.14), discEdge * slitMask);
+      float discEdge = smoothstep(sunRad, sunRad - max(1.5 / sz.y, 0.002), sunDist);
+      col = mix(col, sunCol * (1.0 + pulse * 0.14 + mPulse * 0.08), discEdge * slitMask);
     }
 
-    // Wireframe Outrun Mountain Ridge along the horizon (matching Vaporwave.webp).
-    float mh = mtnProfile(uv.x);
+    // Anti-aliased Wireframe Outrun Mountain Ridge using true perpendicular screen-space distance.
+    float mh = mtnHeight(uv.x);
     float mtnTopY = hy - mh;
-    if (uv.y >= mtnTopY) {
-      float depthInMtn = (uv.y - mtnTopY) / max(mh, 0.001);
-      // Dark violet mountain body occludes the lower sun cleanly.
+    float eps = 1.0 / sz.x;
+    float mL = mtnHeight(clamp(uv.x - eps, 0.0, 1.0));
+    float mR = mtnHeight(clamp(uv.x + eps, 0.0, 1.0));
+    float dyDx = (mR - mL) * sz.y * 0.5;
+    float slopeNorm = sqrt(1.0 + dyDx * dyDx);
+    float signedPx = (uv.y - mtnTopY) * sz.y / slopeNorm;
+    float perpPx = abs(signedPx);
+    float mtnMask = smoothstep(-0.7, 0.7, signedPx);
+    float ridgeLine = smoothstep(1.6, 0.4, perpPx);
+
+    if (mtnMask > 0.001 || ridgeLine > 0.001) {
+      float depthInMtn = clamp((uv.y - mtnTopY) / max(mh, 0.001), 0.0, 1.0);
       float3 mtnBody = mix(skyTop.rgb * 0.72, gridFloor.rgb * 1.15, depthInMtn);
-      // Faceted cyan wireframe triangulation lines inside the mountains.
-      float diagA = abs(fract((uv.x * 11.0 + uv.y * 14.0)) - 0.5);
-      float diagB = abs(fract((uv.x * 11.0 - uv.y * 14.0)) - 0.5);
-      float horiz = abs(fract(uv.y * 28.0) - 0.5);
-      float wire = max(max(smoothstep(0.045, 0.008, diagA), smoothstep(0.045, 0.008, diagB)),
-                       smoothstep(0.055, 0.01, horiz));
-      float ridgeLine = smoothstep(0.007, 0.001, abs(uv.y - mtnTopY));
-      float3 mtnCol = mtnBody + accent2Col.rgb * wire * (0.28 + 0.16 * pulse)
-                              + accent2Col.rgb * ridgeLine * (0.85 + 0.15 * pulse);
-      col = mtnCol;
+
+      // Screen-space anti-aliased diagonal & horizontal wireframe lines (~1.2px width).
+      float gxStep = 11.0 / sz.x;
+      float gyStep = 14.0 / sz.y;
+      float gradDiag = max(sqrt(gxStep * gxStep + gyStep * gyStep), 0.0001);
+      float gradHoriz = max(28.0 / sz.y, 0.0001);
+
+      float dDiagA = abs(fract(uv.x * 11.0 + uv.y * 14.0) - 0.5) / gradDiag;
+      float dDiagB = abs(fract(uv.x * 11.0 - uv.y * 14.0) - 0.5) / gradDiag;
+      float dHoriz = abs(fract(uv.y * 28.0) - 0.5) / gradHoriz;
+      float wire = max(max(smoothstep(1.35, 0.3, dDiagA), smoothstep(1.35, 0.3, dDiagB)),
+                       smoothstep(1.35, 0.3, dHoriz));
+
+      float3 mtnCol = mtnBody + accent2Col.rgb * wire * (0.28 + 0.16 * pulse + 0.10 * mPulse);
+      col = mix(col, mtnCol, mtnMask);
+      col += accent2Col.rgb * ridgeLine * (0.88 + 0.16 * pulse + 0.08 * mPulse);
     }
   } else {
     // Below horizon: forward-scrolling Neon Perspective Grid Floor.
@@ -121,7 +160,7 @@ half4 main(float2 p) {
 
     // Horizon distance fog so distant lines merge smoothly into the horizon glow.
     float distFade = smoothstep(0.0, 0.11, dy);
-    float beatBoost = 1.0 + pulse * 0.42;
+    float beatBoost = 1.0 + pulse * 0.40 + mPulse * 0.22;
 
     col = mix(skyHaze.rgb * 0.55, gridFloor.rgb, smoothstep(0.0, 0.24, dy));
     col += accent2Col.rgb * (rayCore * 0.85 + rayGlow) * distFade * beatBoost;
@@ -130,8 +169,8 @@ half4 main(float2 p) {
 
   // Blazing neon pink-magenta horizon seam across the full width.
   float hDist = abs(uv.y - hy);
-  float hCore = smoothstep(0.005, 0.0, hDist);
-  float hBloom = exp(-hDist * 26.0) * (0.48 + pulse * 0.22);
+  float hCore = smoothstep(max(1.8 / sz.y, 0.002), 0.0, hDist);
+  float hBloom = exp(-hDist * 26.0) * (0.48 + pulse * 0.22 + mPulse * 0.10);
   col += mix(accentCol.rgb, sunBot.rgb, 0.4) * (hCore * 0.95 + hBloom);
 
   // Subtle top/bottom vignette to keep UI chrome effortless to read.

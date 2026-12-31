@@ -8,7 +8,7 @@
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
-  "queueBackdrop": "own",
+  "queueBackdrop": "continue",
   "queueFade": 36,
   "settings": [
     {
@@ -27,7 +27,7 @@
       ]
     }
   ],
-  "program": "// Windows 7 — WMP 12 Aero Now Playing controls, sculpted glass stadium capsule, Bars & Waves visuals, white Play List pane.\nstate bool lowBat;\nstate bool vizOn;\nstate float animT;\nout color tintCol, selectBg, selectFrame, navyInk, textInk, mutedInk, accent, starCol, volCol;\nout float meterL, meterR, vzBass, vzMid, vzTreb, vzBeat;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.wmpVizP || t.node == nodes.wmpVizL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    tintCol = #7ca2c7;\n    starCol = #6cd2ff;\n    volCol = #4cc3ff;\n    if (glassTint > 0.5 && glassTint < 1.5) {\n        tintCol = #dce6f0;\n        starCol = #a8dcff;\n        volCol = #88ccff;\n    } else if (glassTint > 1.5 && glassTint < 2.5) {\n        tintCol = #2c5ba8;\n        starCol = #6daeff;\n        volCol = #4d94ff;\n    } else if (glassTint > 2.5 && glassTint < 3.5) {\n        tintCol = #32cdcd;\n        starCol = #5ce8e0;\n        volCol = #3ad8d0;\n    } else if (glassTint > 3.5 && glassTint < 4.5) {\n        tintCol = #b83434;\n        starCol = #ff8888;\n        volCol = #f06468;\n    } else if (glassTint > 4.5) {\n        tintCol = #5a646e;\n        starCol = #9ec4e0;\n        volCol = #7ea8c8;\n    }\n    selectBg = #d4e6fc;\n    selectFrame = #7da2ce;\n    navyInk = #1e395b;\n    textInk = #1a1a1a;\n    mutedInk = #55606b;\n    accent = #1265c7;\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    bool activeAnim = playing && !lowBat;\n    bool vizVisible = vizOn && !lyricsOn;\n    if (activeAnim && vizVisible) {\n        animT += dt;\n    }\n    float rawL = activeAnim ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = activeAnim ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    float rawB = (activeAnim && vizVisible) ? clamp(bass_att * 0.55, 0.0, 1.0) : 0.0;\n    float rawM = (activeAnim && vizVisible) ? clamp(mid_att * 0.55, 0.0, 1.0) : 0.0;\n    float rawT = (activeAnim && vizVisible) ? clamp(treb_att * 0.55, 0.0, 1.0) : 0.0;\n    float rawK = (activeAnim && vizVisible && beat) ? 1.0 : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n    vzBass = skin.decay(rawB, 0.88);\n    vzMid = skin.decay(rawM, 0.88);\n    vzTreb = skin.decay(rawT, 0.88);\n    vzBeat = skin.decay(rawK, 0.82);\n}\n",
+  "program": "// Windows 7 — WMP 12 Aero Now Playing controls, sculpted glass stadium capsule, Real Sonic Bars & Waves visuals, framed Play List pane.\nstate bool lowBat;\nstate bool vizOn;\nstate bool vizHot;\nstate float specB[20];\nstate float specP[20];\nstate float waveLBuf[64];\nstate float waveRBuf[64];\nout color tintCol, selectBg, selectFrame, navyInk, textInk, mutedInk, accent, starCol, volCol;\nout float meterL, meterR;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.wmpVizP || t.node == nodes.wmpVizL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    tintCol = #7ca2c7;\n    starCol = #6cd2ff;\n    volCol = #4cc3ff;\n    if (glassTint > 0.5 && glassTint < 1.5) {\n        tintCol = #dce6f0;\n        starCol = #a8dcff;\n        volCol = #88ccff;\n    } else if (glassTint > 1.5 && glassTint < 2.5) {\n        tintCol = #2c5ba8;\n        starCol = #6daeff;\n        volCol = #4d94ff;\n    } else if (glassTint > 2.5 && glassTint < 3.5) {\n        tintCol = #32cdcd;\n        starCol = #5ce8e0;\n        volCol = #3ad8d0;\n    } else if (glassTint > 3.5 && glassTint < 4.5) {\n        tintCol = #b83434;\n        starCol = #ff8888;\n        volCol = #f06468;\n    } else if (glassTint > 4.5) {\n        tintCol = #5a646e;\n        starCol = #9ec4e0;\n        volCol = #7ea8c8;\n    }\n    selectBg = #d4e6fc;\n    selectFrame = #7da2ce;\n    navyInk = #1e395b;\n    textInk = #1a1a1a;\n    mutedInk = #55606b;\n    accent = #1265c7;\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    bool activeAnim = playing && !lowBat;\n    bool vizActive = activeAnim && vizOn && !lyricsOn;\n    float rawL = activeAnim ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = activeAnim ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n\n    if (vizActive || vizHot) {\n        bool anyV = false;\n        float fall = dt * 0.42;\n        for (int i = 0; i < 20; i++) {\n            float raw = 0.0;\n            if (vizActive) {\n                float f0 = float(i) / 20.0;\n                float f1 = float(i + 1) / 20.0;\n                float loF = 63.0 * (f0 * f0 * 0.72 + f0 * 0.28);\n                float hiF = 63.0 * (f1 * f1 * 0.72 + f1 * 0.28);\n                int b0 = int(clamp(floor(loF), 0.0, 63.0));\n                int b1 = int(clamp(floor(hiF), float(b0), 63.0));\n                int bm = int(floor(float(b0 + b1) * 0.5));\n                float s = (spectrum[b0] + spectrum[bm] + spectrum[b1]) * 0.3333;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.15, 0.0, 1.0);\n            }\n            float bVal = vizActive ? max(raw, specB[i] * 0.84) : specB[i] * 0.78;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            float pVal = max(bVal, specP[i] - (vizActive ? fall : 0.06));\n            if (pVal < 0.006) { pVal = 0.0; }\n            specP[i] = pVal;\n            if (pVal > 0.0) { anyV = true; }\n        }\n        for (int j = 0; j < 64; j++) {\n            float wL = 0.0;\n            float wR = 0.0;\n            if (vizActive) {\n                int wi = j * 9;\n                wL = clamp(waveL[wi] * 0.85, -0.95, 0.95);\n                wR = clamp(waveR[wi] * 0.85, -0.95, 0.95);\n            } else {\n                wL = waveLBuf[j] * 0.72;\n                wR = waveRBuf[j] * 0.72;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n            }\n            waveLBuf[j] = wL;\n            waveRBuf[j] = wR;\n            if (wL != 0.0 || wR != 0.0) { anyV = true; }\n        }\n        vizHot = anyV;\n    }\n}\n",
   "parts": {
     "aeroBtn": {
       "with": {
@@ -227,14 +227,13 @@
           "type": "shader",
           "shader": "wmpviz",
           "uniforms": {
-            "tintCol": "=tintCol",
-            "animT": "=floor(animT * 30.0) / 30.0",
-            "vzBass": "=floor(vzBass * 64.0) / 64.0",
-            "vzMid": "=floor(vzMid * 64.0) / 64.0",
-            "vzTreb": "=floor(vzTreb * 64.0) / 64.0",
-            "vzBeat": "=floor(vzBeat * 32.0) / 32.0",
-            "levelL": "=floor(meterL * 32.0) / 32.0",
-            "levelR": "=floor(meterR * 32.0) / 32.0"
+            "tintCol": "=tintCol"
+          },
+          "data": {
+            "bars": "specB",
+            "peaks": "specP",
+            "scopeL": "waveLBuf",
+            "scopeR": "waveRBuf"
           },
           "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
         }
@@ -318,7 +317,13 @@
               "style": { "flexDirection": "row", "alignItems": "center", "gap": 8 },
               "children": [
                 { "use": "aeroDualBtn", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 32, "h": 30, "size": 14, "kind": 3, "active": "=muted ? 1.0 : 0.0" } },
-                { "type": "volume", "focusRing": true, "color": "=volCol", "track": "#44ffffff", "style": { "flex": 1, "height": 22 } }
+                {
+                  "type": "box",
+                  "style": { "flex": 1, "paddingHorizontal": 8, "justifyContent": "center" },
+                  "children": [
+                    { "type": "volume", "focusRing": true, "color": "=volCol", "track": "#44ffffff", "style": { "width": "100%", "height": 22 } }
+                  ]
+                }
               ]
             }
           ]
@@ -421,62 +426,66 @@
   },
   "below": {
     "type": "box",
-    "fill": "#ffffff",
+    "fill": "=beside ? #00000000 : #ffffff",
     "style": { "paddingTop": 0, "paddingBottom": 12 },
-    "styleBeside": { "flex": 1, "paddingTop": 0, "paddingBottom": 12, "paddingLeft": 1 },
+    "styleBeside": { "flex": 1, "padding": 8 },
     "children": [
       {
         "type": "box",
-        "when": "=queueAt > 0",
-        "fill": "#7fa8d9",
-        "style": { "position": "absolute", "left": 0, "top": 0, "bottom": 0, "width": 1 }
-      },
-      {
-        "type": "box",
-        "when": "=listenTogether > 0",
-        "fill": "#f4f5fa",
-        "stroke": "#c5d5e8",
+        "fill": "=beside ? #f4f7fb : #ffffff",
+        "stroke": "=beside ? #88c8e8ff : #00000000",
         "strokeWidth": 1,
-        "style": { "flexDirection": "row", "alignItems": "center", "padding": 10, "gap": 10 },
-        "children": [
-          {
-            "type": "box",
-            "style": { "flex": 1, "minWidth": 0, "gap": 2 },
-            "children": [
-              { "type": "text", "text": "{party}", "font": "fonts/selawksb.ttf", "size": 14, "lineHeight": 18, "color": "=navyInk", "lines": 1 },
-              { "type": "text", "text": "{partyStatus}", "when": "=listenTogether == 1", "font": "fonts/selawk.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "lines": 1 },
-              { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "fonts/selawk.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "lines": 1 }
-            ]
-          },
-          { "use": "aeroBtn", "action": "room", "with": { "glyph": "watch-together", "label": "Room", "w": 34, "h": 34, "size": 16, "kind": 0, "iconCol": "#1e395b" } },
-          {
-            "type": "box",
-            "when": "=partyQr",
-            "fill": "#ffffff",
-            "stroke": "#abadb3",
-            "strokeWidth": 1,
-            "style": { "padding": 3 },
-            "children": [ { "type": "art", "image": "partyQr", "style": { "width": 48, "height": 48 } } ]
-          }
-        ]
-      },
-      {
-        "type": "box",
-        "fill": "#f1f5fb",
-        "style": { "flexDirection": "row", "justifyContent": "space-between", "alignItems": "center", "paddingHorizontal": 12, "paddingVertical": 8 },
-        "children": [
-          { "type": "text", "text": "Play list", "font": "fonts/selawksb.ttf", "size": 12, "lineHeight": 16, "color": "=navyInk", "lines": 1 },
-          { "type": "text", "text": "Length", "font": "fonts/selawk.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "lines": 1 }
-        ]
-      },
-      { "type": "box", "fill": "#d5dfe5", "style": { "height": 1 } },
-      {
-        "type": "box",
-        "scrolls": true,
-        "follow": "current",
-        "style": { "padding": 4 },
+        "radius": 6,
+        "clip": true,
         "styleBeside": { "flex": 1, "minHeight": 0 },
         "children": [
+          {
+            "type": "box",
+            "when": "=listenTogether > 0",
+            "fill": "#f4f5fa",
+            "stroke": "#c5d5e8",
+            "strokeWidth": 1,
+            "style": { "flexDirection": "row", "alignItems": "center", "padding": 10, "gap": 10 },
+            "children": [
+              {
+                "type": "box",
+                "style": { "flex": 1, "minWidth": 0, "gap": 2 },
+                "children": [
+                  { "type": "text", "text": "{party}", "font": "fonts/selawksb.ttf", "size": 14, "lineHeight": 18, "color": "=navyInk", "lines": 1 },
+                  { "type": "text", "text": "{partyStatus}", "when": "=listenTogether == 1", "font": "fonts/selawk.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "lines": 1 },
+                  { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "fonts/selawk.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "lines": 1 }
+                ]
+              },
+              { "use": "aeroBtn", "action": "room", "with": { "glyph": "watch-together", "label": "Room", "w": 34, "h": 34, "size": 16, "kind": 0, "iconCol": "#1e395b" } },
+              {
+                "type": "box",
+                "when": "=partyQr",
+                "fill": "#ffffff",
+                "stroke": "#abadb3",
+                "strokeWidth": 1,
+                "style": { "padding": 3 },
+                "children": [ { "type": "art", "image": "partyQr", "style": { "width": 48, "height": 48 } } ]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "fill": "#edf3fa",
+            "style": { "flexDirection": "row", "justifyContent": "space-between", "alignItems": "center", "paddingHorizontal": 12, "paddingVertical": 8 },
+            "children": [
+              { "type": "text", "text": "Play list", "font": "fonts/selawksb.ttf", "size": 12, "lineHeight": 16, "color": "=navyInk", "lines": 1 },
+              { "type": "text", "text": "Length", "font": "fonts/selawk.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "lines": 1 }
+            ]
+          },
+          { "type": "box", "fill": "#d5dfe5", "style": { "height": 1 } },
+          {
+            "type": "box",
+            "fill": "#ffffff",
+            "scrolls": true,
+            "follow": "current",
+            "style": { "padding": 4 },
+            "styleBeside": { "flex": 1, "minHeight": 0 },
+            "children": [
           {
             "type": "repeat",
             "of": "queue",
@@ -599,6 +608,8 @@
               }
             ]
           }
+        ]
+      }
         ]
       }
     ]

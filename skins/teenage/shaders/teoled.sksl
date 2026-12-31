@@ -1,11 +1,14 @@
 uniform float2 resolution;
-uniform float oledMode;  // 1 = OP-1 dual-reel vector tape, 2 = live teal/white synth waveform bars
+uniform float oledMode;  // 1 = OP-1 dual-reel vector tape + live EQ/VU, 2 = live teal/white synth waveform bars
 uniform float animT;
 uniform float progress;
+uniform float meterL;
+uniform float meterR;
 uniform float4 screenCol;
 uniform float4 glyphCol;
 uniform float4 tealCol;
 uniform float4 blueCol;
+uniform float4 greenCol;
 uniform float4 orangeCol;
 uniform shader bars;     // 16x1 specB
 uniform shader scope;    // 64x1 waveBuf
@@ -14,42 +17,51 @@ float ringLine(float r, float rad, float thick) {
   return smoothstep(thick, thick * 0.25, abs(r - rad));
 }
 
-float drawVectorReel(float2 p, float2 c, float maxR, float hubR, float packFrac, float angle, inout float3 col, float3 whiteInk, float3 blueInk) {
+float segDist(float2 p, float2 a, float2 b) {
+  float2 pa = p - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.0001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+void drawVectorReel(float2 p, float2 c, float maxR, float hubR, float packFrac, float angle, inout float3 col, float3 whiteInk, float3 blueInk) {
   float2 d = p - c;
   float r = length(d);
-  float packR = mix(hubR + 4.0, maxR, clamp(packFrac, 0.0, 1.0));
+  float packR = mix(hubR + 5.0, maxR - 2.0, clamp(packFrac, 0.0, 1.0));
 
-  // Crisp OP-1 outer tape reel outline ring (white) + subtle blue tape pack circle.
-  float outerA = ringLine(r, maxR, 1.45);
-  col = mix(col, whiteInk, outerA);
+  // Subtle translucent blue magnetic tape pack fill so reel mass reads boldly at distance.
+  float packFill = smoothstep(1.2, -0.5, r - packR) * smoothstep(-0.5, 1.2, r - hubR);
+  col = mix(col, blueInk * 0.24, packFill * 0.72);
 
-  float packA = ringLine(r, packR, 1.3);
-  col = mix(col, blueInk, packA * 0.92);
-
-  // Inner concentric tape winding guide ring.
+  // Inner concentric tape winding guide rings.
   if (packR > hubR + 8.0) {
-    float midR = mix(hubR, packR, 0.52);
-    col = mix(col, blueInk * 0.55, ringLine(r, midR, 0.9));
+    float midR = mix(hubR, packR, 0.50);
+    col = mix(col, blueInk * 0.72, ringLine(r, midR, 1.2));
   }
 
-  // Rotating 3-spoke hub + inner mechanical ring.
-  float hubA = ringLine(r, hubR, 1.4);
-  col = mix(col, whiteInk, hubA);
-  float boreA = ringLine(r, hubR * 0.42, 1.2);
-  col = mix(col, whiteInk, boreA);
+  // Bold OP-1 outer tape reel outline ring (2.0px white) + bright blue tape pack ring.
+  col = mix(col, whiteInk, ringLine(r, maxR, 2.0));
+  col = mix(col, blueInk, ringLine(r, packR, 1.9));
+
+  // Bold rotating 3-spoke mechanical hub + inner bore ring.
+  col = mix(col, whiteInk, ringLine(r, hubR, 1.9));
+  col = mix(col, whiteInk, ringLine(r, hubR * 0.42, 1.6));
 
   if (r > hubR * 0.42 && r < hubR) {
     float ang = atan(d.y, d.x) - angle;
-    float spokeDist = abs(sin(ang * 1.5)) * r;
-    float spokeA = smoothstep(1.3, 0.35, spokeDist);
+    float spokeDist = (abs(sin(ang * 1.5)) / 1.5) * r;
+    float spokeA = smoothstep(2.1, 0.55, spokeDist);
     col = mix(col, whiteInk, spokeA);
   }
-  // Small rotating blue hub marker dot on outer hub rim.
-  float2 markPt = c + float2(cos(angle), sin(angle)) * (hubR * 1.22);
-  float mA = smoothstep(2.1, 0.8, length(p - markPt));
-  col = mix(col, blueInk, mA);
 
-  return 0.0;
+  // Bold rotating blue + white hub marker dot on outer hub rim + opposing white index tick.
+  float2 mkPt = c + float2(cos(angle), sin(angle)) * (hubR * 1.24);
+  col = mix(col, blueInk, smoothstep(3.4, 1.2, length(p - mkPt)));
+  col = mix(col, whiteInk, smoothstep(1.6, 0.5, length(p - mkPt)));
+
+  float2 oppPt = c - float2(cos(angle), sin(angle)) * (hubR * 0.72);
+  col = mix(col, whiteInk, smoothstep(1.8, 0.6, length(p - oppPt)));
 }
 
 half4 main(float2 p) {
@@ -71,14 +83,14 @@ half4 main(float2 p) {
     float iw = max(w - padX * 2.0, 16.0);
     float ih = max(h - padY * 2.0, 16.0);
     float ix = p.x - padX;
-    float iy = (h - padY) - p.y; // 0 bottom -> ih top
+    float iy = (h - padY) - p.y;
 
-    // Horizontal synth reference axes.
+    // Horizontal synth reference axis.
     if (abs(p.y - h * 0.5) < 0.6 && p.x > padX && p.x < w - padX) {
       col = mix(col, float3(0.22, 0.24, 0.27), 0.75);
     }
 
-    // 16 crisp white/teal segmented synthesizer bars in lower 60%.
+    // 16 crisp white/teal/orange segmented synthesizer bars.
     if (ix >= 0.0 && ix < iw && iy >= 0.0 && iy <= ih) {
       float bands = 16.0;
       float cellW = iw / bands;
@@ -90,12 +102,12 @@ half4 main(float2 p) {
         float segMask = step(mod(iy, 5.0), 3.1);
         if (segMask > 0.5 && normY <= lvl * 0.85 && lvl > 0.02) {
           float3 bCol = normY > 0.68 ? orangeCol.rgb : (normY > 0.36 ? tealCol.rgb : glyphCol.rgb);
-          col = mix(col, bCol, 0.75);
+          col = mix(col, bCol, 0.78);
         }
       }
     }
 
-    // Crisp teal vector oscilloscope waveform trace overlaid across center!
+    // Crisp teal vector oscilloscope waveform trace overlaid across center.
     if (ix >= 0.0 && ix <= iw) {
       float u = clamp(ix / iw, 0.0, 1.0);
       float fIdx = u * 63.0;
@@ -111,9 +123,9 @@ half4 main(float2 p) {
       float yLo = min(y0, y1);
       float yHi = max(y0, y1);
       float dist = p.y < yLo ? (yLo - p.y) : (p.y > yHi ? (p.y - yHi) : 0.0);
-      float lineA = smoothstep(1.8, 0.4, dist);
+      float lineA = smoothstep(1.9, 0.4, dist);
       col = mix(col, tealCol.rgb, lineA);
-      col += glyphCol.rgb * smoothstep(0.9, 0.0, dist) * 0.5;
+      col += glyphCol.rgb * smoothstep(0.95, 0.0, dist) * 0.55;
     }
 
     // Bottom progress hairline with orange OP-1 cursor.
@@ -130,51 +142,110 @@ half4 main(float2 p) {
     return half4(half3(col), 1.0);
   }
 
-  // Mode 1: Iconic Teenage Engineering OP-1 Dual-Reel Vector Tape Screen!
-  float cy = h * 0.45;
-  float spanX = min(w * 0.25, h * 0.42);
+  // Mode 1: Bold Teenage Engineering OP-1 Dual-Reel Vector Tape + Live 16-Band Micro-EQ + 4-Track Stereo VU!
+  float trackLeft = 12.0;
+  float trackRight = w - 12.0;
+  float trackW = max(trackRight - trackLeft, 16.0);
+
+  // Reserve clean lower bands for 4-track tape strip, 4-track stereo VU, and 16-band micro-EQ ribbon.
+  float trackY = h - 9.0;
+  float vuBot = trackY - 7.0;
+  float vuTop = vuBot - 15.0;
+  float eqBot = vuTop - 5.0;
+  float eqH = clamp(h * 0.10, 16.0, 28.0);
+  float eqTop = eqBot - eqH;
+
+  // Dual vector reels sized generously in the upper tape transport bay.
+  float bayH = max(eqTop - 8.0, 60.0);
+  float cy = 8.0 + bayH * 0.44;
+  float spanX = min(w * 0.26, bayH * 0.52);
   float2 leftC = float2(w * 0.5 - spanX, cy);
   float2 rightC = float2(w * 0.5 + spanX, cy);
-  float maxR = min(spanX * 0.74, h * 0.30);
-  float hubR = maxR * 0.34;
+  float maxR = min(spanX * 0.80, bayH * 0.38);
+  float hubR = maxR * 0.36;
 
-  float leftPack = clamp(1.0 - prog * 0.82, 0.15, 1.0);
-  float rightPack = clamp(0.18 + prog * 0.82, 0.15, 1.0);
+  float leftPack = clamp(1.0 - prog * 0.82, 0.16, 1.0);
+  float rightPack = clamp(0.18 + prog * 0.82, 0.16, 1.0);
 
-  // Spin both vector reels smoothly while playing (frozen at 0 redraws when paused!).
+  // Bold vector tape path: angled ribbons from reel tangents down to dual guide rollers & head block.
+  float guideY = min(cy + maxR + max(8.0, bayH * 0.06), eqTop - 7.0);
+  float2 gL = float2(leftC.x - maxR * 0.42, guideY);
+  float2 gR = float2(rightC.x + maxR * 0.42, guideY);
+  float2 tanL = float2(leftC.x - maxR * 0.86, cy + maxR * 0.50);
+  float2 tanR = float2(rightC.x + maxR * 0.86, cy + maxR * 0.50);
+
+  float dTapeL = segDist(p, tanL, gL);
+  float dTapeR = segDist(p, tanR, gR);
+  float dTapeBot = segDist(p, gL, gR);
+  float tapePathA = smoothstep(1.65, 0.45, min(dTapeBot, min(dTapeL, dTapeR)));
+  col = mix(col, glyphCol.rgb, tapePathA * 0.90);
+
+  // Dual reels drawn cleanly over tape tangents (frozen at 0 redraws when paused).
   drawVectorReel(p, leftC, maxR, hubR, leftPack, -animT * 2.2, col, glyphCol.rgb, blueCol.rgb);
   drawVectorReel(p, rightC, maxR, hubR, rightPack, -animT * 1.9, col, glyphCol.rgb, blueCol.rgb);
 
-  // Vector tape path looping down from both reels across two tiny guide rollers & head.
-  float guideY = cy + maxR + 10.0;
-  float2 gL = float2(leftC.x - maxR * 0.38, guideY);
-  float2 gR = float2(rightC.x + maxR * 0.38, guideY);
-  if (p.x >= gL.x && p.x <= gR.x && abs(p.y - guideY) < 0.9) {
-    col = mix(col, glyphCol.rgb, 0.85);
-  }
-  col = mix(col, glyphCol.rgb, ringLine(length(p - gL), 3.6, 1.2));
-  col = mix(col, glyphCol.rgb, ringLine(length(p - gR), 3.6, 1.2));
+  // Crisp dual guide rollers + center OP-1 magnetic head block.
+  col = mix(col, glyphCol.rgb, ringLine(length(p - gL), 4.4, 1.6));
+  col = mix(col, glyphCol.rgb, ringLine(length(p - gR), 4.4, 1.6));
+  col = mix(col, blueCol.rgb, smoothstep(2.0, 0.8, length(p - gL)));
+  col = mix(col, blueCol.rgb, smoothstep(2.0, 0.8, length(p - gR)));
 
-  // Center OP-1 tape head ticks & 1:1 speed glyph geometry.
-  if (abs(p.x - w * 0.5) < 6.0 && abs(p.y - (guideY - 2.0)) < 5.0) {
-    if (abs(abs(p.x - w * 0.5) - 5.0) < 0.9 || abs(p.y - (guideY - 6.0)) < 0.9) {
-      col = mix(col, tealCol.rgb, 0.9);
+  if (abs(p.x - w * 0.5) < 8.0 && abs(p.y - (guideY - 2.0)) < 5.5) {
+    if (abs(abs(p.x - w * 0.5) - 7.0) < 1.1 || abs(p.y - (guideY - 6.5)) < 1.1 || abs(p.x - w * 0.5) < 0.9) {
+      col = mix(col, tealCol.rgb, 0.95);
     }
   }
 
-  // Iconic bottom OP-1 4-track tape strip with crisp orange playhead line!
-  float trackLeft = 14.0;
-  float trackRight = w - 14.0;
-  float trackY = h - 12.0;
+  // Real 16-band micro-EQ bar ribbon reading live specB.
+  if (p.x >= trackLeft && p.x <= trackRight && p.y >= eqTop && p.y <= eqBot) {
+    float ix = p.x - trackLeft;
+    float iy = eqBot - p.y;
+    float bands = 16.0;
+    float cellW = trackW / bands;
+    float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+    float cellX = ix - bIdx * cellW;
+    if (cellX < cellW * 0.70) {
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float normY = clamp(iy / max(eqH, 1.0), 0.0, 1.0);
+      float segMask = step(mod(iy, 3.5), 2.2);
+      if (segMask > 0.5) {
+        float3 bCol = normY > 0.72 ? orangeCol.rgb : (normY > 0.38 ? tealCol.rgb : glyphCol.rgb);
+        if (normY <= lvl && lvl > 0.015) {
+          col = mix(col, bCol, 0.92);
+        } else {
+          col = mix(col, float3(0.20, 0.23, 0.26), 0.65);
+        }
+      }
+    }
+  }
+
+  // Live stereo 4-track OP-1 VU bars (blue / green / white / orange) driven by real levelL & levelR!
+  if (p.x >= trackLeft && p.x <= trackRight && p.y >= vuTop && p.y <= vuBot) {
+    float u = clamp((p.x - trackLeft) / trackW, 0.0, 1.0);
+    float vy = p.y - vuTop;
+    float rowH = (vuBot - vuTop) * 0.25;
+    float rowIdx = clamp(floor(vy / max(rowH, 1.0)), 0.0, 3.0);
+    float inRow = (vy - rowIdx * rowH) < rowH * 0.58 ? 1.0 : 0.0;
+    float seg = step(fract(u * 24.0), 0.72);
+    if (inRow > 0.5 && seg > 0.5) {
+      float mL = clamp(meterL, 0.0, 1.0);
+      float mR = clamp(meterR, 0.0, 1.0);
+      float rowLvl = rowIdx < 0.5 ? mL : (rowIdx < 1.5 ? (mL * 0.78 + mR * 0.22) : (rowIdx < 2.5 ? (mR * 0.78 + mL * 0.22) : mR));
+      float3 rowCol = rowIdx < 0.5 ? blueCol.rgb : (rowIdx < 1.5 ? greenCol.rgb : (rowIdx < 2.5 ? glyphCol.rgb : orangeCol.rgb));
+      col = u <= rowLvl && rowLvl > 0.015 ? rowCol : (rowCol * 0.16);
+    }
+  }
+
+  // Iconic bottom OP-1 4-track tape strip with crisp orange playhead cursor!
   if (p.x >= trackLeft && p.x <= trackRight) {
-    if (abs(p.y - trackY) < 0.7 || abs(p.y - (trackY - 4.0)) < 0.6) {
-      col = float3(0.28, 0.31, 0.35);
+    if (abs(p.y - trackY) < 0.8 || abs(p.y - (trackY - 3.5)) < 0.65) {
+      col = float3(0.30, 0.33, 0.38);
     }
     float playX = mix(trackLeft, trackRight, prog);
-    if (p.x <= playX && abs(p.y - trackY) < 1.1) {
+    if (p.x <= playX && abs(p.y - trackY) < 1.2) {
       col = tealCol.rgb;
     }
-    if (abs(p.x - playX) < 1.3 && p.y >= trackY - 7.0 && p.y <= trackY + 4.0) {
+    if (abs(p.x - playX) < 1.4 && p.y >= trackY - 6.0 && p.y <= trackY + 3.5) {
       col = orangeCol.rgb;
     }
   }

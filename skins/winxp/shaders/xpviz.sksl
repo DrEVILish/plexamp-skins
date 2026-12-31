@@ -1,12 +1,8 @@
 uniform float2 resolution;
 uniform float scheme; // 0=Luna, 1=Olive, 2=Silver, 3=Royale Noir, 4=Zune
-uniform float animT;
-uniform float vzBass;
-uniform float vzMid;
-uniform float vzTreb;
-uniform float vzBeat;
-uniform float levelL;
-uniform float levelR;
+uniform shader bars;  // 16x1 data texture: specB[0..15]
+uniform shader peaks; // 16x1 data texture: specP[0..15]
+uniform shader scope; // 64x1 data texture: waveBuf[0..63]
 
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
@@ -35,63 +31,83 @@ half4 main(float2 p) {
     tipCol  = float3(1.0, 0.86, 0.22);
   }
 
+  // Real low-band energy drives the subtle background radial aura.
+  float lowE = (bars.eval(float2(0.5, 0.5)).r + bars.eval(float2(1.5, 0.5)).r + bars.eval(float2(2.5, 0.5)).r) * 0.3333;
+
   // Deep XP WMP oscilloscope screen backdrop + subtle radial energy aura.
   float3 col = mix(float3(0.02, 0.03, 0.06), float3(0.05, 0.08, 0.14), 1.0 - uv.y);
   float2 cDist = (uv - float2(0.5, 0.62)) / float2(0.55, 0.45);
-  col += primary * exp(-dot(cDist, cDist) * 2.2) * (0.18 + 0.18 * vzBass + 0.12 * vzBeat);
+  col += primary * exp(-dot(cDist, cDist) * 2.2) * (0.14 + 0.28 * lowE);
 
   // Faint CRT reticle gridlines.
   float gx = smoothstep(0.94, 1.0, abs(sin(uv.x * 16.0 * 3.14159)));
   float gy = smoothstep(0.94, 1.0, abs(sin(uv.y * 8.0 * 3.14159)));
   col += primary * max(gx, gy) * 0.06;
 
-  // 16 glowing multi-band XP Energy Bars with floor reflection.
+  // 16 real sonic XP Energy Bars with peak-hold caps and glossy floor reflections.
   float horizon = 0.76;
   float bands = 16.0;
   float cellW = w / bands;
-  float idx = floor(p.x / cellW);
+  float idx = clamp(floor(p.x / cellW), 0.0, bands - 1.0);
   float fx = fract(p.x / cellW);
   float inBar = smoothstep(0.08, 0.16, fx) * smoothstep(0.92, 0.84, fx);
-  float u = (idx + 0.5) / bands;
 
-  float wB = exp(-pow((u - 0.15) / 0.22, 2.0));
-  float wM = exp(-pow((u - 0.50) / 0.24, 2.0));
-  float wT = exp(-pow((u - 0.85) / 0.22, 2.0));
-  float stereo = mix(levelL, levelR, u);
-  float osc = 0.76 + 0.24 * sin(animT * (3.6 + idx * 0.37) + idx * 1.35);
-  float barH = clamp((vzBass * wB * 1.05 + vzMid * wM * 1.0 + vzTreb * wT * 1.05) * 0.66 + stereo * 0.34 + vzBeat * wB * 0.20, 0.0, 1.0) * osc;
-  barH = clamp(barH, 0.05, 0.94);
+  float barH = clamp(bars.eval(float2(idx + 0.5, 0.5)).r, 0.0, 0.96);
+  float peakH = clamp(peaks.eval(float2(idx + 0.5, 0.5)).r, 0.0, 0.98);
 
   if (uv.y <= horizon) {
     float barY = (horizon - uv.y) / horizon;
     // Segmented glowing energy cells inside each bar.
     float seg = step(0.16, fract(barY * 14.0));
-    if (barY <= barH) {
+    if (barH > 0.01 && barY <= barH) {
       float3 bCol = mix(primary, glowCol, smoothstep(0.0, 0.75, barY));
       bCol = mix(bCol, tipCol, smoothstep(0.70, 0.96, barY));
       // Vertical glossy core sheen down center of bar.
-      float sheen = exp(-pow((fx - 0.5) / 0.18, 2.0)) * 0.32;
+      float cx = (fx - 0.5) / 0.18;
+      float sheen = exp(-(cx * cx)) * 0.32;
       col += (bCol + sheen) * inBar * (0.45 + 0.55 * seg);
     }
-    // Floating glowing peak cap above the bar.
-    float peakY = clamp(barH + 0.055, 0.08, 0.97);
-    float cap = smoothstep(0.022, 0.004, abs(barY - peakY)) * inBar;
-    col += mix(glowCol, float3(1.0), 0.55) * cap * 0.95;
+    // Floating glowing peak-hold cap.
+    if (peakH > 0.025) {
+      float cap = smoothstep(0.022, 0.004, abs(barY - peakH)) * inBar;
+      col += mix(glowCol, float3(1.0), 0.55) * cap * 0.95;
+    }
   } else {
     // Glossy reflection floor below horizon.
     float refY = (uv.y - horizon) / max(1.0 - horizon, 0.01);
-    float fade = (1.0 - refY) * 0.32;
-    if (refY * 0.65 <= barH) {
+    float fade = (1.0 - refY) * 0.34;
+    if (barH > 0.01 && refY * 0.65 <= barH) {
       col += mix(primary, glowCol, 0.35) * inBar * fade;
     }
   }
 
-  // Flowing XP Media Player plasma wave across upper stage.
-  float waveY = 0.26 + 0.12 * sin(uv.x * 6.2832 * 1.5 + animT * 2.4) * (0.25 + vzMid * 0.85)
-                     + 0.06 * cos(uv.x * 6.2832 * 3.0 - animT * 3.8) * (0.20 + vzTreb * 0.80);
-  float dWave = abs(uv.y - waveY);
-  col += glowCol * smoothstep(0.045, 0.0, dWave) * (0.35 + 0.45 * vzMid);
-  col += float3(1.0) * smoothstep(0.008, 0.0, dWave) * (0.45 + 0.45 * vzBeat);
+  // Horizon subtle hairline.
+  col += glowCol * smoothstep(0.008, 0.0, abs(uv.y - horizon)) * 0.22;
+
+  // Real stereo-summed oscilloscope plasma wave across upper stage (continuous segment distance).
+  float uWave = clamp(p.x / w, 0.0, 1.0);
+  float fIdx = uWave * 63.0;
+  float i0 = floor(fIdx);
+  float i1 = i0 < 63.0 ? i0 + 1.0 : 63.0;
+  float s0 = scope.eval(float2(i0 + 0.5, 0.5)).r;
+  float s1 = scope.eval(float2(i1 + 0.5, 0.5)).r;
+  float sCur = mix(s0, s1, fract(fIdx));
+
+  float prevIdx = max(i0 - 1.0, 0.0);
+  float sPrev = scope.eval(float2(prevIdx + 0.5, 0.5)).r;
+
+  float waveMidY = h * 0.27;
+  float waveAmp = h * 0.17;
+  float traceY = waveMidY - clamp(sCur, -0.95, 0.95) * waveAmp;
+  float prevY  = waveMidY - clamp(sPrev, -0.95, 0.95) * waveAmp;
+  float yLo = min(traceY, prevY);
+  float yHi = max(traceY, prevY);
+  float wDist = p.y < yLo ? (yLo - p.y) : (p.y > yHi ? (p.y - yHi) : 0.0);
+
+  float wGlow = smoothstep(8.5, 0.6, wDist) * 0.48;
+  float wCore = smoothstep(2.0, 0.35, wDist) * 0.92;
+  float wHot  = smoothstep(1.0, 0.0, wDist) * 0.55;
+  col += glowCol * (wGlow + wCore) + float3(1.0) * wHot;
 
   // Subtle 1px sunken screen bevel border.
   if (p.x < 1.2 || p.y < 1.2) { col = mix(col, float3(0.05), 0.8); }

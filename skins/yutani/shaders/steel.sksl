@@ -1,11 +1,12 @@
 uniform float4 bgCol;
 uniform float4 tickCol;
 uniform float4 markerCol;
+uniform float isTv;
 
 half4 main(float2 p) {
   float3 col = bgCol.rgb;
-  // Subtle left-edge ruler ticks (Nostromo / Isolation hardware rail motif).
-  if (p.x < 10.0) {
+  // Subtle left-edge ruler ticks (hidden on TV to keep clear of TV safe-area edge x=0).
+  if (isTv < 0.5 && p.x < 10.0) {
     float row = mod(p.y, 8.0);
     float major = mod(p.y, 32.0) < 1.2 ? 1.0 : 0.0;
     float minor = row < 1.0 ? 1.0 : 0.0;

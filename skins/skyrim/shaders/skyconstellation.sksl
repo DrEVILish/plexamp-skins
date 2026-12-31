@@ -1,118 +1,240 @@
 uniform float2 resolution;
 uniform float animT;
 uniform float progress;
+uniform float bBeat;
+uniform float mBeat;
+uniform float tBeat;
 uniform float bass;
 uniform float mid;
 uniform float treb;
-uniform float pulse;
 uniform float4 attrCol;
 uniform float4 magickaCol;
 uniform float4 staminaCol;
 uniform float4 goldCol;
+uniform shader bars;    // 16x1 specB
+uniform shader chroma;  // 12x1 chromaB
+uniform shader scope;   // 64x1 waveBuf
 
-// Distance from point q to segment a..b.
-float segDist(float2 q, float2 a, float2 b) {
-  float2 pa = q - a;
-  float2 ba = b - a;
-  float denom = max(dot(ba, ba), 0.00001);
-  float h = clamp(dot(pa, ba) / denom, 0.0, 1.0);
-  return length(pa - ba * h);
+// 12-star Skyrim Skills Constellation base 3D coordinates.
+float3 starBase(int idx) {
+  if (idx == 0)  { return float3( 0.00,  0.42,  0.04); }
+  if (idx == 1)  { return float3(-0.22,  0.24, -0.10); }
+  if (idx == 2)  { return float3( 0.22,  0.22,  0.12); }
+  if (idx == 3)  { return float3(-0.46,  0.04, -0.18); }
+  if (idx == 4)  { return float3(-0.12,  0.02,  0.16); }
+  if (idx == 5)  { return float3( 0.14,  0.00, -0.14); }
+  if (idx == 6)  { return float3( 0.46,  0.02,  0.18); }
+  if (idx == 7)  { return float3(-0.34, -0.20,  0.08); }
+  if (idx == 8)  { return float3( 0.00, -0.16,  0.22); }
+  if (idx == 9)  { return float3( 0.34, -0.22, -0.08); }
+  if (idx == 10) { return float3(-0.14, -0.38, -0.12); }
+  return float3( 0.14, -0.38,  0.10);
 }
 
-// Skyrim Skills Menu Constellation & Magic Nebula Visualizer
+// Render one AA constellation filament plus a traveling magicka comet pulse.
+float3 drawFilament(float2 qPt, float2 a, float2 b, float tAnim, float phase, float energy, float beatBoost, float3 lineTint, float3 cometTint) {
+  float2 pa = qPt - a;
+  float2 ba = b - a;
+  float denom = max(dot(ba, ba), 0.00001);
+  float tProj = clamp(dot(pa, ba) / denom, 0.0, 1.0);
+  float dSeg = length(pa - ba * tProj);
+
+  float core = smoothstep(0.0052, 0.0010, dSeg) * (0.40 + 0.48 * energy);
+  float halo = exp(-dSeg * 64.0) * (0.14 + 0.30 * energy);
+
+  float tComet = fract(tAnim * 0.42 + phase);
+  float dAhead = tComet - tProj;
+  float trail = (dAhead >= 0.0 && dAhead < 0.36) ? (1.0 - dAhead / 0.36) : 0.0;
+  float cometHead = exp(-length(qPt - mix(a, b, tComet)) * 56.0);
+  float cometTrail = exp(-dSeg * 92.0) * trail * trail;
+  float cometGain = 0.25 + 0.90 * energy + 0.65 * beatBoost;
+
+  return lineTint * (core + halo) + cometTint * (cometHead * 0.85 + cometTrail * 0.65) * cometGain;
+}
+
+// Skyrim Sovngarde Living 3D Sonic Constellation Visualizer
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
   float2 uv = p / float2(w, h);
   float aspect = w / h;
+  float2 pA = (uv - float2(0.5, 0.47)) * float2(aspect, 1.0);
+  float fitScale = min(aspect, 1.0) * 1.56;
 
-  // Deep Sovngarde / Skills Menu cosmic indigo-black sky.
-  float3 col = mix(float3(0.025, 0.038, 0.062), float3(0.014, 0.018, 0.028), uv.y);
+  // Deep Sovngarde midnight-indigo sky with subtle bass breath.
+  float3 skyTop = float3(0.024, 0.036, 0.068) + magickaCol.rgb * (0.015 * bass);
+  float3 skyBot = float3(0.010, 0.014, 0.024);
+  float3 col = mix(skyTop, skyBot, uv.y);
 
-  // Swirling layered Magicka/Stamina/Frost nebula clouds reacting to bass/mid/treb + animT.
-  float2 q1 = (uv - float2(0.32 + 0.05 * sin(animT * 0.35), 0.48 + 0.04 * cos(animT * 0.28))) * float2(aspect, 1.0);
-  float2 q2 = (uv - float2(0.68 + 0.05 * cos(animT * 0.31), 0.42 + 0.05 * sin(animT * 0.24))) * float2(aspect, 1.0);
-  float2 q3 = (uv - float2(0.50, 0.62 + 0.03 * sin(animT * 0.42))) * float2(aspect, 1.0);
-
-  float swirl1 = sin(q1.x * 5.2 + q1.y * 4.1 + 0.7 * sin(q1.y * 3.4 - animT * 0.22) + animT * 0.55) * 0.5 + 0.5;
-  float swirl2 = cos(q2.x * 4.6 - q2.y * 5.4 + 0.65 * cos(q2.x * 3.1 + animT * 0.19) - animT * 0.48) * 0.5 + 0.5;
-  float fil = sin((uv.x * aspect * 3.8 - uv.y * 4.7) + 0.8 * sin(uv.y * 5.2 + animT * 0.25) - animT * 0.32) * 0.5 + 0.5;
-  float neb1 = exp(-dot(q1, q1) * 3.2) * (0.35 + 0.36 * bass) * (0.58 + 0.42 * swirl1);
-  float neb2 = exp(-dot(q2, q2) * 3.0) * (0.30 + 0.34 * mid) * (0.58 + 0.42 * swirl2);
-  float neb3 = exp(-dot(q3, q3) * 4.0) * (0.20 + 0.28 * treb) * (0.65 + 0.35 * fil);
-
-  col += magickaCol.rgb * neb1 * 0.92;
-  col += mix(staminaCol.rgb, attrCol.rgb, 0.55) * neb2 * 0.98;
-  col += mix(attrCol.rgb, float3(0.28, 0.68, 0.82), 0.35) * neb3 * 0.82;
-
-  // Fine background starfield dust.
-  float2 cell = floor(uv * float2(28.0, 20.0));
-  float2 fuv = fract(uv * float2(28.0, 20.0)) - 0.5;
-  float rnd = fract(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
-  if (rnd > 0.76) {
-    float2 jitter = float2(fract(rnd * 13.7) - 0.5, fract(rnd * 29.3) - 0.5) * 0.55;
-    float sd = length(fuv - jitter);
-    float tw = 0.55 + 0.45 * sin(animT * (1.2 + rnd * 2.5) + rnd * 19.0);
-    float star = smoothstep(0.14, 0.02, sd) * tw * (0.35 + 0.35 * treb);
-    col += float3(0.85, 0.92, 1.0) * star;
+  // 1. Two-layer parallax drifting starfield.
+  float2 farGrid = (uv + float2(animT * 0.007, -animT * 0.0025)) * float2(30.0, 22.0);
+  float2 farCell = floor(farGrid);
+  float2 farF = fract(farGrid) - 0.5;
+  float farRnd = fract(sin(dot(farCell, float2(127.1, 311.7))) * 43758.5453);
+  if (farRnd > 0.72) {
+    float2 jit = float2(fract(farRnd * 13.7) - 0.5, fract(farRnd * 29.3) - 0.5) * 0.58;
+    float sd = length(farF - jit);
+    float tw = 0.55 + 0.45 * sin(animT * (1.1 + farRnd * 2.2) + farRnd * 21.0);
+    float starA = smoothstep(0.11, 0.018, sd) * tw * (0.32 + 0.25 * treb);
+    col += float3(0.76, 0.85, 0.98) * starA;
   }
 
-  // 7-star Skyrim Skill Constellation tree (points normalized in aspect-corrected space).
-  float2 c0 = float2(0.50, 0.80);
-  float2 c1 = float2(0.36, 0.62);
-  float2 c2 = float2(0.64, 0.60);
-  float2 c3 = float2(0.28, 0.42);
-  float2 c4 = float2(0.50, 0.45);
-  float2 c5 = float2(0.72, 0.38);
-  float2 c6 = float2(0.50, 0.22);
+  float2 nearGrid = (uv + float2(animT * 0.019, -animT * 0.0075)) * float2(16.0, 12.0);
+  float2 nearCell = floor(nearGrid);
+  float2 nearF = fract(nearGrid) - 0.5;
+  float nearRnd = fract(sin(dot(nearCell, float2(269.5, 183.3))) * 43758.5453);
+  if (nearRnd > 0.80) {
+    float2 njit = float2(fract(nearRnd * 17.9) - 0.5, fract(nearRnd * 37.1) - 0.5) * 0.54;
+    float nsd = length(nearF - njit);
+    float ntw = 0.50 + 0.50 * sin(animT * (1.8 + nearRnd * 3.1) + nearRnd * 33.0);
+    float mote = (smoothstep(0.13, 0.02, nsd) + exp(-nsd * 18.0) * 0.35) * ntw * (0.38 + 0.48 * treb + 0.35 * tBeat);
+    float3 moteTint = nearRnd > 0.91 ? goldCol.rgb : mix(attrCol.rgb, float3(0.92, 0.96, 1.0), 0.6);
+    col += moteTint * mote;
+  }
 
-  float2 sc = float2(aspect, 1.0);
-  float2 pA = uv * sc;
+  // 2. Real Spectral Aurora Borealis / Sovngarde Nebula Ribbon driven by bars & scope.
+  float fb = clamp(uv.x, 0.0, 1.0) * 15.0;
+  float b0 = floor(fb);
+  float b1 = b0 < 15.0 ? b0 + 1.0 : 15.0;
+  float specVal = mix(bars.eval(float2(b0 + 0.5, 0.5)).r, bars.eval(float2(b1 + 0.5, 0.5)).r, fract(fb));
+
+  float fb2 = clamp(1.0 - uv.x, 0.0, 1.0) * 15.0;
+  float b20 = floor(fb2);
+  float b21 = b20 < 15.0 ? b20 + 1.0 : 15.0;
+  float specMirror = mix(bars.eval(float2(b20 + 0.5, 0.5)).r, bars.eval(float2(b21 + 0.5, 0.5)).r, fract(fb2));
+
+  float fw = clamp(uv.x, 0.0, 1.0) * 63.0;
+  float w0 = floor(fw);
+  float w1 = w0 < 63.0 ? w0 + 1.0 : 63.0;
+  float waveVal = mix(scope.eval(float2(w0 + 0.5, 0.5)).r, scope.eval(float2(w1 + 0.5, 0.5)).r, fract(fw));
+
+  // Primary upper aurora curtain (Magicka / Frost).
+  float ridgeA = 0.36 + 0.06 * sin(uv.x * 5.2 + animT * 0.42) - specVal * 0.16 + waveVal * 0.065;
+  float dAurA = uv.y - ridgeA;
+  float veilA = exp(-dAurA * dAurA * (dAurA < 0.0 ? 22.0 : 95.0));
+  float foldA = 0.58 + 0.42 * sin(uv.x * 24.0 - animT * 1.05 + uv.y * 5.5 + specVal * 3.0);
+  float aurIntA = veilA * foldA * (0.24 + 0.62 * specVal + 0.22 * bass);
+  col += mix(magickaCol.rgb, attrCol.rgb, 0.45 + 0.25 * sin(uv.x * 4.0 + animT * 0.3)) * aurIntA * 0.85;
+
+  // Secondary lower aurora veil (Stamina emerald / Sovngarde teal).
+  float ridgeB = 0.56 + 0.055 * cos(uv.x * 4.3 - animT * 0.35) - specMirror * 0.13 - waveVal * 0.055;
+  float dAurB = uv.y - ridgeB;
+  float veilB = exp(-dAurB * dAurB * (dAurB < 0.0 ? 26.0 : 85.0));
+  float foldB = 0.60 + 0.40 * cos(uv.x * 20.0 + animT * 0.85 - uv.y * 4.5);
+  float aurIntB = veilB * foldB * (0.18 + 0.52 * specMirror + 0.20 * mid);
+  col += mix(staminaCol.rgb, attrCol.rgb, 0.50) * aurIntB * 0.78;
+
+  // Subtle luminous acoustic horizon filament shaped directly by real waveBuf.
+  float scopeY = 0.48 - waveVal * 0.11;
+  float dScope = abs(uv.y - scopeY);
+  float scopeRibbon = exp(-dScope * 55.0) * (0.12 + 0.35 * abs(waveVal) + 0.18 * mBeat);
+  col += mix(attrCol.rgb, magickaCol.rgb, 0.5) * scopeRibbon;
+
+  // 3. Animated 3D-Projected 12-Star Skyrim Constellation.
+  float yaw = sin(animT * 0.34) * 0.56 + cos(animT * 0.17) * 0.18;
+  float pitch = sin(animT * 0.25) * 0.26 + cos(animT * 0.13) * 0.08;
+  float cy = cos(yaw);
+  float sy = sin(yaw);
+  float cp = cos(pitch);
+  float sp = sin(pitch);
+
+  float2 pts[12];
+  float invZs[12];
+  float cVals[12];
+
+  for (int i = 0; i < 12; i++) {
+    float fi = float(i);
+    float cVal = clamp(chroma.eval(float2(fi + 0.5, 0.5)).r, 0.0, 1.0);
+    float bIdx = min(fi * 1.3 + 0.5, 15.5);
+    float bVal = clamp(bars.eval(float2(bIdx, 0.5)).r, 0.0, 1.0);
+    cVals[i] = clamp(cVal * 0.8 + bVal * 0.35, 0.0, 1.0);
+
+    float ph = fi * 1.73;
+    float3 bPt = starBase(i);
+    float3 orb = float3(
+      sin(animT * 0.65 + ph) * 0.024,
+      cos(animT * 0.52 + ph * 1.3) * 0.020,
+      sin(animT * 0.44 + ph * 0.9) * 0.028
+    );
+    float radBoost = 1.0 + cVal * 0.17 + bVal * 0.08 + bBeat * 0.05;
+    float3 q3 = bPt * radBoost + orb;
+
+    // 3D yaw + pitch camera sway.
+    float3 r1 = float3(q3.x * cy + q3.z * sy, q3.y, -q3.x * sy + q3.z * cy);
+    float3 r2 = float3(r1.x, r1.y * cp - r1.z * sp, r1.y * sp + r1.z * cp);
+    float invZ = 1.0 / (2.35 - r2.z * 0.5);
+    pts[i] = r2.xy * invZ * fitScale;
+    invZs[i] = invZ;
+  }
+
+  // 4. Crisp AA constellation filaments + traveling magicka energy comets.
+  float3 fTint = mix(attrCol.rgb, float3(0.95, 0.98, 1.0), 0.38);
+  float3 cTint = mix(magickaCol.rgb, goldCol.rgb, 0.40 + 0.35 * mBeat);
+  float segBeat = max(mBeat, bBeat * 0.75);
+
+  col += drawFilament(pA, pts[0],  pts[1],  animT, 0.00, (cVals[0]  + cVals[1])  * 0.5, segBeat, fTint, cTint);
+  col += drawFilament(pA, pts[0],  pts[2],  animT, 0.13, (cVals[0]  + cVals[2])  * 0.5, segBeat, fTint, cTint);
+  col += drawFilament(pA, pts[1],  pts[3],  animT, 0.27, (cVals[1]  + cVals[3])  * 0.5, segBeat, fTint, cTint);
+  col += drawFilament(pA, pts[1],  pts[4],  animT, 0.39, (cVals[1]  + cVals[4])  * 0.5, segBeat, fTint, cTint);
+  col += drawFilament(pA, pts[2],  pts[5],  animT, 0.51, (cVals[2]  + cVals[5])  * 0.5, segBeat, fTint, cTint);
+  col += drawFilament(pA, pts[2],  pts[6],  animT, 0.64, (cVals[2]  + cVals[6])  * 0.5, segBeat, fTint, cTint);
+  col += drawFilament(pA, pts[4],  pts[5],  animT, 0.77, (cVals[4]  + cVals[5])  * 0.5, segBeat, fTint, cTint);
+  col += drawFilament(pA, pts[3],  pts[7],  animT, 0.88, (cVals[3]  + cVals[7])  * 0.5, segBeat, fTint, cTint);
+  col += drawFilament(pA, pts[4],  pts[8],  animT, 0.19, (cVals[4]  + cVals[8])  * 0.5, segBeat, fTint, cTint);
+  col += drawFilament(pA, pts[5],  pts[8],  animT, 0.33, (cVals[5]  + cVals[8])  * 0.5, segBeat, fTint, cTint);
+  col += drawFilament(pA, pts[6],  pts[9],  animT, 0.47, (cVals[6]  + cVals[9])  * 0.5, segBeat, fTint, cTint);
+  col += drawFilament(pA, pts[7],  pts[8],  animT, 0.61, (cVals[7]  + cVals[8])  * 0.5, segBeat, fTint, cTint);
+  col += drawFilament(pA, pts[8],  pts[9],  animT, 0.74, (cVals[8]  + cVals[9])  * 0.5, segBeat, fTint, cTint);
+  col += drawFilament(pA, pts[7],  pts[10], animT, 0.83, (cVals[7]  + cVals[10]) * 0.5, segBeat, fTint, cTint);
+  col += drawFilament(pA, pts[9],  pts[11], animT, 0.92, (cVals[9]  + cVals[11]) * 0.5, segBeat, fTint, cTint);
+  col += drawFilament(pA, pts[10], pts[11], animT, 0.07, (cVals[10] + cVals[11]) * 0.5, segBeat, fTint, cTint);
+
+  // 5. Beat-triggered diagonal Sovngarde shooting star / meteor streak.
+  float meteorLife = max(tBeat, bBeat * 0.82);
+  if (meteorLife > 0.02) {
+    float mSeed = floor(animT * 0.85);
+    float mHash = fract(sin(mSeed * 91.7 + 13.3) * 43758.5453);
+    float2 mStart = float2(-0.42 * aspect + mHash * 0.34 * aspect, -0.43 + fract(mHash * 7.3) * 0.20);
+    float2 mDir = normalize(float2(0.88, 0.42 + fract(mHash * 3.1) * 0.18));
+    float travel = (1.0 - meteorLife) * 0.82;
+    float2 mHead = mStart + mDir * travel;
+    float2 mTail = mHead - mDir * (0.16 + 0.12 * meteorLife);
+    float2 pm = pA - mTail;
+    float2 bm = mHead - mTail;
+    float mt = clamp(dot(pm, bm) / max(dot(bm, bm), 0.00001), 0.0, 1.0);
+    float md = length(pm - bm * mt);
+    float streak = smoothstep(0.0052, 0.0008, md) * mt * mt * meteorLife;
+    float headGlow = exp(-length(pA - mHead) * 58.0) * meteorLife;
+    col += mix(float3(0.88, 0.95, 1.0), goldCol.rgb, 0.38) * (streak * 1.15 + headGlow * 1.25);
+  }
+
+  // 6. 12 Perk Stars with perspective depth scaling, 4-point diffraction spikes & gold progress unlock.
   float pr = clamp(progress, 0.0, 1.0);
-
-  // Connecting constellation lines.
-  float l01 = segDist(pA, c0 * sc, c1 * sc);
-  float l02 = segDist(pA, c0 * sc, c2 * sc);
-  float l13 = segDist(pA, c1 * sc, c3 * sc);
-  float l14 = segDist(pA, c1 * sc, c4 * sc);
-  float l24 = segDist(pA, c2 * sc, c4 * sc);
-  float l25 = segDist(pA, c2 * sc, c5 * sc);
-  float l46 = segDist(pA, c4 * sc, c6 * sc);
-  float l36 = segDist(pA, c3 * sc, c6 * sc);
-  float l56 = segDist(pA, c5 * sc, c6 * sc);
-
-  float minL = min(min(min(l01, l02), min(l13, l14)), min(min(l24, l25), min(l46, min(l36, l56))));
-  float lineCore = smoothstep(0.006, 0.0012, minL) * (0.48 + 0.30 * mid);
-  float lineGlow = exp(-minL * 55.0) * (0.22 + 0.22 * bass);
-  col += mix(attrCol.rgb, float3(1.0), 0.45) * (lineCore + lineGlow);
-
-  // Draw the 7 perk stars; perks unlock/illuminate gold-white as song progress climbs!
-  for (int i = 0; i < 7; i++) {
-    float2 pt = c0;
-    if (i == 1) { pt = c1; }
-    else if (i == 2) { pt = c2; }
-    else if (i == 3) { pt = c3; }
-    else if (i == 4) { pt = c4; }
-    else if (i == 5) { pt = c5; }
-    else if (i == 6) { pt = c6; }
-
-    float dStar = length(pA - pt * sc);
-    float thresh = float(i) / 6.5;
+  for (int i = 0; i < 12; i++) {
+    float2 sPt = pts[i];
+    float depthScale = clamp(invZs[i] * 2.35, 0.72, 1.35);
+    float cEnergy = cVals[i];
+    float dStar = length(pA - sPt);
+    float thresh = float(i) / 11.2;
     float unlocked = smoothstep(thresh - 0.04, thresh + 0.04, pr);
-    float flare = 0.022 + 0.010 * unlocked + 0.008 * pulse;
-    float core = smoothstep(flare * 0.72, flare * 0.14, dStar);
-    float halo = exp(-dStar / max(flare, 0.008) * 1.35) * (0.38 + 0.45 * unlocked + 0.25 * pulse);
 
-    // 4-point star diffraction spikes on unlocked perks.
-    float2 dp = abs(pA - pt * sc);
-    float spike = (exp(-dp.x * 160.0) * exp(-dp.y * 22.0) + exp(-dp.y * 160.0) * exp(-dp.x * 22.0)) * (0.35 + 0.55 * unlocked);
+    float flare = (0.016 + 0.008 * unlocked + 0.011 * cEnergy + 0.005 * bBeat) * depthScale;
+    float core = smoothstep(flare * 0.68, flare * 0.12, dStar);
+    float halo = exp(-dStar / max(flare, 0.006) * 1.35) * (0.34 + 0.42 * unlocked + 0.55 * cEnergy);
 
-    float3 starTint = mix(attrCol.rgb, goldCol.rgb, unlocked * 0.65);
-    col += starTint * (halo + spike * 0.7) + float3(1.0) * core;
+    // Crisp 4-point diffraction spikes blooming on pitch-class activity & unlocked perks.
+    float2 dp = abs(pA - sPt);
+    float spikeStr = (0.28 + 0.52 * unlocked + 0.75 * cEnergy + 0.25 * tBeat) * depthScale;
+    float spike = (exp(-dp.x * 165.0) * exp(-dp.y * 22.0) + exp(-dp.y * 165.0) * exp(-dp.x * 22.0)) * spikeStr;
+
+    float3 starTint = mix(attrCol.rgb, goldCol.rgb, unlocked * 0.72);
+    starTint = mix(starTint, float3(1.0, 0.98, 0.92), cEnergy * 0.35);
+    col += starTint * (halo + spike * 0.72) + float3(1.0) * core;
   }
 
-  // Subtle dark smoke vignette + crisp 1px silver frame inside the viewport.
-  float vig = 1.0 - 0.35 * pow(length(uv - 0.5) * 1.35, 2.0);
+  // Subtle dark smoke vignette (safe x * x) + crisp 1px silver frame inside viewport.
+  float vd = length(uv - 0.5) * 1.35;
+  float vig = 1.0 - 0.35 * vd * vd;
   col *= vig;
   float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
   if (edge < 1.1) {

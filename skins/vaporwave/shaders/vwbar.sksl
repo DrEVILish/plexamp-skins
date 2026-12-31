@@ -16,11 +16,11 @@ half4 main(float2 p) {
   float midY = h * 0.5;
   float barH = clamp(h * 0.36, 5.0, 8.0);
   float r = barH * 0.5;
-  float padX = 5.0;
+  float padX = 8.0;
   float innerW = max(w - padX * 2.0, 4.0);
   float v = clamp(val, 0.0, 1.0);
 
-  // Recessed pill slot centered vertically.
+  // Recessed pill slot centered vertically with generous end padding for the glowing thumb.
   float dTrack = sdRoundBox(p - float2(w * 0.5, midY), float2(innerW * 0.5, barH * 0.5), r);
   float trackMask = smoothstep(0.7, -0.7, dTrack);
 
@@ -30,17 +30,19 @@ half4 main(float2 p) {
   float3 col = trackCol.rgb;
   float a = trackMask * 0.82;
 
-  // Played neon gradient fill with bright core center highlight.
+  // Played neon gradient fill with bright core center highlight (Metal/GLES-safe x*x).
   if (trackMask > 0.01 && u <= v) {
-    float core = exp(-pow((p.y - midY) / max(barH * 0.28, 1.0), 2.0)) * 0.45;
+    float coreD = (p.y - midY) / max(barH * 0.28, 1.0);
+    float core = exp(-(coreD * coreD)) * 0.45;
     col = mix(gradCol, float3(1.0, 1.0, 1.0), core);
     a = max(a, trackMask * 0.98);
   }
 
-  // Soft outer glow around the played section.
+  // Soft outer glow around the played section, cleanly faded near edges.
+  float edgeFade = smoothstep(0.0, 3.0, min(p.x, w - p.x));
   float headX = padX + v * innerW;
   if (p.x <= headX + 6.0) {
-    float glowTrack = exp(-max(dTrack, 0.0) * 0.45) * 0.34;
+    float glowTrack = exp(-max(dTrack, 0.0) * 0.45) * 0.34 * edgeFade;
     if (trackMask < 0.95 && glowTrack > 0.01) {
       col = mix(gradCol, col, trackMask);
       a = max(a, glowTrack);
@@ -52,10 +54,10 @@ half4 main(float2 p) {
   col = mix(col, lit > 0.05 ? accent2Col.rgb : mix(accentCol.rgb, accent2Col.rgb, 0.5), rim * (lit > 0.05 ? 0.95 : 0.48));
   a = max(a, rim * 0.72);
 
-  // Glowing neon playhead thumb diamond/cap at headX.
-  float headR = clamp(h * 0.30, 4.5, 6.5);
+  // Glowing neon playhead thumb cap at headX with clean edge breathing room at 0% and 100%.
+  float headR = clamp(h * 0.28, 4.2, 5.8);
   float dHead = distance(p, float2(headX, midY));
-  float headGlow = exp(-max(dHead - headR, 0.0) * 0.55) * 0.65;
+  float headGlow = exp(-max(dHead - headR, 0.0) * 0.58) * 0.62 * edgeFade;
   float headMask = smoothstep(headR + 0.6, headR - 0.6, dHead);
   float3 headCol = mix(accent2Col.rgb, float3(1.0, 1.0, 1.0), smoothstep(headR, 0.0, dHead) * 0.75);
 

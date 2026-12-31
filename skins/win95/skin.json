@@ -24,7 +24,7 @@
       ]
     }
   ],
-  "program": "// Windows 95 — full-bleed beveled 3D CD Player chrome with interactive 3-mode LCD scope\nstate bool lowBat;\nstate int lcdMode;\nstate float animT;\nout color faceCol, wellCol, titleCol, titleInk, textInk, mutedInk, dangerCol, lyricInk, sungInk, rowFocusStroke;\nout float meterL, meterR, spBass, spMid, spTreb, spBeat;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.lcdToggleP || t.node == nodes.lcdToggleL) {\n        lcdMode = int(mod(float(lcdMode + 1), 3.0));\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    faceCol = #c0c0c0;\n    wellCol = #ffffff;\n    titleCol = #000080;\n    titleInk = #ffffff;\n    textInk = #000000;\n    mutedInk = #3a3a3a;\n    dangerCol = #800000;\n    lyricInk = #606060;\n    sungInk = #000080;\n    rowFocusStroke = #ffff00;\n\n    if (scheme > 0.5 && scheme < 1.5) {\n        titleCol = #4f657d;\n        lyricInk = #707880;\n        sungInk = #2b445e;\n    } else if (scheme > 1.5 && scheme < 2.5) {\n        faceCol = #d5ccbb;\n        titleCol = #008080;\n        lyricInk = #726b5e;\n        sungInk = #006b6b;\n    } else if (scheme > 2.5) {\n        faceCol = #0000aa;\n        wellCol = #0000aa;\n        titleCol = #c0c0c0;\n        titleInk = #0000aa;\n        textInk = #ffffff;\n        mutedInk = #c0c0c0;\n        dangerCol = #ff9999;\n        lyricInk = #8899dd;\n        sungInk = #ffffff;\n        rowFocusStroke = #000000;\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    bool activeAnim = playing && !lowBat;\n    if (activeAnim && lcdMode == 1) {\n        animT += dt;\n    }\n    float rawL = activeAnim ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = activeAnim ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    float rawB = (activeAnim && lcdMode == 1) ? clamp(bass_att * 0.55, 0.0, 1.0) : 0.0;\n    float rawM = (activeAnim && lcdMode == 1) ? clamp(mid_att * 0.55, 0.0, 1.0) : 0.0;\n    float rawT = (activeAnim && lcdMode == 1) ? clamp(treb_att * 0.55, 0.0, 1.0) : 0.0;\n    float rawK = (activeAnim && lcdMode == 1 && beat) ? 1.0 : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n    spBass = skin.decay(rawB, 0.86);\n    spMid = skin.decay(rawM, 0.86);\n    spTreb = skin.decay(rawT, 0.86);\n    spBeat = skin.decay(rawK, 0.82);\n}\n",
+  "program": "// Windows 95 — full-bleed beveled 3D CD Player chrome with interactive 3-mode Real Sonic LCD spectrum\nstate bool lowBat;\nstate int lcdMode;\nstate bool lcdHot;\nstate float specB[16];\nstate float specP[16];\nout color faceCol, wellCol, titleCol, titleInk, textInk, mutedInk, dangerCol, lyricInk, sungInk, rowFocusStroke;\nout float meterL, meterR;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.lcdToggleP || t.node == nodes.lcdToggleL) {\n        lcdMode = int(mod(float(lcdMode + 1), 3.0));\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    faceCol = #c0c0c0;\n    wellCol = #ffffff;\n    titleCol = #000080;\n    titleInk = #ffffff;\n    textInk = #000000;\n    mutedInk = #3a3a3a;\n    dangerCol = #800000;\n    lyricInk = #606060;\n    sungInk = #000080;\n    rowFocusStroke = #ffff00;\n\n    if (scheme > 0.5 && scheme < 1.5) {\n        titleCol = #4f657d;\n        lyricInk = #707880;\n        sungInk = #2b445e;\n    } else if (scheme > 1.5 && scheme < 2.5) {\n        faceCol = #d5ccbb;\n        titleCol = #008080;\n        lyricInk = #726b5e;\n        sungInk = #006b6b;\n    } else if (scheme > 2.5) {\n        faceCol = #0000aa;\n        wellCol = #0000aa;\n        titleCol = #c0c0c0;\n        titleInk = #0000aa;\n        textInk = #ffffff;\n        mutedInk = #c0c0c0;\n        dangerCol = #ff9999;\n        lyricInk = #8899dd;\n        sungInk = #ffffff;\n        rowFocusStroke = #000000;\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    bool activeAnim = playing && !lowBat;\n    bool spcActive = activeAnim && lcdMode == 1 && !lyricsOn;\n    float rawL = activeAnim ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = activeAnim ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n\n    if (spcActive || lcdHot) {\n        bool anyS = false;\n        float fall = dt * 0.45;\n        for (int i = 0; i < 16; i++) {\n            float raw = 0.0;\n            if (spcActive) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.14, 0.0, 1.0);\n            }\n            float bVal = spcActive ? max(raw, specB[i] * 0.82) : specB[i] * 0.78;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            float pVal = max(bVal, specP[i] - (spcActive ? fall : 0.06));\n            if (pVal < 0.006) { pVal = 0.0; }\n            specP[i] = pVal;\n            if (pVal > 0.0) { anyS = true; }\n        }\n        lcdHot = anyS;\n    }\n}\n",
   "parts": {
     "w95Btn": {
       "with": {
@@ -254,12 +254,11 @@
               "uniforms": {
                 "lcdMode": "=float(lcdMode)",
                 "levelL": "=floor(meterL * 16.0) / 16.0",
-                "levelR": "=floor(meterR * 16.0) / 16.0",
-                "spBass": "=floor(spBass * 16.0) / 16.0",
-                "spMid": "=floor(spMid * 16.0) / 16.0",
-                "spTreb": "=floor(spTreb * 16.0) / 16.0",
-                "spBeat": "=floor(spBeat * 8.0) / 8.0",
-                "animT": "=lcdMode == 1 ? floor(animT * 15.0) / 15.0 : 0.0"
+                "levelR": "=floor(meterR * 16.0) / 16.0"
+              },
+              "data": {
+                "bars": "specB",
+                "peaks": "specP"
               },
               "style": { "flex": 1, "height": 22, "minWidth": 48 }
             },
@@ -426,10 +425,10 @@
               {
                 "type": "box",
                 "when": "=!lyricsOn",
-                "style": { "height": "100%", "maxHeight": 220, "maxWidth": "44%", "aspectRatio": 1, "padding": 3, "flexShrink": 0 },
+                "style": { "width": 196, "height": 196, "padding": 3, "flexShrink": 0 },
                 "children": [
                   { "type": "shader", "shader": "bevel", "uniforms": { "mode": 2, "isDef": 0, "focused": 0, "faceCol": "=faceCol", "wellCol": "=wellCol" }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
-                  { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } }
+                  { "type": "art", "contain": true, "containAlign": "center", "style": { "width": "100%", "height": "100%", "aspectRatio": 1 } }
                 ]
               },
               {
@@ -466,10 +465,11 @@
               {
                 "type": "box",
                 "when": "=!lyricsOn",
-                "style": { "height": "100%", "maxWidth": "46%", "aspectRatio": 1, "padding": 3, "flexShrink": 1 },
+                "style": { "height": "100%", "maxHeight": 210, "aspectRatio": 1, "padding": 3, "flexShrink": 0 },
+                "styleTv": { "width": 196, "height": 196, "padding": 3, "flexShrink": 0 },
                 "children": [
                   { "type": "shader", "shader": "bevel", "uniforms": { "mode": 2, "isDef": 0, "focused": 0, "faceCol": "=faceCol", "wellCol": "=wellCol" }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
-                  { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } }
+                  { "type": "art", "contain": true, "containAlign": "center", "style": { "width": "100%", "height": "100%", "aspectRatio": 1 } }
                 ]
               },
               {

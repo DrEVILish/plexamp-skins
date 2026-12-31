@@ -8,7 +8,7 @@
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
-  "queueFade": 36,
+  "queueFade": 20,
   "settings": [
     {
       "key": "era",
@@ -38,7 +38,7 @@
       ]
     }
   ],
-  "program": "// LCARS — aligned with ftl-themes/themes/lcars & references/lcars/RESEARCH.md\n// Canonical Okuda elbows, 3-size Antonio ramp (28/20/14), interactive 47-TEL subspace analyzer & tap-to-cycle alert banner.\nstate bool lowBat;\nstate bool telOn;\nstate float alertOverride;\nstate float animT;\nout color accent, frameCol, titleCol, peach, tan, lavender, periwinkle, ink, trackOff, dangerCol;\nout color onAccent, onFrame, onPeach, onTan, onLav, onPeri, onDanger;\nout string bannerTitle;\nout float meterL, meterR, sBass, sMid, sTreb;\n\ncolor inkFor(color bg) {\n    return skin.contrast(bg, #000000) >= skin.contrast(bg, #ffffff) ? #000000 : #ffffff;\n}\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.telBtnP || t.node == nodes.telBtnB || t.node == nodes.telBtnL) {\n        telOn = !telOn;\n        skin.haptic(\"tick\");\n    } else if (t.node == nodes.alertBannerP || t.node == nodes.alertBannerB || t.node == nodes.alertBannerL) {\n        alertOverride = mod(alertOverride + 1.0, 4.0);\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // Classic TNG (canonical Okuda palette)\n    color eFrame = #ff9900;\n    color ePeach = #ff9966;\n    color eLav = #cc99cc;\n    color ePeri = #9999ff;\n    color eAccent = #ff9900;\n    color eTan = #ffcc99;\n    color eInk = #ffcc99;\n    color eTitle = #ff9900;\n    color eDanger = #cc6666;\n    string bTitle = \"LCARS 47\";\n\n    if (era > 0.5 && era < 1.5) {\n        // Voyager / DS9\n        eFrame = #cc9966;\n        ePeach = #cc6666;\n        eLav = #9999cc;\n        ePeri = #6688cc;\n        eAccent = #cc9966;\n        eTan = #ddbb88;\n        eInk = #ffcc99;\n        eTitle = #ddbb88;\n        eDanger = #e98181;\n    } else if (era > 1.5) {\n        // Picard (2399): slate structure, cyan active/selected only\n        eFrame = #8c9ab4;\n        ePeach = #e8553f;\n        eLav = #8c9ab4;\n        ePeri = #7a8aa8;\n        eAccent = #4fb3f6;\n        eTan = #b9c4d6;\n        eInk = #dde6f2;\n        eTitle = #dde6f2;\n        eDanger = #ff6753;\n    }\n\n    float effAlert = alertOverride > 0.5 ? alertOverride : alert;\n    if (effAlert > 0.5 && effAlert < 1.5) {\n        eFrame = #ff4d4d;\n        ePeach = #ff3333;\n        eLav = #d44d4d;\n        ePeri = #ff6666;\n        eAccent = #ff2200;\n        eTan = #ff9999;\n        eInk = #ff9999;\n        eTitle = #ff4d4d;\n        eDanger = #ff2200;\n        bTitle = \"RED ALERT\";\n    } else if (effAlert > 1.5 && effAlert < 2.5) {\n        eFrame = #ffcc33;\n        ePeach = #ff9900;\n        eLav = #e6a825;\n        ePeri = #ffaa33;\n        eAccent = #ffcc33;\n        eTan = #ffe080;\n        eInk = #ffcc99;\n        eTitle = #ffcc33;\n        bTitle = \"YELLOW ALERT\";\n    } else if (effAlert > 2.5 && effAlert < 3.5) {\n        eFrame = #55aaff;\n        ePeach = #3b82e6;\n        eLav = #4088dd;\n        ePeri = #77bbff;\n        eAccent = #55aaff;\n        eTan = #99ccff;\n        eInk = #99ccff;\n        eTitle = #55aaff;\n        bTitle = \"BLUE ALERT\";\n    } else if (effAlert > 3.5 && effAlert < 4.5) {\n        eFrame = #a8a8a8;\n        ePeach = #8e8e8e;\n        eLav = #767676;\n        ePeri = #bcbcbc;\n        eAccent = #e0e0e0;\n        eTan = #cccccc;\n        eInk = #e6e6e6;\n        eTitle = #e6e6e6;\n        eDanger = #b8b8b8;\n        bTitle = \"GRAY ALERT\";\n    } else if (effAlert > 4.5) {\n        eFrame = #32343a;\n        ePeach = #282a30;\n        eLav = #22242a;\n        ePeri = #6e7382;\n        eAccent = #9096a6;\n        eTan = #dcdde2;\n        eInk = #f0f0f4;\n        eTitle = #f0f0f4;\n        eDanger = #a0a4b0;\n        bTitle = \"BLACK ALERT\";\n    }\n\n    frameCol = eFrame;\n    peach = ePeach;\n    lavender = eLav;\n    periwinkle = ePeri;\n    accent = eAccent;\n    tan = eTan;\n    ink = eInk;\n    titleCol = eTitle;\n    dangerCol = eDanger;\n    bannerTitle = bTitle;\n    trackOff = effAlert > 4.5 ? #24262e : skin.mixc(#000000, eLav, 0.24);\n\n    onFrame = inkFor(eFrame);\n    onPeach = inkFor(ePeach);\n    onLav = inkFor(eLav);\n    onPeri = inkFor(ePeri);\n    onAccent = inkFor(eAccent);\n    onTan = inkFor(eTan);\n    onDanger = inkFor(eDanger);\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    if (playing && !lowBat && telOn && !lyricsOn) {\n        animT = mod(animT + dt, 628.3185);\n    }\n    float rawL = (playing && !lowBat) ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = (playing && !lowBat) ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    float rawB = (playing && !lowBat) ? clamp(bass_att * 0.58, 0.0, 1.0) : 0.0;\n    float rawM = (playing && !lowBat) ? clamp(mid_att * 0.58, 0.0, 1.0) : 0.0;\n    float rawT = (playing && !lowBat) ? clamp(treb_att * 0.58, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n    sBass = skin.decay(rawB, 0.88);\n    sMid = skin.decay(rawM, 0.88);\n    sTreb = skin.decay(rawT, 0.88);\n}\n",
+  "program": "// LCARS — aligned with ftl-themes/themes/lcars & references/lcars/RESEARCH.md\n// Canonical Okuda elbows, 3-size Antonio ramp (28/20/14), interactive 47-TEL subspace analyzer & tap-to-cycle alert banner.\nstate bool lowBat;\nstate bool telOn;\nstate bool telHot;\nstate float alertOverride;\nstate float specB[16];\nstate float specP[16];\nstate float waveLBuf[64];\nstate float waveRBuf[64];\nout color accent, frameCol, titleCol, peach, tan, lavender, periwinkle, ink, trackOff, dangerCol;\nout color onAccent, onFrame, onPeach, onTan, onLav, onPeri, onDanger;\nout string bannerTitle;\nout float meterL, meterR, domBand;\n\ncolor inkFor(color bg) {\n    return skin.contrast(bg, #000000) >= skin.contrast(bg, #ffffff) ? #000000 : #ffffff;\n}\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.telBtnP || t.node == nodes.telBtnB || t.node == nodes.telBtnL) {\n        telOn = !telOn;\n        skin.haptic(\"tick\");\n    } else if (t.node == nodes.alertBannerP || t.node == nodes.alertBannerB || t.node == nodes.alertBannerL) {\n        alertOverride = mod(alertOverride + 1.0, 4.0);\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // Classic TNG (canonical Okuda palette)\n    color eFrame = #ff9900;\n    color ePeach = #ff9966;\n    color eLav = #cc99cc;\n    color ePeri = #9999ff;\n    color eAccent = #ff9900;\n    color eTan = #ffcc99;\n    color eInk = #ffcc99;\n    color eTitle = #ff9900;\n    color eDanger = #cc6666;\n    string bTitle = \"LCARS 47\";\n\n    if (era > 0.5 && era < 1.5) {\n        // Voyager / DS9\n        eFrame = #cc9966;\n        ePeach = #cc6666;\n        eLav = #9999cc;\n        ePeri = #6688cc;\n        eAccent = #cc9966;\n        eTan = #ddbb88;\n        eInk = #ffcc99;\n        eTitle = #ddbb88;\n        eDanger = #e98181;\n    } else if (era > 1.5) {\n        // Picard (2399): slate structure, cyan active/selected only\n        eFrame = #8c9ab4;\n        ePeach = #e8553f;\n        eLav = #8c9ab4;\n        ePeri = #7a8aa8;\n        eAccent = #4fb3f6;\n        eTan = #b9c4d6;\n        eInk = #dde6f2;\n        eTitle = #dde6f2;\n        eDanger = #ff6753;\n    }\n\n    float effAlert = alertOverride > 0.5 ? alertOverride : alert;\n    if (effAlert > 0.5 && effAlert < 1.5) {\n        eFrame = #ff4d4d;\n        ePeach = #ff3333;\n        eLav = #d44d4d;\n        ePeri = #ff6666;\n        eAccent = #ff2200;\n        eTan = #ff9999;\n        eInk = #ff9999;\n        eTitle = #ff4d4d;\n        eDanger = #ff2200;\n        bTitle = \"RED ALERT\";\n    } else if (effAlert > 1.5 && effAlert < 2.5) {\n        eFrame = #ffcc33;\n        ePeach = #ff9900;\n        eLav = #e6a825;\n        ePeri = #ffaa33;\n        eAccent = #ffcc33;\n        eTan = #ffe080;\n        eInk = #ffcc99;\n        eTitle = #ffcc33;\n        bTitle = \"YELLOW ALERT\";\n    } else if (effAlert > 2.5 && effAlert < 3.5) {\n        eFrame = #55aaff;\n        ePeach = #3b82e6;\n        eLav = #4088dd;\n        ePeri = #77bbff;\n        eAccent = #55aaff;\n        eTan = #99ccff;\n        eInk = #99ccff;\n        eTitle = #55aaff;\n        bTitle = \"BLUE ALERT\";\n    } else if (effAlert > 3.5 && effAlert < 4.5) {\n        eFrame = #a8a8a8;\n        ePeach = #8e8e8e;\n        eLav = #767676;\n        ePeri = #bcbcbc;\n        eAccent = #e0e0e0;\n        eTan = #cccccc;\n        eInk = #e6e6e6;\n        eTitle = #e6e6e6;\n        eDanger = #b8b8b8;\n        bTitle = \"GRAY ALERT\";\n    } else if (effAlert > 4.5) {\n        eFrame = #32343a;\n        ePeach = #282a30;\n        eLav = #22242a;\n        ePeri = #6e7382;\n        eAccent = #9096a6;\n        eTan = #dcdde2;\n        eInk = #f0f0f4;\n        eTitle = #f0f0f4;\n        eDanger = #a0a4b0;\n        bTitle = \"BLACK ALERT\";\n    }\n\n    frameCol = eFrame;\n    peach = ePeach;\n    lavender = eLav;\n    periwinkle = ePeri;\n    accent = eAccent;\n    tan = eTan;\n    ink = eInk;\n    titleCol = eTitle;\n    dangerCol = eDanger;\n    bannerTitle = bTitle;\n    trackOff = effAlert > 4.5 ? #24262e : skin.mixc(#000000, eLav, 0.24);\n\n    onFrame = inkFor(eFrame);\n    onPeach = inkFor(ePeach);\n    onLav = inkFor(eLav);\n    onPeri = inkFor(ePeri);\n    onAccent = inkFor(eAccent);\n    onTan = inkFor(eTan);\n    onDanger = inkFor(eDanger);\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    bool telActive = playing && !lowBat && telOn && !lyricsOn;\n    float fall = dt * 0.45;\n    if (telActive) {\n        float bestV = 0.02;\n        float bestIdx = -1.0;\n        for (int i = 0; i < 16; i++) {\n            int base = i * 4;\n            float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n            float raw = clamp(sqrt(max(s, 0.0)) * 1.15, 0.0, 1.0);\n            float bVal = max(raw, specB[i] * 0.82);\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            float pVal = max(bVal, specP[i] - fall);\n            if (pVal < 0.006) { pVal = 0.0; }\n            specP[i] = pVal;\n            if (bVal > bestV) {\n                bestV = bVal;\n                bestIdx = float(i);\n            }\n        }\n        domBand = bestIdx;\n        for (int j = 0; j < 64; j++) {\n            int wi = j * 9;\n            waveLBuf[j] = clamp(waveL[wi] * 0.95, -0.95, 0.95);\n            waveRBuf[j] = clamp(waveR[wi] * 0.95, -0.95, 0.95);\n        }\n        telHot = true;\n    } else if (telHot) {\n        bool anyHot = false;\n        float bestV = 0.02;\n        float bestIdx = -1.0;\n        for (int i = 0; i < 16; i++) {\n            float bVal = specB[i] * 0.78;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            float pVal = specP[i] - 0.07;\n            if (pVal < 0.006) { pVal = 0.0; }\n            specP[i] = pVal;\n            if (pVal > 0.0 || bVal > 0.0) { anyHot = true; }\n            if (bVal > bestV) {\n                bestV = bVal;\n                bestIdx = float(i);\n            }\n        }\n        domBand = bestIdx;\n        for (int j = 0; j < 64; j++) {\n            float wl = waveLBuf[j] * 0.72;\n            if (abs(wl) < 0.006) { wl = 0.0; }\n            waveLBuf[j] = wl;\n            float wr = waveRBuf[j] * 0.72;\n            if (abs(wr) < 0.006) { wr = 0.0; }\n            waveRBuf[j] = wr;\n            if (wl != 0.0 || wr != 0.0) { anyHot = true; }\n        }\n        telHot = anyHot;\n    } else {\n        domBand = -1.0;\n    }\n    float rawL = (playing && !lowBat) ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = (playing && !lowBat) ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n}\n",
   "parts": {
     "capBar": {
       "with": { "col": "=frameCol", "ends": 0, "w": 22, "h": 14 },
@@ -55,10 +55,11 @@
       "fill": "$bg",
       "radius": 0,
       "transition": 0.12,
+      "disabled": { "opacity": 1.0, "fill": "=trackOff" },
       "hovered": { "fill": "=tan" },
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
-        { "type": "icon", "icon": "$glyph", "color": "$fg", "hovered": { "color": "=onTan" }, "style": { "width": "$size", "height": "$size" } }
+        { "type": "icon", "icon": "$glyph", "color": "$fg", "disabled": { "color": "=ink" }, "hovered": { "color": "=onTan" }, "style": { "width": "$size", "height": "$size" } }
       ]
     },
     "capKey": {
@@ -66,10 +67,11 @@
       "type": "button",
       "label": "$label",
       "action": "$action",
+      "disabled": { "opacity": 1.0 },
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
-        { "type": "shader", "shader": "cap", "uniforms": { "col": "$bg", "hoverCol": "=tan", "lit": "=hovered ? 1.0 : 0.0", "ends": "$ends" }, "transition": { "uniforms": { "lit": 0.12 } }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
-        { "type": "icon", "icon": "$glyph", "color": "$fg", "hovered": { "color": "=onTan" }, "style": { "width": "$size", "height": "$size" } }
+        { "type": "shader", "shader": "cap", "uniforms": { "col": "$bg", "hoverCol": "=tan", "lit": "=hovered ? 1.0 : 0.0", "ends": "$ends" }, "disabled": { "uniforms": { "col": "=trackOff" } }, "transition": { "uniforms": { "lit": 0.12 } }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
+        { "type": "icon", "icon": "$glyph", "color": "$fg", "disabled": { "color": "=ink" }, "hovered": { "color": "=onTan" }, "style": { "width": "$size", "height": "$size" } }
       ]
     },
     "capDualKey": {
@@ -77,11 +79,12 @@
       "type": "button",
       "label": "$label",
       "action": "$action",
+      "disabled": { "opacity": 1.0 },
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
-        { "type": "shader", "shader": "cap", "uniforms": { "col": "$bg", "hoverCol": "=tan", "lit": "=hovered ? 1.0 : 0.0", "ends": "$ends" }, "transition": { "uniforms": { "lit": 0.12 } }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
-        { "type": "icon", "icon": "$glyph", "when": "=!($cond)", "color": "$fg", "hovered": { "color": "=onTan" }, "style": { "width": "$size", "height": "$size" } },
-        { "type": "icon", "icon": "$glyphOn", "when": "=$cond", "color": "$fg", "hovered": { "color": "=onTan" }, "style": { "width": "$size", "height": "$size" } }
+        { "type": "shader", "shader": "cap", "uniforms": { "col": "$bg", "hoverCol": "=tan", "lit": "=hovered ? 1.0 : 0.0", "ends": "$ends" }, "disabled": { "uniforms": { "col": "=trackOff" } }, "transition": { "uniforms": { "lit": 0.12 } }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
+        { "type": "icon", "icon": "$glyph", "when": "=!($cond)", "color": "$fg", "disabled": { "color": "=ink" }, "hovered": { "color": "=onTan" }, "style": { "width": "$size", "height": "$size" } },
+        { "type": "icon", "icon": "$glyphOn", "when": "=$cond", "color": "$fg", "disabled": { "color": "=ink" }, "hovered": { "color": "=onTan" }, "style": { "width": "$size", "height": "$size" } }
       ]
     },
     "railKey": {
@@ -160,11 +163,9 @@
         {
           "type": "shader",
           "shader": "telemetry",
+          "data": { "bars": "specB", "peaks": "specP", "scopeL": "waveLBuf", "scopeR": "waveRBuf" },
           "uniforms": {
-            "animT": "=animT",
-            "bass": "=sBass",
-            "mid": "=sMid",
-            "treb": "=sTreb",
+            "domBand": "=domBand",
             "levelL": "=meterL",
             "levelR": "=meterR",
             "frameCol": "=frameCol",
@@ -246,23 +247,10 @@
       "type": "box",
       "style": { "gap": 2 },
       "children": [
-        {
-          "type": "box",
-          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 10 },
-          "children": [
-            { "type": "text", "text": "{title}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 28, "minSize": 20, "lineHeight": 32, "color": "=titleCol", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
-            { "type": "rating", "when": "!beside", "color": "=accent", "track": "=trackOff", "size": 10, "gap": 2, "style": { "flexShrink": 0 } }
-          ]
-        },
+        { "type": "text", "text": "{title}", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 28, "minSize": 20, "lineHeight": 32, "color": "=titleCol", "lines": 1 },
         { "type": "text", "text": "{artist}", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 20, "lineHeight": 24, "color": "=ink", "lines": 1 },
-        {
-          "type": "box",
-          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
-          "children": [
-            { "type": "text", "text": "{albumYear}[ · {queuePosition}/{queueLength}]", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 18, "color": "=periwinkle", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
-            { "type": "rating", "when": "beside", "color": "=accent", "track": "=trackOff", "size": 9, "gap": 2, "style": { "flexShrink": 0 } }
-          ]
-        }
+        { "type": "text", "text": "{albumYear}[ · {queuePosition}/{queueLength}]", "font": "fonts/antonio-regular.ttf", "case": "upper", "size": 14, "lineHeight": 18, "color": "=periwinkle", "lines": 1 },
+        { "type": "rating", "color": "=accent", "track": "=trackOff", "size": 10, "gap": 3, "style": { "alignSelf": "flex-start", "marginTop": 4 } }
       ]
     },
     "volumeStrip": {
@@ -469,8 +457,8 @@
                         "type": "box",
                         "style": { "flexDirection": "row", "alignItems": "center", "gap": 12, "minHeight": 0, "flex": 1 },
                         "children": [
-                          { "type": "art", "when": "=!lyricsOn && !telOn", "contain": true, "containAlign": "center", "style": { "width": 132, "height": 132, "aspectRatio": 1, "flexShrink": 0 } },
-                          { "type": "box", "when": "=!lyricsOn && telOn", "style": { "width": 156, "height": 132, "flexShrink": 0 }, "children": [ { "use": "telemetryPanel" } ] },
+                          { "type": "art", "when": "=!lyricsOn && !telOn", "contain": true, "containAlign": "center", "style": { "width": 184, "height": 184, "aspectRatio": 1, "flexShrink": 0 } },
+                          { "type": "box", "when": "=!lyricsOn && telOn", "style": { "width": 200, "height": 184, "flexShrink": 0 }, "children": [ { "use": "telemetryPanel" } ] },
                           { "type": "lyrics", "when": "=lyricsOn", "font": "fonts/antonio-bold.ttf", "size": 20, "color": "=skin.alpha(ink, 0.62)", "sung": "=accent", "style": { "flex": 1, "height": "100%" } },
                           { "type": "box", "when": "=!lyricsOn", "style": { "flex": 1, "minWidth": 0 }, "children": [ { "use": "metaBlock" } ] }
                         ]
@@ -602,10 +590,10 @@
         "type": "box",
         "style": { "flexDirection": "row", "alignItems": "center", "gap": 4 },
         "children": [
-          { "use": "capBar", "with": { "col": "=frameCol", "ends": 1, "w": 22, "h": 18 } },
+          { "use": "capBar", "with": { "col": "=frameCol", "ends": 1, "w": 22, "h": 20 } },
           { "type": "text", "text": "QUEUE MANIFEST", "font": "fonts/antonio-bold.ttf", "case": "upper", "size": 20, "lineHeight": 22, "tracking": 0.4, "color": "=titleCol", "lines": 1 },
-          { "type": "box", "fill": "=frameCol", "style": { "flex": 1, "height": 18, "alignItems": "flex-end", "justifyContent": "center", "paddingRight": 6 }, "children": [ { "type": "text", "text": "Q-01", "font": "fonts/antonio-regular.ttf", "size": 14, "lineHeight": 16, "color": "=onFrame", "lines": 1 } ] },
-          { "use": "capBar", "with": { "col": "=peach", "ends": 2, "w": 18, "h": 18 } }
+          { "type": "box", "fill": "=frameCol", "style": { "flex": 1, "height": 20, "alignItems": "flex-end", "justifyContent": "center", "paddingRight": 6, "paddingBottom": 2 }, "children": [ { "type": "text", "text": "Q-01", "font": "fonts/antonio-regular.ttf", "size": 13, "lineHeight": 14, "translateY": -1, "color": "=onFrame", "lines": 1 } ] },
+          { "use": "capBar", "with": { "col": "=peach", "ends": 2, "w": 18, "h": 20 } }
         ]
       },
       {

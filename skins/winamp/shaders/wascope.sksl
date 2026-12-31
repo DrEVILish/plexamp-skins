@@ -92,7 +92,7 @@ half4 main(float2 p) {
 
       // Floating crisp white/silver peak-hold cap.
       float pkY = pk * ih;
-      if (pk > 0.03 && abs(iy - pkY) <= max(1.4, ih * 0.03)) {
+      if (pk > 0.03 && abs(iy - pkY) <= 1.8) {
         col = float3(0.86, 0.94, 0.88);
       }
     }

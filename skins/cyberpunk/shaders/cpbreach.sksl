@@ -1,14 +1,15 @@
 uniform float2 resolution;
 uniform float animT;
-uniform float bassLvl;
-uniform float midLvl;
-uniform float trebLvl;
-uniform float beatFlash;
+uniform float domBand;
+uniform float bBeat;
+uniform float tBeat;
 uniform float4 breachBg;
 uniform float4 breachFg;
 uniform float4 liveCol;
 uniform float4 accentCol;
 uniform float4 yellowCol;
+uniform shader bars;   // 16x1 specB
+uniform shader peaks;  // 16x1 specP
 
 float hash21(float2 q) {
   float n = sin(q.x * 127.1 + q.y * 311.7) * 43758.5453;
@@ -51,6 +52,7 @@ half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
   float2 uv = p / float2(w, h);
+  float beatAmt = clamp(max(bBeat, tBeat * 0.85), 0.0, 1.0);
 
   // Dark teal Breach Protocol backdrop.
   float3 col = breachBg.rgb;
@@ -60,13 +62,13 @@ half4 main(float2 p) {
   float gridY = smoothstep(0.9, 0.2, abs(mod(p.y, 18.0) - 9.0));
   col += breachFg.rgb * max(gridX, gridY) * 0.05;
 
-  // Top yellow-green Breach Protocol header bar.
-  float headH = clamp(h * 0.11, 16.0, 24.0);
+  // Top yellow-green Breach Protocol header bar (fixed 22px height matching skin.json text container).
+  float headH = min(22.0, h * 0.18);
   if (p.y < headH) {
-    float headPulse = 0.88 + 0.12 * beatFlash;
+    float headPulse = 0.90 + 0.10 * beatAmt;
     col = breachFg.rgb * headPulse;
     // Cut dark micro-stripes on right side of header bar.
-    if (p.x > w * 0.62 && p.y > 3.0 && p.y < headH - 3.0) {
+    if (p.x > w * 0.64 && p.y > 3.0 && p.y < headH - 3.0) {
       float stripe = step(0.55, fract(p.x * 0.12));
       col = mix(col, breachBg.rgb, stripe * 0.85);
     }
@@ -74,40 +76,75 @@ half4 main(float2 p) {
     return half4(half3(col), 1.0);
   }
 
-  // Main 5x5 CODE MATRIX region (middle 62% of panel).
-  float matTop = headH + 8.0;
-  float matBot = h * 0.74;
+  // Main 5x5 CODE MATRIX region with uniform square cells and exact 3:5 aspect hex glyphs.
+  float matTop = headH + 6.0;
+  float matBot = h * 0.72;
   float matLeft = 10.0;
   float matRight = w - 10.0;
+  float matW = max(matRight - matLeft, 1.0);
+  float matH = max(matBot - matTop, 1.0);
 
-  if (p.x >= matLeft && p.x <= matRight && p.y >= matTop && p.y <= matBot) {
-    float2 mUv = float2((p.x - matLeft) / max(matRight - matLeft, 1.0),
-                        (p.y - matTop) / max(matBot - matTop, 1.0));
-    float cols = 5.0;
-    float rows = 5.0;
-    float2 cid = floor(mUv * float2(cols, rows));
-    float2 fuv = fract(mUv * float2(cols, rows));
+  float cellSz = min(matW / 5.0, matH / 5.0);
+  float gridW = cellSz * 5.0;
+  float gridH = cellSz * 5.0;
+  float gridX0 = matLeft + (matW - gridW) * 0.5;
+  float gridY0 = matTop + (matH - gridH) * 0.5;
 
-    // Active scanning row and column driven by animT (frozen cleanly when paused).
+  // Subtle side framing rails when panel is wider than the centered square 5x5 matrix.
+  if (p.y >= gridY0 && p.y <= gridY0 + gridH) {
+    float sideRailL = abs(p.x - (gridX0 - 4.0));
+    float sideRailR = abs(p.x - (gridX0 + gridW + 4.0));
+    if ((matW - gridW) > 12.0 && min(sideRailL, sideRailR) < 1.0) {
+      col = mix(col, breachFg.rgb, 0.22);
+    }
+  }
+
+  if (p.x >= gridX0 && p.x < gridX0 + gridW && p.y >= gridY0 && p.y < gridY0 + gridH) {
+    float2 gp = float2(p.x - gridX0, p.y - gridY0);
+    float2 cid = clamp(floor(gp / max(cellSz, 1.0)), float2(0.0), float2(4.0));
+    float2 fuv = fract(gp / max(cellSz, 1.0));
+
+    // Real sonic energy per matrix column sampled from 16-band spectrum texture.
+    float bIdx0 = clamp(floor(cid.x * 3.0), 0.0, 15.0);
+    float bIdx1 = clamp(bIdx0 + 1.0, 0.0, 15.0);
+    float bIdx2 = clamp(bIdx0 + 2.0, 0.0, 15.0);
+    float cE0 = clamp(bars.eval(float2(bIdx0 + 0.5, 0.5)).r, 0.0, 1.0);
+    float cE1 = clamp(bars.eval(float2(bIdx1 + 0.5, 0.5)).r, 0.0, 1.0);
+    float cE2 = clamp(bars.eval(float2(bIdx2 + 0.5, 0.5)).r, 0.0, 1.0);
+    float colEnergy = (cE0 + cE1 + cE2) * 0.3333;
+
+    // Vertical sonic pulse wave climbing each column from bottom row (4) to top row (0).
+    float rowFromBot = 4.0 - cid.y;
+    float colWave = smoothstep(rowFromBot * 0.20, rowFromBot * 0.20 + 0.16, colEnergy);
+
+    // Active scanning row and cyan target cell locked onto real dominant frequency band + beat step.
     float tick = floor(animT * 2.2);
-    float activeRow = mod(tick, rows);
-    float activeCol = mod(floor(tick * 0.5) + floor(bassLvl * 3.0), cols);
+    float activeRow = mod(tick + (bBeat > 0.5 ? 1.0 : 0.0), 5.0);
+    float activeCol = clamp(floor(domBand * 5.0 / 16.0), 0.0, 4.0);
 
     float inBand = abs(cid.y - activeRow) < 0.5 ? 1.0 : 0.0;
     float isTarget = (inBand > 0.5 && abs(cid.x - activeCol) < 0.5) ? 1.0 : 0.0;
 
-    // Steel row highlight band (authentic to breachGrid reference).
-    if (inBand > 0.5) {
-      col = mix(col, float3(0.16, 0.22, 0.26), 0.75);
-    }
-    if (isTarget > 0.5) {
-      col = mix(col, liveCol.rgb, 0.24 + 0.16 * beatFlash);
+    // Real column energy glow beneath the hex pair.
+    if (colWave > 0.01) {
+      col = mix(col, breachFg.rgb, colWave * 0.14);
     }
 
-    // Cell outline box.
+    // Steel row highlight band (authentic to breachGrid reference).
+    if (inBand > 0.5) {
+      col = mix(col, float3(0.16, 0.24, 0.28), 0.72);
+    }
+    if (isTarget > 0.5) {
+      col = mix(col, liveCol.rgb, 0.24 + 0.20 * bBeat + 0.12 * tBeat);
+    }
+
+    // Crisp square cell outline box.
     float cellEdge = min(min(fuv.x, 1.0 - fuv.x), min(fuv.y, 1.0 - fuv.y));
-    if (cellEdge < 0.05) {
-      col = mix(col, isTarget > 0.5 ? liveCol.rgb : breachFg.rgb, isTarget > 0.5 ? 0.9 : 0.18);
+    float borderPx = clamp(1.2 / max(cellSz, 1.0), 0.025, 0.065);
+    if (cellEdge < borderPx) {
+      float3 edgeCol = isTarget > 0.5 ? liveCol.rgb : mix(breachFg.rgb, yellowCol.rgb, colWave * 0.35);
+      float edgeMix = isTarget > 0.5 ? 0.92 : (0.16 + 0.26 * colWave);
+      col = mix(col, edgeCol, edgeMix);
     }
 
     // Authentic Night City Breach Protocol hex pairs: 1C, 55, BD, E9, 7A, FF.
@@ -121,38 +158,76 @@ half4 main(float2 p) {
     else if (pairIdx < 3.5) { hiNib = 14.0; loNib = 9.0; }  // E9
     else if (pairIdx < 4.5) { hiNib = 7.0; loNib = 10.0; }  // 7A
     else { hiNib = 15.0; loNib = 15.0; }                    // FF
-    float d1 = hexDigit((fuv - float2(0.18, 0.24)) / float2(0.26, 0.52), hiNib);
-    float d2 = hexDigit((fuv - float2(0.54, 0.24)) / float2(0.26, 0.52), loNib);
+
+    // Exact 3:5 aspect ratio inside square cell (gW = 0.288, gH = 0.480 -> 0.288 / 0.480 = 0.600).
+    float d1 = hexDigit((fuv - float2(0.170, 0.260)) / float2(0.288, 0.480), hiNib);
+    float d2 = hexDigit((fuv - float2(0.542, 0.260)) / float2(0.288, 0.480), loNib);
     float glyph = max(d1, d2);
-    float3 glyphCol = isTarget > 0.5 ? liveCol.rgb : (inBand > 0.5 ? yellowCol.rgb : breachFg.rgb);
-    col = mix(col, glyphCol, glyph * 0.92);
+    float3 baseGlyphCol = mix(breachFg.rgb, yellowCol.rgb, colWave * 0.35);
+    float3 glyphCol = isTarget > 0.5 ? liveCol.rgb : (inBand > 0.5 ? yellowCol.rgb : baseGlyphCol);
+    col = mix(col, glyphCol, glyph * (0.86 + 0.12 * colWave));
   }
 
-  // Lower beat-reactive cyberware 3-band telemetry & chromatic glitch bar.
-  float barTop = h * 0.78;
-  float barBot = h - 10.0;
+  // Lower 16-band Night City segmented cyberware EQ with real peak-hold caps.
+  float barTop = h * 0.76;
+  float barBot = h - 8.0;
+  float eqW = max(matRight - matLeft, 1.0);
+  float eqH = max(barBot - barTop, 1.0);
+
+  // Subtle top rule separating matrix from EQ bay.
+  if (p.x >= matLeft && p.x <= matRight && abs(p.y - (barTop - 3.0)) < 0.75) {
+    col = mix(col, breachFg.rgb, 0.28);
+  }
+
   if (p.x >= matLeft && p.x <= matRight && p.y >= barTop && p.y <= barBot) {
-    float2 bUv = float2((p.x - matLeft) / max(matRight - matLeft, 1.0),
-                        (p.y - barTop) / max(barBot - barTop, 1.0));
-    float bandIdx = floor(bUv.y * 3.0);
-    float bandF = fract(bUv.y * 3.0);
-    float lvl = bandIdx < 0.5 ? bassLvl : (bandIdx < 1.5 ? midLvl : trebLvl);
-    float3 bCol = bandIdx < 0.5 ? accentCol.rgb : (bandIdx < 1.5 ? liveCol.rgb : yellowCol.rgb);
-    float seg = step(fract(bUv.x * 24.0), 0.74);
-    if (bandF > 0.16 && bandF < 0.84 && seg > 0.5) {
-      float litSeg = bUv.x <= clamp(lvl, 0.0, 1.0) ? 1.0 : 0.0;
-      col = mix(col, bCol, litSeg > 0.5 ? 0.92 : 0.14);
+    col = mix(col, breachBg.rgb * 0.55, 0.65);
+    float cellW = eqW / 16.0;
+    float eqX = p.x - matLeft;
+    float bIdx = clamp(floor(eqX / cellW), 0.0, 15.0);
+    float cellX = eqX - bIdx * cellW;
+    float gapX = max(1.5, cellW * 0.18);
+
+    if (cellX < cellW - gapX) {
+      float normY = clamp((barBot - p.y) / eqH, 0.0, 1.0);
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float pk = clamp(peaks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+
+      float segCount = clamp(floor(eqH / 4.0), 6.0, 14.0);
+      float inSeg = step(fract(normY * segCount), 0.72);
+
+      // Night City cyberware palette: electric cyan base -> lime mid -> coral-red high -> yellow peak.
+      float3 eqCol = normY < 0.45
+        ? mix(liveCol.rgb, breachFg.rgb, normY / 0.45)
+        : normY < 0.80
+          ? mix(breachFg.rgb, accentCol.rgb, (normY - 0.45) / 0.35)
+          : mix(accentCol.rgb, yellowCol.rgb, (normY - 0.80) / 0.20);
+
+      if (inSeg > 0.5) {
+        if (normY <= lvl && lvl > 0.015) {
+          col = mix(col, eqCol, 0.94);
+        } else {
+          col = mix(col, breachFg.rgb, 0.09);
+        }
+      }
+
+      // Crisp floating cyan/yellow peak-hold cap.
+      float pkDist = abs(normY - pk) * eqH;
+      if (pk > 0.025 && pkDist <= 1.4) {
+        col = mix(liveCol.rgb, yellowCol.rgb, step(0.62, pk));
+      }
     }
   }
 
-  // Beat-reactive RGB chromatic aberration glitch streak (zero when beatFlash == 0).
-  if (beatFlash > 0.02) {
-    float glitchY = fract(sin(floor(animT * 12.0) * 91.7) * 437.5);
+  // Real beat-reactive RGB chromatic aberration glitch streak (strictly gated on bBeat/tBeat, never obscuring bottom row/EQ).
+  if (beatAmt > 0.02) {
+    float gMinY = (headH / h) + 0.03;
+    float gMaxY = 0.58;
+    float glitchY = mix(gMinY, gMaxY, fract(sin(floor(animT * 12.0) * 91.7) * 437.5));
     float bandDist = abs(uv.y - glitchY);
-    if (bandDist < 0.032) {
-      float shift = beatFlash * 0.55;
-      float rBand = smoothstep(0.032, 0.0, abs(uv.y - glitchY + 0.008));
-      float cBand = smoothstep(0.032, 0.0, abs(uv.y - glitchY - 0.008));
+    if (bandDist < 0.024 && uv.y > gMinY && uv.y < 0.62) {
+      float shift = beatAmt * 0.36;
+      float rBand = smoothstep(0.024, 0.0, abs(uv.y - glitchY + 0.006));
+      float cBand = smoothstep(0.024, 0.0, abs(uv.y - glitchY - 0.006));
       col.r += accentCol.r * rBand * shift;
       col.gb += liveCol.gb * cBand * shift;
     }
@@ -161,7 +236,7 @@ half4 main(float2 p) {
   // Subtle scanlines over the breach monitor.
   col *= (mod(p.y, 3.0) < 1.0 ? 0.90 : 1.0);
 
-  // Outer cyan corner brackets pulsing subtly with the beat.
+  // Outer cyan corner brackets pulsing subtly on real beats.
   float arm = 14.0;
   float th = 2.0;
   float tl = (p.x < arm && p.y < th) || (p.y < arm && p.x < th) ? 1.0 : 0.0;
@@ -169,7 +244,7 @@ half4 main(float2 p) {
   float bl = (p.x < arm && p.y > h - th) || (p.y > h - arm && p.x < th) ? 1.0 : 0.0;
   float br = (p.x > w - arm && p.y > h - th) || (p.y > h - arm && p.x > w - th) ? 1.0 : 0.0;
   if (max(max(tl, tr), max(bl, br)) > 0.5) {
-    col = mix(liveCol.rgb, float3(1.0, 1.0, 1.0), beatFlash * 0.45);
+    col = mix(liveCol.rgb, float3(1.0, 1.0, 1.0), beatAmt * 0.45);
   }
 
   col = clamp(col, 0.0, 1.0);

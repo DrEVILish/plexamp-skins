@@ -22,7 +22,8 @@ half4 main(float2 p) {
   float fLit = clamp(lit, 0.0, 1.0);
   // Subtle horizontal smoke sheen + bright focus band clipped strictly to chevron mask.
   float u = clamp(p.x / w, 0.0, 1.0);
-  float centerSheen = exp(-pow((u - 0.5) * 2.2, 2.0)) * 0.05;
+  float uOff = (u - 0.5) * 2.2;
+  float centerSheen = exp(-uOff * uOff) * 0.05;
   float3 smokeBase = float3(0.055, 0.055, 0.050) + float3(centerSheen);
   float3 litFill = mix(smokeBase, float3(0.32, 0.32, 0.30), fLit);
 

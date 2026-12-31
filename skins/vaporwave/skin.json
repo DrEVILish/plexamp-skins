@@ -10,8 +10,8 @@
   "landscape": "root",
   "queueFade": 36,
   "queueBackdrop": "scrim",
-  "queueScrim": "#aa140826",
-  "queueScrimBlur": 0,
+  "queueScrim": "#dc0d051a",
+  "queueScrimBlur": 8,
   "settings": [
     {
       "key": "horizon",
@@ -27,7 +27,7 @@
       ]
     }
   ],
-  "program": "// Vaporwave — Outrun synthwave skin\n// Animated striped sun, wireframe mountains & beat-reactive perspective grid horizon, Audiowide headers, SUN visualizer mode.\nstate bool lowBat;\nstate bool sunOn;\nstate float animT;\nout color skyTop, skyMid, skyHaze, sunTop, sunBot, gridFloor, accent, accent2, violetCol;\nout color glassCol, trackCol, textInk, mutedInk, onChrome, dangerCol, curRowBg, hoverRowBg;\nout float meterL, meterR, bassLvl;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.sunBtnP || e.node == nodes.sunBtnL) {\n        sunOn = !sunOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Outrun Sunset (default)\n    skyTop = #1a0b2e;\n    skyMid = #281047;\n    skyHaze = #4c1568;\n    sunTop = #ffd319;\n    sunBot = #ff2975;\n    gridFloor = #120624;\n    accent = #ff71ce;\n    accent2 = #01cdfe;\n    violetCol = #b967ff;\n    glassCol = #c41d0c38;\n    trackCol = #140724;\n    textInk = #f5e6ff;\n    mutedInk = #c6b0e8;\n    onChrome = #1a0b2e;\n    dangerCol = #ff4d7e;\n    curRowBg = #704b1469;\n    hoverRowBg = #94153b6e;\n\n    if (horizon > 0.5 && horizon < 1.5) {\n        // 1: Miami Vice\n        skyTop = #0c102b;\n        skyMid = #1b1a4a;\n        skyHaze = #3c1854;\n        sunTop = #ffe66d;\n        sunBot = #ff477e;\n        gridFloor = #090d24;\n        accent = #ff4da6;\n        accent2 = #00f5d4;\n        violetCol = #9b5de5;\n        glassCol = #c414143a;\n        trackCol = #0c0e26;\n        textInk = #f2fbff;\n        mutedInk = #a9d6e5;\n        onChrome = #0d1026;\n        curRowBg = #704f154c;\n        hoverRowBg = #940f4a5c;\n    } else if (horizon > 1.5 && horizon < 2.5) {\n        // 2: Tokyo Midnight\n        skyTop = #09061a;\n        skyMid = #170c38;\n        skyHaze = #3a0e4f;\n        sunTop = #ff9e00;\n        sunBot = #ff006e;\n        gridFloor = #080416;\n        accent = #ff2a85;\n        accent2 = #3a86ff;\n        violetCol = #8338ec;\n        glassCol = #c412092b;\n        trackCol = #0b061d;\n        textInk = #f5efff;\n        mutedInk = #b8a8e8;\n        onChrome = #0c061c;\n        curRowBg = #70540e42;\n        hoverRowBg = #94182e6e;\n    } else if (horizon > 2.5) {\n        // 3: Laser Chrome\n        skyTop = #0b0a1f;\n        skyMid = #18163d;\n        skyHaze = #2d225c;\n        sunTop = #ffffff;\n        sunBot = #ff71ce;\n        gridFloor = #0a081c;\n        accent = #c77dff;\n        accent2 = #72efdd;\n        violetCol = #5e60ce;\n        glassCol = #c4151336;\n        trackCol = #0e0c24;\n        textInk = #f8f7ff;\n        mutedInk = #c2c0e6;\n        onChrome = #0e0c24;\n        curRowBg = #703b1e63;\n        hoverRowBg = #9416455e;\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat;\n    if (activeAnim) {\n        animT = mod(animT + dt, 628.3185);\n    }\n\n    float rawL = activeAnim ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = activeAnim ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    float rawBass = activeAnim ? clamp(bass_att * 0.58, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n    bassLvl = skin.decay(rawBass, 0.88);\n}\n",
+  "program": "// Vaporwave — Outrun synthwave skin\n// Animated striped sun, anti-aliased real-sonic wireframe mountains & beat-reactive perspective grid horizon, Audiowide headers, SUN visualizer mode.\nstate bool lowBat;\nstate bool sunOn;\nstate float animT;\nstate float specB[16];\nstate bool specHot;\nstate float bBeat, mBeat;\nout color skyTop, skyMid, skyHaze, sunTop, sunBot, gridFloor, accent, accent2, violetCol;\nout color glassCol, trackCol, textInk, mutedInk, onChrome, dangerCol, curRowBg, hoverRowBg;\nout float meterL, meterR, bassLvl;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.sunBtnP || e.node == nodes.sunBtnL) {\n        sunOn = !sunOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Outrun Sunset (default)\n    skyTop = #1a0b2e;\n    skyMid = #281047;\n    skyHaze = #4c1568;\n    sunTop = #ffd319;\n    sunBot = #ff2975;\n    gridFloor = #120624;\n    accent = #ff71ce;\n    accent2 = #01cdfe;\n    violetCol = #b967ff;\n    glassCol = #c41d0c38;\n    trackCol = #140724;\n    textInk = #f5e6ff;\n    mutedInk = #c6b0e8;\n    onChrome = #1a0b2e;\n    dangerCol = #ff4d7e;\n    curRowBg = #704b1469;\n    hoverRowBg = #94153b6e;\n\n    if (horizon > 0.5 && horizon < 1.5) {\n        // 1: Miami Vice\n        skyTop = #0c102b;\n        skyMid = #1b1a4a;\n        skyHaze = #3c1854;\n        sunTop = #ffe66d;\n        sunBot = #ff477e;\n        gridFloor = #090d24;\n        accent = #ff4da6;\n        accent2 = #00f5d4;\n        violetCol = #9b5de5;\n        glassCol = #c414143a;\n        trackCol = #0c0e26;\n        textInk = #f2fbff;\n        mutedInk = #a9d6e5;\n        onChrome = #0d1026;\n        curRowBg = #704f154c;\n        hoverRowBg = #940f4a5c;\n    } else if (horizon > 1.5 && horizon < 2.5) {\n        // 2: Tokyo Midnight\n        skyTop = #09061a;\n        skyMid = #170c38;\n        skyHaze = #3a0e4f;\n        sunTop = #ff9e00;\n        sunBot = #ff006e;\n        gridFloor = #080416;\n        accent = #ff2a85;\n        accent2 = #3a86ff;\n        violetCol = #8338ec;\n        glassCol = #c412092b;\n        trackCol = #0b061d;\n        textInk = #f5efff;\n        mutedInk = #b8a8e8;\n        onChrome = #0c061c;\n        curRowBg = #70540e42;\n        hoverRowBg = #94182e6e;\n    } else if (horizon > 2.5) {\n        // 3: Laser Chrome\n        skyTop = #0b0a1f;\n        skyMid = #18163d;\n        skyHaze = #2d225c;\n        sunTop = #ffffff;\n        sunBot = #ff71ce;\n        gridFloor = #0a081c;\n        accent = #c77dff;\n        accent2 = #72efdd;\n        violetCol = #5e60ce;\n        glassCol = #c4151336;\n        trackCol = #0e0c24;\n        textInk = #f8f7ff;\n        mutedInk = #c2c0e6;\n        onChrome = #0e0c24;\n        curRowBg = #703b1e63;\n        hoverRowBg = #9416455e;\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool animActive = playing && !lowBat;\n    if (animActive) {\n        animT = mod(animT + dt, 628.3185);\n    }\n\n    float rawL = animActive ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = animActive ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    float rawBass = animActive ? clamp(bass_att * 0.58, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n    bassLvl = skin.decay(rawBass, 0.88);\n\n    if (animActive || specHot) {\n        bool anyHot = false;\n        for (int i = 0; i < 16; i++) {\n            float raw = 0.0;\n            if (animActive) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.10, 0.0, 1.0);\n            }\n            float bVal = animActive ? max(raw, specB[i] * 0.85) : specB[i] * 0.80;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            if (bVal > 0.0) { anyHot = true; }\n        }\n        float nextB = animActive ? (bass_beat ? 1.0 : bBeat * 0.85) : bBeat * 0.80;\n        float nextM = animActive ? (mid_beat ? 1.0 : mBeat * 0.85) : mBeat * 0.80;\n        if (nextB < 0.006) { nextB = 0.0; }\n        if (nextM < 0.006) { nextM = 0.0; }\n        bBeat = nextB;\n        mBeat = nextM;\n        if (bBeat > 0.0 || mBeat > 0.0) { anyHot = true; }\n        specHot = anyHot;\n    }\n}\n",
   "parts": {
     "vwBtn": {
       "with": {
@@ -416,9 +416,12 @@
         "bleed": true,
         "fixed": true,
         "density": 1,
+        "data": { "bars": "specB" },
         "uniforms": {
           "animT": "=animT",
           "bassLvl": "=bassLvl",
+          "bBeat": "=bBeat",
+          "mBeat": "=mBeat",
           "soloMode": "=sunOn ? 1.0 : 0.0",
           "skyTop": "=skyTop",
           "skyMid": "=skyMid",
@@ -505,7 +508,7 @@
               {
                 "type": "box",
                 "when": "=!lyricsOn && !sunOn",
-                "style": { "width": 152, "height": 152, "padding": 4, "flexShrink": 0 },
+                "style": { "width": 184, "height": 184, "maxHeight": 204, "padding": 4, "flexShrink": 0 },
                 "children": [
                   {
                     "type": "shader",
@@ -806,7 +809,7 @@
   },
   "below": {
     "type": "box",
-    "fill": "#aa140826",
+    "fill": "#dc0d051a",
     "style": { "paddingHorizontal": 16, "paddingTop": 14, "paddingBottom": 24, "gap": 10 },
     "styleBeside": { "flex": 1, "paddingHorizontal": 14, "paddingTop": 16, "paddingBottom": 24 },
     "children": [
@@ -874,7 +877,8 @@
         "type": "box",
         "scrolls": true,
         "follow": "current",
-        "styleBeside": { "flex": 1, "minHeight": 0 },
+        "style": { "paddingTop": 2, "paddingHorizontal": 2 },
+        "styleBeside": { "flex": 1, "minHeight": 0, "paddingTop": 2, "paddingHorizontal": 2 },
         "children": [
           {
             "type": "repeat",
@@ -891,7 +895,7 @@
               "current": { "fill": "=curRowBg", "stroke": "=accent" },
               "hovered": { "fill": "=hoverRowBg", "stroke": "=accent2" },
               "transition": 0.14,
-              "style": { "flexDirection": "row", "alignItems": "center", "height": 52, "paddingHorizontal": 8, "gap": 10, "marginBottom": 4 },
+              "style": { "flexDirection": "row", "alignItems": "center", "height": 52, "paddingHorizontal": 6, "gap": 7, "marginBottom": 4 },
               "children": [
                 {
                   "type": "box",
@@ -900,9 +904,9 @@
                   "opacity": 0.0,
                   "current": { "opacity": 1.0 },
                   "hovered": { "opacity": 1.0, "fill": "=accent2" },
-                  "style": { "width": 4, "height": 28 }
+                  "style": { "width": 3, "height": 28, "flexShrink": 0 }
                 },
-                { "type": "art", "image": "item", "radius": 6, "style": { "width": 36, "height": 36 } },
+                { "type": "art", "image": "item", "radius": 6, "style": { "width": 36, "height": 36, "flexShrink": 0 } },
                 {
                   "type": "box",
                   "style": { "flex": 1, "minWidth": 0, "gap": 1 },
@@ -911,8 +915,8 @@
                     { "type": "text", "text": "{item.artist}", "font": "inter", "size": 12, "lineHeight": 16, "color": "=mutedInk", "hovered": { "color": "=accent2" }, "lines": 1 }
                   ]
                 },
-                { "type": "rating", "color": "=accent", "track": "=skin.alpha(accent2, 0.35)", "size": 8, "style": { "width": 46, "justifyContent": "flex-end" } },
-                { "type": "text", "text": "{item.duration}", "font": "mono", "size": 11, "lineHeight": 16, "color": "=accent2", "current": { "color": "=accent" }, "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+                { "type": "rating", "color": "=accent", "track": "=skin.alpha(accent2, 0.35)", "size": 7, "gap": 1, "style": { "flexShrink": 0 } },
+                { "type": "text", "text": "{item.duration}", "font": "mono", "size": 11, "lineHeight": 16, "color": "=accent2", "current": { "color": "=accent" }, "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 34, "flexShrink": 0 } }
               ]
             }
           },
@@ -931,11 +935,11 @@
               "radius": 8,
               "hovered": { "fill": "=hoverRowBg", "stroke": "=accent2" },
               "transition": 0.14,
-              "style": { "flexDirection": "row", "alignItems": "center", "height": 56, "paddingHorizontal": 8, "gap": 10, "marginBottom": 4 },
+              "style": { "flexDirection": "row", "alignItems": "center", "height": 56, "paddingHorizontal": 6, "gap": 7, "marginBottom": 4 },
               "children": [
                 {
                   "type": "box",
-                  "style": { "width": 36, "height": 36 },
+                  "style": { "width": 36, "height": 36, "flexShrink": 0 },
                   "children": [
                     { "type": "art", "image": "item", "radius": 6, "style": { "width": 36, "height": 36 } },
                     { "type": "art", "image": "itemAddedBy", "radius": 999, "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 16, "height": 16 } }
@@ -950,7 +954,7 @@
                     { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "inter", "size": 12, "lineHeight": 16, "color": "=accent2", "lines": 1 }
                   ]
                 },
-                { "type": "text", "text": "{item.duration}", "font": "mono", "size": 11, "lineHeight": 16, "color": "=accent2", "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+                { "type": "text", "text": "{item.duration}", "font": "mono", "size": 11, "lineHeight": 16, "color": "=accent2", "align": "right", "lines": 1, "style": { "minWidth": 34, "flexShrink": 0 } }
               ]
             }
           },
@@ -981,11 +985,11 @@
                   "radius": 8,
                   "hovered": { "fill": "=hoverRowBg", "stroke": "=accent2", "opacity": 1.0 },
                   "transition": 0.14,
-                  "style": { "flexDirection": "row", "alignItems": "center", "height": 52, "paddingHorizontal": 8, "gap": 10, "marginBottom": 4 },
+                  "style": { "flexDirection": "row", "alignItems": "center", "height": 52, "paddingHorizontal": 6, "gap": 7, "marginBottom": 4 },
                   "children": [
                     {
                       "type": "box",
-                      "style": { "width": 34, "height": 34 },
+                      "style": { "width": 34, "height": 34, "flexShrink": 0 },
                       "children": [
                         { "type": "art", "image": "item", "radius": 6, "style": { "width": 34, "height": 34 } },
                         { "type": "art", "image": "itemAddedBy", "radius": 999, "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 14, "height": 14 } }
@@ -1000,7 +1004,7 @@
                         { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "inter", "size": 12, "lineHeight": 16, "color": "=accent2", "lines": 1 }
                       ]
                     },
-                    { "type": "text", "text": "{item.duration}", "font": "mono", "size": 11, "lineHeight": 16, "color": "=accent2", "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+                    { "type": "text", "text": "{item.duration}", "font": "mono", "size": 11, "lineHeight": 16, "color": "=accent2", "align": "right", "lines": 1, "style": { "minWidth": 34, "flexShrink": 0 } }
                   ]
                 }
               }

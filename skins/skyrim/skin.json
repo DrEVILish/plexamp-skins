@@ -8,7 +8,7 @@
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
-  "queueFade": 36,
+  "queueFade": 20,
   "settings": [
     {
       "key": "barColor",
@@ -24,7 +24,7 @@
       ]
     }
   ],
-  "program": "// Skyrim — derived from ftl-themes/themes/skyrim\n// Bundled Sofia Sans Condensed, silver knotwork smoke frames, Compass Progress HUD, Skills Constellation Visualizer.\nconst color textInk = #ecebe6;\nconst color mutedInk = #a7a7a5;\nconst color silverLine = #6f6f6c;\nconst color silverHi = #b9b9b5;\nconst color goldCol = #e3c35a;\nconst color healthCol = #b33e3f;\nconst color dangerText = #e8787a;\nconst color magickaCol = #8f9fe6;\nconst color staminaCol = #2a7a4b;\nstate bool lowBat;\nstate bool vizOn;\nstate float animT;\nout color attrCol;\nout float meterL, meterR, sBass, sMid, sTreb, sPulse;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.skyVizP || t.node == nodes.skyVizL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    attrCol = #aec0d5;\n    if (barColor > 0.5 && barColor < 1.5) {\n        attrCol = #b33e3f;\n    } else if (barColor > 1.5 && barColor < 2.5) {\n        attrCol = #6b88d6;\n    } else if (barColor > 2.5) {\n        attrCol = #2a7a4b;\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    if (playing && !lowBat) {\n        animT += dt;\n    }\n    float rawL = (playing && !lowBat) ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = (playing && !lowBat) ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    float rawB = (playing && !lowBat) ? clamp(bass_att * 0.58, 0.0, 1.0) : 0.0;\n    float rawM = (playing && !lowBat) ? clamp(mid_att * 0.58, 0.0, 1.0) : 0.0;\n    float rawT = (playing && !lowBat) ? clamp(treb_att * 0.58, 0.0, 1.0) : 0.0;\n    float rawP = (playing && !lowBat && beat) ? 1.0 : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n    sBass = skin.decay(rawB, 0.88);\n    sMid = skin.decay(rawM, 0.88);\n    sTreb = skin.decay(rawT, 0.88);\n    sPulse = skin.decay(rawP, 0.85);\n}\n",
+  "program": "// Skyrim — derived from ftl-themes/themes/skyrim\n// Bundled Sofia Sans Condensed, silver knotwork smoke frames, Compass Progress HUD, Skills Constellation Visualizer.\nconst color textInk = #ecebe6;\nconst color mutedInk = #a7a7a5;\nconst color silverLine = #6f6f6c;\nconst color silverHi = #b9b9b5;\nconst color goldCol = #e3c35a;\nconst color healthCol = #b33e3f;\nconst color dangerText = #e8787a;\nconst color magickaCol = #8f9fe6;\nconst color staminaCol = #2a7a4b;\nstate bool lowBat;\nstate bool vizOn;\nstate bool vizHot;\nstate float animT;\nstate float specB[16];\nstate float chromaB[12];\nstate float waveBuf[64];\nstate float bBeat, mBeat, tBeat;\nout color attrCol;\nout float meterL, meterR, sBass, sMid, sTreb;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.skyVizP || t.node == nodes.skyVizL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    attrCol = #aec0d5;\n    if (barColor > 0.5 && barColor < 1.5) {\n        attrCol = #b33e3f;\n    } else if (barColor > 1.5 && barColor < 2.5) {\n        attrCol = #6b88d6;\n    } else if (barColor > 2.5) {\n        attrCol = #2a7a4b;\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    bool vizActive = playing && !lowBat && vizOn && !lyricsOn;\n    if (vizActive) {\n        animT = mod(animT + dt, 628.3185);\n        for (int i = 0; i < 16; i++) {\n            int base = i * 4;\n            float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n            float raw = clamp(sqrt(max(s, 0.0)) * 1.15, 0.0, 1.0);\n            float bVal = max(raw, specB[i] * 0.82);\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n        }\n        for (int k = 0; k < 12; k++) {\n            float cRaw = clamp(chroma[k], 0.0, 1.0);\n            float cVal = max(cRaw, chromaB[k] * 0.84);\n            if (cVal < 0.006) { cVal = 0.0; }\n            chromaB[k] = cVal;\n        }\n        for (int j = 0; j < 64; j++) {\n            int wi = j * 9;\n            waveBuf[j] = clamp((waveL[wi] + waveR[wi]) * 0.55, -0.95, 0.95);\n        }\n        bBeat = bass_beat ? 1.0 : bBeat * 0.85;\n        if (bBeat < 0.006) { bBeat = 0.0; }\n        mBeat = mid_beat ? 1.0 : mBeat * 0.85;\n        if (mBeat < 0.006) { mBeat = 0.0; }\n        tBeat = treb_beat ? 1.0 : tBeat * 0.85;\n        if (tBeat < 0.006) { tBeat = 0.0; }\n        vizHot = true;\n    } else if (vizHot) {\n        bool anyHot = false;\n        for (int i = 0; i < 16; i++) {\n            float bVal = specB[i] * 0.78;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            if (bVal > 0.0) { anyHot = true; }\n        }\n        for (int k = 0; k < 12; k++) {\n            float cVal = chromaB[k] * 0.78;\n            if (cVal < 0.006) { cVal = 0.0; }\n            chromaB[k] = cVal;\n            if (cVal > 0.0) { anyHot = true; }\n        }\n        for (int j = 0; j < 64; j++) {\n            float wVal = waveBuf[j] * 0.72;\n            if (abs(wVal) < 0.006) { wVal = 0.0; }\n            waveBuf[j] = wVal;\n            if (wVal != 0.0) { anyHot = true; }\n        }\n        bBeat = bBeat * 0.78;\n        if (bBeat < 0.006) { bBeat = 0.0; } else { anyHot = true; }\n        mBeat = mBeat * 0.78;\n        if (mBeat < 0.006) { mBeat = 0.0; } else { anyHot = true; }\n        tBeat = tBeat * 0.78;\n        if (tBeat < 0.006) { tBeat = 0.0; } else { anyHot = true; }\n        vizHot = anyHot;\n    }\n    float rawL = (playing && !lowBat) ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = (playing && !lowBat) ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    float rawB = vizActive ? clamp(bass_att * 0.58, 0.0, 1.0) : 0.0;\n    float rawM = vizActive ? clamp(mid_att * 0.58, 0.0, 1.0) : 0.0;\n    float rawT = vizActive ? clamp(treb_att * 0.58, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n    sBass = skin.decay(rawB, 0.88);\n    sMid = skin.decay(rawM, 0.88);\n    sTreb = skin.decay(rawT, 0.88);\n}\n",
   "parts": {
     "skyKey": {
       "with": {
@@ -32,17 +32,19 @@
         "w": 40,
         "h": 34,
         "size": 17,
+        "active": "0.0",
         "iconCol": "=textInk"
       },
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": { "opacity": 0.78 },
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
           "type": "shader",
           "shader": "skyselect",
-          "uniforms": { "lit": "=hovered ? 1.0 : 0.0", "tip": 0, "focus": "=hovered ? 1.0 : 0.0" },
+          "uniforms": { "lit": "=hovered ? 1.0 : ($active) * 0.45", "tip": 0, "focus": "=hovered ? 1.0 : 0.0" },
           "transition": { "uniforms": 0.14 },
           "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
         },
@@ -57,17 +59,19 @@
         "w": 40,
         "h": 34,
         "size": 17,
+        "active": "0.0",
         "iconCol": "=textInk"
       },
       "type": "button",
       "action": "$action",
       "label": "$label",
+      "disabled": { "opacity": 0.78 },
       "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
           "type": "shader",
           "shader": "skyselect",
-          "uniforms": { "lit": "=hovered ? 1.0 : 0.0", "tip": 0, "focus": "=hovered ? 1.0 : 0.0" },
+          "uniforms": { "lit": "=hovered ? 1.0 : ($active) * 0.45", "tip": 0, "focus": "=hovered ? 1.0 : 0.0" },
           "transition": { "uniforms": 0.14 },
           "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
         },
@@ -139,13 +143,16 @@
         {
           "type": "shader",
           "shader": "skyconstellation",
+          "data": { "bars": "specB", "chroma": "chromaB", "scope": "waveBuf" },
           "uniforms": {
             "animT": "=animT",
             "progress": "=floor(progress * 200.0) / 200.0",
+            "bBeat": "=bBeat",
+            "mBeat": "=mBeat",
+            "tBeat": "=tBeat",
             "bass": "=sBass",
             "mid": "=sMid",
             "treb": "=sTreb",
-            "pulse": "=sPulse",
             "attrCol": "=attrCol",
             "magickaCol": "=magickaCol",
             "staminaCol": "=staminaCol",
@@ -235,11 +242,11 @@
       "type": "box",
       "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 8 },
       "children": [
-        { "use": "skyKey", "action": "shuffle", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 38, "h": 34, "size": 16, "iconCol": "=shuffled ? #ffffff : mutedInk" } },
+        { "use": "skyKey", "action": "shuffle", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 38, "h": 34, "size": 16, "active": "=shuffled ? 1.0 : 0.0", "iconCol": "=shuffled ? goldCol : textInk" } },
         { "use": "skyKey", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "w": 42, "h": 34, "size": 17 } },
         { "use": "skyPlay" },
         { "use": "skyKey", "action": "next", "with": { "glyph": "next", "label": "Next track", "w": 42, "h": 34, "size": 17 } },
-        { "use": "skyDualKey", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 38, "h": 34, "size": 16, "iconCol": "=repeat > 0 ? #ffffff : mutedInk" } }
+        { "use": "skyDualKey", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 38, "h": 34, "size": 16, "active": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? goldCol : textInk" } }
       ]
     },
     "volumeStrip": {
@@ -367,6 +374,7 @@
                         "stroke": "=silverLine",
                         "strokeWidth": 1,
                         "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "padding": 2 },
+                        "styleTv": { "maxHeight": 204, "maxWidth": 204 },
                         "children": [
                           { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 } }
                         ]
@@ -396,10 +404,10 @@
                     "when": "=!lyricsOn && !vizOn",
                     "stroke": "=silverLine",
                     "strokeWidth": 1,
-                    "style": { "width": 148, "height": 148, "padding": 2, "flexShrink": 0 },
+                    "style": { "width": 184, "height": 184, "padding": 2, "flexShrink": 0 },
                     "children": [ { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } } ]
                   },
-                  { "type": "box", "when": "=!lyricsOn && vizOn", "style": { "width": 164, "height": 148, "flexShrink": 0 }, "children": [ { "use": "constellationPanel" } ] },
+                  { "type": "box", "when": "=!lyricsOn && vizOn", "style": { "width": 200, "height": 184, "flexShrink": 0 }, "children": [ { "use": "constellationPanel" } ] },
                   {
                     "type": "box",
                     "when": "=lyricsOn",

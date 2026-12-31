@@ -28,7 +28,7 @@
       ]
     }
   ],
-  "program": "// XMB (Cross Media Bar) — derived from ftl-themes/themes/xmb\n// Bundled M PLUS 1p light PS3 voice, calibrated OKLCH Dynamic Cover, dynamic silk-wave & bokeh visualizer mode.\nconst color textInk = #f2f7ff;\nconst color mutedInk = #dbe6f7;\nconst color topEdge = #29ffffff;\nstate bool lowBat;\nstate bool vizOn;\nstate float animT;\nout color topLeft, glowCol, botLeft, accent, glassFill, partyFill;\nout float meterL, meterR, sBass, sMid, sTreb, sPulse;\n\nfloat hsvToOklchHue(float h) {\n    float x = fract(h);\n    if (x < 0.1667) { return mix(0.08, 0.28, x / 0.1667); }\n    if (x < 0.3333) { return mix(0.28, 0.40, (x - 0.1667) / 0.1666); }\n    if (x < 0.5000) { return mix(0.40, 0.54, (x - 0.3333) / 0.1667); }\n    if (x < 0.6667) { return mix(0.54, 0.73, (x - 0.5000) / 0.1667); }\n    if (x < 0.8333) { return mix(0.73, 0.91, (x - 0.6667) / 0.1666); }\n    return fract(mix(0.91, 1.08, (x - 0.8333) / 0.1667));\n}\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.xmbVizP || t.node == nodes.xmbVizL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    color cTop = #0056b9;\n    color cGlow = #0398f6;\n    color cBot = #021059;\n    color cAcc = #7ec8ff;\n    color cGlass = #42001650;\n\n    if (palette > 0.5 && palette < 1.5) {\n        cTop = #10192b;\n        cGlow = #35588c;\n        cBot = #03060c;\n        cAcc = #9ec5ff;\n        cGlass = #47080d1a;\n    } else if (palette > 1.5 && palette < 2.5) {\n        cTop = #6d081c;\n        cGlow = #b82240;\n        cBot = #24020a;\n        cAcc = #ff9eb0;\n        cGlass = #4728040c;\n    } else if (palette > 2.5 && palette < 3.5) {\n        cTop = #045242;\n        cGlow = #0d966d;\n        cBot = #021f1c;\n        cAcc = #8fe8c0;\n        cGlass = #4702241e;\n    } else if (palette > 3.5) {\n        float satGate = smoothstep(0.06, 0.35, skin.sat(art0));\n        float okH = hsvToOklchHue(skin.hue(art0));\n        cTop = skin.mixOk(#10192b, skin.oklch(0.34, 0.11, okH), satGate);\n        cGlow = skin.mixOk(#35588c, skin.oklch(0.44, 0.13, okH), satGate);\n        cBot = skin.mixOk(#03060c, skin.oklch(0.14, 0.07, okH), satGate);\n        cAcc = skin.mixOk(#9ec5ff, skin.oklch(0.86, 0.08, okH), satGate);\n        cGlass = skin.alpha(skin.mixOk(#080d1a, skin.oklch(0.15, 0.06, okH), satGate), 0.36);\n    }\n\n    topLeft = cTop;\n    glowCol = cGlow;\n    botLeft = cBot;\n    accent = cAcc;\n    glassFill = cGlass;\n    partyFill = skin.alpha(cBot, 0.94);\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    if (playing && !lowBat) {\n        animT += dt;\n    }\n    float rawL = (playing && !lowBat) ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = (playing && !lowBat) ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    float rawB = (playing && !lowBat) ? clamp(bass_att * 0.58, 0.0, 1.0) : 0.0;\n    float rawM = (playing && !lowBat) ? clamp(mid_att * 0.58, 0.0, 1.0) : 0.0;\n    float rawT = (playing && !lowBat) ? clamp(treb_att * 0.58, 0.0, 1.0) : 0.0;\n    float rawP = (playing && !lowBat && beat) ? 1.0 : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n    sBass = skin.decay(rawB, 0.88);\n    sMid = skin.decay(rawM, 0.88);\n    sTreb = skin.decay(rawT, 0.88);\n    sPulse = skin.decay(rawP, 0.86);\n}\n",
+  "program": "// XMB (Cross Media Bar) — derived from ftl-themes/themes/xmb\n// Bundled M PLUS 1p light PS3 voice, calibrated OKLCH Dynamic Cover, real-sonic silk-wave & harmonic chroma bokeh visualizer.\nconst color textInk = #f2f7ff;\nconst color mutedInk = #e2ecfb;\nconst color topEdge = #29ffffff;\nstate bool lowBat;\nstate bool vizOn;\nstate float animT;\nstate float specB[16];\nstate float chromaB[12];\nstate float waveBuf[64];\nstate bool vizHot;\nstate float sBass, sPulse;\nout color topLeft, glowCol, botLeft, accent, glassFill, partyFill;\nout float meterL, meterR;\n\nfloat hsvToOklchHue(float h) {\n    float x = fract(h);\n    if (x < 0.1667) { return mix(0.08, 0.28, x / 0.1667); }\n    if (x < 0.3333) { return mix(0.28, 0.40, (x - 0.1667) / 0.1666); }\n    if (x < 0.5000) { return mix(0.40, 0.54, (x - 0.3333) / 0.1667); }\n    if (x < 0.6667) { return mix(0.54, 0.73, (x - 0.5000) / 0.1667); }\n    if (x < 0.8333) { return mix(0.73, 0.91, (x - 0.6667) / 0.1666); }\n    return fract(mix(0.91, 1.08, (x - 0.8333) / 0.1667));\n}\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.xmbVizP || t.node == nodes.xmbVizL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    color cTop = #0056b9;\n    color cGlow = #0398f6;\n    color cBot = #021059;\n    color cAcc = #94d3ff;\n    color cGlass = #42001650;\n\n    if (palette > 0.5 && palette < 1.5) {\n        cTop = #10192b;\n        cGlow = #35588c;\n        cBot = #03060c;\n        cAcc = #accfff;\n        cGlass = #47080d1a;\n    } else if (palette > 1.5 && palette < 2.5) {\n        cTop = #6d081c;\n        cGlow = #b82240;\n        cBot = #24020a;\n        cAcc = #ffadbc;\n        cGlass = #4728040c;\n    } else if (palette > 2.5 && palette < 3.5) {\n        cTop = #045242;\n        cGlow = #0d966d;\n        cBot = #021f1c;\n        cAcc = #9ef0cb;\n        cGlass = #4702241e;\n    } else if (palette > 3.5) {\n        float satGate = smoothstep(0.06, 0.35, skin.sat(art0));\n        float okH = hsvToOklchHue(skin.hue(art0));\n        cTop = skin.mixOk(#10192b, skin.oklch(0.34, 0.11, okH), satGate);\n        cGlow = skin.mixOk(#35588c, skin.oklch(0.44, 0.13, okH), satGate);\n        cBot = skin.mixOk(#03060c, skin.oklch(0.14, 0.07, okH), satGate);\n        cAcc = skin.mixOk(#accfff, skin.oklch(0.88, 0.08, okH), satGate);\n        cGlass = skin.alpha(skin.mixOk(#080d1a, skin.oklch(0.15, 0.06, okH), satGate), 0.36);\n    }\n\n    topLeft = cTop;\n    glowCol = cGlow;\n    botLeft = cBot;\n    accent = cAcc;\n    glassFill = cGlass;\n    partyFill = skin.alpha(cBot, 0.94);\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat;\n    bool vizActive = activeAnim && vizOn && !lyricsOn;\n    if (vizActive) {\n        animT = mod(animT + dt, 628.3185);\n    }\n    float rawL = activeAnim ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = activeAnim ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n\n    if (vizActive || vizHot) {\n        bool anyHot = false;\n        for (int i = 0; i < 16; i++) {\n            float raw = 0.0;\n            if (vizActive) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.10, 0.0, 1.0);\n            }\n            float bVal = vizActive ? max(raw, specB[i] * 0.86) : specB[i] * 0.80;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            if (bVal > 0.0) { anyHot = true; }\n        }\n        for (int c = 0; c < 12; c++) {\n            float cRaw = vizActive ? clamp(chroma[c] * 1.15, 0.0, 1.0) : 0.0;\n            float cVal = vizActive ? max(cRaw, chromaB[c] * 0.88) : chromaB[c] * 0.80;\n            if (cVal < 0.006) { cVal = 0.0; }\n            chromaB[c] = cVal;\n            if (cVal > 0.0) { anyHot = true; }\n        }\n        for (int j = 0; j < 64; j++) {\n            float wVal = 0.0;\n            if (vizActive) {\n                int wi = j * 9;\n                wVal = clamp((waveL[wi] + waveR[wi]) * 0.5, -1.0, 1.0);\n            } else {\n                wVal = waveBuf[j] * 0.76;\n                if (abs(wVal) < 0.006) { wVal = 0.0; }\n            }\n            waveBuf[j] = wVal;\n            if (wVal != 0.0) { anyHot = true; }\n        }\n        float nextB = vizActive ? max(clamp(bass_att * 0.58, 0.0, 1.0), sBass * 0.88) : sBass * 0.80;\n        float nextP = vizActive ? (beat ? 1.0 : sPulse * 0.86) : sPulse * 0.78;\n        if (nextB < 0.006) { nextB = 0.0; }\n        if (nextP < 0.006) { nextP = 0.0; }\n        sBass = nextB;\n        sPulse = nextP;\n        if (sBass > 0.0 || sPulse > 0.0) { anyHot = true; }\n        vizHot = anyHot;\n    }\n}\n",
   "parts": {
     "xmbIconKey": {
       "with": {
@@ -316,7 +316,7 @@
                 },
                 {
                   "type": "path",
-                  "d": "M3 13c3-4 6-4 9 0s6 4 9 0M3 17c3-4 6-4 9 0s6 4 9 0",
+                  "d": "M3 10c3-4 6-4 9 0s6 4 9 0M3 14c3-4 6-4 9 0s6 4 9 0",
                   "viewBox": "0 0 24 24",
                   "stroke": "=vizOn ? #ffffff : textInk",
                   "hovered": { "stroke": "=botLeft" },
@@ -347,7 +347,28 @@
       "style": { "flexDirection": "row", "alignItems": "center", "gap": 8 },
       "children": [
         { "use": "xmbDualIconKey", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 34, "h": 34, "size": 16, "active": "=muted ? 1.0 : 0.0", "iconCol": "=muted ? #ffffff : textInk" } },
-        { "type": "volume", "focusRing": true, "color": "#ffffff", "track": "#88ffffff", "style": { "flex": 1, "height": 22 } }
+        {
+          "type": "box",
+          "style": { "flex": 1, "height": 22 },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "xmbseek",
+              "uniforms": {
+                "progress": "=muted ? 0.0 : volume",
+                "accentCol": "=accent"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            {
+              "type": "volume",
+              "focusRing": true,
+              "color": "#00000000",
+              "track": "#00000000",
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            }
+          ]
+        }
       ]
     }
   },
@@ -374,11 +395,10 @@
         "bleed": true,
         "fixed": true,
         "density": 1,
+        "data": { "bars": "specB", "chroma": "chromaB", "scope": "waveBuf" },
         "uniforms": {
           "animT": "=animT",
           "bass": "=sBass",
-          "mid": "=sMid",
-          "treb": "=sTreb",
           "pulse": "=sPulse",
           "topLeft": "=topLeft",
           "glowCol": "=glowCol",
@@ -466,7 +486,7 @@
                 "radius": 12,
                 "contain": true,
                 "containAlign": "center",
-                "style": { "height": "100%", "maxHeight": 164, "maxWidth": "38%", "aspectRatio": 1, "flexShrink": 1 }
+                "style": { "width": 184, "height": 184, "maxHeight": 204, "aspectRatio": 1, "flexShrink": 0 }
               },
               {
                 "type": "box",
@@ -610,7 +630,8 @@
         "type": "box",
         "scrolls": true,
         "follow": "current",
-        "styleBeside": { "flex": 1, "minHeight": 0 },
+        "style": { "paddingTop": 2, "paddingHorizontal": 2 },
+        "styleBeside": { "flex": 1, "minHeight": 0, "paddingTop": 2, "paddingHorizontal": 2 },
         "children": [
           {
             "type": "repeat",
@@ -627,7 +648,7 @@
               "current": { "fill": "#1effffff", "stroke": "#44ffffff" },
               "hovered": { "fill": "#36ffffff", "stroke": "#ccffffff" },
               "transition": 0.16,
-              "style": { "flexDirection": "row", "alignItems": "center", "height": 52, "paddingHorizontal": 8, "gap": 10 },
+              "style": { "flexDirection": "row", "alignItems": "center", "height": 52, "paddingHorizontal": 6, "gap": 7 },
               "children": [
                 { "type": "art", "image": "item", "radius": 6, "style": { "width": 36, "height": 36, "flexShrink": 0 } },
                 {
@@ -638,8 +659,8 @@
                     { "type": "text", "text": "{item.artist}", "font": "fonts/mplus1p-regular.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "lines": 1 }
                   ]
                 },
-                { "type": "rating", "color": "#f2f7ff", "track": "#40ffffff", "size": 8, "style": { "flexShrink": 0 } },
-                { "type": "text", "text": "{item.duration}", "font": "fonts/mplus1p-light.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "current": { "color": "#ffffff" }, "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 38, "flexShrink": 0 } }
+                { "type": "rating", "color": "#f2f7ff", "track": "#40ffffff", "size": 7, "gap": 1, "style": { "flexShrink": 0 } },
+                { "type": "text", "text": "{item.duration}", "font": "fonts/mplus1p-light.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "current": { "color": "#ffffff" }, "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 34, "flexShrink": 0 } }
               ]
             }
           },
@@ -658,7 +679,7 @@
               "radius": 10,
               "hovered": { "fill": "#36ffffff", "stroke": "#ccffffff" },
               "transition": 0.16,
-              "style": { "flexDirection": "row", "alignItems": "center", "height": 56, "paddingHorizontal": 8, "gap": 10 },
+              "style": { "flexDirection": "row", "alignItems": "center", "height": 56, "paddingHorizontal": 6, "gap": 7 },
               "children": [
                 {
                   "type": "box",
@@ -677,7 +698,7 @@
                     { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "fonts/mplus1p-regular.ttf", "size": 12, "lineHeight": 16, "color": "=accent", "lines": 1 }
                   ]
                 },
-                { "type": "text", "text": "{item.duration}", "font": "fonts/mplus1p-light.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 38, "flexShrink": 0 } }
+                { "type": "text", "text": "{item.duration}", "font": "fonts/mplus1p-light.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 34, "flexShrink": 0 } }
               ]
             }
           },
@@ -702,14 +723,14 @@
                 "item": {
                   "type": "button",
                   "action": "play",
-                  "opacity": 0.78,
+                  "opacity": 0.86,
                   "fill": "#00000000",
                   "stroke": "#00000000",
                   "strokeWidth": 1,
                   "radius": 10,
                   "hovered": { "fill": "#36ffffff", "stroke": "#ccffffff", "opacity": 1.0 },
                   "transition": 0.16,
-                  "style": { "flexDirection": "row", "alignItems": "center", "height": 52, "paddingHorizontal": 8, "gap": 10 },
+                  "style": { "flexDirection": "row", "alignItems": "center", "height": 52, "paddingHorizontal": 6, "gap": 7 },
                   "children": [
                     {
                       "type": "box",
@@ -728,7 +749,7 @@
                         { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "fonts/mplus1p-regular.ttf", "size": 12, "lineHeight": 16, "color": "=accent", "lines": 1 }
                       ]
                     },
-                    { "type": "text", "text": "{item.duration}", "font": "fonts/mplus1p-light.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 38, "flexShrink": 0 } }
+                    { "type": "text", "text": "{item.duration}", "font": "fonts/mplus1p-light.ttf", "size": 12, "lineHeight": 16, "color": "=mutedInk", "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 34, "flexShrink": 0 } }
                   ]
                 }
               }

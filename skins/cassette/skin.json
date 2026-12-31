@@ -9,6 +9,7 @@
   "focusRing": false,
   "landscape": "root",
   "queueFade": 36,
+  "queueBackdrop": "continue",
   "settings": [
     {
       "key": "finish",
@@ -24,7 +25,7 @@
       ]
     }
   ],
-  "program": "// Cassette Futurism — molded ABS deck housing, triple racing stripes, color-coded keycaps, Dymo labels, live dual spinning cassette reels\nstate bool lowBat;\nstate float animT = 0.0;\nstate int deckMode = 0;\n\nout color bodyCol, plateCol, seamHi, seamSh, glassCol, edgeCol;\nout color stripeOrg, stripeOch, stripeRed;\nout color capCream, capOrange, capTeal, capCharcoal, dymoBg, dymoRed;\nout color textInk, mutedInk, onCream, onOrange, onTeal, onDark;\nout color segCol, vfdCol, focusCol, rowCurBg;\nout float meterL, meterR;\nout string bayBadge;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.deckModeP || e.node == nodes.deckModeL) {\n        deckMode = deckMode == 0 ? 1 : 0;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Warm Beige ABS (#e8e2d4)\n    bodyCol = #d3c9b3;\n    plateCol = #e8e2d4;\n    seamHi = #fffdf7;\n    seamSh = #9d917a;\n    glassCol = #17140f;\n    edgeCol = #4f4538;\n    stripeOrg = #e2670f;\n    stripeOch = #e8b500;\n    stripeRed = #c0200d;\n    capCream = #efe9dc;\n    capOrange = #e2670f;\n    capTeal = #288096;\n    capCharcoal = #362f28;\n    dymoBg = #1c1a19;\n    dymoRed = #b01b0b;\n    textInk = #221c15;\n    mutedInk = #574d3f;\n    onCream = #221c15;\n    onOrange = #120c06;\n    onTeal = #ffffff;\n    onDark = #f3ecdc;\n    segCol = #ff6624;\n    vfdCol = #6fe8d6;\n    focusCol = #1f6fd1;\n    rowCurBg = #dfd3ba;\n\n    if (finish > 0.5 && finish < 1.5) {\n        // 1: Technics Charcoal\n        bodyCol = #24262b;\n        plateCol = #30333a;\n        seamHi = #555966;\n        seamSh = #121316;\n        glassCol = #0e1013;\n        edgeCol = #16181c;\n        stripeOrg = #e86b14;\n        stripeOch = #e0a81c;\n        stripeRed = #c82818;\n        capCream = #dad6cc;\n        capOrange = #e86b14;\n        capTeal = #2a889e;\n        capCharcoal = #434752;\n        dymoBg = #121316;\n        dymoRed = #b82214;\n        textInk = #f0ece2;\n        mutedInk = #b8b3a8;\n        onCream = #181614;\n        onOrange = #120c06;\n        onTeal = #ffffff;\n        onDark = #f4f0e8;\n        segCol = #ff4824;\n        vfdCol = #6fe8d6;\n        focusCol = #4aa3ff;\n        rowCurBg = #3d414a;\n    } else if (finish > 1.5 && finish < 2.5) {\n        // 2: TR-808 Ivory\n        bodyCol = #dfd7c6;\n        plateCol = #f2ece0;\n        seamHi = #ffffff;\n        seamSh = #a89c86;\n        glassCol = #15120f;\n        edgeCol = #463c30;\n        stripeOrg = #f0680c;\n        stripeOch = #e8be08;\n        stripeRed = #d4220f;\n        capCream = #f6f1e4;\n        capOrange = #f0680c;\n        capTeal = #2a7d96;\n        capCharcoal = #2a241f;\n        dymoBg = #1b1816;\n        dymoRed = #c21d0c;\n        textInk = #1f1912;\n        mutedInk = #5c5042;\n        onCream = #1f1912;\n        onOrange = #120c06;\n        onTeal = #ffffff;\n        onDark = #f7f2e8;\n        segCol = #ffb21a;\n        vfdCol = #6fe8d6;\n        focusCol = #1f6fd1;\n        rowCurBg = #e3d8c0;\n    } else if (finish > 2.5) {\n        // 3: Nostromo Olive\n        bodyCol = #bcbba8;\n        plateCol = #d2d0be;\n        seamHi = #ecead8;\n        seamSh = #7d7c6b;\n        glassCol = #121410;\n        edgeCol = #3d3e34;\n        stripeOrg = #d95d16;\n        stripeOch = #cfa01c;\n        stripeRed = #b82618;\n        capCream = #e3e1d0;\n        capOrange = #d95d16;\n        capTeal = #2e7a82;\n        capCharcoal = #2e3028;\n        dymoBg = #1a1c17;\n        dymoRed = #a82014;\n        textInk = #1c1e17;\n        mutedInk = #4b4d41;\n        onCream = #1c1e17;\n        onOrange = #120c06;\n        onTeal = #ffffff;\n        onDark = #ecead8;\n        segCol = #ff8c28;\n        vfdCol = #68e0c8;\n        focusCol = #1f6fd1;\n        rowCurBg = #c2c1ac;\n    }\n\n    if (lyricsOn) { bayBadge = \"LYRICS\"; }\n    else if (deckMode == 1) { bayBadge = \"TAPE DECK\"; }\n    else { bayBadge = \"ART + REELS\"; }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    if (playing && !lowBat && !lyricsOn) {\n        animT = mod(animT + dt, 628.3185);\n    }\n    float rawL = (playing && !lowBat) ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = (playing && !lowBat) ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n}\n",
+  "program": "// Cassette Futurism — molded ABS deck housing, triple racing stripes, color-coded keycaps, Dymo labels, live dual spinning cassette reels\nstate bool lowBat;\nstate float animT = 0.0;\nstate int deckMode = 0;\nstate float specB[16];\nstate bool specHot;\n\nout color bodyCol, plateCol, seamHi, seamSh, glassCol, edgeCol;\nout color stripeOrg, stripeOch, stripeRed;\nout color capCream, capOrange, capTeal, capCharcoal, dymoBg, dymoRed;\nout color textInk, mutedInk, onCream, onOrange, onTeal, onDark;\nout color segCol, vfdCol, focusCol, rowCurBg;\nout float meterL, meterR;\nout string bayBadge;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.deckModeP || e.node == nodes.deckModeL) {\n        deckMode = deckMode == 0 ? 1 : 0;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Warm Beige ABS (#e8e2d4)\n    bodyCol = #d3c9b3;\n    plateCol = #e8e2d4;\n    seamHi = #fffdf7;\n    seamSh = #9d917a;\n    glassCol = #17140f;\n    edgeCol = #4f4538;\n    stripeOrg = #e2670f;\n    stripeOch = #e8b500;\n    stripeRed = #c0200d;\n    capCream = #efe9dc;\n    capOrange = #e2670f;\n    capTeal = #288096;\n    capCharcoal = #362f28;\n    dymoBg = #1c1a19;\n    dymoRed = #b01b0b;\n    textInk = #221c15;\n    mutedInk = #574d3f;\n    onCream = #221c15;\n    onOrange = #120c06;\n    onTeal = #ffffff;\n    onDark = #f3ecdc;\n    segCol = #ff6624;\n    vfdCol = #6fe8d6;\n    focusCol = #1f6fd1;\n    rowCurBg = #dfd3ba;\n\n    if (finish > 0.5 && finish < 1.5) {\n        // 1: Technics Charcoal\n        bodyCol = #24262b;\n        plateCol = #30333a;\n        seamHi = #555966;\n        seamSh = #121316;\n        glassCol = #0e1013;\n        edgeCol = #16181c;\n        stripeOrg = #e86b14;\n        stripeOch = #e0a81c;\n        stripeRed = #c82818;\n        capCream = #dad6cc;\n        capOrange = #e86b14;\n        capTeal = #2a889e;\n        capCharcoal = #434752;\n        dymoBg = #121316;\n        dymoRed = #b82214;\n        textInk = #f0ece2;\n        mutedInk = #b8b3a8;\n        onCream = #181614;\n        onOrange = #120c06;\n        onTeal = #ffffff;\n        onDark = #f4f0e8;\n        segCol = #ff4824;\n        vfdCol = #6fe8d6;\n        focusCol = #4aa3ff;\n        rowCurBg = #3d414a;\n    } else if (finish > 1.5 && finish < 2.5) {\n        // 2: TR-808 Ivory\n        bodyCol = #dfd7c6;\n        plateCol = #f2ece0;\n        seamHi = #ffffff;\n        seamSh = #a89c86;\n        glassCol = #15120f;\n        edgeCol = #463c30;\n        stripeOrg = #f0680c;\n        stripeOch = #e8be08;\n        stripeRed = #d4220f;\n        capCream = #f6f1e4;\n        capOrange = #f0680c;\n        capTeal = #2a7d96;\n        capCharcoal = #2a241f;\n        dymoBg = #1b1816;\n        dymoRed = #c21d0c;\n        textInk = #1f1912;\n        mutedInk = #5c5042;\n        onCream = #1f1912;\n        onOrange = #120c06;\n        onTeal = #ffffff;\n        onDark = #f7f2e8;\n        segCol = #ffb21a;\n        vfdCol = #6fe8d6;\n        focusCol = #1f6fd1;\n        rowCurBg = #e3d8c0;\n    } else if (finish > 2.5) {\n        // 3: Nostromo Olive\n        bodyCol = #bcbba8;\n        plateCol = #d2d0be;\n        seamHi = #ecead8;\n        seamSh = #7d7c6b;\n        glassCol = #121410;\n        edgeCol = #3d3e34;\n        stripeOrg = #d95d16;\n        stripeOch = #cfa01c;\n        stripeRed = #b82618;\n        capCream = #e3e1d0;\n        capOrange = #d95d16;\n        capTeal = #2e7a82;\n        capCharcoal = #2e3028;\n        dymoBg = #1a1c17;\n        dymoRed = #a82014;\n        textInk = #1c1e17;\n        mutedInk = #4b4d41;\n        onCream = #1c1e17;\n        onOrange = #120c06;\n        onTeal = #ffffff;\n        onDark = #ecead8;\n        segCol = #ff8c28;\n        vfdCol = #68e0c8;\n        focusCol = #1f6fd1;\n        rowCurBg = #c2c1ac;\n    }\n\n    if (lyricsOn) { bayBadge = \"LYRICS\"; }\n    else if (deckMode == 1) { bayBadge = \"TAPE DECK\"; }\n    else { bayBadge = \"ART + REELS\"; }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool deckActive = playing && !lowBat && !lyricsOn;\n    if (deckActive) {\n        animT = mod(animT + dt, 628.3185);\n    }\n    float rawL = deckActive ? clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = deckActive ? clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n\n    bool specOn = deckActive && deckMode == 1;\n    if (specOn || specHot) {\n        bool anyS = false;\n        for (int i = 0; i < 16; i++) {\n            float raw = 0.0;\n            if (specOn) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.15, 0.0, 1.0);\n            }\n            float bVal = specOn ? max(raw, specB[i] * 0.84) : specB[i] * 0.78;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            if (bVal > 0.0) { anyS = true; }\n        }\n        specHot = anyS;\n    }\n}\n",
   "parts": {
     "dymoTag": {
       "with": { "text": "LABEL", "bg": "=dymoBg", "fg": "=onDark" },
@@ -410,7 +411,7 @@
                 "role": "button",
                 "label": "Switch cassette deck display",
                 "when": "=!lyricsOn",
-                "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "padding": 6, "gap": 6 },
+                "style": { "flex": 1, "minHeight": 0, "width": "100%", "padding": 6, "gap": 6 },
                 "children": [
                   {
                     "type": "shader",
@@ -444,6 +445,7 @@
                       {
                         "type": "shader",
                         "shader": "cassettereels",
+                        "data": { "bars": "specB" },
                         "uniforms": {
                           "animT": "=animT",
                           "progress": "=floor(progress * 400.0) / 400.0",
@@ -463,6 +465,7 @@
                     "type": "shader",
                     "shader": "cassettereels",
                     "when": "=deckMode == 1",
+                    "data": { "bars": "specB" },
                     "uniforms": {
                       "animT": "=animT",
                       "progress": "=floor(progress * 400.0) / 400.0",
@@ -562,6 +565,7 @@
                       {
                         "type": "shader",
                         "shader": "cassettereels",
+                        "data": { "bars": "specB" },
                         "uniforms": {
                           "animT": "=animT",
                           "progress": "=floor(progress * 400.0) / 400.0",
@@ -581,6 +585,7 @@
                     "type": "shader",
                     "shader": "cassettereels",
                     "when": "=deckMode == 1",
+                    "data": { "bars": "specB" },
                     "uniforms": {
                       "animT": "=animT",
                       "progress": "=floor(progress * 400.0) / 400.0",
@@ -648,9 +653,9 @@
   },
   "below": {
     "type": "box",
-    "fill": "=bodyCol",
+    "fill": "=beside ? #00000000 : bodyCol",
     "style": { "paddingHorizontal": 10, "paddingTop": 8, "paddingBottom": 16, "gap": 6 },
-    "styleBeside": { "flex": 1, "paddingHorizontal": 10, "paddingTop": 18, "paddingBottom": 16 },
+    "styleBeside": { "flex": 1, "paddingHorizontal": 10, "paddingTop": 22, "paddingBottom": 16 },
     "children": [
       {
         "type": "box",
@@ -702,7 +707,7 @@
             "type": "box",
             "scrolls": true,
             "follow": "current",
-            "style": { "gap": 2 },
+            "style": { "gap": 2, "paddingTop": 2 },
             "styleBeside": { "flex": 1, "minHeight": 0 },
             "children": [
               {

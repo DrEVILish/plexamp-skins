@@ -24,7 +24,7 @@
       ]
     }
   ],
-  "program": "// Weyland-Yutani — derived from ftl-themes/themes/weyland-yutani\n// Michroma plates, Share Tech UI, Share Tech Mono CRT readouts, MU/TH/UR 6000 Motion Tracker mode.\nstate bool lowBat;\nstate bool trkOn;\nstate float animT;\nout color bgCol, surfaceCol, keyBg, deepCol, lineCol, lineHiCol, plateBg, plateFg, barBg, barFg, accent, accent2, textInk, mutedInk, dangerCol, selectBg, hoverBg, onAccent;\nout float meterL, meterR, clipLamp, sBass, sMid, sTreb, sPulse;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.trkBtnP || t.node == nodes.trkBtnL) {\n        trkOn = !trkOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    bgCol = #0e0d0a;\n    surfaceCol = #17150f;\n    keyBg = #201d15;\n    deepCol = #0a0908;\n    lineCol = #57503f;\n    lineHiCol = #6b634e;\n    plateBg = #d4cbb1;\n    plateFg = #14120d;\n    barBg = plateBg;\n    barFg = plateFg;\n    accent = #ffb92e;\n    accent2 = #ffe08f;\n    textInk = #e4dcc8;\n    mutedInk = #a89f88;\n    dangerCol = #ff5a3d;\n    onAccent = #0e0d0a;\n\n    if (terminal > 0.5 && terminal < 1.5) {\n        // MU/TH/UR 6000 screen variant\n        bgCol = #020603;\n        surfaceCol = #060d08;\n        keyBg = #0b160e;\n        deepCol = #010603;\n        lineCol = #2f6a3c;\n        lineHiCol = #3f8a50;\n        plateBg = #4dff7c;\n        plateFg = #020603;\n        barBg = #020603;\n        barFg = #4dff7c;\n        accent = #4dff7c;\n        accent2 = #b6ffc8;\n        textInk = #a6f7b8;\n        mutedInk = #7fc18d;\n        onAccent = #020a05;\n    } else if (terminal > 1.5 && terminal < 2.5) {\n        // Emergency Purge screen variant\n        bgCol = #080202;\n        surfaceCol = #110706;\n        keyBg = #1a0b09;\n        deepCol = #070101;\n        lineCol = #7a2a1e;\n        lineHiCol = #9a3a2a;\n        plateBg = #ff5640;\n        plateFg = #080202;\n        barBg = #080202;\n        barFg = #ff5640;\n        accent = #ff5640;\n        accent2 = #ffa18f;\n        textInk = #ffbcaa;\n        mutedInk = #d48f80;\n        dangerCol = #ffd21f;\n        onAccent = #0c0302;\n    } else if (terminal > 2.5) {\n        // Alien: Earth screen variant\n        bgCol = #020608;\n        surfaceCol = #060e11;\n        keyBg = #0a171b;\n        deepCol = #010507;\n        lineCol = #23687a;\n        lineHiCol = #2f8aa0;\n        plateBg = #4fe0ff;\n        plateFg = #020608;\n        barBg = #020608;\n        barFg = #4fe0ff;\n        accent = #4fe0ff;\n        accent2 = #b4f2ff;\n        textInk = #a4efff;\n        mutedInk = #80c3d2;\n        onAccent = #02090c;\n    }\n    selectBg = skin.mixc(surfaceCol, accent, 0.22);\n    hoverBg = skin.mixc(surfaceCol, accent, 0.36);\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    if (playing && !lowBat && trkOn && !lyricsOn) {\n        animT = mod(animT + dt, 628.3185);\n    }\n    float rawL = (playing && !lowBat) ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = (playing && !lowBat) ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    float rawB = (playing && !lowBat) ? clamp(bass_att * 0.58, 0.0, 1.0) : 0.0;\n    float rawM = (playing && !lowBat) ? clamp(mid_att * 0.58, 0.0, 1.0) : 0.0;\n    float rawT = (playing && !lowBat) ? clamp(treb_att * 0.58, 0.0, 1.0) : 0.0;\n    float rawP = (playing && !lowBat && beat) ? 1.0 : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n    sBass = skin.decay(rawB, 0.88);\n    sMid = skin.decay(rawM, 0.88);\n    sTreb = skin.decay(rawT, 0.88);\n    sPulse = skin.decay(rawP, 0.84);\n    clipLamp = skin.decay((playing && !lowBat && overload) ? 1.0 : 0.0, 0.90);\n}\n",
+  "program": "// Weyland-Yutani — derived from ftl-themes/themes/weyland-yutani\n// Michroma plates, Share Tech UI, Share Tech Mono CRT readouts, MU/TH/UR 6000 Motion Tracker mode.\nstate bool lowBat;\nstate bool trkOn;\nstate bool trkHot;\nstate float animT;\nstate float specB[16];\nstate float waveBuf[64];\nstate float bBeat, mBeat, tBeat;\nstate float panS;\nstate float centS = 0.5;\nout color bgCol, surfaceCol, keyBg, deepCol, lineCol, lineHiCol, plateBg, plateFg, barBg, barFg, accent, accent2, textInk, mutedInk, dangerCol, selectBg, hoverBg, onAccent;\nout float meterL, meterR, clipLamp, stereoPan, centroid;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.trkBtnP || t.node == nodes.trkBtnL) {\n        trkOn = !trkOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    bgCol = #0e0d0a;\n    surfaceCol = #17150f;\n    keyBg = #201d15;\n    deepCol = #0a0908;\n    lineCol = #57503f;\n    lineHiCol = #6b634e;\n    plateBg = #d4cbb1;\n    plateFg = #14120d;\n    barBg = plateBg;\n    barFg = plateFg;\n    accent = #ffb92e;\n    accent2 = #ffe08f;\n    textInk = #e4dcc8;\n    mutedInk = #a89f88;\n    dangerCol = #ff5a3d;\n    onAccent = #0e0d0a;\n\n    if (terminal > 0.5 && terminal < 1.5) {\n        // MU/TH/UR 6000 screen variant\n        bgCol = #020603;\n        surfaceCol = #060d08;\n        keyBg = #0b160e;\n        deepCol = #010603;\n        lineCol = #2f6a3c;\n        lineHiCol = #3f8a50;\n        plateBg = #4dff7c;\n        plateFg = #020603;\n        barBg = #020603;\n        barFg = #4dff7c;\n        accent = #4dff7c;\n        accent2 = #b6ffc8;\n        textInk = #a6f7b8;\n        mutedInk = #7fc18d;\n        onAccent = #020a05;\n    } else if (terminal > 1.5 && terminal < 2.5) {\n        // Emergency Purge screen variant\n        bgCol = #080202;\n        surfaceCol = #110706;\n        keyBg = #1a0b09;\n        deepCol = #070101;\n        lineCol = #7a2a1e;\n        lineHiCol = #9a3a2a;\n        plateBg = #ff5640;\n        plateFg = #080202;\n        barBg = #080202;\n        barFg = #ff5640;\n        accent = #ff5640;\n        accent2 = #ffa18f;\n        textInk = #ffbcaa;\n        mutedInk = #d48f80;\n        dangerCol = #ffd21f;\n        onAccent = #0c0302;\n    } else if (terminal > 2.5) {\n        // Alien: Earth screen variant\n        bgCol = #020608;\n        surfaceCol = #060e11;\n        keyBg = #0a171b;\n        deepCol = #010507;\n        lineCol = #23687a;\n        lineHiCol = #2f8aa0;\n        plateBg = #4fe0ff;\n        plateFg = #020608;\n        barBg = #020608;\n        barFg = #4fe0ff;\n        accent = #4fe0ff;\n        accent2 = #b4f2ff;\n        textInk = #a4efff;\n        mutedInk = #80c3d2;\n        onAccent = #02090c;\n    }\n    selectBg = skin.mixc(surfaceCol, accent, 0.22);\n    hoverBg = skin.mixc(surfaceCol, accent, 0.36);\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    bool trkActive = playing && !lowBat && trkOn && !lyricsOn;\n    if (trkActive) {\n        animT = mod(animT + dt, 628.3185);\n        float sumW = 0.0;\n        float sumIdx = 0.0;\n        for (int i = 0; i < 16; i++) {\n            int base = i * 4;\n            float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n            float raw = clamp(sqrt(max(s, 0.0)) * 1.15, 0.0, 1.0);\n            float bVal = max(raw, specB[i] * 0.82);\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            sumW += bVal;\n            sumIdx += bVal * (float(i) / 15.0);\n        }\n        float rawCent = sumW > 0.02 ? clamp(sumIdx / sumW, 0.0, 1.0) : 0.5;\n        centS = centS * 0.78 + rawCent * 0.22;\n        float rawPan = clamp((levelR - levelL) / max(levelL + levelR, 0.05), -1.0, 1.0);\n        panS = panS * 0.78 + rawPan * 0.22;\n        for (int j = 0; j < 64; j++) {\n            int wi = j * 9;\n            waveBuf[j] = clamp((waveL[wi] + waveR[wi]) * 0.55, -0.95, 0.95);\n        }\n        bBeat = bass_beat ? 1.0 : bBeat * 0.85;\n        if (bBeat < 0.006) { bBeat = 0.0; }\n        mBeat = mid_beat ? 1.0 : mBeat * 0.85;\n        if (mBeat < 0.006) { mBeat = 0.0; }\n        tBeat = treb_beat ? 1.0 : tBeat * 0.85;\n        if (tBeat < 0.006) { tBeat = 0.0; }\n        stereoPan = panS;\n        centroid = centS;\n        trkHot = true;\n    } else if (trkHot) {\n        bool anyHot = false;\n        for (int i = 0; i < 16; i++) {\n            float bVal = specB[i] * 0.78;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            if (bVal > 0.0) { anyHot = true; }\n        }\n        for (int j = 0; j < 64; j++) {\n            float wVal = waveBuf[j] * 0.72;\n            if (abs(wVal) < 0.006) { wVal = 0.0; }\n            waveBuf[j] = wVal;\n            if (wVal != 0.0) { anyHot = true; }\n        }\n        bBeat = bBeat * 0.78;\n        if (bBeat < 0.006) { bBeat = 0.0; } else { anyHot = true; }\n        mBeat = mBeat * 0.78;\n        if (mBeat < 0.006) { mBeat = 0.0; } else { anyHot = true; }\n        tBeat = tBeat * 0.78;\n        if (tBeat < 0.006) { tBeat = 0.0; } else { anyHot = true; }\n        panS = panS * 0.78;\n        if (abs(panS) < 0.006) { panS = 0.0; } else { anyHot = true; }\n        float cDiff = centS - 0.5;\n        if (abs(cDiff) < 0.006) { centS = 0.5; } else { centS = 0.5 + cDiff * 0.78; anyHot = true; }\n        stereoPan = panS;\n        centroid = centS;\n        trkHot = anyHot;\n    } else {\n        stereoPan = 0.0;\n        centroid = 0.5;\n    }\n    float rawL = (playing && !lowBat) ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = (playing && !lowBat) ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n    clipLamp = skin.decay((playing && !lowBat && overload) ? 1.0 : 0.0, 0.90);\n}\n",
   "parts": {
     "wyBtn": {
       "with": {
@@ -161,12 +161,15 @@
         {
           "type": "shader",
           "shader": "wytracker",
+          "data": { "bars": "specB", "scope": "waveBuf" },
           "uniforms": {
             "animT": "=animT",
-            "bass": "=sBass",
-            "mid": "=sMid",
-            "treb": "=sTreb",
-            "pulse": "=sPulse",
+            "stereoPan": "=stereoPan",
+            "centroid": "=centroid",
+            "bBeat": "=bBeat",
+            "mBeat": "=mBeat",
+            "tBeat": "=tBeat",
+            "clipLamp": "=clipLamp",
             "deepCol": "=deepCol",
             "lineCol": "=lineCol",
             "accentCol": "=accent",
@@ -237,7 +240,7 @@
     },
     "metaBlock": {
       "type": "box",
-      "style": { "gap": 4 },
+      "style": { "gap": 3 },
       "children": [
         {
           "type": "box",
@@ -253,7 +256,7 @@
     },
     "seekBlock": {
       "type": "box",
-      "style": { "gap": 6 },
+      "style": { "gap": 4 },
       "children": [
         {
           "type": "box",
@@ -423,7 +426,7 @@
         "shader": "steel",
         "bleed": true,
         "fixed": true,
-        "uniforms": { "bgCol": "=bgCol", "tickCol": "=lineCol", "markerCol": "=accent" },
+        "uniforms": { "bgCol": "=bgCol", "tickCol": "=lineCol", "markerCol": "=accent", "isTv": "=tv ? 1.0 : 0.0" },
         "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
       },
       {
@@ -444,13 +447,15 @@
           { "use": "headerPlate" },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "padding": 10, "gap": 10, "justifyContent": "space-between" },
+            "style": { "flex": 1, "minHeight": 0, "padding": 10, "gap": 8, "justifyContent": "space-between" },
+            "styleTv": { "gap": 6 },
             "children": [
               { "type": "shader", "shader": "wyframe", "uniforms": { "surfaceCol": "=surfaceCol", "lineCol": "=lineCol", "accentCol": "=accent" }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
               {
                 "when": "=!tv || !beside",
                 "type": "box",
-                "style": { "flex": 1, "minHeight": 0, "justifyContent": "center", "gap": 12 },
+                "style": { "flex": 1, "minHeight": 0, "justifyContent": "center", "gap": 8 },
+                "styleTv": { "gap": 6 },
                 "children": [
                   {
                     "type": "box",
@@ -462,6 +467,7 @@
                         "stroke": "=lineHiCol",
                         "strokeWidth": 1,
                         "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "padding": 2 },
+                        "styleTv": { "maxHeight": 204, "maxWidth": 204 },
                         "children": [ { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 } } ]
                       },
                       { "use": "trackerPanel", "when": "=!lyricsOn && trkOn" },
@@ -481,10 +487,10 @@
                     "when": "=!lyricsOn && !trkOn",
                     "stroke": "=lineHiCol",
                     "strokeWidth": 1,
-                    "style": { "width": 144, "height": 144, "padding": 2, "flexShrink": 0 },
+                    "style": { "width": 184, "height": 184, "padding": 2, "flexShrink": 0 },
                     "children": [ { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } } ]
                   },
-                  { "type": "box", "when": "=!lyricsOn && trkOn", "style": { "width": 160, "height": 144, "flexShrink": 0 }, "children": [ { "use": "trackerPanel" } ] },
+                  { "type": "box", "when": "=!lyricsOn && trkOn", "style": { "width": 200, "height": 184, "flexShrink": 0 }, "children": [ { "use": "trackerPanel" } ] },
                   { "type": "lyrics", "when": "=lyricsOn", "font": "fonts/sharetech-regular.ttf", "size": 17, "color": "=skin.alpha(textInk, 0.58)", "sung": "=accent", "style": { "flex": 1, "height": "100%" } },
                   { "type": "box", "when": "=!lyricsOn", "style": { "flex": 1, "minWidth": 0 }, "children": [ { "use": "metaBlock" } ] }
                 ]
@@ -522,7 +528,7 @@
               { "type": "lyrics", "when": "=lyricsOn", "font": "fonts/sharetech-regular.ttf", "size": 19, "color": "=skin.alpha(textInk, 0.58)", "sung": "=accent", "style": { "flex": 1, "height": "100%" } },
               {
                 "type": "box",
-                "style": { "flex": 1, "minWidth": 0, "gap": 12, "justifyContent": "center" },
+                "style": { "flex": 1, "minWidth": 0, "gap": 8, "justifyContent": "center" },
                 "children": [
                   { "use": "metaBlock" },
                   { "use": "seekBlock" },
@@ -623,7 +629,7 @@
                       "style": { "flex": 1, "minWidth": 0, "gap": 1 },
                       "children": [
                         { "type": "text", "text": "{item.title}", "font": "fonts/sharetech-regular.ttf", "case": "upper", "size": 13, "lineHeight": 17, "color": "=textInk", "current": { "color": "=accent" }, "hovered": { "color": "=accent2" }, "lines": 1 },
-                        { "type": "text", "text": "{item.artist}", "font": "fonts/sharetech-regular.ttf", "case": "upper", "size": 12, "lineHeight": 15, "color": "=mutedInk", "lines": 1 }
+                        { "type": "text", "text": "{item.artist}", "font": "fonts/sharetech-regular.ttf", "case": "upper", "size": 12, "lineHeight": 15, "color": "=mutedInk", "current": { "color": "=textInk" }, "hovered": { "color": "=textInk" }, "lines": 1 }
                       ]
                     },
                     { "type": "rating", "color": "=accent", "track": "=lineCol", "size": 8, "style": { "flexShrink": 0 } },
@@ -661,7 +667,7 @@
                       "style": { "flex": 1, "minWidth": 0, "gap": 1 },
                       "children": [
                         { "type": "text", "text": "{item.title}", "font": "fonts/sharetech-regular.ttf", "case": "upper", "size": 13, "lineHeight": 17, "color": "=textInk", "hovered": { "color": "=accent2" }, "lines": 1 },
-                        { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/sharetech-regular.ttf", "case": "upper", "size": 12, "lineHeight": 15, "color": "=mutedInk", "lines": 1 },
+                        { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/sharetech-regular.ttf", "case": "upper", "size": 12, "lineHeight": 15, "color": "=mutedInk", "hovered": { "color": "=textInk" }, "lines": 1 },
                         { "type": "text", "text": "{item.artist} · YOUR PICK", "when": "=item.addedByMe", "font": "fonts/sharetech-regular.ttf", "case": "upper", "size": 12, "lineHeight": 15, "color": "=accent", "lines": 1 }
                       ]
                     },
@@ -712,7 +718,7 @@
                           "style": { "flex": 1, "minWidth": 0, "gap": 1 },
                           "children": [
                             { "type": "text", "text": "{item.title}", "font": "fonts/sharetech-regular.ttf", "case": "upper", "size": 13, "lineHeight": 17, "color": "=textInk", "hovered": { "color": "=accent2" }, "lines": 1 },
-                            { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/sharetech-regular.ttf", "case": "upper", "size": 12, "lineHeight": 15, "color": "=mutedInk", "lines": 1 },
+                            { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/sharetech-regular.ttf", "case": "upper", "size": 12, "lineHeight": 15, "color": "=mutedInk", "hovered": { "color": "=textInk" }, "lines": 1 },
                             { "type": "text", "text": "{item.artist} · YOUR PICK", "when": "=item.addedByMe", "font": "fonts/sharetech-regular.ttf", "case": "upper", "size": 12, "lineHeight": 15, "color": "=accent", "lines": 1 }
                           ]
                         },

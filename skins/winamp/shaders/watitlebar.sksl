@@ -7,6 +7,7 @@ uniform float4 hiCol;
 uniform float4 ridgeCol;
 uniform float4 ridgeHi;
 uniform float gapWidth;
+uniform float rightMargin;
 
 half4 main(float2 p) {
   float pr = max(pixelRatio, 1.0);
@@ -28,8 +29,9 @@ half4 main(float2 p) {
     // Iconic gold ridge lines flanking the centered WINAMP title.
     float midX = resolution.x * 0.5;
     float halfGap = gapWidth * 0.5;
-    float sideMargin = 6.0;
-    float inRidgeX = (p.x >= sideMargin && p.x <= resolution.x - sideMargin && (p.x < midX - halfGap || p.x > midX + halfGap)) ? 1.0 : 0.0;
+    float leftMargin = 6.0;
+    float rMargin = max(rightMargin, 6.0);
+    float inRidgeX = (p.x >= leftMargin && p.x <= resolution.x - rMargin && (p.x < midX - halfGap || p.x > midX + halfGap)) ? 1.0 : 0.0;
     float midY = H * 0.5;
     float dy = q.y - midY;
     if (inRidgeX > 0.5 && abs(dy) <= px * 4.0) {

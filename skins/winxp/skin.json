@@ -8,7 +8,8 @@
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
-  "queueFade": 36,
+  "queueBackdrop": "continue",
+  "queueFade": 20,
   "settings": [
     {
       "key": "scheme",
@@ -25,7 +26,7 @@
       ]
     }
   ],
-  "program": "// Windows XP (Luna) — full-bleed edge-to-edge Luna chrome with Energy Bars Visualizer\nstate bool lowBat;\nstate bool vizOn;\nstate float animT;\nout color faceBg, panelBg, surface2, borderCol, accent, selectBg, headingCol, captionInk, trayInk, textInk, mutedInk, btnIconInk;\nout float meterL, meterR, vzBass, vzMid, vzTreb, vzBeat;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.xpVizP || t.node == nodes.xpVizL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    faceBg = #ece9d8;\n    panelBg = #fcfcfe;\n    surface2 = #e3e0cd;\n    borderCol = #aca899;\n    accent = #0054e3;\n    selectBg = #316ac5;\n    headingCol = #1c3f94;\n    captionInk = #ffffff;\n    trayInk = #ffffff;\n    textInk = #000000;\n    mutedInk = #5a5a5a;\n    btnIconInk = #1f5fbf;\n\n    if (scheme > 0.5 && scheme < 1.5) {\n        accent = #5a7634;\n        selectBg = #5a7634;\n        headingCol = #4a6428;\n        captionInk = #1f2a10;\n        trayInk = #1f2a10;\n        btnIconInk = #4a6428;\n    } else if (scheme > 1.5 && scheme < 2.5) {\n        faceBg = #e3e2e8;\n        surface2 = #d8d7df;\n        borderCol = #9e9fb4;\n        accent = #4d4f7c;\n        selectBg = #3c3e66;\n        headingCol = #3c3e66;\n        captionInk = #15162a;\n        trayInk = #15162a;\n        btnIconInk = #3c3e66;\n    } else if (scheme > 2.5 && scheme < 3.5) {\n        faceBg = #ececec;\n        surface2 = #e2e2e2;\n        borderCol = #9a9a9a;\n        accent = #3c3c3c;\n        selectBg = #3c3c3c;\n        headingCol = #1f1f1f;\n        btnIconInk = #2a2a2a;\n    } else if (scheme > 3.5) {\n        faceBg = #e9e9e9;\n        surface2 = #dfdfdf;\n        borderCol = #9a9a9a;\n        accent = #b5530d;\n        selectBg = #b5530d;\n        headingCol = #8a3f06;\n        btnIconInk = #3a3a3a;\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    bool activeAnim = playing && !lowBat;\n    bool vizVisible = vizOn && !lyricsOn;\n    if (activeAnim && vizVisible) {\n        animT += dt;\n    }\n    float rawL = activeAnim ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = activeAnim ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    float rawB = (activeAnim && vizVisible) ? clamp(bass_att * 0.55, 0.0, 1.0) : 0.0;\n    float rawM = (activeAnim && vizVisible) ? clamp(mid_att * 0.55, 0.0, 1.0) : 0.0;\n    float rawT = (activeAnim && vizVisible) ? clamp(treb_att * 0.55, 0.0, 1.0) : 0.0;\n    float rawK = (activeAnim && vizVisible && beat) ? 1.0 : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n    vzBass = skin.decay(rawB, 0.88);\n    vzMid = skin.decay(rawM, 0.88);\n    vzTreb = skin.decay(rawT, 0.88);\n    vzBeat = skin.decay(rawK, 0.82);\n}\n",
+  "program": "// Windows XP (Luna) — full-bleed edge-to-edge Luna chrome with Real Sonic Energy Bars & Scope Visualizer\nstate bool lowBat;\nstate bool vizOn;\nstate bool vizHot;\nstate float specB[16];\nstate float specP[16];\nstate float waveBuf[64];\nout color faceBg, panelBg, surface2, borderCol, accent, selectBg, headingCol, captionInk, trayInk, textInk, mutedInk, btnIconInk;\nout float meterL, meterR, topBandH, botBandY;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.xpVizP || t.node == nodes.xpVizL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    faceBg = #ece9d8;\n    panelBg = #fcfcfe;\n    surface2 = #e3e0cd;\n    borderCol = #aca899;\n    accent = #0054e3;\n    selectBg = #316ac5;\n    headingCol = #1c3f94;\n    captionInk = #ffffff;\n    trayInk = #ffffff;\n    textInk = #000000;\n    mutedInk = #5a5a5a;\n    btnIconInk = #1f5fbf;\n\n    if (scheme > 0.5 && scheme < 1.5) {\n        accent = #5a7634;\n        selectBg = #5a7634;\n        headingCol = #4a6428;\n        captionInk = #1f2a10;\n        trayInk = #1f2a10;\n        btnIconInk = #4a6428;\n    } else if (scheme > 1.5 && scheme < 2.5) {\n        faceBg = #e3e2e8;\n        surface2 = #d8d7df;\n        borderCol = #9e9fb4;\n        accent = #4d4f7c;\n        selectBg = #3c3e66;\n        headingCol = #3c3e66;\n        captionInk = #15162a;\n        trayInk = #15162a;\n        btnIconInk = #3c3e66;\n    } else if (scheme > 2.5 && scheme < 3.5) {\n        faceBg = #ececec;\n        surface2 = #e2e2e2;\n        borderCol = #9a9a9a;\n        accent = #3c3c3c;\n        selectBg = #3c3c3c;\n        headingCol = #1f1f1f;\n        btnIconInk = #2a2a2a;\n    } else if (scheme > 3.5) {\n        faceBg = #e9e9e9;\n        surface2 = #dfdfdf;\n        borderCol = #9a9a9a;\n        accent = #b5530d;\n        selectBg = #b5530d;\n        headingCol = #8a3f06;\n        btnIconInk = #3a3a3a;\n    }\n\n    if (nodes.xpTitleL.h > 0.0) {\n        topBandH = nodes.xpTitleL.y + nodes.xpTitleL.h;\n    } else if (nodes.xpTitleP.h > 0.0) {\n        topBandH = nodes.xpTitleP.y + nodes.xpTitleP.h;\n    } else {\n        topBandH = 40.0;\n    }\n\n    if (nodes.xpTaskL.h > 0.0) {\n        botBandY = nodes.xpTaskL.y;\n    } else if (nodes.xpTaskP.h > 0.0) {\n        botBandY = nodes.xpTaskP.y;\n    } else {\n        botBandY = max(height - 42.0, topBandH + 1.0);\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n    bool activeAnim = playing && !lowBat;\n    bool vizActive = activeAnim && vizOn && !lyricsOn;\n    float rawL = activeAnim ? clamp(sqrt(levelL) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = activeAnim ? clamp(sqrt(levelR) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.88);\n    meterR = skin.decay(rawR, 0.88);\n\n    if (vizActive || vizHot) {\n        bool anyV = false;\n        float fall = dt * 0.42;\n        for (int i = 0; i < 16; i++) {\n            float raw = 0.0;\n            if (vizActive) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.12, 0.0, 1.0);\n            }\n            float bVal = vizActive ? max(raw, specB[i] * 0.84) : specB[i] * 0.78;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            float pVal = max(bVal, specP[i] - (vizActive ? fall : 0.06));\n            if (pVal < 0.006) { pVal = 0.0; }\n            specP[i] = pVal;\n            if (pVal > 0.0) { anyV = true; }\n        }\n        for (int j = 0; j < 64; j++) {\n            float wVal = 0.0;\n            if (vizActive) {\n                int wi = j * 9;\n                wVal = clamp((waveL[wi] + waveR[wi]) * 0.55, -0.95, 0.95);\n            } else {\n                wVal = waveBuf[j] * 0.72;\n                if (abs(wVal) < 0.006) { wVal = 0.0; }\n            }\n            waveBuf[j] = wVal;\n            if (wVal != 0.0) { anyV = true; }\n        }\n        vizHot = anyV;\n    }\n}\n",
   "parts": {
     "xpBtn": {
       "with": {
@@ -191,38 +192,23 @@
       ]
     },
     "titleBar": {
+      "with": { "titleId": "xpTitleP" },
       "type": "box",
+      "safe": "top",
       "style": { "width": "100%" },
       "children": [
         {
-          "type": "shader",
-          "shader": "titlebar",
-          "uniforms": {
-            "scheme": "=scheme"
-          },
-          "style": {
-            "position": "absolute",
-            "left": 0,
-            "right": 0,
-            "top": 0,
-            "bottom": 0
-          }
-        },
-        {
           "type": "box",
-          "safe": "top",
+          "as": "$titleId",
           "style": {
-            "minHeight": 36,
+            "height": 36,
             "flexDirection": "row",
             "alignItems": "center",
-            "paddingTop": 10,
-            "paddingBottom": 5,
             "paddingHorizontal": 10,
             "gap": 8
           },
           "styleTv": {
-            "paddingTop": 6,
-            "paddingBottom": 6,
+            "height": 38,
             "paddingHorizontal": 4
           },
           "children": [
@@ -514,45 +500,39 @@
           "type": "shader",
           "shader": "xpviz",
           "uniforms": {
-            "scheme": "=scheme",
-            "animT": "=floor(animT * 30.0) / 30.0",
-            "vzBass": "=floor(vzBass * 64.0) / 64.0",
-            "vzMid": "=floor(vzMid * 64.0) / 64.0",
-            "vzTreb": "=floor(vzTreb * 64.0) / 64.0",
-            "vzBeat": "=floor(vzBeat * 32.0) / 32.0",
-            "levelL": "=floor(meterL * 32.0) / 32.0",
-            "levelR": "=floor(meterR * 32.0) / 32.0"
+            "scheme": "=scheme"
+          },
+          "data": {
+            "bars": "specB",
+            "peaks": "specP",
+            "scope": "waveBuf"
           },
           "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
         }
       ]
     },
     "taskbar": {
+      "with": { "taskId": "xpTaskP" },
       "type": "box",
+      "safe": "bottom",
       "style": { "width": "100%" },
       "children": [
         {
-          "type": "shader",
-          "shader": "taskbar",
-          "uniforms": { "scheme": "=scheme" },
-          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-        },
-        {
           "type": "box",
-          "safe": "bottom",
+          "as": "$taskId",
           "style": {
-            "minHeight": 38,
+            "height": 40,
             "flexDirection": "row",
             "alignItems": "center",
             "justifyContent": "space-between",
+            "paddingLeft": 0,
             "paddingRight": 8,
-            "paddingVertical": 4,
             "gap": 8
           },
           "styleTv": {
+            "height": 44,
             "paddingLeft": 4,
-            "paddingRight": 4,
-            "paddingVertical": 6
+            "paddingRight": 4
           },
           "children": [
             {
@@ -632,11 +612,24 @@
     "style": { "flex": 1 },
     "children": [
       {
+        "type": "shader",
+        "shader": "xpbackdrop",
+        "bleed": true,
+        "fixed": true,
+        "uniforms": {
+          "scheme": "=scheme",
+          "faceBg": "=faceBg",
+          "topBandH": "=topBandH",
+          "botBandY": "=botBandY"
+        },
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+      },
+      {
         "when": "portrait",
         "type": "box",
         "style": { "flex": 1, "minHeight": 0 },
         "children": [
-          { "use": "titleBar" },
+          { "use": "titleBar", "with": { "titleId": "xpTitleP" } },
           { "use": "rebar", "with": { "vizId": "xpVizP" } },
           { "type": "box", "fill": "=borderCol", "style": { "height": 1 } },
           {
@@ -690,7 +683,7 @@
               { "use": "volumeStrip", "with": { "volId": "volP" } }
             ]
           },
-          { "use": "taskbar" }
+          { "use": "taskbar", "with": { "taskId": "xpTaskP" } }
         ]
       },
       {
@@ -698,7 +691,7 @@
         "type": "box",
         "style": { "flex": 1, "minHeight": 0 },
         "children": [
-          { "use": "titleBar" },
+          { "use": "titleBar", "with": { "titleId": "xpTitleL" } },
           { "use": "rebar", "with": { "vizId": "xpVizL" } },
           { "type": "box", "fill": "=borderCol", "style": { "height": 1 } },
           {
@@ -736,7 +729,7 @@
               }
             ]
           },
-          { "use": "taskbar" }
+          { "use": "taskbar", "with": { "taskId": "xpTaskL" } }
         ]
       },
       {
@@ -752,13 +745,12 @@
   },
   "below": {
     "type": "box",
-    "fill": "=faceBg",
+    "fill": "=beside ? #00000000 : faceBg",
     "style": { "paddingTop": 0, "paddingBottom": 12 },
     "styleBeside": { "flex": 1, "paddingTop": 0, "paddingBottom": 0, "paddingLeft": 0, "paddingRight": 0 },
     "children": [
       {
         "type": "box",
-        "fill": "=faceBg",
         "styleBeside": { "flex": 1, "minHeight": 0 },
         "children": [
           {
@@ -774,20 +766,11 @@
           {
             "type": "box",
             "when": "beside",
-            "style": { "width": "100%" },
+            "style": { "width": "100%", "height": 36, "flexDirection": "row", "alignItems": "center", "paddingHorizontal": 10, "gap": 8 },
+            "styleTv": { "height": 38, "paddingHorizontal": 10 },
             "children": [
-              { "type": "shader", "shader": "titlebar", "uniforms": { "scheme": "=scheme" }, "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } },
-              {
-                "type": "box",
-                "safe": "top",
-                "style": { "minHeight": 36, "flexDirection": "row", "alignItems": "center", "paddingTop": 10, "paddingBottom": 5, "paddingHorizontal": 10, "gap": 8 },
-                "styleTv": { "paddingTop": 6, "paddingBottom": 6, "paddingHorizontal": 10 },
-                "children": [
-                  { "type": "icon", "icon": "queue", "color": "=captionInk", "style": { "width": 16, "height": 16 } },
-                  { "type": "text", "text": "Playlist", "font": "fonts/notosans-bold.ttf", "size": 13, "lineHeight": 18, "color": "=captionInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
-                  { "type": "box", "when": "!tv", "style": { "width": 1, "height": 26 } }
-                ]
-              }
+              { "type": "icon", "icon": "queue", "color": "=captionInk", "style": { "width": 16, "height": 16 } },
+              { "type": "text", "text": "Playlist", "font": "fonts/notosans-bold.ttf", "size": 13, "lineHeight": 18, "color": "=captionInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } }
             ]
           },
           {
@@ -982,23 +965,10 @@
           {
             "type": "box",
             "when": "beside",
-            "style": { "width": "100%" },
+            "style": { "width": "100%", "height": 40, "flexDirection": "row", "alignItems": "center", "justifyContent": "flex-end", "paddingHorizontal": 10, "gap": 8 },
+            "styleTv": { "height": 44, "paddingHorizontal": 10 },
             "children": [
-              {
-                "type": "shader",
-                "shader": "taskbar",
-                "uniforms": { "scheme": "=scheme" },
-                "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
-              },
-              {
-                "type": "box",
-                "safe": "bottom",
-                "style": { "minHeight": 40, "flexDirection": "row", "alignItems": "center", "justifyContent": "flex-end", "paddingHorizontal": 10, "paddingVertical": 4, "gap": 8 },
-                "styleTv": { "minHeight": 44, "paddingHorizontal": 10, "paddingVertical": 6 },
-                "children": [
-                  { "type": "text", "text": "Track {queuePosition} of {queueLength}", "when": "=queueLength > 0", "font": "fonts/notosans-semibold.ttf", "size": 11, "lineHeight": 16, "color": "=trayInk", "lines": 1 }
-                ]
-              }
+              { "type": "text", "text": "Track {queuePosition} of {queueLength}", "when": "=queueLength > 0", "font": "fonts/notosans-semibold.ttf", "size": 11, "lineHeight": 16, "color": "=trayInk", "lines": 1 }
             ]
           }
         ]

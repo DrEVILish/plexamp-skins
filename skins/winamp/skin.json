@@ -24,10 +24,10 @@
       ]
     }
   ],
-  "program": "// Winamp Classic — brushed indigo-grey 2.x chassis, gold titlebar ridges, silver keys, llama-green LCD & playlist\nstate bool lowBat;\nstate int waMode = 0;\nstate bool specHot;\nstate bool waveHot;\nstate float specB[16];\nstate float specP[16];\nstate float waveBuf[64];\n\nout color faceCol, midCol, shadowCol, hiCol, ridgeCol, ridgeHi;\nout color keyHi, keyFace, keyFoot, keyShadow, keyEdge, keyInk, keyActiveInk;\nout color lcdCol, lcdDim, plGreen, textInk, mutedInk, selBg, focusCol;\nout string vizLabel;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.waVizP || e.node == nodes.waVizL) {\n        waMode = waMode >= 2 ? 0 : waMode + 1;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Classic 2.x Indigo (#32324f)\n    faceCol = #32324f;\n    midCol = #484861;\n    shadowCol = #1b1b2b;\n    hiCol = #686883;\n    ridgeCol = #c7b070;\n    ridgeHi = #ffefa6;\n    keyHi = #f0ffff;\n    keyFace = #deeff1;\n    keyFoot = #d2dfe7;\n    keyShadow = #8e9cad;\n    keyEdge = #414f61;\n    keyInk = #1b1b2b;\n    keyActiveInk = #006400;\n    lcdCol = #00ff00;\n    lcdDim = #009c00;\n    plGreen = #00e000;\n    textInk = #dfe3ee;\n    mutedInk = #bcc0d0;\n    selBg = #0000c8;\n    focusCol = #ffefa6;\n\n    if (chassis > 0.5 && chassis < 1.5) {\n        // 1: Modern Slate\n        faceCol = #2c323e;\n        midCol = #414a5c;\n        shadowCol = #151922;\n        hiCol = #66738c;\n        ridgeCol = #88b0d8;\n        ridgeHi = #d0e8ff;\n        keyHi = #f4faff;\n        keyFace = #dbe6f0;\n        keyFoot = #c6d4e2;\n        keyShadow = #7f91a6;\n        keyEdge = #344154;\n        keyInk = #151922;\n        keyActiveInk = #005c38;\n        lcdCol = #00ff90;\n        lcdDim = #009e58;\n        plGreen = #00e880;\n        textInk = #e4ebf5;\n        mutedInk = #b6c2d4;\n        selBg = #16408c;\n        focusCol = #d0e8ff;\n    } else if (chassis > 1.5 && chassis < 2.5) {\n        // 2: Bento Dark\n        faceCol = #22242d;\n        midCol = #333746;\n        shadowCol = #0f1016;\n        hiCol = #555c72;\n        ridgeCol = #cfa852;\n        ridgeHi = #ffe8a8;\n        keyHi = #eef3f7;\n        keyFace = #d2dbe3;\n        keyFoot = #bfc9d4;\n        keyShadow = #7d8794;\n        keyEdge = #2e3440;\n        keyInk = #111318;\n        keyActiveInk = #205c00;\n        lcdCol = #a4ff30;\n        lcdDim = #629e18;\n        plGreen = #94ec24;\n        textInk = #e2e6f0;\n        mutedInk = #b0b6c6;\n        selBg = #222e7a;\n        focusCol = #ffe8a8;\n    } else if (chassis > 2.5) {\n        // 3: Amber Gold\n        faceCol = #3a2e22;\n        midCol = #544432;\n        shadowCol = #1c150e;\n        hiCol = #806a50;\n        ridgeCol = #e0a838;\n        ridgeHi = #ffe694;\n        keyHi = #fffaf0;\n        keyFace = #ede2ce;\n        keyFoot = #dfd0b6;\n        keyShadow = #99886e;\n        keyEdge = #473a2b;\n        keyInk = #1c150e;\n        keyActiveInk = #6e3600;\n        lcdCol = #ffbb18;\n        lcdDim = #a67408;\n        plGreen = #f2ac14;\n        textInk = #f2e8d8;\n        mutedInk = #cbbba2;\n        selBg = #7c3800;\n        focusCol = #ffe694;\n    }\n\n    if (waMode == 0) { vizLabel = \"ART+SPEC\"; }\n    else if (waMode == 1) { vizLabel = \"SPECTRUM\"; }\n    else { vizLabel = \"SCOPE\"; }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat && !lyricsOn;\n    bool specOn = activeAnim && waMode != 2;\n    bool waveOn = activeAnim && waMode == 2;\n    float fall = dt * 0.45;\n    if (specOn || specHot) {\n        bool anyS = false;\n        for (int i = 0; i < 16; i++) {\n            float raw = 0.0;\n            if (specOn) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.12, 0.0, 1.0);\n            }\n            float bVal = specOn ? max(raw, specB[i] * 0.84) : specB[i] * 0.80;\n            if (bVal < 0.008) { bVal = 0.0; }\n            specB[i] = bVal;\n            float pVal = max(bVal, specP[i] - (specOn ? fall : 0.06));\n            if (pVal < 0.008) { pVal = 0.0; }\n            specP[i] = pVal;\n            if (pVal > 0.0) { anyS = true; }\n        }\n        specHot = anyS;\n    }\n    if (waveOn || waveHot) {\n        bool anyW = false;\n        for (int j = 0; j < 64; j++) {\n            float wVal = 0.0;\n            if (waveOn) {\n                int wi = j * 9;\n                wVal = clamp((waveL[wi] + waveR[wi]) * 0.65, -0.95, 0.95);\n            } else {\n                wVal = waveBuf[j] * 0.72;\n                if (abs(wVal) < 0.006) { wVal = 0.0; }\n            }\n            waveBuf[j] = wVal;\n            if (wVal != 0.0) { anyW = true; }\n        }\n        waveHot = anyW;\n    }\n}\n",
+  "program": "// Winamp Classic — brushed indigo-grey 2.x chassis, gold titlebar ridges, silver keys, llama-green LCD & playlist\nstate bool lowBat;\nstate int waMode = 0;\nstate bool specHot;\nstate bool waveHot;\nstate float specB[16];\nstate float specP[16];\nstate float waveBuf[64];\n\nout color faceCol, midCol, shadowCol, hiCol, ridgeCol, ridgeHi;\nout color keyHi, keyFace, keyFoot, keyShadow, keyEdge, keyInk, keyActiveInk;\nout color lcdCol, lcdDim, plGreen, textInk, mutedInk, selBg, focusCol;\nout string vizLabel;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.waVizP || e.node == nodes.waVizL) {\n        waMode = waMode >= 2 ? 0 : waMode + 1;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Classic 2.x Indigo (#32324f)\n    faceCol = #32324f;\n    midCol = #484861;\n    shadowCol = #1b1b2b;\n    hiCol = #686883;\n    ridgeCol = #c7b070;\n    ridgeHi = #ffefa6;\n    keyHi = #f0ffff;\n    keyFace = #deeff1;\n    keyFoot = #d2dfe7;\n    keyShadow = #8e9cad;\n    keyEdge = #414f61;\n    keyInk = #1b1b2b;\n    keyActiveInk = #006400;\n    lcdCol = #00ff00;\n    lcdDim = #00c400;\n    plGreen = #00e000;\n    textInk = #dfe3ee;\n    mutedInk = #bcc0d0;\n    selBg = #0000c8;\n    focusCol = #ffefa6;\n\n    if (chassis > 0.5 && chassis < 1.5) {\n        // 1: Modern Slate\n        faceCol = #2c323e;\n        midCol = #414a5c;\n        shadowCol = #151922;\n        hiCol = #66738c;\n        ridgeCol = #88b0d8;\n        ridgeHi = #d0e8ff;\n        keyHi = #f4faff;\n        keyFace = #dbe6f0;\n        keyFoot = #c6d4e2;\n        keyShadow = #7f91a6;\n        keyEdge = #344154;\n        keyInk = #151922;\n        keyActiveInk = #005c38;\n        lcdCol = #00ff90;\n        lcdDim = #00c470;\n        plGreen = #00e880;\n        textInk = #e4ebf5;\n        mutedInk = #b6c2d4;\n        selBg = #16408c;\n        focusCol = #d0e8ff;\n    } else if (chassis > 1.5 && chassis < 2.5) {\n        // 2: Bento Dark\n        faceCol = #22242d;\n        midCol = #333746;\n        shadowCol = #0f1016;\n        hiCol = #5d657d;\n        ridgeCol = #cfa852;\n        ridgeHi = #ffe8a8;\n        keyHi = #eef3f7;\n        keyFace = #d2dbe3;\n        keyFoot = #bfc9d4;\n        keyShadow = #7d8794;\n        keyEdge = #2e3440;\n        keyInk = #111318;\n        keyActiveInk = #205c00;\n        lcdCol = #a4ff30;\n        lcdDim = #7bc422;\n        plGreen = #94ec24;\n        textInk = #e2e6f0;\n        mutedInk = #b0b6c6;\n        selBg = #222e7a;\n        focusCol = #ffe8a8;\n    } else if (chassis > 2.5) {\n        // 3: Amber Gold\n        faceCol = #3a2e22;\n        midCol = #544432;\n        shadowCol = #1c150e;\n        hiCol = #806a50;\n        ridgeCol = #e0a838;\n        ridgeHi = #ffe694;\n        keyHi = #fffaf0;\n        keyFace = #ede2ce;\n        keyFoot = #dfd0b6;\n        keyShadow = #99886e;\n        keyEdge = #473a2b;\n        keyInk = #1c150e;\n        keyActiveInk = #6e3600;\n        lcdCol = #ffbb18;\n        lcdDim = #cc9214;\n        plGreen = #f2ac14;\n        textInk = #f2e8d8;\n        mutedInk = #cbbba2;\n        selBg = #7c3800;\n        focusCol = #ffe694;\n    }\n\n    if (waMode == 0) { vizLabel = \"ART+SPEC\"; }\n    else if (waMode == 1) { vizLabel = \"SPECTRUM\"; }\n    else { vizLabel = \"SCOPE\"; }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat && !lyricsOn;\n    bool specOn = activeAnim && waMode != 2;\n    bool waveOn = activeAnim && waMode == 2;\n    float fall = dt * 0.45;\n    if (specOn || specHot) {\n        bool anyS = false;\n        for (int i = 0; i < 16; i++) {\n            float raw = 0.0;\n            if (specOn) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.12, 0.0, 1.0);\n            }\n            float bVal = specOn ? max(raw, specB[i] * 0.84) : specB[i] * 0.80;\n            if (bVal < 0.008) { bVal = 0.0; }\n            specB[i] = bVal;\n            float pVal = max(bVal, specP[i] - (specOn ? fall : 0.06));\n            if (pVal < 0.008) { pVal = 0.0; }\n            specP[i] = pVal;\n            if (pVal > 0.0) { anyS = true; }\n        }\n        specHot = anyS;\n    }\n    if (waveOn || waveHot) {\n        bool anyW = false;\n        for (int j = 0; j < 64; j++) {\n            float wVal = 0.0;\n            if (waveOn) {\n                int wi = j * 9;\n                wVal = clamp((waveL[wi] + waveR[wi]) * 0.65, -0.95, 0.95);\n            } else {\n                wVal = waveBuf[j] * 0.72;\n                if (abs(wVal) < 0.006) { wVal = 0.0; }\n            }\n            waveBuf[j] = wVal;\n            if (wVal != 0.0) { anyW = true; }\n        }\n        waveHot = anyW;\n    }\n}\n",
   "parts": {
     "waTitleStrip": {
-      "with": { "title": "WINAMP", "gapW": 78, "showActions": 1 },
+      "with": { "title": "WINAMP", "gapW": 78, "showActions": 1, "rightMargin": 32 },
       "type": "box",
       "style": { "height": 24, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 6 },
       "children": [
@@ -41,7 +41,8 @@
             "hiCol": "=hiCol",
             "ridgeCol": "=ridgeCol",
             "ridgeHi": "=ridgeHi",
-            "gapWidth": "$gapW"
+            "gapWidth": "$gapW",
+            "rightMargin": "=tv ? 6.0 : ($rightMargin)"
           },
           "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
         },
@@ -162,17 +163,17 @@
       ]
     },
     "waLedTextKey": {
-      "with": { "text": "EQ", "w": 48, "h": 28, "hasLed": 1, "active": "0.0" },
+      "with": { "text": "EQ", "w": 48, "h": 28, "hasLed": 1, "active": "0.0", "padLeft": 10, "padRight": 6 },
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "style": { "minWidth": "$w", "height": "$h", "paddingLeft": 11, "paddingRight": 6, "alignItems": "center", "justifyContent": "center" },
+      "style": { "minWidth": "$w", "height": "$h", "paddingLeft": "$padLeft", "paddingRight": "$padRight", "alignItems": "center", "justifyContent": "center" },
       "children": [
         {
           "type": "shader",
           "shader": "wakey",
           "uniforms": {
-            "mode": "=pressed || ($active) > 0.5 ? 1.0 : 0.0",
+            "mode": "=pressed ? 1.0 : 0.0",
             "active": "$active",
             "hasLed": "$hasLed",
             "focused": "=hovered ? 1.0 : 0.0",
@@ -187,7 +188,7 @@
           },
           "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
         },
-        { "type": "text", "text": "$text", "font": "fonts/w95fa.otf", "case": "upper", "size": 11, "lineHeight": 14, "tracking": 0.6, "color": "=($active) > 0.5 ? keyActiveInk : keyInk", "lines": 1 }
+        { "type": "text", "text": "$text", "font": "fonts/w95fa.otf", "case": "upper", "size": 11, "lineHeight": 14, "tracking": 0.6, "color": "=keyInk", "lines": 1 }
       ]
     },
     "waPlayKey": {
@@ -228,11 +229,11 @@
           "type": "box",
           "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 3, "flexWrap": "wrap" },
           "children": [
-            { "use": "waLedTextKey", "action": "menu", "with": { "text": "MENU", "label": "Menu", "w": 46, "hasLed": 0 } },
+            { "use": "waLedTextKey", "action": "menu", "with": { "text": "MENU", "label": "Menu", "w": 46, "hasLed": 0, "padLeft": 6, "padRight": 6 } },
             { "use": "waLedTextKey", "action": "eq", "with": { "text": "EQ", "label": "Equalizer", "w": 38, "hasLed": 1, "active": "=eq ? 1.0 : 0.0" } },
             { "use": "waLedTextKey", "action": "dj", "with": { "text": "DJ", "label": "Guest DJ", "w": 38, "hasLed": 1, "active": "=dj > 0.5 ? 1.0 : 0.0" } },
             { "use": "waLedTextKey", "action": "lyrics", "with": { "text": "LYR", "label": "Lyrics", "w": 44, "hasLed": 1, "active": "=lyricsOn ? 1.0 : 0.0" } },
-            { "use": "waLedTextKey", "action": "signalPath", "when": "=quality > 0", "with": { "text": "PATH", "label": "Signal path", "w": 44, "hasLed": 0 } }
+            { "use": "waLedTextKey", "action": "signalPath", "when": "=quality > 0", "with": { "text": "PATH", "label": "Signal path", "w": 44, "hasLed": 0, "padLeft": 6, "padRight": 6 } }
           ]
         },
         {
@@ -241,7 +242,7 @@
           "children": [
             { "use": "waDualKey", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 30, "h": 28, "size": 13, "active": "=casting ? 1.0 : 0.0" } },
             { "use": "waIconKey", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 30, "h": 28, "size": 13, "active": "=rooms > 1 ? 1.0 : 0.0" } },
-            { "use": "waLedTextKey", "action": "queue", "when": "!tv", "with": { "text": "PL", "label": "Playlist", "w": 34, "hasLed": 0 } }
+            { "use": "waLedTextKey", "action": "queue", "when": "!tv", "with": { "text": "PL", "label": "Playlist", "w": 34, "hasLed": 0, "padLeft": 6, "padRight": 6 } }
           ]
         }
       ]
@@ -329,8 +330,8 @@
               "type": "box",
               "style": { "flexDirection": "row", "alignItems": "center", "gap": 6, "flexShrink": 0 },
               "children": [
-                { "type": "text", "text": "MONO", "font": "fonts/w95fa.otf", "size": 10, "lineHeight": 14, "color": "=channels == 1 ? lcdCol : midCol", "lines": 1 },
-                { "type": "text", "text": "STEREO", "font": "fonts/w95fa.otf", "size": 10, "lineHeight": 14, "color": "=channels != 1 ? lcdCol : midCol", "lines": 1 }
+                { "type": "text", "text": "MONO", "font": "fonts/w95fa.otf", "size": 10, "lineHeight": 14, "color": "=channels == 1 ? lcdCol : hiCol", "lines": 1 },
+                { "type": "text", "text": "STEREO", "font": "fonts/w95fa.otf", "size": 10, "lineHeight": 14, "color": "=channels != 1 ? lcdCol : hiCol", "lines": 1 }
               ]
             }
           ]
@@ -448,7 +449,7 @@
                 "role": "button",
                 "label": "Cycle Winamp visualizer mode",
                 "when": "=!lyricsOn",
-                "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "padding": 5, "gap": 4 },
+                "style": { "flex": 1, "minHeight": 0, "width": "100%", "padding": 5, "gap": 4 },
                 "children": [
                   {
                     "type": "shader",
@@ -694,7 +695,7 @@
           }
         ]
       },
-      { "use": "waTitleStrip", "with": { "title": "WINAMP PLAYLIST", "gapW": 146, "showActions": 0 } },
+      { "use": "waTitleStrip", "with": { "title": "WINAMP PLAYLIST", "gapW": 146, "showActions": 0, "rightMargin": 6 } },
       {
         "type": "box",
         "style": { "flex": 1, "minHeight": 0, "padding": 4 },
@@ -745,8 +746,8 @@
                       "type": "box",
                       "style": { "flex": 1, "minWidth": 0, "gap": 1 },
                       "children": [
-                        { "type": "text", "text": "{item.artist} - {item.title}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "current": { "color": "#ffffff" }, "hovered": { "color": "#ffffff" }, "lines": 1 },
-                        { "type": "text", "text": "{item.album}", "font": "mono", "size": 10, "lineHeight": 14, "color": "=lcdDim", "current": { "color": "=ridgeHi" }, "hovered": { "color": "=ridgeHi" }, "lines": 1 }
+                        { "type": "text", "text": "{item.title}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "current": { "color": "#ffffff" }, "hovered": { "color": "#ffffff" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist}[ · {item.album}]", "font": "mono", "size": 11, "lineHeight": 14, "color": "=lcdDim", "current": { "color": "=ridgeHi" }, "hovered": { "color": "=ridgeHi" }, "lines": 1 }
                       ]
                     },
                     { "type": "text", "text": "{item.duration}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "current": { "color": "#ffffff" }, "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 42 } }
@@ -780,9 +781,9 @@
                       "type": "box",
                       "style": { "flex": 1, "minWidth": 0, "gap": 1 },
                       "children": [
-                        { "type": "text", "text": "{item.artist} - {item.title}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "hovered": { "color": "#ffffff" }, "lines": 1 },
-                        { "type": "text", "text": "[{item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "mono", "size": 10, "lineHeight": 14, "color": "=lcdDim", "hovered": { "color": "=ridgeHi" }, "lines": 1 },
-                        { "type": "text", "text": "Your pick", "when": "=item.addedByMe", "font": "mono", "size": 10, "lineHeight": 14, "color": "=ridgeHi", "hovered": { "color": "#ffffff" }, "lines": 1 }
+                        { "type": "text", "text": "{item.title}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "hovered": { "color": "#ffffff" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "mono", "size": 11, "lineHeight": 14, "color": "=lcdDim", "hovered": { "color": "=ridgeHi" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "mono", "size": 11, "lineHeight": 14, "color": "=ridgeHi", "hovered": { "color": "#ffffff" }, "lines": 1 }
                       ]
                     },
                     { "type": "text", "text": "{item.duration}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 42 } }
@@ -829,9 +830,9 @@
                           "type": "box",
                           "style": { "flex": 1, "minWidth": 0, "gap": 1 },
                           "children": [
-                            { "type": "text", "text": "{item.artist} - {item.title}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "hovered": { "color": "#ffffff" }, "lines": 1 },
-                            { "type": "text", "text": "[{item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "mono", "size": 10, "lineHeight": 14, "color": "=lcdDim", "hovered": { "color": "=ridgeHi" }, "lines": 1 },
-                            { "type": "text", "text": "Your pick", "when": "=item.addedByMe", "font": "mono", "size": 10, "lineHeight": 14, "color": "=ridgeHi", "hovered": { "color": "#ffffff" }, "lines": 1 }
+                            { "type": "text", "text": "{item.title}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "hovered": { "color": "#ffffff" }, "lines": 1 },
+                            { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "mono", "size": 11, "lineHeight": 14, "color": "=lcdDim", "hovered": { "color": "=ridgeHi" }, "lines": 1 },
+                            { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "mono", "size": 11, "lineHeight": 14, "color": "=ridgeHi", "hovered": { "color": "#ffffff" }, "lines": 1 }
                           ]
                         },
                         { "type": "text", "text": "{item.duration}", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 42 } }

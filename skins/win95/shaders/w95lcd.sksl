@@ -1,38 +1,27 @@
 uniform float2 resolution;
-uniform float lcdMode; // 0 = Stereo Peak LCD, 1 = 16-Band Green Bar Scope
+uniform float lcdMode; // 0 = Stereo Peak LCD, 1 = 16-Band Real VGA Spectrum
 uniform float levelL;
 uniform float levelR;
-uniform float spBass;
-uniform float spMid;
-uniform float spTreb;
-uniform float spBeat;
-uniform float animT;
+uniform shader bars;   // 16x1 data texture: specB[0..15]
+uniform shader peaks;  // 16x1 data texture: specP[0..15]
 
 half4 main(float2 p) {
   float w = max(resolution.x, 1.0);
   float h = max(resolution.y, 1.0);
 
   if (lcdMode > 0.5 && lcdMode < 1.5) {
-    // Mode 1: Classic 16-band vertical green VGA bar scope with yellow/red peaks.
+    // Mode 1: Real 16-band vertical green VGA bar spectrum with falling yellow/red peak dots.
     float bands = 16.0;
     float cellW = w / bands;
-    float idx = floor(p.x / cellW);
+    float idx = clamp(floor(p.x / cellW), 0.0, bands - 1.0);
     float inCol = step(fract(p.x / cellW), 0.74);
-    float u = (idx + 0.5) / bands;
 
-    // Shape 16 bands from bass, mid, treble, stereo RMS, and beat with smooth musical harmonics.
-    float wBass = exp(-pow((u - 0.14) / 0.20, 2.0));
-    float wMid  = exp(-pow((u - 0.50) / 0.24, 2.0));
-    float wTreb = exp(-pow((u - 0.86) / 0.22, 2.0));
-    float baseLvl = clamp(spBass * wBass * 1.15 + spMid * wMid * 1.10 + spTreb * wTreb * 1.15, 0.0, 1.0);
-    float stereo = mix(levelL, levelR, u);
-    float wave = 0.78 + 0.22 * sin(animT * (4.5 + idx * 0.45) + idx * 1.7);
-    float energy = clamp((baseLvl * 0.70 + stereo * 0.40 + spBeat * wBass * 0.22) * wave, 0.0, 1.0);
-    float qEnergy = floor(energy * 8.0 + 0.01) / 8.0;
+    float lvl = clamp(bars.eval(float2(idx + 0.5, 0.5)).r, 0.0, 1.0);
+    float pk  = clamp(peaks.eval(float2(idx + 0.5, 0.5)).r, 0.0, 1.0);
 
     float rows = 8.0;
     float invY = 1.0 - clamp(p.y / h, 0.0, 1.0);
-    float rowIdx = floor(invY * rows);
+    float rowIdx = clamp(floor(invY * rows), 0.0, rows - 1.0);
     float inRow = step(fract(invY * rows), 0.72);
     float v = (rowIdx + 0.5) / rows;
 
@@ -40,7 +29,19 @@ half4 main(float2 p) {
                : v < 0.84 ? float3(1.0, 1.0, 0.0)
                : float3(1.0, 0.0, 0.0);
     float3 off = float3(0.0, 0.14, 0.0);
-    float3 col1 = (inCol * inRow > 0.5) ? (v <= qEnergy ? lit : off) : float3(0.0);
+
+    float pkRow = clamp(floor(pk * rows), 0.0, rows - 1.0);
+    bool isPeak = pk > 0.035 && abs(rowIdx - pkRow) < 0.5;
+    float3 pkCol = pkRow >= 6.5 ? float3(1.0, 0.15, 0.0) : float3(1.0, 1.0, 0.25);
+
+    float3 cellCol = off;
+    if (isPeak) {
+      cellCol = pkCol;
+    } else if (lvl > 0.015 && v <= lvl) {
+      cellCol = lit;
+    }
+
+    float3 col1 = (inCol * inRow > 0.5) ? cellCol : float3(0.0);
     col1 = clamp(col1, 0.0, 1.0);
     return half4(half3(col1), 1.0);
   }
