@@ -1173,8 +1173,7 @@
                             "size": 20,
                             "lineHeight": 22,
                             "color": "=lcdInk",
-                            "lines": 1,
-                            "scroll": "bounce"
+                            "lines": 1
                           },
                           {
                             "type": "text",
@@ -1237,7 +1236,6 @@
                             "lineHeight": 18,
                             "color": "=lcdInk",
                             "lines": 1,
-                            "scroll": "once",
                             "style": {
                               "flex": 1,
                               "minWidth": 0
@@ -1457,8 +1455,7 @@
                                 "size": 24,
                                 "lineHeight": 26,
                                 "color": "=lcdInk",
-                                "lines": 1,
-                                "scroll": "bounce"
+                                "lines": 1
                               },
                               {
                                 "type": "text",
@@ -1521,7 +1518,6 @@
                                 "lineHeight": 19,
                                 "color": "=lcdInk",
                                 "lines": 1,
-                                "scroll": "once",
                                 "style": {
                                   "flex": 1,
                                   "minWidth": 0
