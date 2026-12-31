@@ -1,0 +1,79 @@
+uniform float2 resolution;
+uniform float val;
+uniform float focused;
+uniform float4 deepCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float midY = h * 0.5;
+  float padX = 5.0;
+  float trackW = max(w - padX * 2.0, 12.0);
+  float tx = p.x - padX;
+  float fillX = clamp(val, 0.0, 1.0) * trackW;
+
+  float3 col = deepCol.rgb;
+  float a = 0.0;
+  float dy = abs(p.y - midY);
+  float halfH = 4.0;
+
+  if (tx >= 0.0 && tx <= trackW && dy <= halfH + 1.2) {
+    a = smoothstep(halfH + 1.0, halfH - 0.3, dy);
+    col = deepCol.rgb;
+
+    // Segmented optical cells across the track.
+    float segCount = 32.0;
+    float segW = trackW / segCount;
+    float cellLocal = mod(tx, segW);
+    float inCell = smoothstep(0.6, 1.2, cellLocal) * smoothstep(segW - 0.6, segW - 1.2, cellLocal);
+
+    if (dy <= halfH - 1.0) {
+      if (tx <= fillX) {
+        float frac = clamp(tx / max(trackW, 1.0), 0.0, 1.0);
+        float3 cellCol = mix(accentCol.rgb, accent2Col.rgb, frac * 0.55);
+        col = mix(deepCol.rgb, cellCol, 0.35 + inCell * 0.65);
+        if (dy < 1.0) {
+          col = mix(col, float3(1.0, 1.0, 1.0), 0.25 * inCell);
+        }
+      } else {
+        col = mix(deepCol.rgb, borderCol.rgb, 0.22 * inCell);
+      }
+    } else {
+      col = mix(col, focused > 0.5 ? accentCol.rgb : borderCol.rgb, 0.80);
+    }
+  }
+
+  // Luminous optical scanhead diamond/marker.
+  float headX = padX + fillX;
+  float dxH = abs(p.x - headX);
+  if (dxH <= 5.5 && dy <= 7.5) {
+    float core = smoothstep(2.4, 1.1, dxH) * smoothstep(6.8, 5.2, dy);
+    float halo = smoothstep(5.5, 1.0, dxH) * smoothstep(7.5, 1.5, dy) * 0.38;
+    float3 hCol = focused > 0.5 ? accent2Col.rgb : accentCol.rgb;
+    if (core > 0.01) {
+      col = mix(col, hCol, core);
+      if (dxH < 1.0 && dy < 4.0) {
+        col = mix(col, float3(1.0, 1.0, 1.0), 0.65);
+      }
+      a = max(a, core);
+    } else if (halo > 0.01) {
+      col = mix(col, hCol, halo);
+      a = max(a, halo);
+    }
+  }
+
+  if (focused > 0.5) {
+    float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+    if (edge < 1.35) {
+      col = accentCol.rgb;
+      a = max(a, 0.92);
+    }
+  }
+
+  a = clamp(a, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

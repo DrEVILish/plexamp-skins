@@ -1,0 +1,164 @@
+uniform float2 resolution;
+uniform float vuL;       // 0..1 damped left meter
+uniform float vuR;       // 0..1 damped right meter
+uniform float peakL;     // 0..1 left peak hold
+uniform float peakR;     // 0..1 right peak hold
+uniform float ovr;       // 0..1 overload LED
+uniform float4 vuFace;
+uniform float4 vuInk;
+uniform float4 vuNeedle;
+uniform float4 vuZone;
+uniform float4 bezelCol;
+uniform float4 lampCol;
+uniform float isDarkFace;
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.0001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+void drawSingleVU(float2 lp, float2 sz, float lvl, float pk, float ov, float isRight, inout float3 col) {
+  float2 hs = sz * 0.5;
+  float2 rel = lp - hs;
+  float dBox = sdRoundBox(rel, hs - float2(1.5), 4.0);
+  if (dBox > 1.0) { return; }
+
+  // Outer machined bezel frame
+  if (dBox > -1.8) {
+    float topShade = rel.y < 0.0 ? 0.55 : 1.15;
+    col = bezelCol.rgb * topShade;
+    return;
+  }
+
+  // Warm incandescent backlit VU face gradient
+  float2 u = clamp(lp / max(sz, float2(1.0)), float2(0.0), float2(1.0));
+  float lampD = (u.x - 0.5) * (u.x - 0.5) * 1.4 + (u.y - 0.28) * (u.y - 0.28) * 2.2;
+  float lamp = exp(-lampD * 2.6);
+  float3 face = mix(vuFace.rgb * 0.86, mix(vuFace.rgb, lampCol.rgb, isDarkFace > 0.5 ? 0.16 : 0.26), lamp);
+
+  // Inner recessed glass shadow along top and sides
+  float edgeShadow = smoothstep(0.0, 6.5, lp.y) * smoothstep(0.0, 5.0, lp.x) * smoothstep(0.0, 5.0, sz.x - lp.x);
+  face *= mix(0.68, 1.0, edgeShadow);
+
+  // Pivot sits cleanly below the bottom center of the meter window
+  float2 piv = float2(sz.x * 0.5, sz.y * 1.30);
+  float2 dv = lp - piv;
+  float r = length(dv);
+  float ang = atan(dv.x, -dv.y); // 0 = straight up, -0.78..+0.78 rad
+
+  float arcR = sz.y * 0.96;
+  float span = 0.76; // +/- ~43.5 degrees
+
+  // Curved dB scale arc (-20 dB .. 0 dB .. +3 dB red overload zone)
+  if (abs(ang) <= span + 0.02) {
+    float normA = (ang + span) / (2.0 * span); // 0..1 left to right
+    float redZone = normA >= 0.72 ? 1.0 : 0.0;
+    float3 scaleInk = redZone > 0.5 ? vuZone.rgb : vuInk.rgb;
+
+    // Main scale arc line (thickened in red +0..+3 dB zone)
+    float arcW = redZone > 0.5 ? 2.2 : 1.05;
+    float arcA = smoothstep(arcW, arcW * 0.25, abs(r - arcR));
+    face = mix(face, scaleInk, arcA * 0.88);
+
+    // Secondary thin inner percentage arc
+    float innerA = smoothstep(0.95, 0.2, abs(r - (arcR - 5.2)));
+    face = mix(face, vuInk.rgb, innerA * 0.42);
+
+    // 11 radial scale ticks along the arc (-20, -10, -7, -5, -3, -2, -1, 0, +1, +2, +3)
+    float tickPos = normA * 10.0;
+    float tickFrac = abs(fract(tickPos + 0.5) - 0.5);
+    float major = mod(floor(tickPos + 0.5), 2.0) < 0.5 || redZone > 0.5 ? 1.0 : 0.0;
+    float tickLen = major > 0.5 ? 5.5 : 3.2;
+    if (r >= arcR && r <= arcR + tickLen) {
+      float tDist = tickFrac * (arcR * (2.0 * span / 10.0));
+      float tA = smoothstep(0.95, 0.25, tDist);
+      face = mix(face, scaleInk, tA * 0.85);
+    }
+
+    // Small peak-hold dot hovering on the arc
+    float pkAng = mix(-span, span, clamp(pk, 0.0, 1.0));
+    float2 pkPt = piv + float2(sin(pkAng), -cos(pkAng)) * (arcR + 2.5);
+    float pkA = smoothstep(2.4, 0.8, length(lp - pkPt));
+    if (pk > 0.04) {
+      face = mix(face, pk > 0.72 ? vuZone.rgb : lampCol.rgb, pkA * 0.90);
+    }
+  }
+
+  // Channel indicator dot / mini bar in bottom-left or bottom-right corner
+  float2 chPt = float2(isRight > 0.5 ? sz.x - 10.0 : 10.0, sz.y - 8.0);
+  if (length(lp - chPt) < 2.2) {
+    face = mix(face, vuInk.rgb, 0.65);
+  }
+
+  // Peak Overload LED in top outer corner
+  float2 ledPt = float2(isRight > 0.5 ? sz.x - 9.0 : 9.0, 8.5);
+  float dLed = length(lp - ledPt);
+  float ledLit = (lvl > 0.82 || ov > 0.5) ? 1.0 : 0.0;
+  if (dLed < 5.5) {
+    if (ledLit > 0.5) {
+      face += vuZone.rgb * exp(-(dLed * dLed) * 0.16) * 0.65;
+    }
+    if (dLed < 2.4) {
+      face = ledLit > 0.5 ? mix(vuZone.rgb, float3(1.0, 0.85, 0.8), 0.35) : mix(vuFace.rgb, bezelCol.rgb, 0.55);
+    }
+  }
+
+  // Pivoting damped analog needle + soft drop shadow
+  float needleAng = mix(-span, span, clamp(lvl, 0.0, 1.0));
+  float2 tip = piv + float2(sin(needleAng), -cos(needleAng)) * (arcR + 4.0);
+  float2 basePt = piv + float2(sin(needleAng), -cos(needleAng)) * (sz.y * 0.25);
+
+  // Needle cast shadow
+  float dSh = segDist(lp - float2(1.4, 1.4), basePt, tip);
+  face = mix(face, float3(0.05, 0.04, 0.03), smoothstep(2.0, 0.3, dSh) * 0.28);
+
+  // Crisp anti-aliased analog needle
+  float dN = segDist(lp, basePt, tip);
+  float nA = smoothstep(1.35, 0.35, dN);
+  face = mix(face, vuNeedle.rgb, nA);
+
+  // Subtle curved glass specular reflection near top
+  float glassSpec = smoothstep(sz.y * 0.28, 0.0, lp.y) * 0.10;
+  face += float3(glassSpec);
+
+  col = face;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float gap = 6.0;
+  float halfW = (w - gap) * 0.5;
+
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  if (p.x <= halfW) {
+    float2 lp = p;
+    float2 sz = float2(halfW, h);
+    float d = sdRoundBox(lp - sz * 0.5, sz * 0.5 - float2(1.0), 4.5);
+    a = smoothstep(0.8, -0.6, d);
+    if (a > 0.01) {
+      drawSingleVU(lp, sz, vuL, peakL, ovr, 0.0, col);
+    }
+  } else if (p.x >= halfW + gap) {
+    float2 lp = float2(p.x - (halfW + gap), p.y);
+    float2 sz = float2(halfW, h);
+    float d = sdRoundBox(lp - sz * 0.5, sz * 0.5 - float2(1.0), 4.5);
+    a = smoothstep(0.8, -0.6, d);
+    if (a > 0.01) {
+      drawSingleVU(lp, sz, vuR, peakR, ovr, 1.0, col);
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

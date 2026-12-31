@@ -1,0 +1,72 @@
+uniform float2 resolution;
+uniform float4 bodyCol;
+uniform float4 plateCol;
+uniform float4 seamHi;
+uniform float4 seamSh;
+uniform float4 accentCol;
+uniform float isTv;
+uniform float isLight;
+
+float hash1(float n) {
+  return fract(sin(n * 127.1 + 311.7) * 43758.5453);
+}
+
+// Brushed horizontally anodized aluminum hi-fi receiver faceplate
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 uv = p / float2(w, h);
+
+  // Subtle vertical faceplate sheen (machined flat aluminum)
+  float3 base = mix(plateCol.rgb, bodyCol.rgb, clamp(uv.y * 0.85 + 0.08, 0.0, 1.0));
+
+  // Fine horizontal brushed aluminum grain lines
+  float rowId = floor(p.y * 1.0);
+  float grain1 = (hash1(rowId) - 0.5) * (isLight > 0.5 ? 0.032 : 0.022);
+  float grain2 = sin(p.y * 2.4 + hash1(rowId * 0.5) * 6.283) * (isLight > 0.5 ? 0.012 : 0.008);
+  float horizStreak = (hash1(floor(p.y * 0.5) * 19.3 + floor(p.x * 0.025)) - 0.5) * 0.010;
+  float3 col = base + float3(grain1 + grain2 + horizStreak);
+
+  // Gentle overhead studio lighting sweep across the brushed faceplate
+  float diag = (uv.x * 0.55 + uv.y * 0.45) - 0.35;
+  float sheen = exp(-(diag * diag) * 5.2) * (isLight > 0.5 ? 0.085 : 0.045);
+  col += float3(sheen);
+
+  // Subtle top & bottom machined chamfer hairlines
+  if (p.y < 1.5) {
+    col = mix(col, seamHi.rgb, 0.55);
+  } else if (p.y > h - 1.5) {
+    col = mix(col, seamSh.rgb, 0.65);
+  }
+
+  // Machined rack-ear engraving & mounting screws on non-TV wide faceplates (never at x=0 on TV)
+  if (isTv < 0.5 && w > 540.0) {
+    float earW = 14.0;
+    if (abs(p.x - earW) < 0.8 || abs(p.x - (w - earW)) < 0.8) {
+      col = mix(col, seamSh.rgb, 0.55);
+    }
+    if (abs(p.x - (earW + 1.2)) < 0.7 || abs(p.x - (w - earW + 1.2)) < 0.7) {
+      col = mix(col, seamHi.rgb, 0.35);
+    }
+    // 4 recessed hex rack screws in outer corners
+    float2 sc1 = float2(7.0, 26.0);
+    float2 sc2 = float2(w - 7.0, 26.0);
+    float2 sc3 = float2(7.0, h - 26.0);
+    float2 sc4 = float2(w - 7.0, h - 26.0);
+    float dSc = min(min(length(p - sc1), length(p - sc2)), min(length(p - sc3), length(p - sc4)));
+    if (dSc < 4.0) {
+      col = mix(seamSh.rgb, seamHi.rgb, smoothstep(4.0, 1.5, dSc) * 0.45);
+      if (dSc < 1.8) {
+        col = seamSh.rgb * 0.55;
+      }
+    }
+  }
+
+  // Delicate engraved hi-fi accent pinstripe near top bezel
+  if (abs(p.y - 3.5) < 0.6) {
+    col = mix(col, accentCol.rgb, 0.25);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

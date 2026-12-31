@@ -1,0 +1,230 @@
+uniform float2 resolution;
+uniform float animT;
+uniform float bBeat;
+uniform float mBeat;
+uniform float tBeat;
+uniform float overdrive;   // 1.0 = 400% Power Overdrive Easter Egg
+uniform float pulsePhase;  // 0..1 expanding overdrive pulse ring on bass_beat / overload
+uniform float pulseAmp;    // 0..1 overdrive ring intensity
+uniform float isActive;    // 1.0 = playing/decaying audio
+uniform float isCerebro;   // 1.0 = X-Men Cerebro mode (hero >= 24)
+uniform float4 vizBgCol;
+uniform float4 borderCol;
+uniform float4 vizAccCol;
+uniform float4 vizAcc2Col;
+uniform float4 vizCoreCol;
+uniform shader bars;       // 24x1 specB
+uniform shader chromaBuf;  // 12x1 chromaS
+uniform shader waveL;      // 64x1 waveBufL
+uniform shader waveR;      // 64x1 waveBufR
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 ba = b - a;
+  float2 qa = q - a;
+  float denom = max(dot(ba, ba), 0.0001);
+  float h = clamp(dot(qa, ba) / denom, 0.0, 1.0);
+  return length(qa - ba * h);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float cut = clamp(min(w, h) * 0.075, 10.0, 18.0);
+
+  // Octagonal chamfered Stark / Cerebro optical viewport.
+  float dLeft = -p.x;
+  float dRight = p.x - w;
+  float dTop = -p.y;
+  float dBot = p.y - h;
+  float dTL = (cut - (p.x + p.y)) * 0.70710678;
+  float dTR = ((p.x - (w - cut)) - p.y) * 0.70710678;
+  float dBL = (cut - p.x + (p.y - h)) * 0.70710678;
+  float dBR = ((p.x - (w - cut)) + (p.y - h)) * 0.70710678;
+  float sd = max(max(max(dLeft, dRight), max(dTop, dBot)), max(max(dTL, dTR), max(dBL, dBR)));
+
+  float mask = smoothstep(0.7, -0.7, sd);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float3 col = vizBgCol.rgb;
+
+  // Center polar coordinates.
+  float2 center = float2(w, h) * 0.5;
+  float2 rel = p - center;
+  float rad = min(w, h) * 0.455;
+  float dist = length(rel);
+  float rn = dist / max(rad, 1.0);
+
+  // Fine polar reticle background inside viewport.
+  float gx = abs(mod(rel.x + 14.0, 28.0) - 14.0);
+  float gy = abs(mod(rel.y + 14.0, 28.0) - 14.0);
+  col += vizAccCol.rgb * max(smoothstep(0.75, 0.2, gx), smoothstep(0.75, 0.2, gy)) * 0.035;
+
+  // Angles in [0, 2*PI).
+  float rawAng = atan(rel.y, rel.x);
+  if (rawAng < 0.0) { rawAng += 6.2831853; }
+  float spinSlow = mod(rawAng + animT * 0.28, 6.2831853);
+  float spinFast = mod(rawAng - animT * 0.48 + 628.3185, 6.2831853);
+
+  // Soft reactor chamber ambient glow.
+  float coreGlow = exp(-(rn * rn) * 3.4) * (0.18 + bBeat * 0.16 + overdrive * 0.10);
+  col += mix(vizAccCol.rgb, vizAcc2Col.rgb, 0.55) * coreGlow;
+
+  // 1) Outer rotating HUD azimuth ticks (r = 0.94..1.02).
+  if (rn > 0.92 && rn < 1.04) {
+    float tickStep = 6.2831853 / 48.0;
+    float tickPhase = mod(spinSlow, tickStep) / tickStep;
+    float tickBar = smoothstep(0.18, 0.08, abs(tickPhase - 0.5));
+    float majorStep = 6.2831853 / 12.0;
+    float majorPhase = mod(spinSlow, majorStep) / majorStep;
+    float majorBar = smoothstep(0.10, 0.04, abs(majorPhase - 0.5));
+    float ringBand = smoothstep(0.92, 0.94, rn) * smoothstep(1.03, 0.99, rn);
+    float tickVal = max(tickBar * 0.45, majorBar * 0.95) * ringBand;
+    col += mix(vizAccCol.rgb, vizCoreCol.rgb, majorBar) * tickVal * (0.45 + 0.35 * tBeat);
+  }
+
+  // 2) Outer 24-band polar spectrum[0..63] holographic ring (r = 0.61..0.93).
+  if (rn >= 0.58 && rn <= 0.95) {
+    float sectorCount = 24.0;
+    float sectorAngle = 6.2831853 / sectorCount;
+    float sPos = mod(rawAng + 1.5707963, 6.2831853) / sectorAngle;
+    float bIdx = clamp(floor(sPos), 0.0, 23.0);
+    float sFrac = fract(sPos);
+
+    // Clean angular gap between holographic spectrum wedges.
+    float gap = smoothstep(0.08, 0.16, sFrac) * smoothstep(0.92, 0.84, sFrac);
+    float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+    float barBase = 0.62;
+    float barMax = 0.92;
+    float barTop = barBase + (barMax - barBase) * max(lvl, 0.07);
+
+    // Segmented holographic radial ticks inside each spectrum wedge.
+    float segR = step(mod((rn - barBase) * 34.0, 1.0), 0.72);
+    if (rn >= barBase && rn <= barMax && gap > 0.01) {
+      if (rn <= barTop) {
+        float hNorm = clamp((rn - barBase) / max(barMax - barBase, 0.01), 0.0, 1.0);
+        float3 barCol = mix(vizAccCol.rgb, vizAcc2Col.rgb, hNorm * 0.72);
+        barCol = mix(barCol, vizCoreCol.rgb, smoothstep(0.75, 1.0, hNorm) * 0.55);
+        float intensity = lvl > 0.02 ? (0.82 + 0.35 * hNorm) : 0.22;
+        col += barCol * gap * (0.35 + 0.65 * segR) * intensity;
+      } else {
+        // Subtle unlit holographic track slot.
+        col += vizAccCol.rgb * gap * segR * 0.06;
+      }
+    }
+    // Crisp luminous tip arc at the peak of each active band.
+    if (lvl > 0.04) {
+      float tipMask = smoothstep(0.016, 0.004, abs(rn - barTop)) * gap;
+      col += vizCoreCol.rgb * tipMask * 0.92;
+    }
+  }
+
+  // Structural containment ring between spectrum and palladium core (r = 0.585).
+  float ringMid = smoothstep(0.016, 0.004, abs(rn - 0.585));
+  col += mix(vizAccCol.rgb, vizCoreCol.rgb, 0.35) * ringMid * (0.55 + mBeat * 0.35);
+
+  // 3) Precision 12-segment radial Palladium / Vibranium / Cerebro core driven by chroma[0..11] (r = 0.35..0.55).
+  if (rn >= 0.33 && rn <= 0.57) {
+    float cCount = 12.0;
+    float cStep = 6.2831853 / cCount;
+    float cAngle = isCerebro > 0.5 ? spinFast : spinSlow;
+    float cPos = cAngle / cStep;
+    float cIdx = clamp(floor(cPos), 0.0, 11.0);
+    float cFrac = fract(cPos);
+
+    // Metallic coil divider ribs between the 12 palladium segments.
+    float coilMask = smoothstep(0.11, 0.19, cFrac) * smoothstep(0.89, 0.81, cFrac);
+    float radMask = smoothstep(0.345, 0.365, rn) * smoothstep(0.555, 0.535, rn);
+    float cLvl = clamp(chromaBuf.eval(float2(cIdx + 0.5, 0.5)).r, 0.0, 1.0);
+
+    // Beveled inner core intensity.
+    float coilGlow = 0.24 + cLvl * 0.88 + bBeat * 0.18;
+    float3 coilCol = mix(vizAcc2Col.rgb, vizCoreCol.rgb, clamp(cLvl * 0.72 + (1.0 - abs(rn - 0.45) * 6.0) * 0.25, 0.0, 1.0));
+    if (isCerebro > 0.5) {
+      coilCol = mix(vizAccCol.rgb, vizCoreCol.rgb, clamp(cLvl * 0.78, 0.0, 1.0));
+    }
+    col += coilCol * coilMask * radMask * coilGlow * 0.85;
+
+    // Fine coil housing rim lines.
+    float ribLine = (1.0 - coilMask) * radMask;
+    col = mix(col, vizBgCol.rgb * 0.55 + borderCol.rgb * 0.22, ribLine * 0.65);
+  }
+
+  // Inner aperture housing ring (r = 0.335).
+  float innerRing = smoothstep(0.018, 0.005, abs(rn - 0.335));
+  col += mix(vizAcc2Col.rgb, vizCoreCol.rgb, 0.55) * innerRing * (0.72 + bBeat * 0.35);
+
+  // 4) Live inner 2D segDist stereo waveform (waveL / waveR) inside central reactor aperture (rn < 0.325).
+  float apRad = rad * 0.315;
+  if (dist <= apRad + 4.0) {
+    float apMask = smoothstep(apRad + 1.5, apRad - 1.5, dist);
+
+    // Subtle oscilloscope reticle crosshairs inside aperture.
+    float apGrid = max(smoothstep(0.8, 0.2, abs(rel.y)), smoothstep(0.8, 0.2, abs(rel.x))) * 0.14;
+    col += vizAcc2Col.rgb * apGrid * apMask;
+
+    float iw = max(apRad * 1.92, 16.0);
+    float ix = rel.x + iw * 0.5;
+    if (ix >= 0.0 && ix <= iw) {
+      float u = clamp(ix / iw, 0.0, 1.0);
+      float segW = iw / 63.0;
+      float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+      float iM = max(i0 - 1.0, 0.0);
+      float i1 = min(i0 + 1.0, 63.0);
+      float i2 = min(i0 + 2.0, 63.0);
+      float amp = apRad * 0.62;
+      float2 q = float2(ix, rel.y);
+
+      float lM = clamp(waveL.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+      float l0 = clamp(waveL.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+      float l1 = clamp(waveL.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+      float l2 = clamp(waveL.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+      float2 lPtM = float2(iM * segW, -lM * amp);
+      float2 lPt0 = float2(i0 * segW, -l0 * amp);
+      float2 lPt1 = float2(i1 * segW, -l1 * amp);
+      float2 lPt2 = float2(i2 * segW, -l2 * amp);
+      float distL = min(segDist(q, lPt0, lPt1), min(segDist(q, lPtM, lPt0), segDist(q, lPt1, lPt2)));
+
+      float rM = clamp(waveR.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+      float r0 = clamp(waveR.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+      float r1 = clamp(waveR.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+      float r2 = clamp(waveR.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+      float2 rPtM = float2(iM * segW, -rM * amp);
+      float2 rPt0 = float2(i0 * segW, -r0 * amp);
+      float2 rPt1 = float2(i1 * segW, -r1 * amp);
+      float2 rPt2 = float2(i2 * segW, -r2 * amp);
+      float distR = min(segDist(q, rPt0, rPt1), min(segDist(q, rPtM, rPt0), segDist(q, rPt1, rPt2)));
+
+      float traceGain = isActive > 0.5 ? 1.0 : 0.45;
+      col += vizAccCol.rgb * (smoothstep(1.9, 0.4, distR) * 0.85 + smoothstep(5.0, 0.8, distR) * 0.22) * apMask * traceGain;
+      col += vizAcc2Col.rgb * (smoothstep(2.0, 0.4, distL) * 0.95 + smoothstep(5.0, 0.8, distL) * 0.25) * apMask * traceGain;
+      col += vizCoreCol.rgb * smoothstep(0.95, 0.0, min(distL, distR)) * 0.65 * apMask * traceGain;
+    }
+  }
+
+  // 5) Easter Egg: 400% Power Overdrive expanding radial holographic pulse rings on bass_beat / overload.
+  if (overdrive > 0.5) {
+    float ringR1 = 0.26 + pulsePhase * 0.92;
+    float ringR2 = 0.14 + fract(pulsePhase + 0.35) * 0.92;
+    float w1 = smoothstep(0.055, 0.008, abs(rn - ringR1)) * (1.0 - pulsePhase * 0.72) * pulseAmp;
+    float w2 = smoothstep(0.042, 0.006, abs(rn - ringR2)) * (1.0 - fract(pulsePhase + 0.35) * 0.78) * pulseAmp * 0.75;
+    float arcMod = 0.65 + 0.35 * sin(spinFast * 6.0);
+    col += mix(vizAcc2Col.rgb, vizCoreCol.rgb, 0.45) * w1 * arcMod * 0.95;
+    col += vizAccCol.rgb * w2 * 0.85;
+  }
+
+  // Corner holographic bracket accents & outer chamfered perimeter stroke.
+  float borderMask = smoothstep(1.9, 0.6, -sd);
+  float3 frameInk = mix(borderCol.rgb, vizAccCol.rgb, 0.55 + overdrive * 0.3);
+  col = mix(col, frameInk, borderMask * 0.92);
+
+  // Corner telemetry accent notches (top-left & bottom-right chamfer bars).
+  float cornerBar = (smoothstep(2.5, 0.5, abs(dTL)) + smoothstep(2.5, 0.5, abs(dBR))) *
+                    smoothstep(2.5, 0.0, -sd);
+  col = mix(col, vizCoreCol.rgb, clamp(cornerBar, 0.0, 1.0) * 0.75);
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

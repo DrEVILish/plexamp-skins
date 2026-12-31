@@ -1,0 +1,56 @@
+uniform float2 resolution;
+uniform float val;
+uniform float4 trackCol;
+uniform float4 borderCol;
+uniform float4 neonCol;
+uniform float4 thumbCol;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float v = clamp(val, 0.0, 1.0);
+  float pad = 8.0;
+  float tw = max(w - pad * 2.0, 12.0);
+  float midY = h * 0.5;
+
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  // Beveled dark track groove
+  float dTrack = sdRoundBox(p - float2(w * 0.5, midY), float2(tw * 0.5, 3.6), 3.6);
+  float aTrack = smoothstep(0.8, -0.6, dTrack);
+  if (aTrack > 0.01) {
+    col = dTrack > -1.0 ? borderCol.rgb : trackCol.rgb;
+    float fillX = pad + tw * v;
+    if (p.x >= pad && p.x <= fillX && abs(p.y - midY) < 2.2) {
+      float core = smoothstep(2.2, 0.3, abs(p.y - midY));
+      col = mix(neonCol.rgb, float3(1.0), core * 0.32);
+    }
+    a = max(a, aTrack);
+  }
+
+  // Luminous orb scrubber thumb
+  float thumbX = pad + tw * v;
+  float dOrb = length(p - float2(thumbX, midY));
+  float aHalo = exp(-((dOrb - 6.0) * (dOrb - 6.0)) * 0.15) * 0.38 * smoothstep(11.0, 4.0, dOrb);
+  col += neonCol.rgb * aHalo;
+  a = max(a, aHalo);
+
+  float aOrb = smoothstep(6.8, 5.4, dOrb);
+  if (aOrb > 0.01) {
+    float3 orb = mix(neonCol.rgb, thumbCol.rgb, smoothstep(6.2, 2.2, dOrb));
+    if (dOrb > 4.8) {
+      orb = neonCol.rgb;
+    }
+    col = mix(col, orb, aOrb);
+    a = max(a, aOrb);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

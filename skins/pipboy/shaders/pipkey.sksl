@@ -1,0 +1,41 @@
+uniform float2 resolution;
+uniform float4 surfaceCol;
+uniform float4 statBg;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 brightCol;
+uniform float primary; // 1 = PLAY/PAUSE key
+uniform float lit;     // 0..1 hover / TV D-pad focus (triggers solid Pip-Boy cursor bar!)
+uniform float down;    // 0..1 pressed
+uniform float active;  // 0..1 toggled on
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+
+  // Pip-Boy 3000 rule: drawn outline at rest; solid phosphor cursor bar on hover/focus!
+  float3 col = surfaceCol.rgb;
+  if (lit > 0.05) {
+    col = accentCol.rgb;
+  } else if (active > 0.5 || primary > 0.5) {
+    col = statBg.rgb;
+  }
+
+  // Press feedback flash.
+  col = mix(col, brightCol.rgb, down * 0.25);
+
+  // Top active indicator rule when toggled on (not hovered).
+  if (active > 0.5 && lit <= 0.05 && p.y < 2.5) {
+    col = accentCol.rgb;
+  }
+
+  // Rectangular 0px phosphor outline.
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  float bw = lit > 0.05 ? 2.0 : (primary > 0.5 || active > 0.5 ? 1.5 : 1.1);
+  if (edge < bw) {
+    col = lit > 0.05 ? brightCol.rgb : (primary > 0.5 || active > 0.5 ? accentCol.rgb : borderCol.rgb);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

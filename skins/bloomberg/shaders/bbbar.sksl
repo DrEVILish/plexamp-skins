@@ -1,0 +1,54 @@
+uniform float2 resolution;
+uniform float val;
+uniform float4 bgCol;
+uniform float4 gridCol;
+uniform float4 trackCol;
+uniform float4 fillCol;
+uniform float4 thumbCol;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float v = clamp(val, 0.0, 1.0);
+
+  float padX = 5.0;
+  float trackW = max(w - padX * 2.0, 10.0);
+  float midY = h * 0.5;
+  float trackH = 6.0;
+  float topY = midY - trackH * 0.5;
+  float botY = midY + trackH * 0.5;
+
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  // Flat 0px Bloomberg track groove with dim-amber scale ticks.
+  if (p.x >= padX && p.x <= padX + trackW && p.y >= topY && p.y <= botY) {
+    a = 1.0;
+    float u = clamp((p.x - padX) / trackW, 0.0, 1.0);
+    col = u <= v ? fillCol.rgb : trackCol.rgb;
+
+    // Crisp vertical tick dividers every 10%.
+    float tickStep = trackW * 0.1;
+    float tx = abs(mod((p.x - padX) + tickStep * 0.5, tickStep) - tickStep * 0.5);
+    if (tx < 0.75) {
+      col = mix(col, bgCol.rgb, 0.55);
+    }
+
+    if (p.y < topY + 1.0 || p.y > botY - 1.0 || p.x < padX + 1.0 || p.x > padX + trackW - 1.0) {
+      col = gridCol.rgb;
+    }
+  }
+
+  // Iconic 0px square Bloomberg yellow block-cursor thumb.
+  float curX = padX + v * trackW;
+  if (abs(p.x - curX) <= 4.5 && abs(p.y - midY) <= 6.5) {
+    a = 1.0;
+    col = thumbCol.rgb;
+    if (abs(p.x - curX) > 3.5 || abs(p.y - midY) > 5.5) {
+      col = bgCol.rgb;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

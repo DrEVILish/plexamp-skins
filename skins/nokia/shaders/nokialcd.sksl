@@ -1,0 +1,96 @@
+uniform float2 resolution;
+uniform float4 ringCol;
+uniform float4 bezelCol;
+uniform float4 lcdBg;
+uniform float4 lcdDim;
+uniform float4 lcdInk;
+uniform float meterL;
+uniform float meterR;
+uniform float battery;
+uniform float hasBattery;
+uniform float insetX;
+uniform float insetT;
+uniform float insetB;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+
+  // Iconic curved Nokia 3310 silver/charcoal faceplate lens collar.
+  float dOuter = sdRoundBox(rel, halfSz - float2(0.5), 14.0);
+  float a = smoothstep(0.9, -0.6, dOuter);
+  if (a <= 0.001) {
+    return half4(0.0);
+  }
+
+  float v = clamp(p.y / h, 0.0, 1.0);
+  float3 col = mix(ringCol.rgb * 1.08, ringCol.rgb * 0.88, v);
+  if (dOuter > -1.4) {
+    col = bezelCol.rgb * 0.7;
+  }
+
+  // Dark inner sculpted bezel between collar and monochrome LCD.
+  float dBezel = sdRoundBox(rel, max(halfSz - float2(5.5), float2(4.0)), 10.0);
+  if (dBezel < 0.0) {
+    col = mix(bezelCol.rgb * 1.06, bezelCol.rgb * 0.86, v);
+  }
+
+  // Recessed #84a94c monochrome olive-green pixel LCD (sharp 0px pixel corners!).
+  float x0 = insetX;
+  float x1 = w - insetX;
+  float y0 = insetT;
+  float y1 = h - insetB;
+  if (p.x >= x0 - 2.0 && p.x <= x1 + 2.0 && p.y >= y0 - 2.0 && p.y <= y1 + 2.0) {
+    if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) {
+      col = lcdInk.rgb;
+    } else {
+      float3 lcd = lcdBg.rgb;
+      // Subtle 3px dot-matrix LCD grid.
+      float gx = mod(floor(p.x), 3.0) < 1.0 ? 1.0 : 0.0;
+      float gy = mod(floor(p.y), 3.0) < 1.0 ? 1.0 : 0.0;
+      lcd = mix(lcd, lcdDim.rgb, (gx + gy) * 0.09);
+
+      // Authentic Nokia 3310 side signal-strength bars (left, driven by levelL) & battery/R-level bars (right)!
+      float barTop = y0 + 26.0;
+      float barBot = y1 - 24.0;
+      float barSpan = max(barBot - barTop, 24.0);
+      if (p.y >= barTop && p.y <= barBot) {
+        float rowCount = 6.0;
+        float rowH = barSpan / rowCount;
+        float rowIdx = clamp(floor((barBot - p.y) / rowH), 0.0, rowCount - 1.0); // 0 = bottom, 5 = top
+        float inRowY = (barBot - p.y) - rowIdx * rowH;
+        float barW = 4.0 + rowIdx * 1.1; // iconic stepped widest-at-top bars!
+
+        if (inRowY < rowH * 0.65) {
+          // Left column: Stereo Signal-Strength bars (live meterL!).
+          float lx = p.x - (x0 + 3.0);
+          if (lx >= 0.0 && lx <= barW) {
+            float thresh = (rowIdx + 0.5) / rowCount;
+            float sigVal = clamp(0.18 + meterL * 0.85, 0.0, 1.0);
+            lcd = sigVal >= thresh ? lcdInk.rgb : mix(lcd, lcdDim.rgb, 0.45);
+          }
+
+          // Right column: Battery + Live Right-channel meter bars!
+          float rx = (x1 - 3.0) - p.x;
+          if (rx >= 0.0 && rx <= barW) {
+            float thresh = (rowIdx + 0.5) / rowCount;
+            float rVal = hasBattery > 0.5 ? clamp(battery * 0.65 + meterR * 0.45, 0.0, 1.0) : clamp(0.18 + meterR * 0.85, 0.0, 1.0);
+            lcd = rVal >= thresh ? lcdInk.rgb : mix(lcd, lcdDim.rgb, 0.45);
+          }
+        }
+      }
+
+      col = lcd;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

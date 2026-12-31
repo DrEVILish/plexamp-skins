@@ -1,0 +1,662 @@
+{
+  "format": 0,
+  "name": "WMP 11 & Live",
+  "author": {
+    "name": "Ryan Freeman",
+    "url": "https://github.com/DrEVILish/plexamp-skins"
+  },
+  "grabber": false,
+  "focusRing": false,
+  "landscape": "root",
+  "queueBackdrop": "continue",
+  "queueFade": 24,
+  "settings": [
+    {
+      "key": "edition",
+      "type": "enum",
+      "label": "WMP 11 / Live Edition",
+      "group": "Appearance",
+      "default": 0,
+      "options": [
+        { "value": 0, "label": "WMP 11 Obsidian" },
+        { "value": 1, "label": "WMP 11 Sapphire" },
+        { "value": 2, "label": "Windows Live Light" },
+        { "value": 3, "label": "Windows Live Dark" }
+      ]
+    },
+    {
+      "key": "wlmNudge",
+      "type": "bool",
+      "label": "Messenger Nudge Pulse",
+      "group": "Easter Eggs",
+      "description": "Triggers a damped cyan/lime Windows Live Messenger Nudge energy ripple across the top ribbon and status badge on strong bass beats.",
+      "default": false
+    }
+  ],
+  "program": "// Windows Media Player 11 & Windows Live — Vista Gloss Ribbon Bar, Alchemy/Battery 20-band spectrum + stereo oscilloscope, black-glass capsule deck + electric-blue Play Orb, Messenger Nudge Pulse.\nstate bool lowBat;\nstate bool vizOn;\nstate bool vizHot;\nstate bool nudgeHot;\nstate float animT;\nstate float nudgeE;\nstate float beatE;\nstate float specB[20];\nstate float specP[20];\nstate float waveLBuf[64];\nstate float waveRBuf[64];\n\nout color bgFallback, ribbonInk, bodyInk, bodyMuted, dockInk, dockMuted, accent, accentText;\nout color metaBg, metaBorder, tabIconInk, tabActiveInk, wingIconInk, volCol, volTrack;\nout color queueWrapBg, queueCardBg, queueHeadBg, queueBorder, queueTitleInk, queueSubInk;\nout color queueCurBg, queueCurInk, queueCurSub, queueHovBg, queueHovInk, queueHovBorder, grabberCol;\nout float topBandH, botBandY;\n\nvoid onTap(Tap t) {\n    if (t.node == nodes.wmp11VizP || t.node == nodes.wmp11VizL) {\n        vizOn = !vizOn;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: WMP 11 Obsidian (default)\n    bgFallback = #0a0c10;\n    ribbonInk = #eef5ff;\n    bodyInk = #f0f4fa;\n    bodyMuted = #b6c6dc;\n    dockInk = #e8f0fa;\n    dockMuted = #adc0d8;\n    accent = #1e90ff;\n    accentText = #7fd1ff;\n    metaBg = #b40c1018;\n    metaBorder = #4864a8e8;\n    tabIconInk = #e6f2ff;\n    tabActiveInk = #ffffff;\n    wingIconInk = #ffffff;\n    volCol = #3fa9f5;\n    volTrack = #44ffffff;\n    queueWrapBg = #0a0c10;\n    queueCardBg = #d810141c;\n    queueHeadBg = #e6181e2a;\n    queueBorder = #553fa9f5;\n    queueTitleInk = #eef2f8;\n    queueSubInk = #a6b4c8;\n    queueCurBg = #144d94;\n    queueCurInk = #ffffff;\n    queueCurSub = #d6ecff;\n    queueHovBg = #1c62b8;\n    queueHovInk = #ffffff;\n    queueHovBorder = #7fd1ff;\n    grabberCol = #ccffffff;\n\n    if (edition > 0.5 && edition < 1.5) {\n        // 1: WMP 11 Sapphire\n        bgFallback = #0a1a36;\n        metaBg = #b40a1a36;\n        metaBorder = #5588ccff;\n        accent = #3fa9f5;\n        accentText = #8ad8ff;\n        queueWrapBg = #0a1a36;\n        queueCardBg = #d80d1e3d;\n        queueHeadBg = #e6122952;\n        queueBorder = #667fd1ff;\n        queueCurBg = #1858a8;\n        queueHovBg = #226ec8;\n    } else if (edition > 1.5 && edition < 2.5) {\n        // 2: Windows Live Light\n        bgFallback = #f4f8fc;\n        ribbonInk = #ffffff;\n        bodyInk = #1b2838;\n        bodyMuted = #4a5b70;\n        dockInk = #1b2838;\n        dockMuted = #4a5b70;\n        accent = #2c8cd8;\n        accentText = #1b5ea4;\n        metaBg = #e8ffffff;\n        metaBorder = #b8c8dc;\n        tabIconInk = #ffffff;\n        tabActiveInk = #123e72;\n        wingIconInk = #1e395b;\n        volCol = #2fcf22;\n        volTrack = #a4b4c8;\n        queueWrapBg = #f4f8fc;\n        queueCardBg = #f6ffffff;\n        queueHeadBg = #e8f1fa;\n        queueBorder = #b8c8dc;\n        queueTitleInk = #1b2838;\n        queueSubInk = #4a5b70;\n        queueCurBg = #d6ecff;\n        queueCurInk = #123e72;\n        queueCurSub = #2d5078;\n        queueHovBg = #c4e2fc;\n        queueHovInk = #123e72;\n        queueHovBorder = #2c8cd8;\n        grabberCol = #ccffffff;\n    } else if (edition > 2.5) {\n        // 3: Windows Live Dark\n        bgFallback = #0c1a28;\n        ribbonInk = #eef6ff;\n        bodyInk = #eef6ff;\n        bodyMuted = #b2cade;\n        dockInk = #eef6ff;\n        dockMuted = #a8c2d8;\n        accent = #38b6ff;\n        accentText = #7ce0ff;\n        metaBg = #b40e2032;\n        metaBorder = #5558c4ff;\n        tabIconInk = #e8f6ff;\n        tabActiveInk = #ffffff;\n        wingIconInk = #ffffff;\n        volCol = #5cbf38;\n        volTrack = #44ffffff;\n        queueWrapBg = #0c1a28;\n        queueCardBg = #d8102234;\n        queueHeadBg = #e6162e46;\n        queueBorder = #5548b8f0;\n        queueTitleInk = #eef6ff;\n        queueSubInk = #a8c2d8;\n        queueCurBg = #164e7c;\n        queueCurInk = #ffffff;\n        queueCurSub = #d2f0ff;\n        queueHovBg = #1e649c;\n        queueHovInk = #ffffff;\n        queueHovBorder = #7ae846;\n        grabberCol = #ccffffff;\n    }\n\n    if (nodes.wmpTopL.h > 0.0) {\n        topBandH = nodes.wmpTopL.y + nodes.wmpTopL.h;\n    } else if (nodes.wmpTopP.h > 0.0) {\n        topBandH = nodes.wmpTopP.y + nodes.wmpTopP.h;\n    } else {\n        topBandH = 44.0;\n    }\n\n    if (nodes.wmpDockL.h > 0.0) {\n        botBandY = nodes.wmpDockL.y;\n    } else if (nodes.wmpDockP.h > 0.0) {\n        botBandY = nodes.wmpDockP.y;\n    } else {\n        botBandY = max(height - 134.0, topBandH + 1.0);\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool activeAnim = playing && !lowBat;\n    bool vizActive = activeAnim && vizOn && !lyricsOn;\n    bool nudgeActive = activeAnim && wlmNudge > 0.5;\n\n    if (activeAnim && (nudgeActive || nudgeHot)) {\n        animT = mod(animT + dt, 628.3185);\n    }\n\n    // Real 20-band Alchemy / Battery spectrum + dual stereo waveform buffers (strict decay latch to 0.0).\n    if (vizActive || vizHot) {\n        bool anyV = false;\n        float fall = dt * 0.42;\n        for (int i = 0; i < 20; i++) {\n            float raw = 0.0;\n            if (vizActive) {\n                float f0 = float(i) / 20.0;\n                float f1 = float(i + 1) / 20.0;\n                float loF = 63.0 * (f0 * f0 * 0.72 + f0 * 0.28);\n                float hiF = 63.0 * (f1 * f1 * 0.72 + f1 * 0.28);\n                int b0 = int(clamp(floor(loF), 0.0, 63.0));\n                int b1 = int(clamp(floor(hiF), float(b0), 63.0));\n                int bm = int(floor(float(b0 + b1) * 0.5));\n                float s = (spectrum[b0] + spectrum[bm] + spectrum[b1]) * 0.3333;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.15, 0.0, 1.0);\n            }\n            float bVal = vizActive ? max(raw, specB[i] * 0.84) : specB[i] * 0.76;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            float pVal = max(bVal, specP[i] - (vizActive ? fall : 0.06));\n            if (pVal < 0.006) { pVal = 0.0; }\n            specP[i] = pVal;\n            if (pVal > 0.0) { anyV = true; }\n        }\n        for (int j = 0; j < 64; j++) {\n            float wL = 0.0;\n            float wR = 0.0;\n            if (vizActive) {\n                int wi = j * 9;\n                wL = clamp(waveL[wi] * 0.85, -0.95, 0.95);\n                wR = clamp(waveR[wi] * 0.85, -0.95, 0.95);\n            } else {\n                wL = waveLBuf[j] * 0.72;\n                wR = waveRBuf[j] * 0.72;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n            }\n            waveLBuf[j] = wL;\n            waveRBuf[j] = wR;\n            if (wL != 0.0 || wR != 0.0) { anyV = true; }\n        }\n        float nextB = vizActive ? (bass_beat ? 1.0 : beatE * 0.86) : beatE * 0.76;\n        if (nextB < 0.006) { nextB = 0.0; }\n        beatE = nextB;\n        if (beatE > 0.0) { anyV = true; }\n        vizHot = anyV;\n    }\n\n    // Easter Egg: Messenger Nudge Pulse — damped cyan/lime energy ripple on real bass_beat hits.\n    if (nudgeActive || nudgeHot) {\n        float nextN = nudgeActive ? (bass_beat ? 1.0 : nudgeE * 0.88) : nudgeE * 0.74;\n        if (nextN < 0.006) { nextN = 0.0; }\n        nudgeE = nextN;\n        nudgeHot = nudgeE > 0.0;\n    }\n}\n",
+  "parts": {
+    "wmpTabBtn": {
+      "with": {
+        "glyph": "next",
+        "w": 28,
+        "h": 28,
+        "size": 14,
+        "kind": 0,
+        "active": "0.0",
+        "iconCol": "=tabIconInk"
+      },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "wmp11tab",
+          "uniforms": {
+            "edition": "=edition",
+            "kind": "$kind",
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": "$active",
+            "nudgeE": "=floor(nudgeE * 25.0) / 25.0"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        { "type": "icon", "icon": "$glyph", "color": "$iconCol", "style": { "width": "$size", "height": "$size" } }
+      ]
+    },
+    "wmpTabDualBtn": {
+      "with": {
+        "glyph": "next",
+        "glyphOn": "next",
+        "cond": "false",
+        "w": 28,
+        "h": 28,
+        "size": 14,
+        "kind": 0,
+        "active": "0.0",
+        "iconCol": "=tabIconInk"
+      },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "wmp11tab",
+          "uniforms": {
+            "edition": "=edition",
+            "kind": "$kind",
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": "$active",
+            "nudgeE": "=floor(nudgeE * 25.0) / 25.0"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        { "type": "icon", "icon": "$glyph", "when": "=!($cond)", "color": "$iconCol", "style": { "width": "$size", "height": "$size" } },
+        { "type": "icon", "icon": "$glyphOn", "when": "=$cond", "color": "$iconCol", "style": { "width": "$size", "height": "$size" } }
+      ]
+    },
+    "wmpWingBtn": {
+      "with": { "glyph": "previous", "side": 0 },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "style": { "width": 50, "height": 34, "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "wmp11pill",
+          "uniforms": {
+            "edition": "=edition",
+            "side": "$side",
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": 0
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        { "type": "icon", "icon": "$glyph", "color": "=wingIconInk", "style": { "width": 17, "height": 17 } }
+      ]
+    },
+    "wmpPlayOrb": {
+      "type": "button",
+      "action": "toggle",
+      "buffering": "spinner",
+      "label": "Play or pause",
+      "style": { "width": 60, "height": 60, "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "wmp11orb",
+          "uniforms": {
+            "edition": "=edition",
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": "=playing ? 1.0 : 0.0"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        { "type": "icon", "icon": "pause", "color": "#ffffff", "opacity": "=playing || buffering ? 1.0 : 0.0", "style": { "position": "absolute", "width": 22, "height": 22 } },
+        { "type": "icon", "icon": "play", "color": "#ffffff", "opacity": "=playing || buffering ? 0.0 : 1.0", "translateX": 1.8, "style": { "position": "absolute", "width": 22, "height": 22 } }
+      ]
+    },
+    "wmpTopRibbon": {
+      "with": { "topId": "wmpTopP", "vizId": "wmp11VizP" },
+      "type": "box",
+      "safe": "top",
+      "style": { "width": "100%" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "wmp11ribbon",
+          "uniforms": {
+            "edition": "=edition",
+            "nudgeE": "=floor(nudgeE * 25.0) / 25.0",
+            "animT": "=wlmNudge > 0.5 ? floor(animT * 20.0) / 20.0 : 0.0"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "box",
+          "as": "$topId",
+          "style": { "minHeight": 42, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingTop": 10, "paddingBottom": 6, "paddingHorizontal": 6, "gap": 2 },
+          "styleTv": { "paddingTop": 6, "paddingBottom": 6, "paddingHorizontal": 4 },
+          "children": [
+            {
+              "type": "box",
+              "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 2 },
+              "children": [
+                { "use": "wmpTabBtn", "action": "menu", "with": { "glyph": "menu", "label": "Menu", "w": 28, "h": 28, "size": 14, "kind": 2, "iconCol": "#ffffff" } },
+                {
+                  "type": "box",
+                  "as": "$vizId",
+                  "role": "button",
+                  "label": "Toggle Alchemy Visualizer",
+                  "style": { "width": 36, "height": 28, "alignItems": "center", "justifyContent": "center" },
+                  "children": [
+                    {
+                      "type": "shader",
+                      "shader": "wmp11tab",
+                      "uniforms": {
+                        "edition": "=edition",
+                        "kind": 0,
+                        "lit": "=hovered ? 1.0 : 0.0",
+                        "down": 0,
+                        "active": "=vizOn && !lyricsOn ? 1.0 : 0.0",
+                        "nudgeE": "=floor(nudgeE * 25.0) / 25.0"
+                      },
+                      "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                    },
+                    { "type": "text", "text": "Viz", "when": "=!vizOn || lyricsOn", "font": "fonts/selawk.ttf", "size": 12, "lineHeight": 15, "color": "=tabIconInk", "lines": 1 },
+                    { "type": "text", "text": "Art", "when": "=vizOn && !lyricsOn", "font": "fonts/selawksb.ttf", "size": 12, "lineHeight": 15, "color": "=tabActiveInk", "lines": 1 }
+                  ]
+                },
+                { "use": "wmpTabBtn", "action": "lyrics", "with": { "glyph": "lyrics", "label": "Lyrics", "w": 28, "h": 28, "size": 14, "active": "=lyricsOn ? 1.0 : 0.0", "iconCol": "=lyricsOn ? tabActiveInk : tabIconInk" } },
+                { "use": "wmpTabBtn", "action": "eq", "with": { "glyph": "settings-adjust", "label": "Equalizer", "w": 28, "h": 28, "size": 14, "active": "=eq ? 1.0 : 0.0", "iconCol": "=eq ? tabActiveInk : tabIconInk" } },
+                { "use": "wmpTabBtn", "action": "dj", "with": { "glyph": "button-dj", "label": "Guest DJ", "w": 28, "h": 28, "size": 14, "active": "=dj > 0.5 ? 1.0 : 0.0", "iconCol": "=dj > 0.5 ? tabActiveInk : tabIconInk" } },
+                { "use": "wmpTabBtn", "action": "signalPath", "when": "=quality > 0", "with": { "glyph": "signal-strength", "label": "Signal path", "w": 28, "h": 28, "size": 14 } }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Now Playing[ · {format}]",
+              "when": "landscape",
+              "font": "fonts/selawk.ttf",
+              "size": 11,
+              "lineHeight": 16,
+              "color": "=ribbonInk",
+              "lines": 1,
+              "style": { "flexShrink": 1, "minWidth": 0, "marginHorizontal": 6 }
+            },
+            {
+              "type": "box",
+              "style": { "flexDirection": "row", "alignItems": "center", "gap": 2, "flexShrink": 0 },
+              "children": [
+                { "use": "wmpTabDualBtn", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 28, "h": 28, "size": 14, "active": "=casting ? 1.0 : 0.0", "iconCol": "=casting ? tabActiveInk : tabIconInk" } },
+                { "use": "wmpTabBtn", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 28, "h": 28, "size": 14, "active": "=rooms > 1 ? 1.0 : 0.0", "iconCol": "=rooms > 1 ? tabActiveInk : tabIconInk" } },
+                { "use": "wmpTabBtn", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue", "w": 28, "h": 28, "size": 14 } },
+                { "use": "wmpTabBtn", "action": "close", "when": "!tv", "with": { "glyph": "chevron-down", "label": "Close player", "w": 28, "h": 28, "size": 14, "kind": 1, "iconCol": "#ffffff" } }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "wmpMetaGlass": {
+      "type": "box",
+      "fill": "=metaBg",
+      "stroke": "=metaBorder",
+      "strokeWidth": 1,
+      "radius": 6,
+      "style": { "width": "100%", "paddingHorizontal": 12, "paddingVertical": 8, "gap": 2 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+          "children": [
+            { "type": "text", "text": "{title}", "font": "fonts/selawksb.ttf", "size": 21, "lineHeight": 26, "color": "=bodyInk", "lines": 1, "style": { "flex": 1, "minWidth": 0 } },
+            { "type": "rating", "color": "=accent", "track": "=edition == 2 ? #554a5b70 : #55ffffff", "size": 10, "gap": 2, "style": { "flexShrink": 0 } }
+          ]
+        },
+        { "type": "text", "text": "{artist}", "font": "fonts/selawkl.ttf", "size": 15, "lineHeight": 20, "color": "=bodyInk", "lines": 1 },
+        { "type": "text", "text": "{albumYear}[ · Track {queuePosition} of {queueLength}]", "font": "fonts/selawk.ttf", "size": 12, "lineHeight": 16, "color": "=bodyMuted", "lines": 1 },
+        { "type": "text", "text": "{format}[ · {quality}]", "when": ["portrait", "=quality > 0 || bitrate > 0"], "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 15, "color": "=bodyMuted", "lines": 1 }
+      ]
+    },
+    "wmpVizStage": {
+      "type": "box",
+      "when": "=!lyricsOn && vizOn",
+      "radius": 6,
+      "clip": true,
+      "stroke": "=metaBorder",
+      "strokeWidth": 1,
+      "style": { "flex": 1, "width": "100%", "height": "100%" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "wmp11viz",
+          "uniforms": {
+            "edition": "=edition",
+            "beatE": "=floor(beatE * 30.0) / 30.0"
+          },
+          "data": {
+            "bars": "specB",
+            "peaks": "specP",
+            "scopeL": "waveLBuf",
+            "scopeR": "waveRBuf"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        }
+      ]
+    },
+    "wmpLyricsPane": {
+      "with": { "sz": 21 },
+      "type": "box",
+      "when": "=lyricsOn",
+      "fill": "=metaBg",
+      "stroke": "=metaBorder",
+      "strokeWidth": 1,
+      "radius": 6,
+      "style": { "flex": 1, "width": "100%", "height": "100%", "padding": 12 },
+      "children": [
+        { "type": "lyrics", "font": "fonts/selawk.ttf", "size": "$sz", "color": "=bodyMuted", "sung": "=bodyInk", "style": { "flex": 1, "width": "100%", "height": "100%" } }
+      ]
+    },
+    "wmpDock": {
+      "with": { "dockId": "wmpDockP", "seekId": "wmpSeekP" },
+      "type": "box",
+      "safe": "bottom",
+      "style": { "width": "100%" },
+      "children": [
+        {
+          "type": "box",
+          "as": "$dockId",
+          "style": { "paddingHorizontal": 14, "paddingTop": 8, "paddingBottom": 10, "gap": 6 },
+          "styleTv": { "paddingHorizontal": 4, "paddingBottom": 10 },
+          "children": [
+            {
+              "type": "box",
+              "style": { "height": 20 },
+              "children": [
+                {
+                  "type": "shader",
+                  "shader": "wmp11seek",
+                  "uniforms": {
+                    "edition": "=edition",
+                    "progress": "=floor(progress * 200.0) / 200.0",
+                    "lit": "=nodes.$seekId.hovered ? 1.0 : 0.0"
+                  },
+                  "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                },
+                { "type": "seek", "as": "$seekId", "focusRing": true, "color": "#00000000", "track": "#00000000", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } }
+              ]
+            },
+            {
+              "type": "box",
+              "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+              "children": [
+                { "type": "text", "text": "{time}", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 15, "color": "=dockInk", "lines": 1, "style": { "minWidth": 42 } },
+                { "type": "text", "text": "{end}", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 15, "color": "=dockInk", "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+              ]
+            },
+            {
+              "type": "box",
+              "style": { "alignItems": "center", "justifyContent": "center" },
+              "children": [
+                {
+                  "type": "box",
+                  "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 14, "gap": 6 },
+                  "children": [
+                    {
+                      "type": "shader",
+                      "shader": "wmp11pill",
+                      "uniforms": {
+                        "edition": "=edition",
+                        "side": 2,
+                        "lit": 0,
+                        "down": 0,
+                        "active": "=playing ? 1.0 : 0.0"
+                      },
+                      "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                    },
+                    { "use": "wmpTabBtn", "action": "shuffle", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 32, "h": 30, "size": 14, "kind": 3, "active": "=shuffled ? 1.0 : 0.0", "iconCol": "=shuffled ? tabActiveInk : wingIconInk" } },
+                    { "use": "wmpWingBtn", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "side": 0 } },
+                    { "use": "wmpPlayOrb" },
+                    { "use": "wmpWingBtn", "action": "next", "with": { "glyph": "next", "label": "Next track", "side": 1 } },
+                    { "use": "wmpTabDualBtn", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 32, "h": 30, "size": 14, "kind": 3, "active": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? tabActiveInk : wingIconInk" } }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "box",
+              "when": "=!tv && volumeControl < 2",
+              "style": { "flexDirection": "row", "alignItems": "center", "gap": 8 },
+              "children": [
+                { "use": "wmpTabDualBtn", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 32, "h": 28, "size": 14, "kind": 3, "active": "=muted ? 1.0 : 0.0", "iconCol": "=muted ? tabActiveInk : wingIconInk" } },
+                {
+                  "type": "box",
+                  "style": { "flex": 1, "paddingHorizontal": 8, "justifyContent": "center" },
+                  "children": [
+                    { "type": "volume", "focusRing": true, "color": "=volCol", "track": "=volTrack", "style": { "width": "100%", "height": 22 } }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "root": {
+    "type": "box",
+    "bleed": true,
+    "fill": "=bgFallback",
+    "style": { "flex": 1 },
+    "children": [
+      {
+        "type": "shader",
+        "shader": "wmp11bg",
+        "bleed": true,
+        "fixed": true,
+        "density": 1,
+        "uniforms": {
+          "edition": "=edition",
+          "topBandH": "=topBandH",
+          "botBandY": "=botBandY"
+        },
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+      },
+      {
+        "when": "portrait",
+        "type": "box",
+        "style": { "flex": 1, "justifyContent": "space-between" },
+        "children": [
+          { "use": "wmpTopRibbon", "with": { "topId": "wmpTopP", "vizId": "wmp11VizP" } },
+          {
+            "when": "=!tv || !beside",
+            "type": "box",
+            "style": { "flex": 1, "minHeight": 0, "paddingHorizontal": 14, "paddingVertical": 10, "gap": 10, "justifyContent": "center" },
+            "styleTv": { "paddingHorizontal": 52 },
+            "children": [
+              {
+                "type": "box",
+                "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
+                "children": [
+                  { "type": "art", "when": "=!lyricsOn && !vizOn", "radius": 6, "stroke": "=metaBorder", "strokeWidth": 1, "contain": true, "containAlign": "center", "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1 } },
+                  { "use": "wmpVizStage" },
+                  { "use": "wmpLyricsPane", "with": { "sz": 21 } }
+                ]
+              },
+              { "use": "wmpMetaGlass" }
+            ]
+          },
+          {
+            "when": "=tv && beside",
+            "type": "box",
+            "style": { "flex": 1, "minHeight": 0, "paddingHorizontal": 52, "paddingVertical": 10, "flexDirection": "row", "alignItems": "center", "gap": 14 },
+            "children": [
+              { "type": "art", "when": "=!lyricsOn && !vizOn", "radius": 6, "stroke": "=metaBorder", "strokeWidth": 1, "contain": true, "containAlign": "center", "style": { "height": "100%", "maxHeight": 200, "maxWidth": "44%", "aspectRatio": 1, "flexShrink": 0 } },
+              {
+                "type": "box",
+                "when": "=!lyricsOn && vizOn",
+                "style": { "height": "100%", "maxHeight": 200, "maxWidth": "44%", "aspectRatio": 1, "flexShrink": 0 },
+                "children": [ { "use": "wmpVizStage" } ]
+              },
+              { "use": "wmpLyricsPane", "with": { "sz": 18 } },
+              { "type": "box", "when": "=!lyricsOn", "style": { "flex": 1, "minWidth": 0 }, "children": [ { "use": "wmpMetaGlass" } ] }
+            ]
+          },
+          { "use": "wmpDock", "with": { "dockId": "wmpDockP", "seekId": "wmpSeekP" } }
+        ]
+      },
+      {
+        "when": "landscape",
+        "type": "box",
+        "style": { "flex": 1, "justifyContent": "space-between" },
+        "children": [
+          { "use": "wmpTopRibbon", "with": { "topId": "wmpTopL", "vizId": "wmp11VizL" } },
+          {
+            "type": "box",
+            "style": { "flex": 1, "minHeight": 0, "paddingHorizontal": 52, "paddingVertical": 12, "flexDirection": "row", "alignItems": "center", "gap": 22 },
+            "styleRegular": { "paddingHorizontal": 20 },
+            "styleTv": { "paddingHorizontal": 52 },
+            "children": [
+              { "type": "art", "when": "=!lyricsOn && !vizOn", "radius": 6, "stroke": "=metaBorder", "strokeWidth": 1, "contain": true, "containAlign": "center", "style": { "height": "100%", "maxWidth": "46%", "aspectRatio": 1, "flexShrink": 1 } },
+              {
+                "type": "box",
+                "when": "=!lyricsOn && vizOn",
+                "style": { "height": "100%", "maxWidth": "46%", "aspectRatio": 1, "flexShrink": 1 },
+                "children": [ { "use": "wmpVizStage" } ]
+              },
+              { "use": "wmpLyricsPane", "with": { "sz": 21 } },
+              { "type": "box", "when": "=!lyricsOn", "style": { "flex": 1, "minWidth": 0, "justifyContent": "center" }, "children": [ { "use": "wmpMetaGlass" } ] }
+            ]
+          },
+          { "use": "wmpDock", "with": { "dockId": "wmpDockL", "seekId": "wmpSeekL" } }
+        ]
+      },
+      {
+        "type": "box",
+        "safe": "top",
+        "when": "=!tv && hasGrabber",
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 3, "alignItems": "center" },
+        "children": [ { "type": "box", "fill": "=grabberCol", "radius": 999, "style": { "width": 44, "height": 4 } } ]
+      }
+    ]
+  },
+  "below": {
+    "type": "box",
+    "fill": "=beside ? #00000000 : queueWrapBg",
+    "style": { "paddingTop": 0, "paddingBottom": 12 },
+    "styleBeside": { "flex": 1, "padding": 8 },
+    "children": [
+      {
+        "type": "box",
+        "fill": "=queueCardBg",
+        "stroke": "=queueBorder",
+        "strokeWidth": 1,
+        "radius": 6,
+        "clip": true,
+        "styleBeside": { "flex": 1, "minHeight": 0 },
+        "children": [
+          {
+            "type": "box",
+            "when": "=listenTogether > 0",
+            "fill": "=queueHeadBg",
+            "stroke": "=queueBorder",
+            "strokeWidth": 1,
+            "style": { "flexDirection": "row", "alignItems": "center", "padding": 10, "gap": 10 },
+            "children": [
+              {
+                "type": "box",
+                "style": { "flex": 1, "minWidth": 0, "gap": 2 },
+                "children": [
+                  { "type": "text", "text": "{party}", "font": "fonts/selawksb.ttf", "size": 14, "lineHeight": 18, "color": "=queueTitleInk", "lines": 1 },
+                  { "type": "text", "text": "{partyStatus}", "when": "=listenTogether == 1", "font": "fonts/selawk.ttf", "size": 12, "lineHeight": 16, "color": "=queueSubInk", "lines": 1 },
+                  { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "fonts/selawk.ttf", "size": 12, "lineHeight": 16, "color": "=queueSubInk", "lines": 1 }
+                ]
+              },
+              { "use": "wmpTabBtn", "action": "room", "with": { "glyph": "watch-together", "label": "Room", "w": 32, "h": 30, "size": 15, "kind": 2, "iconCol": "#ffffff" } },
+              {
+                "type": "box",
+                "when": "=partyQr",
+                "fill": "#ffffff",
+                "stroke": "=queueBorder",
+                "strokeWidth": 1,
+                "style": { "padding": 3 },
+                "children": [ { "type": "art", "image": "partyQr", "style": { "width": 48, "height": 48 } } ]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "fill": "=queueHeadBg",
+            "style": { "flexDirection": "row", "justifyContent": "space-between", "alignItems": "center", "paddingHorizontal": 12, "paddingVertical": 8 },
+            "children": [
+              { "type": "text", "text": "Now Playing List", "font": "fonts/selawksb.ttf", "size": 12, "lineHeight": 16, "color": "=queueTitleInk", "lines": 1 },
+              { "type": "text", "text": "Length", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 16, "color": "=queueSubInk", "lines": 1 }
+            ]
+          },
+          { "type": "box", "fill": "=queueBorder", "style": { "height": 1 } },
+          {
+            "type": "box",
+            "scrolls": true,
+            "follow": "current",
+            "style": { "padding": 4 },
+            "styleBeside": { "flex": 1, "minHeight": 0 },
+            "children": [
+              {
+                "type": "repeat",
+                "of": "queue",
+                "from": -2,
+                "when": "=listenTogether == 0",
+                "item": {
+                  "type": "button",
+                  "action": "play",
+                  "fill": "#00000000",
+                  "stroke": "#00000000",
+                  "strokeWidth": 1.5,
+                  "radius": 4,
+                  "current": { "fill": "=queueCurBg", "stroke": "=queueHovBorder" },
+                  "hovered": { "fill": "=queueHovBg", "stroke": "=queueHovBorder" },
+                  "transition": 0.14,
+                  "style": { "flexDirection": "row", "alignItems": "center", "height": 48, "paddingHorizontal": 8, "gap": 8 },
+                  "children": [
+                    { "type": "text", "text": "{=queuePosition > 0 ? queuePosition + item.rel : item.index + 1}.", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 16, "color": "=queueSubInk", "current": { "color": "=queueCurInk" }, "hovered": { "color": "=queueHovInk" }, "align": "right", "lines": 1, "style": { "width": 24, "flexShrink": 0 } },
+                    { "type": "art", "image": "item", "radius": 3, "style": { "width": 32, "height": 32, "flexShrink": 0 } },
+                    {
+                      "type": "box",
+                      "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                      "children": [
+                        { "type": "text", "text": "{item.title}", "font": "fonts/selawksb.ttf", "size": 13, "lineHeight": 17, "color": "=queueTitleInk", "current": { "color": "=queueCurInk" }, "hovered": { "color": "=queueHovInk" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist}[ · {item.album}]", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 15, "color": "=queueSubInk", "current": { "color": "=queueCurSub" }, "hovered": { "color": "=queueHovInk" }, "lines": 1 }
+                      ]
+                    },
+                    { "type": "rating", "color": "=accent", "current": { "color": "=queueCurInk" }, "hovered": { "color": "=queueHovInk" }, "size": 8, "style": { "width": 44, "justifyContent": "flex-end", "flexShrink": 0 } },
+                    { "type": "text", "text": "{item.duration}", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 16, "color": "=queueSubInk", "current": { "color": "=queueCurInk" }, "hovered": { "color": "=queueHovInk" }, "align": "right", "lines": 1, "style": { "minWidth": 38, "flexShrink": 0 } }
+                  ]
+                }
+              },
+              {
+                "type": "repeat",
+                "of": "queue",
+                "from": "next",
+                "pool": false,
+                "when": "=listenTogether > 0",
+                "item": {
+                  "type": "button",
+                  "action": "play",
+                  "fill": "#00000000",
+                  "stroke": "#00000000",
+                  "strokeWidth": 1.5,
+                  "radius": 4,
+                  "hovered": { "fill": "=queueHovBg", "stroke": "=queueHovBorder" },
+                  "transition": 0.14,
+                  "style": { "flexDirection": "row", "alignItems": "center", "height": 54, "paddingHorizontal": 8, "gap": 8 },
+                  "children": [
+                    {
+                      "type": "box",
+                      "style": { "width": 36, "height": 36, "flexShrink": 0 },
+                      "children": [
+                        { "type": "art", "image": "item", "radius": 3, "style": { "width": 36, "height": 36 } },
+                        { "type": "art", "image": "itemAddedBy", "radius": 999, "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 16, "height": 16 } }
+                      ]
+                    },
+                    {
+                      "type": "box",
+                      "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                      "children": [
+                        { "type": "text", "text": "{item.title}", "font": "fonts/selawksb.ttf", "size": 13, "lineHeight": 17, "color": "=queueTitleInk", "hovered": { "color": "=queueHovInk" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 15, "color": "=queueSubInk", "hovered": { "color": "=queueHovInk" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "fonts/selawksb.ttf", "size": 11, "lineHeight": 15, "color": "=accentText", "hovered": { "color": "=queueHovInk" }, "lines": 1 }
+                      ]
+                    },
+                    { "type": "text", "text": "{item.duration}", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 16, "color": "=queueSubInk", "hovered": { "color": "=queueHovInk" }, "align": "right", "lines": 1, "style": { "minWidth": 38, "flexShrink": 0 } }
+                  ]
+                }
+              },
+              {
+                "type": "box",
+                "when": "=poolSongs > 0",
+                "style": { "marginTop": 8, "gap": 2 },
+                "children": [
+                  {
+                    "type": "box",
+                    "fill": "=queueHeadBg",
+                    "style": { "paddingHorizontal": 10, "paddingVertical": 5, "flexDirection": "row", "justifyContent": "space-between" },
+                    "children": [
+                      { "type": "text", "text": "Pool", "font": "fonts/selawksb.ttf", "size": 12, "lineHeight": 16, "color": "=queueTitleInk", "lines": 1 },
+                      { "type": "text", "text": "{=poolSongs} waiting", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 15, "color": "=queueSubInk", "lines": 1 }
+                    ]
+                  },
+                  {
+                    "type": "repeat",
+                    "of": "queue",
+                    "from": "pool",
+                    "item": {
+                      "type": "button",
+                      "action": "play",
+                      "opacity": 0.88,
+                      "fill": "#00000000",
+                      "stroke": "#00000000",
+                      "strokeWidth": 1.5,
+                      "radius": 4,
+                      "hovered": { "fill": "=queueHovBg", "stroke": "=queueHovBorder", "opacity": 1.0 },
+                      "transition": 0.14,
+                      "style": { "flexDirection": "row", "alignItems": "center", "height": 50, "paddingHorizontal": 8, "gap": 8 },
+                      "children": [
+                        {
+                          "type": "box",
+                          "style": { "width": 32, "height": 32, "flexShrink": 0 },
+                          "children": [
+                            { "type": "art", "image": "item", "radius": 3, "style": { "width": 32, "height": 32 } },
+                            { "type": "art", "image": "itemAddedBy", "radius": 999, "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 14, "height": 14 } }
+                          ]
+                        },
+                        {
+                          "type": "box",
+                          "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                          "children": [
+                            { "type": "text", "text": "{item.title}", "font": "fonts/selawksb.ttf", "size": 13, "lineHeight": 17, "color": "=queueTitleInk", "hovered": { "color": "=queueHovInk" }, "lines": 1 },
+                            { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 15, "color": "=queueSubInk", "hovered": { "color": "=queueHovInk" }, "lines": 1 },
+                            { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "fonts/selawksb.ttf", "size": 11, "lineHeight": 15, "color": "=accentText", "hovered": { "color": "=queueHovInk" }, "lines": 1 }
+                          ]
+                        },
+                        { "type": "text", "text": "{item.duration}", "font": "fonts/selawk.ttf", "size": 11, "lineHeight": 16, "color": "=queueSubInk", "hovered": { "color": "=queueHovInk" }, "align": "right", "lines": 1, "style": { "minWidth": 38, "flexShrink": 0 } }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

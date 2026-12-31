@@ -1,0 +1,99 @@
+uniform float2 resolution;
+uniform float4 lensCol;
+uniform float4 lensHi;
+uniform float4 stripeA;
+uniform float4 stripeB;
+uniform float4 gb0;
+uniform float4 gb2;
+uniform float4 gb3;
+uniform float playing;
+uniform float beatGlow;
+uniform float insetL;
+uniform float insetR;
+uniform float insetT;
+uniform float insetB;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+
+  // Classic DMG dark-grey screen lens with slightly deeper bottom-right corner bevel.
+  float cornerR = (rel.x > 0.0 && rel.y > 0.0) ? 18.0 : 8.0;
+  float dLens = sdRoundBox(rel, halfSz - float2(0.5), cornerR);
+  float a = smoothstep(0.9, -0.6, dLens);
+  if (a <= 0.001) {
+    return half4(0.0);
+  }
+
+  float v = clamp(p.y / h, 0.0, 1.0);
+  float3 col = mix(lensHi.rgb, lensCol.rgb, v);
+
+  // Outer lens rim highlight.
+  if (dLens > -1.5) {
+    col = lensCol.rgb * 0.65;
+  }
+
+  // Iconic dual horizontal stripes across the upper bezel (magenta top, indigo bottom).
+  float stripeX0 = 12.0;
+  float stripeX1 = w - 12.0;
+  if (p.x >= stripeX0 && p.x <= stripeX1) {
+    float y1 = 6.5;
+    float y2 = 11.0;
+    if (abs(p.y - y1) < 1.2) {
+      col = stripeA.rgb;
+    } else if (abs(p.y - y2) < 1.2) {
+      col = stripeB.rgb;
+    }
+  }
+
+  // Glowing red BATTERY LED on left bezel margin!
+  float2 ledCtr = float2(insetL * 0.5, h * 0.40);
+  float ledD = length(p - ledCtr);
+  if (ledD < 9.0) {
+    if (playing > 0.5) {
+      float halo = smoothstep(9.0, 2.5, ledD) * (0.42 + beatGlow * 0.25);
+      col = mix(col, float3(1.0, 0.16, 0.14), halo);
+      if (ledD < 3.4) {
+        float3 core = mix(float3(1.0, 0.65, 0.55), float3(0.96, 0.12, 0.12), smoothstep(0.5, 3.2, ledD));
+        col = core;
+      }
+    } else {
+      if (ledD < 3.4) {
+        col = float3(0.32, 0.11, 0.11);
+      }
+    }
+  }
+
+  // Recessed 4-shade dot-matrix pixel LCD well (sharp 0px pixel corners!).
+  float x0 = insetL;
+  float x1 = w - insetR;
+  float y0 = insetT;
+  float y1 = h - insetB;
+  if (p.x >= x0 - 2.0 && p.x <= x1 + 2.0 && p.y >= y0 - 2.0 && p.y <= y1 + 2.0) {
+    if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) {
+      // Crisp 2px dark LCD recess frame.
+      col = gb3.rgb;
+    } else {
+      float3 lcd = gb0.rgb;
+      // Subtle top-left inner recess shadow inside LCD glass.
+      if (p.y - y0 < 3.0 || p.x - x0 < 3.0) {
+        lcd = mix(lcd, gb2.rgb, 0.16);
+      }
+      // Authentic subtle 3px dot-matrix pixel grid!
+      float gx = mod(floor(p.x), 3.0) < 1.0 ? 1.0 : 0.0;
+      float gy = mod(floor(p.y), 3.0) < 1.0 ? 1.0 : 0.0;
+      lcd = mix(lcd, gb2.rgb, (gx + gy) * 0.032);
+      col = lcd;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

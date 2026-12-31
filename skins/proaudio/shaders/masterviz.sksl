@@ -1,0 +1,178 @@
+uniform float2 resolution;
+uniform float mode;      // 0 = 32-Band RTA Spectrum with Peak Hold, 1 = 45-deg X-Y Stereo Phase Goniometer
+uniform float isActive;
+uniform float corr;      // -1..+1 live stereo phase correlation
+uniform float4 wellBg;
+uniform float4 edgeCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float4 ledGreen;
+uniform float4 ledYellow;
+uniform float4 onAirCol;
+uniform shader bars;     // 32x1 specB
+uniform shader peaks;    // 32x1 specP
+uniform shader waveL;    // 64x1 waveBufL
+uniform shader waveR;    // 64x1 waveBufR
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.0001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = wellBg.rgb;
+
+  // Bottom 12px reserved for live Stereo Phase Correlation Meter Bar (-1 .. 0 .. +1).
+  float corrH = 12.0;
+  float scopeH = max(h - corrH - 4.0, 24.0);
+  float padX = 8.0;
+  float padT = 8.0;
+  float iw = max(w - padX * 2.0, 20.0);
+  float ih = max(scopeH - padT - 4.0, 20.0);
+
+  if (mode < 0.5) {
+    // MODE 0: 32-Band Real-Time Mastering RTA Spectrum with Peak-Hold Markers.
+    float ix = p.x - padX;
+    float iy = (padT + ih) - p.y;
+
+    // Mastering dB gridlines (6 horizontal divisions, 8 octave vertical divisions).
+    if (ix >= 0.0 && ix <= iw && iy >= 0.0 && iy <= ih) {
+      float gx = abs(mod(ix + (iw / 8.0) * 0.5, iw / 8.0) - (iw / 8.0) * 0.5);
+      float gy = abs(mod(iy + (ih / 6.0) * 0.5, ih / 6.0) - (ih / 6.0) * 0.5);
+      if (gx < 0.75 || gy < 0.75) {
+        col = mix(col, edgeCol.rgb, 0.28);
+      }
+
+      float bands = 32.0;
+      float cellW = iw / bands;
+      float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+      float cellX = ix - bIdx * cellW;
+
+      if (cellX >= cellW * 0.14 && cellX <= cellW * 0.86) {
+        float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+        float pk = clamp(peaks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+        float normY = clamp(iy / ih, 0.0, 1.0);
+
+        float segCount = 16.0;
+        float segPitch = max(ih / segCount, 3.5);
+        float segIn = mod(iy, segPitch);
+
+        if (segIn < segPitch * 0.72) {
+          float3 segC = normY > 0.82 ? onAirCol.rgb : (normY > 0.56 ? ledYellow.rgb : ledGreen.rgb);
+          float pkQuant = clamp(floor(pk * segCount) / segCount, 0.0, 1.0);
+          bool isPk = pk > 0.035 && abs(normY - pkQuant) < (0.85 / segCount);
+
+          if (normY <= lvl && lvl > 0.014) {
+            col = mix(col, segC, 0.94);
+          } else if (isPk) {
+            col = mix(col, mix(accentCol.rgb, float3(1.0), 0.35), 0.96);
+          } else {
+            col = mix(col, edgeCol.rgb * 0.20, 0.55);
+          }
+        }
+      }
+    }
+  } else {
+    // MODE 1: Authentic 45-Degree Broadcast X-Y Stereo Phase Goniometer.
+    // Vertical axis = Mid (L + R) * 0.7071, Horizontal axis = Side (L - R) * 0.7071.
+    float2 c = float2(w * 0.5, padT + ih * 0.5);
+    float rad = min(iw, ih) * 0.46;
+
+    if (p.y <= scopeH) {
+      float2 dp = p - c;
+      float r = length(dp);
+
+      // Outer calibration ring + 50% inner ring.
+      float dOuter = abs(r - rad);
+      float dInner = abs(r - rad * 0.52);
+      col = mix(col, edgeCol.rgb, smoothstep(1.0, 0.25, dOuter) * 0.55);
+      col = mix(col, edgeCol.rgb, smoothstep(1.0, 0.25, dInner) * 0.30);
+
+      // Vertical M (Mono) & Horizontal S (Side) axes.
+      if (r <= rad + 2.0) {
+        float axisHV = max(smoothstep(0.9, 0.2, abs(dp.x)), smoothstep(0.9, 0.2, abs(dp.y)));
+        col = mix(col, edgeCol.rgb, axisHV * 0.40);
+
+        // 45-degree Left & Right pure-channel diagonal reference lines.
+        float dDiagL = abs(dp.x + dp.y) * 0.70710678;
+        float dDiagR = abs(dp.x - dp.y) * 0.70710678;
+        float diagLine = max(smoothstep(1.0, 0.25, dDiagL), smoothstep(1.0, 0.25, dDiagR));
+        col = mix(col, accent2Col.rgb, diagLine * 0.24);
+      }
+
+      if (isActive < 0.5) {
+        // Paused calibration center reticle spot (zero redraws).
+        float dSpot = length(dp);
+        col += accentCol.rgb * (smoothstep(3.8, 0.7, dSpot) * 0.92 + smoothstep(10.0, 1.2, dSpot) * 0.34);
+      } else {
+        // Plot 27 connected 45-deg rotated Mid/Side phosphor trace segments using 2D segDist.
+        float minD = 999.0;
+        float glowAccum = 0.0;
+
+        float l0 = clamp(waveL.eval(float2(0.5, 0.5)).r, -0.95, 0.95);
+        float r0 = clamp(waveR.eval(float2(0.5, 0.5)).r, -0.95, 0.95);
+        float side0 = (l0 - r0) * 0.70710678;
+        float mid0 = (l0 + r0) * 0.70710678;
+        float2 prevPt = c + float2(side0 * rad, -mid0 * rad);
+
+        for (int k = 1; k < 28; k++) {
+          float idx = floor(float(k) * 2.3) + 0.5;
+          float lk = clamp(waveL.eval(float2(idx, 0.5)).r, -0.95, 0.95);
+          float rk = clamp(waveR.eval(float2(idx, 0.5)).r, -0.95, 0.95);
+          float sideK = (lk - rk) * 0.70710678;
+          float midK = (lk + rk) * 0.70710678;
+          float2 curPt = c + float2(sideK * rad, -midK * rad);
+
+          float dSeg = segDist(p, prevPt, curPt);
+          minD = min(minD, dSeg);
+          glowAccum += smoothstep(6.0, 0.7, dSeg) * 0.11;
+          prevPt = curPt;
+        }
+
+        float core = smoothstep(1.9, 0.35, minD);
+        float halo = clamp(glowAccum, 0.0, 0.78);
+        float3 traceCol = mix(ledGreen.rgb, accent2Col.rgb, clamp(halo * 0.65, 0.0, 0.55));
+        col += traceCol * (core * 0.95 + halo);
+        col += float3(0.90, 1.0, 0.96) * smoothstep(0.95, 0.0, minD) * 0.55;
+      }
+    }
+  }
+
+  // Bottom Live Stereo Phase Correlation Bar (-1 red .. 0 yellow .. +1 green).
+  float cTop = scopeH + 3.0;
+  float cBot = h - 3.0;
+  if (p.y >= cTop && p.y <= cBot && p.x >= padX && p.x <= w - padX) {
+    float u = clamp((p.x - padX) / iw, 0.0, 1.0); // 0 = -1, 0.5 = 0, 1.0 = +1
+    float corrU = clamp(corr * 0.5 + 0.5, 0.0, 1.0);
+    col = wellBg.rgb * 1.3;
+
+    // Fill from 0.5 center toward corrU.
+    float lo = min(0.5, corrU);
+    float hi = max(0.5, corrU);
+    if (u >= lo && u <= hi && isActive > 0.5) {
+      float3 cBar = corr >= 0.25 ? ledGreen.rgb : (corr >= -0.15 ? ledYellow.rgb : onAirCol.rgb);
+      col = cBar * 0.85;
+    }
+
+    // Center 0-phase tick and current correlation needle marker.
+    if (abs(u - 0.5) < 0.008) {
+      col = edgeCol.rgb * 1.5;
+    }
+    if (abs(u - corrU) < 0.015) {
+      col = float3(0.96, 0.98, 1.0);
+    }
+
+    // Crisp 1px bar border.
+    if (p.y < cTop + 1.0 || p.y > cBot - 1.0 || p.x < padX + 1.0 || p.x > w - padX - 1.0) {
+      col = edgeCol.rgb * 0.8;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

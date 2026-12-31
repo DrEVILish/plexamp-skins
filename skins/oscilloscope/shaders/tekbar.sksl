@@ -1,0 +1,58 @@
+uniform float2 resolution;
+uniform float val; // 0..1 progress
+uniform float4 glassCol;
+uniform float4 gratCol;
+uniform float4 bezelCol;
+uniform float4 beamCol;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float u = clamp(p.x / w, 0.0, 1.0);
+  float v = clamp(val, 0.0, 1.0);
+
+  float slotH = clamp(h * 0.44, 6.0, 10.0);
+  float topY = (h - slotH) * 0.5;
+  float botY = topY + slotH;
+
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  if (p.y >= topY && p.y <= botY) {
+    a = 1.0;
+    col = glassCol.rgb;
+
+    // 10 major calibrated timebase division ticks inside the recessed groove.
+    float divX = w / 10.0;
+    float gx = abs(mod(p.x + divX * 0.5, divX) - divX * 0.5);
+    if (gx < 0.85) {
+      col = mix(col, gratCol.rgb * 1.4, 0.72);
+    }
+
+    // Phosphor timebase progress beam.
+    if (u <= v) {
+      float cy = (topY + botY) * 0.5;
+      float dy = abs(p.y - cy);
+      float beamCore = smoothstep(slotH * 0.42, 0.4, dy);
+      col = mix(col, beamCol.rgb, 0.38 + beamCore * 0.56);
+    }
+
+    // Recessed slot border.
+    if (p.y < topY + 1.0 || p.y > botY - 1.0 || p.x < 1.0 || p.x > w - 1.0) {
+      col = bezelCol.rgb;
+    }
+  }
+
+  // Machined phosphor trigger cursor.
+  float curX = clamp(v * w, 3.0, w - 3.0);
+  if (abs(p.x - curX) <= 2.3 && p.y >= topY - 3.0 && p.y <= botY + 3.0) {
+    col = beamCol.rgb;
+    a = 1.0;
+    if (abs(p.x - curX) < 0.9 && p.y >= topY - 1.0 && p.y <= botY + 1.0) {
+      col = float3(0.95, 1.0, 0.96);
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

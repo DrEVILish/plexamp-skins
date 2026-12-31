@@ -1,0 +1,81 @@
+uniform float2 resolution;
+uniform float val;
+uniform float focused;
+uniform float isLight;
+uniform float4 deepCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float midY = h * 0.5;
+  float padX = 5.0;
+  float trackW = max(w - padX * 2.0, 10.0);
+  float tx = p.x - padX;
+  float fillX = clamp(val, 0.0, 1.0) * trackW;
+
+  float3 col = deepCol.rgb;
+  float a = 0.0;
+
+  // Recessed track channel background.
+  float dy = abs(p.y - midY);
+  float trackHalf = 3.2;
+  if (tx >= 0.0 && tx <= trackW && dy <= trackHalf + 1.2) {
+    a = smoothstep(trackHalf + 1.0, trackHalf - 0.3, dy);
+    col = deepCol.rgb;
+    if (dy > trackHalf - 1.0) {
+      col = mix(col, focused > 0.5 ? accentCol.rgb : borderCol.rgb, 0.85);
+    }
+
+    // Subtle hairline calibration ticks along the diagnostic track.
+    float tickStep = max(trackW / 20.0, 8.0);
+    float tk = abs(mod(tx + tickStep * 0.5, tickStep) - tickStep * 0.5);
+    if (tk < 0.7 && dy < trackHalf - 0.8) {
+      col = mix(col, borderCol.rgb, 0.45);
+    }
+
+    // Active filled telemetry beam.
+    if (tx <= fillX && dy <= trackHalf - 0.7) {
+      float frac = clamp(tx / max(fillX, 1.0), 0.0, 1.0);
+      float3 fillTint = mix(accentCol.rgb, accent2Col.rgb, frac * 0.25);
+      col = fillTint;
+      if (dy < 0.8) {
+        col = mix(col, float3(1.0, 1.0, 1.0), isLight > 0.5 ? 0.16 : 0.28);
+      }
+    }
+  }
+
+  // Crisp vertical diagnostic playhead cursor marker.
+  float headX = padX + fillX;
+  float dxH = abs(p.x - headX);
+  if (dxH <= 4.5 && dy <= 7.5) {
+    float headCore = smoothstep(2.4, 1.2, dxH) * smoothstep(7.2, 5.8, dy);
+    float headGlow = smoothstep(4.5, 1.0, dxH) * smoothstep(7.5, 2.0, dy) * 0.32;
+    float3 hCol = focused > 0.5 ? accent2Col.rgb : accentCol.rgb;
+    if (headCore > 0.01) {
+      col = mix(col, hCol, headCore);
+      if (dxH < 0.9 && dy < 4.5) {
+        col = mix(col, float3(1.0, 1.0, 1.0), 0.55);
+      }
+      a = max(a, headCore);
+    } else if (headGlow > 0.01) {
+      col = mix(col, hCol, headGlow);
+      a = max(a, headGlow);
+    }
+  }
+
+  // Focus outer frame when navigated via TV D-pad or hovered.
+  if (focused > 0.5) {
+    float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+    if (edge < 1.35) {
+      col = accentCol.rgb;
+      a = max(a, 0.9);
+    }
+  }
+
+  a = clamp(a, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

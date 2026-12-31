@@ -1,0 +1,61 @@
+uniform float2 resolution;
+uniform float4 keyBg;
+uniform float4 lineCol;
+uniform float4 inlayCol;
+uniform float4 bandCol;
+uniform float4 accentCol;
+uniform float primary; // 1 = Play/Pause illuminated Imperial console key
+uniform float lit;     // 0..1 hover / TV D-pad focus
+uniform float down;    // 0..1 pressed
+uniform float active;  // 0..1 backlit toggle on
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 q = p - float2(0.0, down * 1.0);
+  float uvX = clamp(q.x / w, 0.0, 1.0);
+  float uvY = clamp(q.y / h, 0.0, 1.0);
+
+  // Sharp rectangular 0-radius illuminated acrylic Imperial console key.
+  float3 col = mix(keyBg.rgb * 1.18, keyBg.rgb * 0.84, uvY);
+
+  // Subtle translucent backlit acrylic diffuser glow in key center.
+  float gx = (uvX - 0.5) * 2.0;
+  float gy = (uvY - 0.5) * 2.0;
+  float diffGlow = exp(-(gx * gx + gy * gy) * 1.5);
+
+  if (primary > 0.5) {
+    col = mix(bandCol.rgb * 0.88, bandCol.rgb * 1.12, diffGlow);
+    col = mix(col, accentCol.rgb, lit * 0.25);
+  } else if (active > 0.5) {
+    col = mix(keyBg.rgb, accentCol.rgb, 0.22 + diffGlow * 0.14 + lit * 0.15);
+  } else {
+    col += inlayCol.rgb * (diffGlow * 0.045);
+    col = mix(col, inlayCol.rgb, lit * 0.16);
+  }
+
+  // Tactile press depression flash.
+  col = mix(col, float3(1.0, 1.0, 1.0), down * 0.15);
+
+  // Top backlit bar on active rectangular keys.
+  if (active > 0.5 && primary < 0.5 && q.y < 3.0) {
+    col = accentCol.rgb;
+  }
+
+  // Crisp 1.5px dark recess bevel, flipping to stark 2px inlay white on hover / TV D-pad focus.
+  bool onEdge = q.x < 1.6 || q.x > w - 1.6 || q.y < 1.6 || q.y > h - 1.6;
+  if (onEdge) {
+    if (lit > 0.05) {
+      col = inlayCol.rgb;
+    } else if (primary > 0.5) {
+      col = mix(bandCol.rgb, inlayCol.rgb, 0.45);
+    } else if (active > 0.5) {
+      col = accentCol.rgb;
+    } else {
+      col = lineCol.rgb;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

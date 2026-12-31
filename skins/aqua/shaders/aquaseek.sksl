@@ -1,0 +1,107 @@
+uniform float2 resolution;
+uniform float flavor;   // 0=Aqua Blue, 1=Graphite, 2=Bondi, 3=Blueberry, 4=Grape, 5=Tangerine
+uniform float progress;
+uniform float lit;      // 0..1 hover / focus
+uniform float shimmer;  // 0..1 geniePulse beat energy
+uniform float animT;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float mid = h * 0.5;
+  float trackHalf = 4.2;
+  float pad = 8.0;
+  float trackL = pad;
+  float trackR = max(w - pad, trackL + 2.0);
+  float xHead = trackL + clamp(progress, 0.0, 1.0) * (trackR - trackL);
+
+  float dx = max(max(trackL + trackHalf - p.x, p.x - (trackR - trackHalf)), 0.0);
+  float dy = abs(p.y - mid);
+  float dTrack = length(float2(dx, dy)) - trackHalf;
+  float inTrack = smoothstep(0.75, -0.75, dTrack);
+
+  // Flavor-tuned liquid gel fill colors.
+  float3 fillTop = float3(0.58, 0.84, 1.00);
+  float3 fillMid = float3(0.15, 0.50, 0.92);
+  float3 fillBot = float3(0.45, 0.78, 1.00);
+  float3 beadRim = float3(0.12, 0.28, 0.58);
+
+  if (flavor > 0.5 && flavor < 1.5) {
+    fillTop = float3(0.72, 0.76, 0.82);
+    fillMid = float3(0.42, 0.47, 0.54);
+    fillBot = float3(0.64, 0.69, 0.75);
+    beadRim = float3(0.24, 0.28, 0.34);
+  } else if (flavor > 1.5 && flavor < 2.5) {
+    fillTop = float3(0.56, 0.94, 0.98);
+    fillMid = float3(0.02, 0.62, 0.68);
+    fillBot = float3(0.36, 0.86, 0.92);
+    beadRim = float3(0.04, 0.28, 0.34);
+  } else if (flavor > 2.5 && flavor < 3.5) {
+    fillTop = float3(0.60, 0.82, 1.00);
+    fillMid = float3(0.18, 0.48, 0.90);
+    fillBot = float3(0.46, 0.74, 1.00);
+    beadRim = float3(0.08, 0.22, 0.54);
+  } else if (flavor > 3.5 && flavor < 4.5) {
+    fillTop = float3(0.84, 0.64, 0.98);
+    fillMid = float3(0.52, 0.26, 0.66);
+    fillBot = float3(0.74, 0.52, 0.90);
+    beadRim = float3(0.26, 0.10, 0.40);
+  } else if (flavor > 4.5) {
+    fillTop = float3(1.00, 0.78, 0.48);
+    fillMid = float3(0.92, 0.42, 0.08);
+    fillBot = float3(1.00, 0.64, 0.28);
+    beadRim = float3(0.48, 0.18, 0.03);
+  }
+
+  float ty = clamp((p.y - (mid - trackHalf)) / max(trackHalf * 2.0, 1.0), 0.0, 1.0);
+  bool isG3 = flavor > 1.5;
+
+  // Recessed Aqua groove (dark top, light underside).
+  float3 grooveCol = isG3
+    ? mix(float3(0.04, 0.12, 0.18), float3(0.36, 0.48, 0.54), ty)
+    : mix(float3(0.58, 0.60, 0.62), float3(0.86, 0.87, 0.89), ty);
+
+  // Liquid-blue striped Aqua Barber-Pole / Gel progress fill!
+  float3 gelCol = ty < 0.48
+    ? mix(fillTop, fillMid, smoothstep(0.0, 0.48, ty))
+    : mix(fillMid, fillBot, smoothstep(0.48, 1.0, ty));
+  // Classic subtle diagonal Aqua barber-pole liquid wave (moves gently with animT when playing).
+  float stripeCoord = (p.x - p.y * 0.85) * 0.24 - animT * 1.8;
+  float stripe = sin(stripeCoord) * 0.5 + 0.5;
+  gelCol = mix(gelCol, float3(1.0), stripe * (0.16 + 0.16 * shimmer));
+  // Upper glass highlight line along filled gel.
+  gelCol = mix(gelCol, float3(1.0), smoothstep(0.34, 0.08, ty) * 0.35);
+
+  float played = step(p.x, xHead);
+  float3 trackRgb = played > 0.5 ? gelCol : grooveCol;
+  if (inTrack > 0.01 && dTrack > -0.95) {
+    trackRgb = mix(trackRgb, isG3 ? float3(0.86, 0.96, 1.0) : float3(0.42, 0.44, 0.48), 0.55);
+  }
+  float trackA = inTrack * 0.96;
+
+  // Glossy Aqua Gel Bead Playhead.
+  float2 bq = p - float2(xHead, mid);
+  float hd = length(bq);
+  float beadR = 6.2;
+  float bead = smoothstep(beadR + 0.75, beadR - 0.75, hd);
+  float glow = exp(-max(hd - beadR, 0.0) * 0.55) * (0.28 + 0.52 * lit + 0.25 * shimmer);
+
+  float bTy = clamp((bq.y + beadR) / (beadR * 2.0), 0.0, 1.0);
+  float3 beadCol = mix(fillTop, fillMid, smoothstep(0.0, 0.55, bTy));
+  beadCol = mix(beadCol, fillBot, smoothstep(0.55, 1.0, bTy));
+  // Crisp white specular dot on upper half of spherical gel bead.
+  float2 specQ = (bq - float2(0.0, -beadR * 0.35)) / float2(beadR * 0.65, beadR * 0.38);
+  beadCol = mix(beadCol, float3(1.0), smoothstep(1.0, 0.1, length(specQ)) * 0.78);
+  if (hd > beadR - 1.25 && hd < beadR + 0.3) {
+    beadCol = mix(beadRim, float3(1.0), lit * 0.85);
+  }
+
+  trackRgb = clamp(trackRgb, 0.0, 1.0);
+  beadCol = clamp(beadCol, 0.0, 1.0);
+  float3 col = trackRgb * trackA + fillTop * glow * (1.0 - trackA);
+  float a = clamp(trackA + glow * (1.0 - trackA), 0.0, 1.0);
+  col = beadCol * bead + col * (1.0 - bead);
+  a = clamp(bead + a * (1.0 - bead), 0.0, 1.0);
+  col = clamp(col, float3(0.0), float3(a));
+  return half4(half3(col), half(a));
+}

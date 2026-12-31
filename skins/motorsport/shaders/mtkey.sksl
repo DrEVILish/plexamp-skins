@@ -1,0 +1,63 @@
+uniform float2 resolution;
+uniform float4 keyBg;
+uniform float4 lineCol;
+uniform float4 teamCol;
+uniform float4 accentCol;
+uniform float primary; // 1 = Play/Pause pit-limiter key
+uniform float lit;     // 0..1 hover / TV focus
+uniform float down;    // 0..1 pressed
+uniform float active;  // 0..1 toggled on
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float cut = clamp(min(w, h) * 0.16, 3.0, 6.0);
+
+  float2 q = p - float2(0.0, down * 1.1);
+  float dL = -q.x;
+  float dR = q.x - w;
+  float dT = -q.y;
+  float dB = q.y - h;
+  float dBR = ((q.x - (w - cut)) + (q.y - h)) * 0.70710678;
+  float sd = max(max(max(dL, dR), max(dT, dB)), dBR);
+
+  float mask = smoothstep(0.65, -0.65, sd);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float uvY = clamp(q.y / h, 0.0, 1.0);
+  float3 fillCol = mix(keyBg.rgb * 1.15, keyBg.rgb * 0.85, uvY);
+
+  if (primary > 0.5) {
+    fillCol = mix(teamCol.rgb * 0.92, teamCol.rgb * 0.68, uvY);
+    fillCol = mix(fillCol, accentCol.rgb, lit * 0.48);
+  } else if (active > 0.5) {
+    fillCol = mix(keyBg.rgb, accentCol.rgb, 0.34);
+    fillCol = mix(fillCol, accentCol.rgb, lit * 0.32);
+  } else {
+    fillCol = mix(fillCol, accentCol.rgb, lit * 0.24);
+  }
+
+  // Tactile press highlight.
+  fillCol = mix(fillCol, float3(1.0, 1.0, 1.0), down * 0.16);
+
+  // Top 2.5px status LED strip on active toggles.
+  if (active > 0.5 && primary < 0.5 && q.y < 2.6) {
+    fillCol = accentCol.rgb;
+  }
+
+  // Crisp key border: thick high-contrast accent ring when hovered / TV focused.
+  float borderW = lit > 0.05 ? 2.1 : (primary > 0.5 || active > 0.5 ? 1.4 : 1.05);
+  float borderMask = smoothstep(borderW + 0.45, borderW - 0.45, -sd);
+  float3 borderCol = lit > 0.05 ? float3(1.0, 1.0, 1.0) : (primary > 0.5 ? teamCol.rgb * 1.25 : (active > 0.5 ? accentCol.rgb : lineCol.rgb));
+  if (lit > 0.05 && primary < 0.5) {
+    borderCol = mix(accentCol.rgb, float3(1.0, 1.0, 1.0), 0.35);
+  }
+
+  float3 col = mix(fillCol, borderCol, borderMask);
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

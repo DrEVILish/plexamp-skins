@@ -1,0 +1,142 @@
+uniform float2 resolution;
+uniform float flavor;   // 0=Aqua Blue, 1=Graphite, 2=Bondi, 3=Blueberry, 4=Grape, 5=Tangerine
+uniform float kind;     // 0=push neutral gel, 1=primary Aqua/candy gel, 2=small pill toolbar
+uniform float lit;      // 0..1 hover / TV D-pad focus
+uniform float down;     // 0..1 pressed
+uniform float active;   // 0..1 toggled on / playing
+uniform float shimmer;  // 0..1 geniePulse beat energy
+uniform float animT;
+uniform float3 chromaCol;
+
+float sdRBox(float2 q, float2 b, float r) {
+  float2 d = abs(q) - b + r;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 c = float2(w, h) * 0.5;
+  float2 q = p - c;
+  float pad = 2.0;
+  float bw = max(w * 0.5 - pad, 2.0);
+  float bh = max(h * 0.5 - pad, 2.0);
+  float r = min(bw, bh);
+  float d = sdRBox(q, float2(bw, bh), r);
+
+  // Soft Aqua focus/hover outer halo.
+  float halo = exp(-max(d, 0.0) * 0.95) * clamp(lit * 0.85 + shimmer * 0.35, 0.0, 0.92);
+  float shape = smoothstep(0.75, -0.75, d);
+  if (shape <= 0.001 && halo <= 0.01) { return half4(0.0); }
+
+  float ty = clamp((q.y + bh) / max(bh * 2.0, 1.0), 0.0, 1.0);
+  float tx = clamp((q.x + bw) / max(bw * 2.0, 1.0), 0.0, 1.0);
+
+  // Flavor-matched gel accent palette.
+  float3 gelTop = float3(0.46, 0.74, 0.98);
+  float3 gelMid = float3(0.15, 0.50, 0.92); // #2680eb
+  float3 gelBot = float3(0.62, 0.88, 1.00);
+  float3 rimCol = float3(0.14, 0.24, 0.58);
+  float3 haloTint = float3(0.24, 0.58, 0.98);
+
+  if (flavor > 0.5 && flavor < 1.5) {
+    // Aqua Graphite
+    gelTop = float3(0.62, 0.67, 0.73);
+    gelMid = float3(0.39, 0.45, 0.52); // #6b7684
+    gelBot = float3(0.76, 0.80, 0.85);
+    rimCol = float3(0.28, 0.32, 0.38);
+    haloTint = float3(0.55, 0.64, 0.75);
+  } else if (flavor > 1.5 && flavor < 2.5) {
+    // Bondi Blue
+    gelTop = float3(0.36, 0.82, 0.88);
+    gelMid = float3(0.00, 0.58, 0.64);
+    gelBot = float3(0.54, 0.92, 0.96);
+    rimCol = float3(0.04, 0.28, 0.34);
+    haloTint = float3(0.24, 0.82, 0.90);
+  } else if (flavor > 2.5 && flavor < 3.5) {
+    // Blueberry
+    gelTop = float3(0.46, 0.72, 1.00);
+    gelMid = float3(0.17, 0.47, 0.89);
+    gelBot = float3(0.64, 0.84, 1.00);
+    rimCol = float3(0.08, 0.22, 0.52);
+    haloTint = float3(0.35, 0.66, 1.00);
+  } else if (flavor > 3.5 && flavor < 4.5) {
+    // Grape
+    gelTop = float3(0.72, 0.48, 0.88);
+    gelMid = float3(0.49, 0.25, 0.60);
+    gelBot = float3(0.84, 0.66, 0.96);
+    rimCol = float3(0.26, 0.10, 0.38);
+    haloTint = float3(0.76, 0.48, 0.94);
+  } else if (flavor > 4.5) {
+    // Tangerine
+    gelTop = float3(1.00, 0.68, 0.36);
+    gelMid = float3(0.86, 0.38, 0.08);
+    gelBot = float3(1.00, 0.80, 0.52);
+    rimCol = float3(0.46, 0.18, 0.03);
+    haloTint = float3(1.00, 0.64, 0.24);
+  }
+
+  bool isPrimary = (kind > 0.5 && kind < 1.5) || active > 0.5;
+  bool isG3 = flavor > 1.5;
+
+  float3 col;
+  if (isPrimary) {
+    // Iconic Mac OS X lickable gel gradient: glossy upper 44%, crisp step, luminous caustic underside.
+    float3 upper = mix(gelTop, gelMid, smoothstep(0.0, 0.44, ty));
+    float3 lower = mix(gelMid * 0.92, gelBot, smoothstep(0.46, 1.0, ty));
+    col = ty < 0.46 ? upper : lower;
+  } else if (isG3) {
+    // Frosted translucent polycarbonate neutral pill for iMac G3.
+    float3 gTop = mix(gelTop, float3(0.96, 0.99, 1.0), 0.35);
+    float3 gMid = mix(gelMid * 0.72, float3(0.18, 0.26, 0.34), 0.25);
+    float3 gBot = mix(gelMid, float3(0.88, 0.96, 0.99), 0.28);
+    col = ty < 0.46 ? mix(gTop, gMid, smoothstep(0.0, 0.46, ty)) : mix(gMid, gBot, smoothstep(0.46, 1.0, ty));
+    rimCol = float3(0.88, 0.96, 0.99);
+  } else {
+    // Classic Snow Leopard / Aqua neutral silver-white gel push button.
+    float3 nTop = float3(0.96, 0.96, 0.97);
+    float3 nMid = float3(0.86, 0.87, 0.89);
+    float3 nBot = float3(0.98, 0.99, 1.00);
+    col = ty < 0.44 ? mix(nTop, nMid, smoothstep(0.0, 0.44, ty)) : mix(nMid, nBot, smoothstep(0.44, 1.0, ty));
+    rimCol = float3(0.40, 0.41, 0.44);
+  }
+
+  // Upper curved specular pill crescent (signature Aqua gloss!).
+  float capInset = smoothstep(0.04, 0.14, ty) * smoothstep(0.50, 0.32, ty);
+  float capSide = smoothstep(0.06, 0.18, tx) * smoothstep(0.94, 0.82, tx);
+  float spec = capInset * capSide * (isPrimary ? 0.52 : 0.44);
+  col = mix(col, float3(1.0), spec);
+
+  // Luminous bottom caustic crescent inside pill.
+  float botCres = smoothstep(0.68, 0.94, ty) * capSide * (isPrimary ? 0.34 : 0.18);
+  col = mix(col, float3(0.96, 0.99, 1.0), botCres);
+
+  // Easter Egg: Liquid Gel Beat Shimmer (caustic ripple tinted by real chroma[] + bass_beat).
+  if (shimmer > 0.005) {
+    float wave = sin(tx * 8.0 - animT * 4.2 + ty * 3.0) * 0.5 + 0.5;
+    float glint = smoothstep(0.62, 0.98, wave) * capSide * shimmer;
+    float3 cTint = mix(float3(0.85, 0.96, 1.0), clamp(chromaCol, 0.2, 1.0), 0.55);
+    col = mix(col, cTint, glint * 0.42);
+  }
+
+  if (lit > 0.05) {
+    col = mix(col, mix(gelTop, float3(1.0), 0.45), lit * 0.28);
+  }
+  if (down > 0.5) {
+    col *= 0.86;
+  }
+
+  // Crisp outer rim + high-contrast TV/hover focus outline.
+  if (d > -1.3) {
+    col = mix(rimCol, isG3 ? float3(1.0) : haloTint, lit * 0.90);
+  } else if (d > -2.4 && lit > 0.05) {
+    col = mix(col, float3(1.0), lit * 0.55);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  float3 haloRgb = haloTint * halo;
+  float3 rgb = col * shape + haloRgb * (1.0 - shape);
+  float a = clamp(shape + halo * (1.0 - shape), 0.0, 1.0);
+  rgb = clamp(rgb, float3(0.0), float3(a));
+  return half4(half3(rgb), half(a));
+}

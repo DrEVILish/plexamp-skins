@@ -1,0 +1,36 @@
+uniform float2 resolution;
+uniform float isTv;
+uniform float isPhosphor;
+uniform float4 bgCol;
+uniform float4 gridCol;
+uniform float4 frameCol;
+
+half4 main(float2 p) {
+  float2 sz = max(resolution, float2(1.0));
+  float3 col = bgCol.rgb;
+
+  // Faint tabular Bloomberg trading-floor grid hairlines (zero radius, zero gloss).
+  float gx = mod(p.x, 48.0);
+  float gy = mod(p.y, 24.0);
+  if (gx < 0.75 || gy < 0.75) {
+    col = mix(col, gridCol.rgb, 0.22);
+  }
+
+  // Subtle cathode scanline texture for Phosphor Terminal variant.
+  if (isPhosphor > 0.5 && mod(p.y, 3.0) < 1.0) {
+    col *= 0.88;
+  }
+
+  // Thin Bloomberg amber/terminal window outer rule (strictly disabled at x=0 on TV).
+  if (isTv < 0.5) {
+    float inset = 2.0;
+    bool onBorder = (p.x >= inset && p.x < inset + 1.0) || (p.x <= sz.x - inset && p.x > sz.x - inset - 1.0) ||
+                    (p.y >= inset && p.y < inset + 1.0) || (p.y <= sz.y - inset && p.y > sz.y - inset - 1.0);
+    if (onBorder) {
+      col = mix(col, frameCol.rgb, 0.55);
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

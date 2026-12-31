@@ -1,0 +1,104 @@
+uniform float2 resolution;
+uniform float beatVal;     // 0..1 bass_beat glow
+uniform float4 tileBg;
+uniform float4 glyphInk;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// Smooth heart SDF centered at origin, scaled by s.
+float sdHeart(float2 pt, float s) {
+  float2 q = pt / max(s, 0.001);
+  q.x = abs(q.x);
+  q.y = -q.y + 0.35;
+  float a = q.x - 0.5;
+  float b = q.y - 0.5;
+  if (q.y + q.x > 1.0) {
+    return (sqrt((q.x - 0.25) * (q.x - 0.25) + (q.y - 0.75) * (q.y - 0.75)) - 0.35355) * s;
+  }
+  float d1 = q.x * q.x + (q.y - 1.0) * (q.y - 1.0);
+  float t = 0.5 * max(q.x + q.y, 0.0);
+  float dx = q.x - t;
+  float dy = q.y - t;
+  float d2 = dx * dx + dy * dy;
+  float sn = (q.x - q.y) >= 0.0 ? 1.0 : -1.0;
+  return sqrt(min(d1, d2)) * sn * s;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float gap = 3.0;
+  float tw = (w - gap) * 0.5;
+
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  float3 pinkHeart = float3(1.0, 0.42, 0.70);
+  float3 warmFlame = float3(1.0, 0.68, 0.20);
+
+  // Tile 1 (left): Weighted Companion Cube with pink heart glowing on bass_beat.
+  if (p.x <= tw) {
+    float2 ctr = float2(tw * 0.5, h * 0.5);
+    float2 rel = p - ctr;
+    float dTile = sdRoundBox(rel, float2(tw * 0.5 - 0.5, h * 0.5 - 0.5), 3.0);
+    float mTile = smoothstep(0.65, -0.65, dTile);
+    if (mTile > 0.001) {
+      a = mTile;
+      col = tileBg.rgb + pinkHeart * (beatVal * 0.16);
+      float s = min(tw, h) * 0.35;
+      float dCube = sdRoundBox(rel, float2(s, s), 1.6);
+      // Chamfered corner notches on Companion Cube silhouette.
+      float dOutline = abs(dCube);
+      if (dOutline < 1.25) {
+        col = glyphInk.rgb;
+      }
+      // Glowing pink heart emblem inside cube.
+      float dH = sdHeart(rel - float2(0.0, 0.5), s * 0.76);
+      if (dH < 0.4) {
+        col = mix(pinkHeart, float3(1.0, 0.85, 0.94), beatVal * 0.55);
+      } else if (dH < 2.6) {
+        col += pinkHeart * smoothstep(2.6, 0.4, dH) * (0.28 + beatVal * 0.45);
+      }
+    }
+  }
+
+  // Tile 2 (right): Portal Cake Pictogram with glowing candle flame on bass_beat.
+  if (p.x >= tw + gap) {
+    float2 ctr = float2(tw + gap + tw * 0.5, h * 0.5);
+    float2 rel = p - ctr;
+    float dTile = sdRoundBox(rel, float2(tw * 0.5 - 0.5, h * 0.5 - 0.5), 3.0);
+    float mTile = smoothstep(0.65, -0.65, dTile);
+    if (mTile > 0.001) {
+      a = mTile;
+      col = tileBg.rgb + warmFlame * (beatVal * 0.16);
+      float cw = min(tw, h) * 0.34;
+      float ch = min(tw, h) * 0.18;
+      // Cake body (bottom + frosting stripe).
+      float dBody = sdRoundBox(rel - float2(0.0, ch * 0.85), float2(cw, ch), 1.0);
+      if (dBody < 0.35) {
+        col = glyphInk.rgb;
+        if (abs(rel.y - ch * 0.85) < 0.85) {
+          col = tileBg.rgb;
+        }
+      }
+      // Candle stem.
+      if (abs(rel.x) < 1.05 && rel.y > -ch * 1.4 && rel.y < -ch * 0.05) {
+        col = glyphInk.rgb;
+      }
+      // Glowing candle flame.
+      float2 fl = rel - float2(0.0, -ch * 2.15);
+      float fd = sqrt(fl.x * fl.x * 1.6 + fl.y * fl.y);
+      if (fd < 2.0) {
+        col = mix(warmFlame, float3(1.0, 0.96, 0.78), 0.35 + beatVal * 0.55);
+      } else if (fd < 4.5) {
+        col += warmFlame * smoothstep(4.5, 2.0, fd) * (0.28 + beatVal * 0.48);
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

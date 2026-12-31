@@ -1,0 +1,59 @@
+uniform float2 resolution;
+uniform float val;
+uniform float4 trackCol;
+uniform float4 hairlineCol;
+uniform float4 accentCol;
+uniform float4 coreCol;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float v = clamp(val, 0.0, 1.0);
+  float cy = h * 0.5;
+  float dy = abs(p.y - cy);
+  float headX = clamp(v * w, 4.0, w - 4.0);
+
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  // Recessed dark glass light-channel slot.
+  float slotHalf = clamp(h * 0.28, 3.0, 5.0);
+  if (dy <= slotHalf) {
+    a = 1.0;
+    col = trackCol.rgb;
+    if (dy > slotHalf - 1.0 || p.x < 1.0 || p.x > w - 1.0) {
+      col = hairlineCol.rgb;
+    }
+  }
+
+  // Unplayed dim light-line along centerline.
+  if (dy <= 1.4 && p.x > headX) {
+    col = mix(col, hairlineCol.rgb * 1.4, 0.85);
+    a = max(a, 0.9);
+  }
+
+  // Light-Cycle glowing neon ribbon up to playhead.
+  if (p.x <= headX) {
+    float core = smoothstep(2.0, 0.5, dy);
+    float glow = smoothstep(slotHalf + 3.5, 0.8, dy) * 0.45;
+    if (glow > 0.01) {
+      float nearHead = smoothstep(32.0, 0.0, headX - p.x);
+      float3 ribbonCol = mix(accentCol.rgb, coreCol.rgb, core * (0.45 + 0.45 * nearHead));
+      col = mix(col, ribbonCol, clamp(core + glow, 0.0, 1.0));
+      a = max(a, clamp(core + glow * 0.9, 0.0, 1.0));
+    }
+  }
+
+  // White-hot square Light-Cycle cursor node.
+  float dxH = abs(p.x - headX);
+  if (dxH <= 3.5 && dy <= slotHalf + 2.5) {
+    float nodeMask = smoothstep(3.5, 2.2, dxH) * smoothstep(slotHalf + 2.5, slotHalf + 1.2, dy);
+    float hotCore = smoothstep(1.8, 0.4, dxH) * smoothstep(slotHalf + 0.5, 0.4, dy);
+    col = mix(accentCol.rgb, coreCol.rgb, hotCore);
+    a = max(a, nodeMask);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  a = clamp(a, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

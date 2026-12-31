@@ -1,0 +1,35 @@
+uniform float2 resolution;
+uniform float4 bgCol;
+uniform float4 artTint;
+uniform float4 accentCol;
+uniform float isLight;
+uniform float isFluent;
+
+// Native GNOME Adwaita / Windows 11 Mica subtle cover-tinted backdrop (static per track, 0 redraws)
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 uv = p / float2(w, h);
+
+  float3 base = bgCol.rgb;
+
+  // Soft Mica cover-art color infusion (stronger in Fluent Mica, ultra-calm in Adwaita)
+  float micaAmt = isFluent > 0.5 ? (isLight > 0.5 ? 0.085 : 0.13) : (isLight > 0.5 ? 0.045 : 0.075);
+  float2 dTop = (uv - float2(0.28, 0.18)) / float2(0.75, 0.65);
+  float2 dBot = (uv - float2(0.78, 0.82)) / float2(0.80, 0.70);
+  float wash1 = exp(-(dTop.x * dTop.x + dTop.y * dTop.y) * 1.4);
+  float wash2 = exp(-(dBot.x * dBot.x + dBot.y * dBot.y) * 1.6);
+
+  float3 tint1 = mix(accentCol.rgb, artTint.rgb, 0.65);
+  float3 tint2 = mix(artTint.rgb, accentCol.rgb, 0.55);
+
+  float3 col = mix(base, tint1, clamp(wash1 * micaAmt, 0.0, 0.16));
+  col = mix(col, tint2, clamp(wash2 * micaAmt * 0.72, 0.0, 0.12));
+
+  // Subtle vertical elevation gradient so cards and headerbar separate crisply
+  float vShift = (0.5 - uv.y) * (isLight > 0.5 ? 0.014 : 0.018);
+  col += float3(vShift);
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

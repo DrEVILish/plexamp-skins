@@ -1,0 +1,122 @@
+uniform float2 resolution;
+uniform float flavor;   // 0=Aqua Blue, 1=Aqua Graphite, 2=Bondi, 3=Blueberry, 4=Grape, 5=Tangerine
+uniform float topBandH;
+uniform float botBandY;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float tH = clamp(topBandH, 1.0, h);
+  float bY = clamp(botBandY, tH, h);
+  float2 uv = p / float2(w, h);
+
+  // Mac OS X Aqua Blue (0) & Aqua Graphite (1): Brushed chrome bands + classic horizontal pinstripes.
+  if (flavor < 1.5) {
+    bool isGraphite = flavor > 0.5;
+    if (p.y < tH) {
+      float t = clamp(p.y / tH, 0.0, 1.0);
+      float3 topM = isGraphite ? float3(0.84, 0.85, 0.87) : float3(0.86, 0.87, 0.88);
+      float3 botM = isGraphite ? float3(0.67, 0.69, 0.72) : float3(0.68, 0.69, 0.71);
+      float3 col = mix(topM, botM, smoothstep(0.0, 1.0, t));
+      // Subtle brushed-aluminum horizontal micro-grain.
+      float grain = sin(p.y * 3.14159 + sin(p.x * 0.03) * 1.4) * 0.012;
+      col += grain;
+      if (p.y < 1.2) { col = float3(0.94, 0.95, 0.96); }
+      else if (p.y > tH - 1.2) { col = float3(0.42, 0.43, 0.45); }
+      col = clamp(col, 0.0, 1.0);
+      return half4(half3(col), 1.0);
+    }
+    if (p.y >= bY) {
+      float ly = p.y - bY;
+      float botH = max(h - bY, 1.0);
+      float t = clamp(ly / botH, 0.0, 1.0);
+      float3 topB = isGraphite ? float3(0.87, 0.88, 0.90) : float3(0.89, 0.90, 0.91);
+      float3 botB = isGraphite ? float3(0.75, 0.77, 0.79) : float3(0.78, 0.79, 0.81);
+      float3 col = mix(topB, botB, t);
+      if (ly < 1.2) { col = float3(0.56, 0.57, 0.60); }
+      else if (ly < 2.4) { col = float3(0.96, 0.97, 0.98); }
+      col = clamp(col, 0.0, 1.0);
+      return half4(half3(col), 1.0);
+    }
+    // Iconic Mac OS X 10.0-10.2 Aqua horizontal pinstripes (2pt light / 2pt soft grey).
+    float stripe = mod(floor(p.y * 0.5), 2.0);
+    float3 sA = isGraphite ? float3(0.935, 0.940, 0.948) : float3(0.950, 0.952, 0.958);
+    float3 sB = isGraphite ? float3(0.892, 0.898, 0.910) : float3(0.908, 0.914, 0.925);
+    float3 col = mix(sA, sB, stripe);
+    // Gentle vertical studio vignette.
+    col *= mix(1.01, 0.965, smoothstep(0.0, 1.0, uv.y));
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // iMac G3 translucent ribbed polycarbonate candy shell (2=Bondi, 3=Blueberry, 4=Grape, 5=Tangerine).
+  float3 baseDark = float3(0.039, 0.329, 0.373); // Bondi #0a545f
+  float3 surfCol  = float3(0.047, 0.392, 0.471); // Bondi #0c6478
+  float3 candyCol = float3(0.000, 0.600, 0.600); // Bondi #009999
+  float3 iceRim   = float3(0.910, 0.973, 0.988); // Frosted ice #e8f8fc
+
+  if (flavor > 2.5 && flavor < 3.5) {
+    // Blueberry
+    baseDark = float3(0.051, 0.165, 0.361);
+    surfCol  = float3(0.110, 0.310, 0.690);
+    candyCol = float3(0.169, 0.471, 0.894); // #2b78e4
+    iceRim   = float3(0.933, 0.953, 1.000);
+  } else if (flavor > 3.5 && flavor < 4.5) {
+    // Grape
+    baseDark = float3(0.227, 0.051, 0.361);
+    surfCol  = float3(0.420, 0.184, 0.620);
+    candyCol = float3(0.494, 0.247, 0.596); // #7e3f98
+    iceRim   = float3(0.969, 0.937, 1.000);
+  } else if (flavor > 4.5) {
+    // Tangerine
+    baseDark = float3(0.460, 0.185, 0.008);
+    surfCol  = float3(0.580, 0.248, 0.015);
+    candyCol = float3(0.949, 0.455, 0.122); // #f2741f
+    iceRim   = float3(1.000, 0.945, 0.886);
+  }
+
+  // Vertical translucent case ribbing (molded iMac G3 shell ridges).
+  float ribPhase = mod(floor(p.x * 0.5), 2.0);
+  float ribVal = mix(0.045, -0.032, ribPhase);
+
+  if (p.y < tH) {
+    float t = clamp(p.y / tH, 0.0, 1.0);
+    float3 col = mix(mix(surfCol, candyCol, 0.42), baseDark, smoothstep(0.0, 0.85, t));
+    // Translucent curved top gloss band.
+    float gloss = smoothstep(0.48, 0.0, t) * 0.24;
+    col = mix(col, iceRim, gloss);
+    col += ribVal * 0.6;
+    if (p.y < 1.2) { col = mix(col, iceRim, 0.65); }
+    else if (p.y > tH - 2.4) { col = mix(col, iceRim, 0.72); }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  if (p.y >= bY) {
+    float ly = p.y - bY;
+    float botH = max(h - bY, 1.0);
+    float t = clamp(ly / botH, 0.0, 1.0);
+    float3 col = mix(surfCol, baseDark, smoothstep(0.0, 0.9, t));
+    col = mix(col, candyCol, 0.16 * (1.0 - t));
+    col += ribVal * 0.5;
+    if (ly < 2.2) { col = mix(col, iceRim, 0.68); }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Main translucent iMac G3 polycarbonate body with soft diagonal candy light streak.
+  float3 col = mix(surfCol, baseDark, smoothstep(0.08, 0.92, uv.y));
+  // Subtle internal candy translucency glow near top and center edges.
+  float2 centerQ = (uv - float2(0.5, 0.22)) / float2(0.75, 0.48);
+  float glow = exp(-dot(centerQ, centerQ) * 1.4) * 0.26;
+  col = mix(col, candyCol, glow);
+  // Broad 115-degree translucent molded plastic sheen.
+  float diag = uv.x * 0.65 + uv.y * 0.35;
+  float sheen = smoothstep(0.24, 0.46, diag) * smoothstep(0.74, 0.52, diag) * 0.13;
+  col = mix(col, iceRim, sheen);
+  // Fine horizontal subtle pinstripe + vertical case ribbing blend.
+  float hPin = mod(floor(p.y * 0.5), 2.0) * 0.018;
+  col += ribVal + hPin;
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

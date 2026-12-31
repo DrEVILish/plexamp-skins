@@ -1,0 +1,211 @@
+uniform float2 resolution;
+uniform float styleKind;   // 0=Tonal, 1=Neobrutalism, 2=Editorial/Minimal, 3=Tokie, 4=Baize, 5=Haight
+uniform float compact;     // 1 = inline 20-band ribbon, 0 = full Typographic Sonic Analyzer
+uniform float isLight;
+uniform float4 cardCol;
+uniform float4 trackCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2;
+uniform float4 textInk;
+uniform shader bars;       // 20x1 specB
+uniform shader pks;        // 20x1 peakB
+uniform shader scopeL;     // 64x1 waveLBuf
+uniform shader scopeR;     // 64x1 waveRBuf
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.0001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+
+  if (compact > 0.5) {
+    // Compact inline 20-band typographic frequency strip
+    float padX = 4.0;
+    float iw = max(w - padX * 2.0, 20.0);
+    float bands = 20.0;
+    float cellW = iw / bands;
+    float ix = p.x - padX;
+
+    float3 col = float3(0.0);
+    float a = 0.0;
+
+    // Fine baseline rule along bottom
+    if (abs(p.y - (h - 1.5)) < 0.6 && ix >= 0.0 && ix <= iw) {
+      col = borderCol.rgb;
+      a = 0.45;
+    }
+
+    if (ix >= 0.0 && ix < iw) {
+      float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+      float cx = padX + (bIdx + 0.5) * cellW;
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float pk = clamp(pks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+
+      float barHalfW = clamp(cellW * 0.30, 1.8, 4.8);
+      float maxH = max(h - 4.0, 6.0);
+      float barH = max(2.2, lvl * maxH);
+      float rad = (styleKind > 0.5 && styleKind < 2.5) ? 0.6 : min(barHalfW, 2.2);
+
+      // Subtle track slot
+      float dTr = sdRoundBox(p - float2(cx, (h - 2.0) - maxH * 0.5), float2(barHalfW, maxH * 0.5), rad);
+      float aTr = smoothstep(0.8, -0.4, dTr) * 0.22;
+      col = mix(col, trackCol.rgb, aTr);
+      a = max(a, aTr);
+
+      // Active bar
+      float dBar = sdRoundBox(p - float2(cx, (h - 2.0) - barH * 0.5), float2(barHalfW, barH * 0.5), rad);
+      float aBar = smoothstep(0.8, -0.4, dBar);
+      if (aBar > 0.01) {
+        float g = clamp(((h - 2.0) - p.y) / maxH, 0.0, 1.0);
+        float3 bCol = mix(accentCol.rgb, accent2.rgb, g * 0.72);
+        if (lvl < 0.015) {
+          bCol = mix(trackCol.rgb, accentCol.rgb, 0.42);
+        }
+        col = mix(col, bCol, aBar);
+        a = max(a, aBar);
+      }
+
+      // Crisp peak pip
+      if (pk > 0.04) {
+        float pkY = (h - 2.0) - clamp(pk * maxH, 3.0, maxH);
+        float dPk = length(p - float2(cx, pkY)) - 1.4;
+        float aPk = smoothstep(0.7, -0.3, dPk);
+        col = mix(col, accent2.rgb, aPk);
+        a = max(a, aPk);
+      }
+    }
+
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(a), half(a));
+  }
+
+  // Full Typographic Sonic Analyzer: Dual 2D segDist stereo ink ribbon + 20-band frequency columns with peak dots
+  float3 col = cardCol.rgb;
+  float padX = 14.0;
+  float padTop = 12.0;
+  float padBot = 12.0;
+  float iw = max(w - padX * 2.0, 20.0);
+  float ih = max(h - padTop - padBot, 24.0);
+  float ix = p.x - padX;
+
+  // Architectural hairline calibration grid
+  float splitY = padTop + ih * 0.40;
+  if (ix >= 0.0 && ix <= iw) {
+    if (abs(p.y - splitY) < 0.6) {
+      col = mix(col, borderCol.rgb, 0.48);
+    }
+    // Fine vertical quarter ticks
+    float tickU = fract(ix / (iw * 0.25));
+    if (min(tickU, 1.0 - tickU) * (iw * 0.25) < 0.6 && p.y >= padTop && p.y <= h - padBot) {
+      col = mix(col, borderCol.rgb, 0.14);
+    }
+  }
+
+  // Upper 38%: Ultra-clean 2D segDist dual stereo ink ribbon
+  float waveMid = padTop + ih * 0.20;
+  float waveAmp = ih * 0.165;
+  if (ix >= 0.0 && ix <= iw) {
+    if (abs(p.y - waveMid) < 0.55) {
+      col = mix(col, borderCol.rgb, 0.26);
+    }
+
+    float uW = clamp(ix / iw, 0.0, 1.0);
+    float segW = iw / 63.0;
+    float i0 = clamp(floor(uW * 63.0), 0.0, 63.0);
+    float iM = max(i0 - 1.0, 0.0);
+    float i1 = min(i0 + 1.0, 63.0);
+    float i2 = min(i0 + 2.0, 63.0);
+    float2 q = float2(ix, p.y);
+
+    // Right stereo ribbon (accent2)
+    float rM = clamp(scopeR.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float r0 = clamp(scopeR.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float r1 = clamp(scopeR.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float r2 = clamp(scopeR.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+    float rBase = waveMid + 2.5;
+    float2 pRM = float2(iM * segW, rBase - rM * waveAmp);
+    float2 pR0 = float2(i0 * segW, rBase - r0 * waveAmp);
+    float2 pR1 = float2(i1 * segW, rBase - r1 * waveAmp);
+    float2 pR2 = float2(i2 * segW, rBase - r2 * waveAmp);
+    float dR = min(segDist(q, pR0, pR1), min(segDist(q, pRM, pR0), segDist(q, pR1, pR2)));
+    col = mix(col, accent2.rgb, smoothstep(2.0, 0.45, dR) * 0.78);
+
+    // Left stereo ribbon (accentCol / ink)
+    float lM = clamp(scopeL.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float l0 = clamp(scopeL.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float l1 = clamp(scopeL.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float l2 = clamp(scopeL.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+    float2 pLM = float2(iM * segW, waveMid - lM * waveAmp);
+    float2 pL0 = float2(i0 * segW, waveMid - l0 * waveAmp);
+    float2 pL1 = float2(i1 * segW, waveMid - l1 * waveAmp);
+    float2 pL2 = float2(i2 * segW, waveMid - l2 * waveAmp);
+    float dL = min(segDist(q, pL0, pL1), min(segDist(q, pLM, pL0), segDist(q, pL1, pL2)));
+
+    if (styleKind > 4.5) {
+      // Haight subtle psychedelic ink bloom
+      col += accentCol.rgb * smoothstep(6.0, 0.8, dL) * 0.25;
+    }
+    col = mix(col, accentCol.rgb, smoothstep(2.2, 0.45, dL));
+  }
+
+  // Lower 56%: 20-band crisp frequency bars + floating peak dots
+  float eqTop = padTop + ih * 0.44;
+  float eqBot = h - padBot;
+  float eqH = max(eqBot - eqTop, 22.0);
+  if (ix >= 0.0 && ix < iw && p.y >= eqTop - 6.0 && p.y <= eqBot + 4.0) {
+    float bands = 20.0;
+    float cellW = iw / bands;
+    float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+    float cx = padX + (bIdx + 0.5) * cellW;
+    float barHalfW = clamp(cellW * 0.30, 2.0, 5.5);
+    float rad = (styleKind > 0.5 && styleKind < 2.5) ? 0.8 : min(barHalfW, 3.0);
+
+    float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+    float pk = clamp(pks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+
+    // Subtle track capsule
+    float dTr = sdRoundBox(p - float2(cx, (eqTop + eqBot) * 0.5), float2(barHalfW, eqH * 0.5), rad);
+    col = mix(col, trackCol.rgb, smoothstep(0.8, -0.4, dTr) * (isLight > 0.5 ? 0.38 : 0.34));
+
+    // Active frequency column
+    float barH = max(3.0, lvl * eqH);
+    float barCy = eqBot - barH * 0.5;
+    float dBar = sdRoundBox(p - float2(cx, barCy), float2(barHalfW, barH * 0.5), rad);
+    float aBar = smoothstep(0.8, -0.4, dBar);
+    if (aBar > 0.01) {
+      float g = clamp((eqBot - p.y) / eqH, 0.0, 1.0);
+      float3 bCol = mix(accentCol.rgb, accent2.rgb, g * 0.78);
+      if (lvl < 0.015) {
+        bCol = mix(trackCol.rgb, accentCol.rgb, 0.45);
+      }
+      if (styleKind > 0.5 && styleKind < 1.5) {
+        // Neobrutalist crisp dark/light 1px ink outline on bars
+        float outl = smoothstep(-1.2, -0.2, dBar);
+        bCol = mix(bCol, borderCol.rgb, outl * 0.75);
+      }
+      col = mix(col, bCol, aBar);
+    }
+
+    // Floating peak dot
+    if (pk > 0.04) {
+      float pkY = eqBot - clamp(pk * eqH, 4.0, eqH);
+      float dPk = length(p - float2(cx, pkY)) - clamp(barHalfW * 0.65, 1.8, 3.0);
+      col = mix(col, styleKind > 1.5 && styleKind < 2.5 ? textInk.rgb : accent2.rgb, smoothstep(0.75, -0.35, dPk));
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

@@ -1,0 +1,39 @@
+uniform float2 resolution;
+uniform float4 plateHi;
+uniform float4 plateLo;
+uniform float4 rimCol;
+uniform float isDark;
+
+float hash11(float x) {
+  return fract(sin(x * 127.1 + 311.7) * 43758.5453);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float u = clamp(p.x / w, 0.0, 1.0);
+  float v = clamp(p.y / h, 0.0, 1.0);
+
+  // Anodized aluminum / polycarbonate vertical gradient.
+  float3 col = mix(plateHi.rgb, plateLo.rgb, smoothstep(0.0, 1.0, v));
+
+  // Subtle horizontal brushed-aluminum micro-grain on silver, smooth gloss sheen on black/U2.
+  if (isDark < 0.5) {
+    float grain = (hash11(floor(p.y * 1.5)) - 0.5) * 0.022;
+    float sheen = exp(-((u - 0.32) * (u - 0.32)) * 9.0) * 0.045;
+    col += float3(grain + sheen);
+  } else {
+    float gloss = smoothstep(0.55, 0.0, u * 0.45 + v * 0.85) * 0.06;
+    float ridge = exp(-((v - 0.08) * (v - 0.08)) * 45.0) * 0.035;
+    col += float3(gloss + ridge);
+  }
+
+  // Subtle top and bottom chamfer edge depth across the full-bleed faceplate.
+  float edgeX = min(p.x, w - p.x);
+  float edgeY = min(p.y, h - p.y);
+  float bevel = smoothstep(6.0, 0.0, min(edgeX, edgeY));
+  col = mix(col, rimCol.rgb, bevel * 0.28);
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

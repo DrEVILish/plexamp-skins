@@ -1,0 +1,44 @@
+uniform float2 resolution;
+uniform float isTv;
+uniform float4 bgCol;
+uniform float4 teamCol;
+uniform float4 accentCol;
+
+half4 main(float2 p) {
+  float2 sz = max(resolution, float2(1.0));
+  float2 uv = p / sz;
+
+  // Deep carbon-black pit-wall base gradient.
+  float3 col = mix(bgCol.rgb * 1.12, bgCol.rgb * 0.78, smoothstep(0.15, 0.92, uv.y));
+
+  // Subtle 2x2 woven carbon-fiber twill (6pt period, low contrast material sheen).
+  float wx = floor(mod(p.x, 6.0));
+  float wy = floor(mod(p.y, 6.0));
+  float diagA = mod(wx + wy, 6.0);
+  float diagB = mod(wx - wy + 6.0, 6.0);
+  float fiber = diagA < 3.0 ? 0.016 : -0.008;
+  float twillB = diagB < 1.5 ? 0.009 : 0.0;
+  col += float3(fiber + twillB);
+
+  // Subtle team-color ambient wash across upper cockpit bezel.
+  float dxTop = (uv.x - 0.5) / 0.68;
+  float dyTop = uv.y / 0.34;
+  float topGlow = exp(-(dxTop * dxTop + dyTop * dyTop) * 1.8) * 0.085;
+  col += teamCol.rgb * topGlow;
+
+  // Faint purple/accent data glow at lower-right corner.
+  float dxBot = (uv.x - 0.88) / 0.52;
+  float dyBot = (uv.y - 0.94) / 0.44;
+  float botGlow = exp(-(dxBot * dxBot + dyBot * dyBot) * 2.1) * 0.045;
+  col += accentCol.rgb * botGlow;
+
+  // Subtle pit-wall telemetry grid lines (56pt intervals).
+  float gx = mod(p.x, 56.0);
+  float gy = mod(p.y, 56.0);
+  if ((gx < 1.0 && (isTv < 0.5 || p.x > 16.0)) || gy < 1.0) {
+    col += float3(0.018, 0.020, 0.025);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

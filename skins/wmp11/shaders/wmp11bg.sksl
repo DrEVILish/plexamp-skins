@@ -1,0 +1,137 @@
+uniform float2 resolution;
+uniform float edition;  // 0=WMP 11 Obsidian, 1=WMP 11 Sapphire, 2=Windows Live Light, 3=Windows Live Dark
+uniform float topBandH;
+uniform float botBandY;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float tH = clamp(topBandH, 1.0, h);
+  float bY = clamp(botBandY, tH, h);
+  float2 uv = p / float2(w, h);
+
+  // Edition 2: Windows Live Light — sky-blue Aero ribbon top, crisp #f4f8fc aurora body, pale Aero foot.
+  if (edition > 1.5 && edition < 2.5) {
+    if (p.y < tH) {
+      float t = clamp(p.y / tH, 0.0, 1.0);
+      float3 topR = float3(0.30, 0.66, 0.94);
+      float3 midR = float3(0.17, 0.55, 0.85); // #2c8cd8
+      float3 botR = float3(0.11, 0.43, 0.74);
+      float3 col = t < 0.48
+        ? mix(topR, midR, smoothstep(0.0, 0.48, t))
+        : mix(botR, mix(botR, float3(0.28, 0.72, 0.96), 0.35), smoothstep(0.50, 1.0, t));
+      // Soft diagonal Aero aurora ribbon highlight inside header.
+      float swoop = abs(uv.y * 4.0 - (0.30 + 0.14 * sin(uv.x * 3.14159)));
+      col = mix(col, float3(0.84, 0.96, 1.0), smoothstep(0.25, 0.0, swoop) * 0.20);
+      if (p.y < 1.2) { col = float3(0.76, 0.92, 1.0); }
+      else if (p.y > tH - 1.2) { col = float3(0.08, 0.32, 0.58); }
+      col = clamp(col, 0.0, 1.0);
+      return half4(half3(col), 1.0);
+    }
+    if (p.y >= bY) {
+      float ly = p.y - bY;
+      float botH = max(h - bY, 1.0);
+      float t = clamp(ly / botH, 0.0, 1.0);
+      float3 col = mix(float3(0.92, 0.95, 0.99), float3(0.84, 0.90, 0.97), t);
+      if (ly < 1.2) { col = float3(0.68, 0.77, 0.87); }
+      else if (ly < 2.4) { col = float3(1.0); }
+      col = clamp(col, 0.0, 1.0);
+      return half4(half3(col), 1.0);
+    }
+    // Crisp #f4f8fc body with classic Windows Live Essentials pale-blue aurora swooshes.
+    float3 base = float3(0.957, 0.973, 0.988);
+    float2 q1 = (uv - float2(0.88, 0.16)) / float2(0.65, 0.42);
+    float2 q2 = (uv - float2(0.10, 0.34)) / float2(0.58, 0.38);
+    float3 col = mix(base, float3(0.84, 0.92, 0.99), exp(-dot(q1, q1) * 1.6) * 0.65);
+    col = mix(col, float3(0.86, 0.94, 1.00), exp(-dot(q2, q2) * 1.8) * 0.48);
+    float arc = abs(uv.y - (0.28 + 0.10 * sin(uv.x * 3.14159 + 0.4)));
+    col = mix(col, float3(1.0), smoothstep(0.08, 0.0, arc) * 0.55);
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Edition 3: Windows Live Dark — deep midnight Aero teal-blue #0c1a28 + electric sky-blue ribbon.
+  if (edition > 2.5) {
+    if (p.y < tH) {
+      float t = clamp(p.y / tH, 0.0, 1.0);
+      float3 col = t < 0.48
+        ? mix(float3(0.18, 0.46, 0.74), float3(0.08, 0.27, 0.50), smoothstep(0.0, 0.48, t))
+        : mix(float3(0.04, 0.15, 0.30), float3(0.09, 0.34, 0.60), smoothstep(0.50, 1.0, t));
+      if (p.y < 1.2) { col = float3(0.42, 0.76, 1.0); }
+      else if (p.y > tH - 1.2) { col = float3(0.14, 0.58, 0.88); }
+      col = clamp(col, 0.0, 1.0);
+      return half4(half3(col), 1.0);
+    }
+    if (p.y >= bY) {
+      float ly = p.y - bY;
+      float botH = max(h - bY, 1.0);
+      float t = clamp(ly / botH, 0.0, 1.0);
+      float3 col = t < 0.42
+        ? mix(float3(0.10, 0.21, 0.34), float3(0.05, 0.12, 0.20), smoothstep(0.0, 0.42, t))
+        : mix(float3(0.04, 0.09, 0.15), float3(0.03, 0.07, 0.12), smoothstep(0.42, 1.0, t));
+      if (ly < 1.2) { col = float3(0.24, 0.62, 0.90); }
+      col = clamp(col, 0.0, 1.0);
+      return half4(half3(col), 1.0);
+    }
+    float3 col = mix(float3(0.047, 0.102, 0.157), float3(0.025, 0.058, 0.102), uv.y);
+    float2 q1 = (uv - float2(0.82, 0.20)) / float2(0.62, 0.44);
+    float2 q2 = (uv - float2(0.18, 0.70)) / float2(0.62, 0.46);
+    col += float3(0.10, 0.46, 0.78) * exp(-dot(q1, q1) * 1.9) * 0.34;
+    col += float3(0.08, 0.52, 0.58) * exp(-dot(q2, q2) * 2.0) * 0.24;
+    float arc = abs(uv.y - (0.36 + 0.12 * cos(uv.x * 3.14159)));
+    col += float3(0.32, 0.80, 1.0) * smoothstep(0.09, 0.0, arc) * 0.10;
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Edition 0 (WMP 11 Obsidian) & Edition 1 (WMP 11 Sapphire):
+  // Vista slate-blue/cobalt split top ribbon, Blue Silk ambient ribbons well, glossy black-glass bottom dock!
+  bool isSapphire = edition > 0.5;
+  if (p.y < tH) {
+    float t = clamp(p.y / tH, 0.0, 1.0);
+    float3 topS = isSapphire ? float3(0.24, 0.42, 0.70) : float3(0.38, 0.43, 0.54);
+    float3 midS = isSapphire ? float3(0.12, 0.26, 0.50) : float3(0.24, 0.28, 0.37);
+    float3 lowS = isSapphire ? float3(0.04, 0.11, 0.24) : float3(0.05, 0.06, 0.09);
+    float3 glowS = isSapphire ? float3(0.14, 0.36, 0.68) : float3(0.15, 0.22, 0.38);
+    float3 col = t < 0.48
+      ? mix(topS, midS, smoothstep(0.0, 0.48, t))
+      : mix(lowS, glowS, smoothstep(0.52, 1.0, t));
+    if (p.y < 1.2) { col = isSapphire ? float3(0.56, 0.78, 1.0) : float3(0.62, 0.68, 0.78); }
+    else if (p.y > tH - 1.2) { col = isSapphire ? float3(0.22, 0.62, 0.98) : float3(0.16, 0.46, 0.80); }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  if (p.y >= bY) {
+    float ly = p.y - bY;
+    float botH = max(h - bY, 1.0);
+    float t = clamp(ly / botH, 0.0, 1.0);
+    float3 topD = isSapphire ? float3(0.16, 0.29, 0.48) : float3(0.26, 0.29, 0.36);
+    float3 midD = isSapphire ? float3(0.08, 0.16, 0.30) : float3(0.14, 0.16, 0.21);
+    float3 botD = isSapphire ? float3(0.03, 0.07, 0.15) : float3(0.03, 0.04, 0.06);
+    float3 col = t < 0.36
+      ? mix(topD, midD, smoothstep(0.0, 0.36, t))
+      : mix(midD, botD, smoothstep(0.36, 1.0, t));
+    if (ly < 1.2) { col = isSapphire ? float3(0.45, 0.74, 1.0) : float3(0.46, 0.52, 0.64); }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Iconic WMP 11 Blue Silk ribbons over jet-black obsidian / deep cobalt glass!
+  float3 baseTop = isSapphire ? float3(0.039, 0.102, 0.212) : float3(0.032, 0.042, 0.064);
+  float3 baseMid = isSapphire ? float3(0.024, 0.155, 0.340) : float3(0.015, 0.095, 0.205);
+  float3 baseBot = isSapphire ? float3(0.015, 0.055, 0.135) : float3(0.012, 0.018, 0.032);
+  float3 col = uv.y < 0.50
+    ? mix(baseTop, baseMid, smoothstep(0.0, 0.50, uv.y))
+    : mix(baseMid, baseBot, smoothstep(0.50, 1.0, uv.y));
+
+  // Sweeping translucent cyan-blue silk arcs (WMP 11 signature well).
+  float dArc1 = abs(length((uv - float2(0.75, 1.10)) / float2(0.95, 0.62)) - 0.66);
+  float dArc2 = abs(length((uv - float2(0.28, -0.08)) / float2(0.88, 0.54)) - 0.62);
+  float3 silkC = isSapphire ? float3(0.34, 0.78, 1.00) : float3(0.24, 0.68, 0.94);
+  col += silkC * smoothstep(0.14, 0.0, dArc1) * (isSapphire ? 0.26 : 0.19);
+  col += silkC * smoothstep(0.13, 0.0, dArc2) * (isSapphire ? 0.22 : 0.15);
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

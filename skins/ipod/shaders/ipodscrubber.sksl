@@ -1,0 +1,54 @@
+uniform float2 resolution;
+uniform float4 trackBg;
+uniform float4 borderCol;
+uniform float4 fillHi;
+uniform float4 fillLo;
+uniform float val;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float barH = min(h - 4.0, 12.0);
+  float2 barHalf = float2(w * 0.5 - 1.0, barH * 0.5);
+  float2 rel = p - float2(w * 0.5, h * 0.5);
+  float rad = barH * 0.45;
+
+  float dTrack = sdRoundBox(rel, barHalf, rad);
+  float a = smoothstep(0.8, -0.5, dTrack);
+  if (a <= 0.001) {
+    return half4(0.0);
+  }
+
+  float lv = clamp((rel.y + barHalf.y) / max(barH, 1.0), 0.0, 1.0);
+  // Recessed glossy empty track.
+  float3 col = mix(trackBg.rgb * 0.88, trackBg.rgb * 1.08, lv);
+
+  // Classic iPod Aqua glossy progress fill.
+  float fillX = clamp(val, 0.0, 1.0) * (w - 2.0);
+  if (p.x <= fillX + 1.0) {
+    float3 aqua = mix(fillHi.rgb, fillLo.rgb, lv);
+    if (lv < 0.46) {
+      aqua = mix(aqua, float3(1.0), (0.46 - lv) * 0.65);
+    }
+    col = aqua;
+  }
+
+  // Crisp glossy specular pip at current playhead.
+  float headDist = abs(p.x - (1.0 + fillX));
+  if (headDist < 2.2) {
+    col = mix(col, float3(1.0), smoothstep(2.2, 0.4, headDist) * 0.75);
+  }
+
+  // Crisp border outline.
+  if (dTrack > -1.1) {
+    col = borderCol.rgb;
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

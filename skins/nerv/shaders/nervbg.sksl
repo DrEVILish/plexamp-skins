@@ -1,0 +1,56 @@
+uniform float2 resolution;
+uniform float isTv;
+uniform float4 bgCol;
+uniform float4 accentCol;
+uniform float4 alertCol;
+uniform float sync400;
+
+// Distance to flat-top hexagonal honeycomb edges in pixel space.
+float hexEdgeDist(float2 pt, float scale) {
+  float2 s = float2(1.7320508, 1.0) * scale;
+  float2 h = s * 0.5;
+  float2 a = mod(pt, s) - h;
+  float2 b = mod(pt - h, s) - h;
+  float2 gv = (a.x * a.x + a.y * a.y) < (b.x * b.x + b.y * b.y) ? a : b;
+  float2 av = abs(gv);
+  float d = max(av.x * 0.8660254 + av.y * 0.5, av.y);
+  return abs(scale * 0.5 - d);
+}
+
+half4 main(float2 p) {
+  float2 sz = max(resolution, float2(1.0));
+  float2 uv = p / sz;
+
+  // Deep bunker steel base gradient.
+  float3 col = mix(bgCol.rgb * 1.15, bgCol.rgb * 0.72, smoothstep(0.08, 0.95, uv.y));
+
+  // Faint flat-top hexagonal honeycomb MAGI tactical backdrop.
+  float hd = hexEdgeDist(p + float2(14.0, 9.0), 34.0);
+  float hexLine = smoothstep(1.35, 0.35, hd);
+  float3 hexTint = mix(accentCol.rgb, alertCol.rgb, sync400 * 0.55);
+  col += hexTint * hexLine * (0.055 + sync400 * 0.025);
+
+  // Subtle 24pt MAGI screen lattice (inset clear of x=0 on TV).
+  float gx = mod(p.x, 24.0);
+  float gy = mod(p.y, 24.0);
+  bool drawX = gx < 0.9 && (isTv < 0.5 || p.x > 18.0);
+  bool drawY = gy < 0.9;
+  if (drawX || drawY) {
+    col += accentCol.rgb * 0.022;
+  }
+
+  // Subtle warm command-console glow at upper center.
+  float dxTop = (uv.x - 0.5) / 0.62;
+  float dyTop = (uv.y - 0.14) / 0.36;
+  float topGlow = exp(-(dxTop * dxTop + dyTop * dyTop) * 1.9) * (0.055 + sync400 * 0.045);
+  col += hexTint * topGlow;
+
+  // Subtle lower-edge vignette for tactical depth.
+  float vx = (uv.x - 0.5) * 2.0;
+  float vy = (uv.y - 0.5) * 2.0;
+  float vig = clamp(1.0 - (vx * vx * 0.16 + vy * vy * 0.22), 0.72, 1.0);
+  col *= vig;
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

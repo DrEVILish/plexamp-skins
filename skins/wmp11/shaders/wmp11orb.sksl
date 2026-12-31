@@ -1,0 +1,56 @@
+uniform float2 resolution;
+uniform float edition;  // 0=Obsidian, 1=Sapphire, 2=Live Light, 3=Live Dark
+uniform float lit;      // 0..1 hover / TV focus
+uniform float down;     // 0..1 pressed
+uniform float active;   // 0..1 playing glow
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 c = float2(w, h) * 0.5;
+  float r = min(w, h) * 0.5 - 5.0;
+  float2 q = p - c;
+  float d = length(q) - r;
+
+  // Iconic WMP 11 electric-blue outer bloom!
+  float halo = exp(-max(d, 0.0) * 0.58) * clamp(0.24 + lit * 0.72 + active * 0.26, 0.0, 0.94);
+  float shape = smoothstep(0.8, -0.8, d);
+  if (shape <= 0.001 && halo <= 0.01) { return half4(0.0); }
+
+  float ty = clamp((q.y + r) / max(r * 2.0, 1.0), 0.0, 1.0);
+  bool isLive = edition > 1.5;
+
+  // Electric royal-blue convex glass orb (WMP 11's #1e90ff / #0c2f8a) or sky-cyan Live orb!
+  float3 topC = isLive ? float3(0.32, 0.76, 1.00) : float3(0.36, 0.70, 1.00);
+  float3 midC = isLive ? float3(0.08, 0.44, 0.84) : float3(0.06, 0.28, 0.72);
+  float3 botC = isLive ? float3(0.20, 0.72, 0.96) : float3(0.14, 0.56, 0.98);
+  float3 haloC = isLive ? float3(0.28, 0.82, 1.00) : float3(0.24, 0.66, 1.00);
+
+  float3 col = ty < 0.48
+    ? mix(topC, midC, smoothstep(0.0, 0.48, ty))
+    : mix(midC, botC, smoothstep(0.48, 1.0, ty));
+
+  // Signature bright convex upper glass cap (WMP 11 Play Orb).
+  float2 capQ = (q - float2(0.0, -r * 0.36)) / float2(r * 0.74, r * 0.44);
+  col = mix(col, float3(0.96, 0.99, 1.0), smoothstep(1.0, 0.12, length(capQ)) * (0.58 + 0.16 * lit));
+
+  // Glowing bottom internal caustic pool (light coming from underneath!).
+  float2 botQ = (q - float2(0.0, r * 0.56)) / float2(r * 0.68, r * 0.34);
+  col += float3(0.42, 0.86, 1.00) * smoothstep(1.0, 0.1, length(botQ)) * (0.34 + 0.26 * lit);
+
+  if (lit > 0.05) { col = mix(col, float3(0.68, 0.92, 1.0), lit * 0.24); }
+  if (down > 0.5) { col *= 0.84; }
+
+  // Pale inner glass ring + crisp outer dark-blue rim (bright white on TV/hover focus).
+  if (d > -1.4) {
+    col = mix(float3(0.04, 0.14, 0.30), float3(1.0), lit * 0.96);
+  } else if (d > -2.8) {
+    col = mix(col, float3(0.84, 0.96, 1.0), 0.78);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  float3 rgb = col * shape + haloC * halo * (1.0 - shape);
+  float a = clamp(shape + halo * (1.0 - shape), 0.0, 1.0);
+  rgb = clamp(rgb, float3(0.0), float3(a));
+  return half4(half3(rgb), half(a));
+}

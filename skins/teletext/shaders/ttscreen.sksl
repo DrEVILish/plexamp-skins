@@ -1,0 +1,34 @@
+uniform float2 resolution;
+uniform float4 bgCol;
+uniform float4 bandCol;
+uniform float isTrinitron;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = bgCol.rgb;
+
+  if (isTrinitron > 0.5) {
+    // Sony Trinitron aperture-grille vertical phosphor triads + warm horizontal scanlines.
+    float2 uv = float2(p.x / w, p.y / h);
+    float2 ctr = uv - float2(0.5, 0.5);
+    float d2 = ctr.x * ctr.x + ctr.y * ctr.y;
+    float tube = clamp(1.0 - d2 * 1.15, 0.0, 1.0);
+    col += bandCol.rgb * 0.08 * tube;
+
+    float triad = mod(floor(p.x), 3.0);
+    float3 mask = triad < 1.0 ? float3(1.03, 0.96, 0.96)
+                : (triad < 2.0 ? float3(0.96, 1.03, 0.96) : float3(0.96, 0.96, 1.03));
+    col *= mask;
+
+    float scan = mod(floor(p.y), 3.0) < 1.0 ? 0.84 : 1.0;
+    col *= scan;
+  } else {
+    // Crisp broadcast Teletext field with very subtle PAL 625-line scan rhythm.
+    float scan = mod(floor(p.y), 4.0) < 1.0 ? 0.94 : 1.0;
+    col *= scan;
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

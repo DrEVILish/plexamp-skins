@@ -1,0 +1,69 @@
+uniform float2 resolution;
+uniform float statusMode;  // 0 = DELAYED (paused), 1 = BOARDING (playing <=80%), 2 = FINAL CALL (playing >80%)
+uniform float quirkOn;     // 1 = dual pulsing Gate Status Lamps, 0 = single steady indicator
+uniform float bBeat;
+uniform float animT;
+uniform float4 housingCol;
+uniform float4 borderCol;
+uniform float4 greenCol;
+uniform float4 amberCol;
+uniform float4 redCol;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = housingCol.rgb;
+
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.1) {
+    return half4(half3(clamp(borderCol.rgb, 0.0, 1.0)), 1.0);
+  }
+
+  // Dual recessed indicator lamps side by side (left = green/boarding, right = amber/final call).
+  float r = min(h * 0.34, w * 0.20);
+  float2 cL = float2(w * 0.30, h * 0.5);
+  float2 cR = float2(w * 0.70, h * 0.5);
+
+  float2 dLv = p - cL;
+  float2 dRv = p - cR;
+  float dL2 = dLv.x * dLv.x + dLv.y * dLv.y;
+  float dR2 = dRv.x * dRv.x + dRv.y * dRv.y;
+  float rOut = (r + 1.2) * (r + 1.2);
+  float rIn = max(r - 0.6, 0.5) * max(r - 0.6, 0.5);
+
+  float mL = smoothstep(rOut, rIn, dL2);
+  float mR = smoothstep(rOut, rIn, dR2);
+
+  float pulse = quirkOn > 0.5 ? clamp(0.45 + 0.55 * bBeat + 0.15 * sin(animT * 5.0), 0.2, 1.0) : 0.85;
+  float altBlink = quirkOn > 0.5 ? (sin(animT * 8.0) > 0.0 ? 1.0 : 0.25) : 0.85;
+
+  float3 leftLit = housingCol.rgb * 1.4;
+  float3 rightLit = housingCol.rgb * 1.4;
+
+  if (statusMode < 0.5) {
+    // Paused / DELAYED: amber/red right lamp steady (0 redraws while paused).
+    leftLit = greenCol.rgb * 0.16;
+    rightLit = quirkOn > 0.5 ? redCol.rgb * 0.92 : amberCol.rgb * 0.72;
+  } else if (statusMode < 1.5) {
+    // Playing / BOARDING: green left lamp + amber beat pulse on right when quirkOn.
+    leftLit = greenCol.rgb * (0.65 + 0.35 * pulse);
+    rightLit = quirkOn > 0.5 ? amberCol.rgb * (0.20 + 0.80 * bBeat) : amberCol.rgb * 0.14;
+  } else {
+    // Final 20% / FINAL CALL: alternating urgent amber + coral/red dual beacons!
+    leftLit = amberCol.rgb * clamp(altBlink + bBeat * 0.4, 0.2, 1.0);
+    rightLit = redCol.rgb * clamp((1.25 - altBlink) + bBeat * 0.4, 0.2, 1.0);
+  }
+
+  col = mix(col, leftLit, mL);
+  col = mix(col, rightLit, mR);
+
+  // Subtle lens highlight dot inside lit lamps.
+  float2 hlL = p - (cL - float2(r * 0.28, r * 0.28));
+  float2 hlR = p - (cR - float2(r * 0.28, r * 0.28));
+  float specL = smoothstep(r * r * 0.22, 0.0, hlL.x * hlL.x + hlL.y * hlL.y);
+  float specR = smoothstep(r * r * 0.22, 0.0, hlR.x * hlR.x + hlR.y * hlR.y);
+  col += float3(1.0, 1.0, 1.0) * (specL * mL * 0.22 + specR * mR * 0.22);
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

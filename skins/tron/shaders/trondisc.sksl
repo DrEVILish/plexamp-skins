@@ -1,0 +1,176 @@
+uniform float2 resolution;
+uniform float animT;
+uniform float bBeat;
+uniform float tBeat;
+uniform float derezz;     // 1.0 = Light-Cycle De-Rez Pulse Easter Egg
+uniform float isActive;   // 1.0 = audio live/hot
+uniform float4 surfaceCol;
+uniform float4 hairlineCol;
+uniform float4 accentCol;
+uniform float4 coreCol;
+uniform float4 rivalCol;
+uniform shader bars;      // 24x1 specB
+uniform shader chromaBuf; // 12x1 chromaS
+
+float hash21(float2 q) {
+  return fract(sin(q.x * 127.1 + q.y * 311.7) * 43758.5453);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float cut = clamp(min(w, h) * 0.07, 10.0, 16.0);
+
+  // Chamfered TRON enclosure (top-left & bottom-right 45-deg bevel cuts).
+  float dLeft = -p.x;
+  float dRight = p.x - w;
+  float dTop = -p.y;
+  float dBot = p.y - h;
+  float dCutTL = (cut - (p.x + p.y)) * 0.70710678;
+  float dCutBR = ((p.x - (w - cut)) + (p.y - h)) * 0.70710678;
+  float sd = max(max(max(dLeft, dRight), max(dTop, dBot)), max(dCutTL, dCutBR));
+
+  float mask = smoothstep(0.7, -0.7, sd);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float3 col = surfaceCol.rgb;
+
+  // Fine internal circuit grid inside disc stage.
+  float gx = abs(mod(p.x + 12.0, 24.0) - 12.0);
+  float gy = abs(mod(p.y + 12.0, 24.0) - 12.0);
+  col += accentCol.rgb * max(smoothstep(0.8, 0.2, gx), smoothstep(0.8, 0.2, gy)) * 0.045;
+
+  // Polar coordinates centered on the Identity Disc.
+  float2 center = float2(w, h) * 0.5;
+  float2 rel = p - center;
+  float rad = min(w, h) * 0.44;
+  float dist = length(rel);
+  float rn = dist / max(rad, 1.0);
+
+  // Angle in [0, 2*PI) rotated smoothly when playing.
+  float rawAng = atan(rel.y, rel.x);
+  if (rawAng < 0.0) { rawAng += 6.2831853; }
+  float spinAng = mod(rawAng + animT * 0.35, 6.2831853);
+  float counterAng = mod(rawAng - animT * 0.52 + 628.3185, 6.2831853);
+
+  // 1) Outer Identity Disc luminous blade ring (r = 0.85..0.94).
+  float outerDist = abs(rn - 0.89);
+  float outerCore = smoothstep(0.045, 0.012, outerDist);
+  float outerHalo = smoothstep(0.16, 0.02, outerDist) * (0.34 + 0.20 * bBeat);
+  col += accentCol.rgb * (outerCore * 0.88 + outerHalo);
+  col += coreCol.rgb * smoothstep(0.018, 0.002, outerDist) * 0.72;
+
+  // Outer 24-band polar radial spectrum[] luminous ring (r = 0.56..0.85).
+  float segAng = 6.2831853 / 24.0;
+  float bandIdx = clamp(floor(spinAng / segAng), 0.0, 23.0);
+  float bandLocal = fract(spinAng / segAng);
+  float bandVal = clamp(bars.eval(float2(bandIdx + 0.5, 0.5)).r, 0.0, 1.0);
+
+  if (rn >= 0.54 && rn <= 0.855) {
+    float gapMask = smoothstep(0.07, 0.14, bandLocal) * smoothstep(0.93, 0.86, bandLocal);
+    float innerR = 0.56;
+    float maxSpan = 0.275;
+    float fillR = innerR + (0.04 + bandVal * maxSpan);
+    if (rn <= fillR) {
+      float radialU = clamp((rn - innerR) / max(maxSpan, 0.01), 0.0, 1.0);
+      float3 segCol = mix(accentCol.rgb, coreCol.rgb, radialU * 0.65);
+      float intensity = (0.35 + 0.65 * bandVal) * gapMask;
+      col += segCol * intensity * 0.92;
+      // White-hot tip on active spectrum ring edge.
+      if (abs(rn - fillR) < 0.022 && bandVal > 0.06) {
+        col += coreCol.rgb * gapMask * 0.65;
+      }
+    } else {
+      // Dim unlit circuit track slot so the 24-band geometry stays crisp when paused.
+      col += hairlineCol.rgb * gapMask * 0.28;
+    }
+  }
+
+  // 2) Inner rotating circuit bevel ring with 36 precision tick notches (r = 0.50..0.54).
+  float midRingD = abs(rn - 0.52);
+  float midRing = smoothstep(0.024, 0.006, midRingD);
+  float tickPhase = fract(counterAng / (6.2831853 / 36.0));
+  float tickMask = smoothstep(0.32, 0.50, tickPhase) * smoothstep(0.88, 0.68, tickPhase);
+  col += mix(hairlineCol.rgb, accentCol.rgb, 0.6 + 0.4 * tickMask) * midRing * 0.85;
+
+  // 3) 12-segment harmonic chroma[] data ring (r = 0.30..0.46).
+  float chrSeg = 6.2831853 / 12.0;
+  float chrIdx = clamp(floor(counterAng / chrSeg), 0.0, 11.0);
+  float chrLocal = fract(counterAng / chrSeg);
+  float chrVal = clamp(chromaBuf.eval(float2(chrIdx + 0.5, 0.5)).r, 0.0, 1.0);
+
+  if (rn >= 0.30 && rn <= 0.46) {
+    float cGap = smoothstep(0.08, 0.16, chrLocal) * smoothstep(0.92, 0.84, chrLocal);
+    float cReach = 0.31 + chrVal * 0.145;
+    if (rn <= cReach) {
+      float3 cCol = mix(accentCol.rgb, coreCol.rgb, chrVal * 0.55);
+      col += cCol * cGap * (0.28 + 0.68 * chrVal);
+    } else {
+      col += hairlineCol.rgb * cGap * 0.22;
+    }
+  }
+
+  // 4) Precision center energy core & inner aperture ring (r = 0.0..0.24).
+  float coreRingD = abs(rn - 0.24);
+  col += accentCol.rgb * smoothstep(0.022, 0.005, coreRingD) * (0.85 + 0.15 * tBeat);
+  col += coreCol.rgb * smoothstep(0.009, 0.002, coreRingD) * 0.55;
+
+  // Soft center ambient core glow pulsing gently with real beat energy.
+  float centerGlow = exp(-(rn * rn) * 32.0) * (0.14 + 0.26 * bBeat + 0.14 * tBeat + 0.08 * isActive);
+  col += mix(accentCol.rgb, coreCol.rgb, 0.45) * centerGlow;
+
+  // Crosshair precision axis ticks inside the core.
+  if (rn < 0.21 && rn > 0.08) {
+    float axisLine = max(smoothstep(1.1, 0.3, abs(rel.x)), smoothstep(1.1, 0.3, abs(rel.y)));
+    col += hairlineCol.rgb * axisLine * 0.65;
+  }
+
+  // 5) Easter Egg: Light-Cycle De-Rez Pulse (beat-triggered geometric flares + dual light-cycle trails).
+  if (derezz > 0.5 && (bBeat > 0.02 || tBeat > 0.02)) {
+    float pulse = clamp(max(bBeat, tBeat), 0.0, 1.0);
+
+    // Dual Light-Cycle neon trails streaking horizontally across the upper & lower stage.
+    float yCyan = h * 0.16;
+    float yRival = h * 0.84;
+    float dTrail1 = abs(p.y - yCyan);
+    float dTrail2 = abs(p.y - yRival);
+    float trailSpan = w * (0.28 + 0.68 * pulse);
+    if (p.x < trailSpan) {
+      float tailFade1 = smoothstep(0.0, trailSpan, p.x);
+      float line1 = smoothstep(2.6, 0.5, dTrail1) * tailFade1 * pulse;
+      float halo1 = smoothstep(8.0, 1.0, dTrail1) * tailFade1 * pulse * 0.42;
+      col += accentCol.rgb * (line1 + halo1);
+      col += coreCol.rgb * smoothstep(1.1, 0.2, dTrail1) * tailFade1 * pulse * 0.7;
+    }
+    if (p.x > w - trailSpan) {
+      float tailFade2 = smoothstep(w, w - trailSpan, p.x);
+      float line2 = smoothstep(2.6, 0.5, dTrail2) * tailFade2 * pulse;
+      float halo2 = smoothstep(8.0, 1.0, dTrail2) * tailFade2 * pulse * 0.42;
+      col += rivalCol.rgb * (line2 + halo2);
+      col += coreCol.rgb * smoothstep(1.1, 0.2, dTrail2) * tailFade2 * pulse * 0.65;
+    }
+
+    // Geometric voxel de-rez square shards bursting outward near the disc rim.
+    float cell = 8.0;
+    float2 qid = floor(p / cell);
+    float2 quv = fract(p / cell);
+    float rnd = hash21(qid + float2(floor(animT * 10.0), 3.1));
+    if (rn > 0.78 && rn < 1.18 && rnd > (0.91 - pulse * 0.18)) {
+      float sq = step(0.16, quv.x) * step(quv.x, 0.84) * step(0.16, quv.y) * step(quv.y, 0.84);
+      float3 shardCol = rnd > 0.94 ? rivalCol.rgb : coreCol.rgb;
+      col = mix(col, shardCol, sq * pulse * 0.88);
+    }
+  }
+
+  // Glowing chamfered double light-line perimeter border.
+  float outerEdge = smoothstep(1.8, 0.6, abs(sd));
+  float innerEdge = smoothstep(1.2, 0.3, abs(sd + 3.5));
+  col = mix(col, accentCol.rgb, outerEdge * 0.92);
+  col = mix(col, hairlineCol.rgb, innerEdge * 0.55);
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

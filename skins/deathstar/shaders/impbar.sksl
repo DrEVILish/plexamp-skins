@@ -1,0 +1,55 @@
+uniform float2 resolution;
+uniform float val; // 0..1
+uniform float4 trackCol;
+uniform float4 lineCol;
+uniform float4 inlayCol;
+uniform float4 accentCol;
+uniform float4 amberCol;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float u = clamp(p.x / w, 0.0, 1.0);
+  float v = clamp(val, 0.0, 1.0);
+
+  float barH = clamp(h * 0.44, 6.0, 10.0);
+  float topY = (h - barH) * 0.5;
+  float botY = topY + barH;
+
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  if (p.y >= topY && p.y <= botY) {
+    a = 1.0;
+    col = trackCol.rgb;
+
+    // Sharp segmented Imperial targeting blocks (8pt pitch, 6pt block).
+    float seg = mod(p.x, 8.0);
+    if (seg < 6.0) {
+      float3 segCol = u > 0.85 ? amberCol.rgb : accentCol.rgb;
+      if (u <= v) {
+        col = segCol;
+      } else {
+        col = mix(trackCol.rgb, lineCol.rgb, 0.34);
+      }
+    }
+
+    // Stark 1px console perimeter.
+    if (p.y < topY + 1.0 || p.y > botY - 1.0 || p.x < 1.0 || p.x > w - 1.0) {
+      col = lineCol.rgb;
+    }
+  }
+
+  // Sharp square Imperial targeting cursor.
+  float curX = clamp(v * w, 3.0, w - 3.0);
+  if (abs(p.x - curX) <= 2.4 && p.y >= topY - 3.0 && p.y <= botY + 3.0) {
+    col = inlayCol.rgb;
+    a = 1.0;
+    if (abs(p.x - curX) < 0.9 && p.y >= topY - 1.0 && p.y <= botY + 1.0) {
+      col = accentCol.rgb;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

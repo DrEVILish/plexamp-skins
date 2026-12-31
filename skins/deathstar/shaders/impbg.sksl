@@ -1,0 +1,41 @@
+uniform float2 resolution;
+uniform float isTv;
+uniform float4 bgCol;
+uniform float4 inlayCol;
+uniform float4 accentCol;
+
+half4 main(float2 p) {
+  float2 sz = max(resolution, float2(1.0));
+  float2 uv = p / sz;
+
+  // Dark-gloss Imperial overbridge obsidian base with subtle vertical reflection sweep.
+  float gloss = exp(-((uv.x - 0.32) * (uv.x - 0.32)) * 12.0) * 0.024
+              + exp(-((uv.x - 0.72) * (uv.x - 0.72)) * 16.0) * 0.018;
+  float3 col = mix(bgCol.rgb * 1.15, bgCol.rgb * 0.65, smoothstep(0.05, 0.95, uv.y)) + float3(gloss);
+
+  // Subtle illuminated horizontal Imperial corridor light-slots inset cleanly away from x=0 and edges.
+  float insetX = isTv > 0.5 ? 36.0 : 24.0;
+  float slotRow = mod(p.y + 16.0, 44.0);
+  if (p.x > insetX && p.x < sz.x - insetX && slotRow < 2.2) {
+    float bay = mod(p.x - insetX, 88.0);
+    if (bay < 42.0) {
+      float edgeFade = smoothstep(0.0, 5.0, bay) * smoothstep(42.0, 37.0, bay);
+      col += inlayCol.rgb * (0.042 * edgeFade);
+    }
+  }
+
+  // Faint targeting-console horizon glow at upper-center.
+  float dx = (uv.x - 0.5) / 0.58;
+  float dy = (uv.y - 0.16) / 0.32;
+  float glow = exp(-(dx * dx + dy * dy) * 2.2) * 0.042;
+  col += accentCol.rgb * glow;
+
+  // Subtle deep obsidian edge vignette.
+  float vx = (uv.x - 0.5) * 2.0;
+  float vy = (uv.y - 0.5) * 2.0;
+  float vig = clamp(1.0 - (vx * vx * 0.18 + vy * vy * 0.24), 0.72, 1.0);
+  col *= vig;
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

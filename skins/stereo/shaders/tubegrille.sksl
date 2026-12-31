@@ -1,0 +1,58 @@
+uniform float2 resolution;
+uniform float tubePower; // 0..1 live audio bass + stereo level breathing
+uniform float4 glassCol;
+uniform float4 seamHi;
+uniform float4 seamSh;
+
+// 12AX7 Warm Vacuum Tube Filaments behind a machined ventilation grille
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 uv = p / float2(w, h);
+  float pwr = clamp(tubePower, 0.0, 1.0);
+
+  // Dark recessed vent chassis cavity
+  float3 col = glassCol.rgb * 0.55;
+
+  // 4 glowing 12AX7 vacuum tube filaments evenly spaced across the vent
+  float3 glowSum = float3(0.0);
+  for (int i = 0; i < 4; i++) {
+    float cx = (float(i) + 0.5) * 0.25;
+    float dx = (uv.x - cx) * (w / max(h, 1.0));
+    float dy = (uv.y - 0.56);
+
+    // Wide warm amber-orange glass envelope aura
+    float rWide = dx * dx * 0.36 + dy * dy * 2.2;
+    float aura = exp(-rWide * 3.8) * (0.42 + 0.48 * pwr);
+
+    // Twin hot 12AX7 dual-triode heater cores
+    float dCoreL = (dx + 0.22) * (dx + 0.22) * 5.2 + (dy + 0.05) * (dy + 0.05) * 9.0;
+    float dCoreR = (dx - 0.22) * (dx - 0.22) * 5.2 + (dy + 0.05) * (dy + 0.05) * 9.0;
+    float core = (exp(-dCoreL * 4.5) + exp(-dCoreR * 4.5)) * (0.58 + 0.42 * pwr);
+
+    // Vertical filament wire glint
+    float fil = exp(-(dx * dx) * 18.0 - (dy * dy) * 5.0) * (0.45 + 0.55 * pwr);
+
+    glowSum += float3(1.0, 0.36, 0.05) * aura;
+    glowSum += float3(1.0, 0.62, 0.14) * core;
+    glowSum += float3(1.0, 0.88, 0.52) * fil * 0.65;
+  }
+
+  col += glowSum;
+
+  // Machined chassis louver slots over the tubes
+  float slot = fract(p.x / 6.0);
+  float barMask = smoothstep(0.56, 0.68, slot);
+  float3 slatCol = mix(seamSh.rgb * 0.45, float3(0.18, 0.13, 0.09), clamp(glowSum.r * 0.35, 0.0, 0.55));
+  col = mix(col, slatCol, barMask * 0.82);
+
+  // Recessed metallic bezel frame
+  if (p.y < 1.2 || p.x < 1.2) {
+    col = mix(col, seamSh.rgb, 0.85);
+  } else if (p.y > h - 1.2 || p.x > w - 1.2) {
+    col = mix(col, seamHi.rgb, 0.65);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

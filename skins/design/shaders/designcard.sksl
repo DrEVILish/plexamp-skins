@@ -1,0 +1,112 @@
+uniform float2 resolution;
+uniform float styleKind;   // 0=Tonal, 1=Neobrutalism, 2=Editorial/Minimal, 3=Tokie, 4=Baize, 5=Haight
+uniform float isLight;
+uniform float cardRad;
+uniform float lit;         // hovered / TV D-pad focus
+uniform float4 cardCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+
+  if (styleKind > 0.5 && styleKind < 1.5) {
+    // 1: Neobrutalism — crisp 2px solid border + 4px hard zero-blur offset drop shadow
+    float shOff = 4.0;
+    float bw = max(w - shOff, 4.0);
+    float bh = max(h - shOff, 4.0);
+    float r = clamp(cardRad, 0.0, 4.0);
+
+    float dShadow = sdRoundBox(p - float2(bw * 0.5 + shOff, bh * 0.5 + shOff), float2(bw * 0.5, bh * 0.5), r);
+    float aShadow = smoothstep(0.6, -0.4, dShadow);
+
+    float dCard = sdRoundBox(p - float2(bw * 0.5, bh * 0.5), float2(bw * 0.5, bh * 0.5), r);
+    float aCard = smoothstep(0.6, -0.4, dCard);
+
+    float3 col = float3(0.0);
+    float a = 0.0;
+
+    if (aShadow > 0.01) {
+      col = borderCol.rgb;
+      a = aShadow;
+    }
+
+    if (aCard > 0.01) {
+      float3 face = cardCol.rgb;
+      float edgeW = lit > 0.5 ? 2.6 : 2.0;
+      float rim = smoothstep(-edgeW - 0.5, -edgeW + 0.4, dCard);
+      float3 rimCol = lit > 0.5 ? accentCol.rgb : borderCol.rgb;
+      face = mix(face, rimCol, rim);
+      col = mix(col, face, aCard);
+      a = max(a, aCard);
+    }
+
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(a), half(a));
+  }
+
+  // Standard full-bounds rounded card for Tonal, Editorial, Tokie, Baize, Haight
+  float2 halfSz = float2(w * 0.5, h * 0.5);
+  float2 rel = p - halfSz;
+  float r = clamp(cardRad, 0.0, min(halfSz.x, halfSz.y));
+  float dBox = sdRoundBox(rel, halfSz - float2(0.5), r);
+  float a = smoothstep(0.7, -0.4, dBox);
+  if (a <= 0.005) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float3 col = cardCol.rgb;
+
+  if (styleKind < 0.5) {
+    // 0: Catppuccin / Material You — soft tonal elevation + crisp 1px rim
+    float topHl = smoothstep(2.5, 0.5, p.y) * (isLight > 0.5 ? 0.08 : 0.06);
+    col += float3(topHl);
+    float edgeW = lit > 0.5 ? 1.8 : 1.0;
+    float rim = smoothstep(-edgeW - 0.6, -edgeW + 0.4, dBox);
+    col = mix(col, lit > 0.5 ? accentCol.rgb : borderCol.rgb, rim * (lit > 0.5 ? 0.95 : 0.72));
+  } else if (styleKind < 2.5) {
+    // 2: Editorial / Minimal — hairline frame + subtle top editorial rule
+    float topRule = smoothstep(2.2, 0.8, p.y);
+    col = mix(col, lit > 0.5 ? accentCol.rgb : borderCol.rgb, topRule * 0.45);
+    float edgeW = lit > 0.5 ? 1.8 : 1.0;
+    float rim = smoothstep(-edgeW - 0.5, -edgeW + 0.4, dBox);
+    col = mix(col, lit > 0.5 ? accentCol.rgb : borderCol.rgb, rim);
+  } else if (styleKind < 3.5) {
+    // 3: Tokie — dark leather with stitched inner gold gilt fillet
+    float dInlay = sdRoundBox(rel, halfSz - float2(5.0), max(r - 3.0, 1.0));
+    float gilt = smoothstep(0.95, 0.25, abs(dInlay));
+    float stitchDash = step(0.35, fract((p.x + p.y) / 7.0));
+    col = mix(col, accentCol.rgb, gilt * (0.28 + 0.24 * stitchDash));
+    float edgeW = lit > 0.5 ? 1.8 : 1.1;
+    float rim = smoothstep(-edgeW - 0.5, -edgeW + 0.4, dBox);
+    col = mix(col, lit > 0.5 ? accent2.rgb : borderCol.rgb, rim);
+  } else if (styleKind < 4.5) {
+    // 4: Baize — brushed brass double inlay rule + subtle corner brass pins
+    float dInlay = sdRoundBox(rel, halfSz - float2(4.5), max(r - 2.5, 1.0));
+    float brassLine = smoothstep(0.95, 0.2, abs(dInlay));
+    float sheen = 0.82 + 0.18 * sin(p.x * 0.05 + p.y * 0.03);
+    col = mix(col, accentCol.rgb * sheen, brassLine * 0.48);
+    // Outer brass/felt rim
+    float edgeW = lit > 0.5 ? 2.0 : 1.2;
+    float rim = smoothstep(-edgeW - 0.5, -edgeW + 0.4, dBox);
+    col = mix(col, lit > 0.5 ? accentCol.rgb : mix(borderCol.rgb, accentCol.rgb, 0.35), rim);
+  } else {
+    // 5: Haight — 1967 Fillmore poster double contour frame
+    float dInlay = sdRoundBox(rel, halfSz - float2(4.5), max(r - 3.0, 2.0));
+    float contour = smoothstep(1.1, 0.25, abs(dInlay));
+    col = mix(col, accent2.rgb, contour * 0.32);
+    float edgeW = lit > 0.5 ? 2.0 : 1.4;
+    float rim = smoothstep(-edgeW - 0.5, -edgeW + 0.4, dBox);
+    col = mix(col, lit > 0.5 ? accent2.rgb : borderCol.rgb, rim);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

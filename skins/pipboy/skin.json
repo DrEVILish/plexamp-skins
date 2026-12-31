@@ -1,0 +1,1067 @@
+{
+  "format": 0,
+  "name": "Pip-Boy 3000",
+  "author": {
+    "name": "Ryan Freeman",
+    "url": "https://github.com/DrEVILish/plexamp-skins"
+  },
+  "grabber": false,
+  "focusRing": false,
+  "landscape": "root",
+  "queueFade": 20,
+  "settings": [
+    {
+      "key": "phosphor",
+      "type": "enum",
+      "label": "CRT Phosphor Tube",
+      "group": "Appearance",
+      "default": 0,
+      "options": [
+        { "value": 0, "label": "Vault-Tec Green" },
+        { "value": 1, "label": "Mojave Amber" },
+        { "value": 2, "label": "Pip-Boy White" },
+        { "value": 3, "label": "Quantum Blue" }
+      ]
+    },
+    {
+      "key": "geigerRad",
+      "type": "bool",
+      "label": "Geiger RADS Peak Meter",
+      "group": "Easter Eggs",
+      "description": "Reveals a curved Vault-Tec RADS hazard gauge along the HUD whose needle and hazard ticks spike on audio beats and peaks.",
+      "default": false
+    }
+  ],
+  "program": "// Pip-Boy 3000 — RobCo Curved Monochrome CRT Wrist-Computer & Radio Signal Scope\nstate bool lowBat;\nstate float pipTab = 2.0; // 0 = STAT (live sonic scope), 1 = DATA (lyrics/details), 2 = RADIO (player + art)\nstate bool scopeHot;\nstate float animT;\nstate float radLevel, radLamp;\nstate float specB[16];\nstate float specP[16];\nstate float waveBufL[64];\nstate float waveBufR[64];\n\nout color bgCol, surfaceCol, statBg, borderCol, hairlineCol, accentCol, brightCol;\nout color mutedInk, onAccent, dangerCol, warnCol;\nout float scopeActive, radOut, lampOut, showScope, showData, showRadio;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.tabStatP || e.node == nodes.tabStatL || e.node == nodes.statBtnP || e.node == nodes.statBtnL) {\n        pipTab = pipTab < 0.5 ? 2.0 : 0.0;\n        skin.haptic(\"tick\");\n    } else if (e.node == nodes.tabDataP || e.node == nodes.tabDataL) {\n        pipTab = 1.0;\n        skin.haptic(\"tick\");\n    } else if (e.node == nodes.tabRadioP || e.node == nodes.tabRadioL) {\n        pipTab = 2.0;\n        skin.haptic(\"tick\");\n    } else if (e.node == nodes.scopeTapP || e.node == nodes.scopeTapB || e.node == nodes.scopeTapL) {\n        pipTab = 2.0;\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // 0: Vault-Tec Green (#1aff80 on #041409)\n    bgCol = #ff041409;\n    surfaceCol = #ff051a0c;\n    statBg = #ff0b3319;\n    borderCol = #ff1f8a47;\n    hairlineCol = #ff124020;\n    accentCol = #ff1aff80;\n    brightCol = #ff8dffc0;\n    mutedInk = #ff28d46e;\n    onAccent = #ff041409;\n    dangerCol = #ffffb15c;\n    warnCol = #ffffe45c;\n\n    if (phosphor > 0.5 && phosphor < 1.5) {\n        // 1: Mojave Amber (#ffb642 on #140d03)\n        bgCol = #ff140d03;\n        surfaceCol = #ff1b1104;\n        statBg = #ff362309;\n        borderCol = #ffa6701e;\n        hairlineCol = #ff4d330c;\n        accentCol = #ffffb642;\n        brightCol = #ffffe2ad;\n        mutedInk = #ffe6a84c;\n        onAccent = #ff140d03;\n        dangerCol = #ffff6640;\n        warnCol = #ffffe45c;\n    } else if (phosphor > 1.5 && phosphor < 2.5) {\n        // 2: Pip-Boy White (#e6f2ea on #0b0e0d)\n        bgCol = #ff0b0e0d;\n        surfaceCol = #ff111614;\n        statBg = #ff242e2b;\n        borderCol = #ff758a82;\n        hairlineCol = #ff35403c;\n        accentCol = #ffe6f2ea;\n        brightCol = #ffffffff;\n        mutedInk = #ffb0c4ba;\n        onAccent = #ff0b0e0d;\n        dangerCol = #ffffb15c;\n        warnCol = #ffffe45c;\n    } else if (phosphor > 2.5) {\n        // 3: Quantum Blue (#4ad8ff on #030d16)\n        bgCol = #ff030d16;\n        surfaceCol = #ff051422;\n        statBg = #ff0d2c47;\n        borderCol = #ff207ea6;\n        hairlineCol = #ff0e3b54;\n        accentCol = #ff4ad8ff;\n        brightCol = #ffb8f0ff;\n        mutedInk = #ff5ec2e6;\n        onAccent = #ff030d16;\n        dangerCol = #ffffb15c;\n        warnCol = #ffffe45c;\n    }\n\n    showData = (lyricsOn || (pipTab >= 0.5 && pipTab < 1.5)) ? 1.0 : 0.0;\n    showScope = (!lyricsOn && pipTab < 0.5) ? 1.0 : 0.0;\n    showRadio = (!lyricsOn && pipTab >= 1.5) ? 1.0 : 0.0;\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool needScope = (showScope > 0.5) || (tv && beside && !lyricsOn);\n    bool needGeiger = geigerRad > 0.5;\n    bool live = playing && !lowBat && (needScope || needGeiger);\n    if (live) {\n        animT = mod(animT + dt, 628.3185);\n    }\n\n    if (live || scopeHot) {\n        bool anyHot = false;\n        float fall = dt * 0.48;\n        bool liveScope = playing && !lowBat && needScope;\n\n        for (int i = 0; i < 16; i++) {\n            float raw = 0.0;\n            if (liveScope) {\n                int b0 = i * 4;\n                float s = (spectrum[b0] + spectrum[b0 + 1] + spectrum[b0 + 2] + spectrum[b0 + 3]) * 0.25;\n                raw = clamp(sqrt(max(s, 0.0)) * 1.15, 0.0, 1.0);\n            }\n            float bVal = liveScope ? max(raw, specB[i] * 0.84) : specB[i] * 0.76;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            float pVal = max(bVal, specP[i] - (liveScope ? fall : 0.08));\n            if (pVal < 0.006) { pVal = 0.0; }\n            specP[i] = pVal;\n            if (pVal > 0.0) { anyHot = true; }\n        }\n\n        for (int j = 0; j < 64; j++) {\n            float wL = 0.0;\n            float wR = 0.0;\n            if (liveScope) {\n                int wi = j * 9;\n                wL = clamp(waveL[wi] * 0.94, -0.95, 0.95);\n                wR = clamp(waveR[wi] * 0.94, -0.95, 0.95);\n            } else {\n                wL = waveBufL[j] * 0.72;\n                wR = waveBufR[j] * 0.72;\n                if (abs(wL) < 0.006) { wL = 0.0; }\n                if (abs(wR) < 0.006) { wR = 0.0; }\n            }\n            waveBufL[j] = wL;\n            waveBufR[j] = wR;\n            if (wL != 0.0 || wR != 0.0) { anyHot = true; }\n        }\n\n        bool liveGeiger = playing && !lowBat && needGeiger;\n        float nextRad = radLevel * 0.82;\n        float nextLamp = radLamp * 0.80;\n        if (liveGeiger) {\n            float lvl = clamp(sqrt(max(levelL, levelR)) * 0.75, 0.0, 0.75);\n            float spike = (treb_beat ? 0.36 : 0.0) + (bass_beat ? 0.32 : 0.0) + (overload ? 0.45 : 0.0);\n            float targetRad = clamp(lvl + spike, 0.0, 1.0);\n            nextRad = max(targetRad, radLevel * 0.86);\n            float lampHit = (overload || targetRad > 0.74) ? 1.0 : 0.0;\n            nextLamp = max(lampHit, radLamp * 0.84);\n        }\n        if (nextRad < 0.006) { nextRad = 0.0; }\n        if (nextLamp < 0.006) { nextLamp = 0.0; }\n        radLevel = nextRad;\n        radLamp = nextLamp;\n        if (radLevel > 0.0 || radLamp > 0.0) { anyHot = true; }\n\n        scopeHot = anyHot;\n    }\n    scopeActive = (live || scopeHot) ? 1.0 : 0.0;\n    radOut = radLevel;\n    lampOut = radLamp;\n}\n",
+  "parts": {
+    "pipTextKey": {
+      "with": { "text": "KEY", "w": 30, "h": 28, "active": "0.0", "primary": "0.0", "fg": "=accentCol" },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "style": { "minWidth": "$w", "height": "$h", "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "pipkey",
+          "uniforms": {
+            "surfaceCol": "=surfaceCol",
+            "statBg": "=statBg",
+            "borderCol": "=borderCol",
+            "accentCol": "=accentCol",
+            "brightCol": "=brightCol",
+            "primary": "$primary",
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": "$active"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "text",
+          "text": "$text",
+          "font": "fonts/barlowcondensed-semibold.ttf",
+          "case": "upper",
+          "size": 12,
+          "lineHeight": 16,
+          "tracking": 0.6,
+          "color": "$fg",
+          "hovered": { "color": "=onAccent" },
+          "lines": 1
+        }
+      ]
+    },
+    "pipIconKey": {
+      "with": { "glyph": "next", "w": 36, "h": 34, "size": 15, "active": "0.0", "iconCol": "=accentCol" },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "pipkey",
+          "uniforms": {
+            "surfaceCol": "=surfaceCol",
+            "statBg": "=statBg",
+            "borderCol": "=borderCol",
+            "accentCol": "=accentCol",
+            "brightCol": "=brightCol",
+            "primary": 0.0,
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": "$active"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyph",
+          "color": "$iconCol",
+          "hovered": { "color": "=onAccent" },
+          "style": { "width": "$size", "height": "$size" }
+        }
+      ]
+    },
+    "pipDualKey": {
+      "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "false", "w": 28, "h": 28, "size": 13, "active": "0.0", "iconCol": "=accentCol" },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "pipkey",
+          "uniforms": {
+            "surfaceCol": "=surfaceCol",
+            "statBg": "=statBg",
+            "borderCol": "=borderCol",
+            "accentCol": "=accentCol",
+            "brightCol": "=brightCol",
+            "primary": 0.0,
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": "$active"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyph",
+          "when": "=!($cond)",
+          "color": "$iconCol",
+          "hovered": { "color": "=onAccent" },
+          "style": { "width": "$size", "height": "$size" }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyphOn",
+          "when": "=$cond",
+          "color": "$iconCol",
+          "hovered": { "color": "=onAccent" },
+          "style": { "width": "$size", "height": "$size" }
+        }
+      ]
+    },
+    "pipPlayKey": {
+      "type": "button",
+      "action": "toggle",
+      "buffering": "spinner",
+      "label": "Play or pause",
+      "style": { "width": 56, "height": 36, "alignItems": "center", "justifyContent": "center" },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "pipkey",
+          "uniforms": {
+            "surfaceCol": "=surfaceCol",
+            "statBg": "=statBg",
+            "borderCol": "=borderCol",
+            "accentCol": "=accentCol",
+            "brightCol": "=brightCol",
+            "primary": 1.0,
+            "lit": "=hovered ? 1.0 : 0.0",
+            "down": "=float(pressed)",
+            "active": "=playing ? 1.0 : 0.0"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        },
+        {
+          "type": "icon",
+          "icon": "pause",
+          "color": "=accentCol",
+          "hovered": { "color": "=onAccent" },
+          "opacity": "=playing || buffering ? 1.0 : 0.0",
+          "style": { "position": "absolute", "width": 18, "height": 18 }
+        },
+        {
+          "type": "icon",
+          "icon": "play",
+          "color": "=accentCol",
+          "hovered": { "color": "=onAccent" },
+          "opacity": "=playing || buffering ? 0.0 : 1.0",
+          "translateX": 1.5,
+          "style": { "position": "absolute", "width": 18, "height": 18 }
+        }
+      ]
+    },
+    "robcoTabHeader": {
+      "with": { "statId": "tabStatP", "dataId": "tabDataP", "radioId": "tabRadioP" },
+      "type": "box",
+      "style": { "gap": 4 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "flex-end", "gap": 0 },
+          "children": [
+            { "type": "box", "fill": "=accentCol", "style": { "width": 10, "height": 2 } },
+            {
+              "type": "box",
+              "as": "$statId",
+              "role": "button",
+              "label": "STAT sonic oscilloscope tab",
+              "style": { "minWidth": 52, "height": 28, "paddingHorizontal": 10, "alignItems": "center", "justifyContent": "center" },
+              "styleTv": { "minWidth": 58, "height": 30 },
+              "children": [
+                {
+                  "type": "shader",
+                  "shader": "piptab",
+                  "uniforms": {
+                    "active": "=showScope > 0.5 ? 1.0 : 0.0",
+                    "lit": "=hovered ? 1.0 : 0.0",
+                    "accentCol": "=accentCol"
+                  },
+                  "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                },
+                {
+                  "type": "text",
+                  "text": "STAT",
+                  "font": "fonts/barlowcondensed-semibold.ttf",
+                  "case": "upper",
+                  "size": 14,
+                  "lineHeight": 18,
+                  "tracking": 0.9,
+                  "color": "=showScope > 0.5 ? brightCol : mutedInk",
+                  "hovered": { "color": "=onAccent" },
+                  "lines": 1
+                }
+              ]
+            },
+            { "type": "box", "fill": "=accentCol", "style": { "width": 12, "height": 2 } },
+            {
+              "type": "box",
+              "as": "$dataId",
+              "role": "button",
+              "label": "DATA lyrics and track details tab",
+              "style": { "minWidth": 52, "height": 28, "paddingHorizontal": 10, "alignItems": "center", "justifyContent": "center" },
+              "styleTv": { "minWidth": 58, "height": 30 },
+              "children": [
+                {
+                  "type": "shader",
+                  "shader": "piptab",
+                  "uniforms": {
+                    "active": "=showData > 0.5 ? 1.0 : 0.0",
+                    "lit": "=hovered ? 1.0 : 0.0",
+                    "accentCol": "=accentCol"
+                  },
+                  "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                },
+                {
+                  "type": "text",
+                  "text": "DATA",
+                  "font": "fonts/barlowcondensed-semibold.ttf",
+                  "case": "upper",
+                  "size": 14,
+                  "lineHeight": 18,
+                  "tracking": 0.9,
+                  "color": "=showData > 0.5 ? brightCol : mutedInk",
+                  "hovered": { "color": "=onAccent" },
+                  "lines": 1
+                }
+              ]
+            },
+            { "type": "box", "fill": "=accentCol", "style": { "width": 12, "height": 2 } },
+            {
+              "type": "box",
+              "as": "$radioId",
+              "role": "button",
+              "label": "RADIO player and cover art tab",
+              "style": { "minWidth": 56, "height": 28, "paddingHorizontal": 10, "alignItems": "center", "justifyContent": "center" },
+              "styleTv": { "minWidth": 62, "height": 30 },
+              "children": [
+                {
+                  "type": "shader",
+                  "shader": "piptab",
+                  "uniforms": {
+                    "active": "=showRadio > 0.5 ? 1.0 : 0.0",
+                    "lit": "=hovered ? 1.0 : 0.0",
+                    "accentCol": "=accentCol"
+                  },
+                  "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                },
+                {
+                  "type": "text",
+                  "text": "RADIO",
+                  "font": "fonts/barlowcondensed-semibold.ttf",
+                  "case": "upper",
+                  "size": 14,
+                  "lineHeight": 18,
+                  "tracking": 0.9,
+                  "color": "=showRadio > 0.5 ? brightCol : mutedInk",
+                  "hovered": { "color": "=onAccent" },
+                  "lines": 1
+                }
+              ]
+            },
+            { "type": "box", "fill": "=accentCol", "style": { "flex": 1, "height": 2 } },
+            {
+              "use": "pipTextKey",
+              "action": "close",
+              "when": "!tv",
+              "with": { "text": "BACK", "w": 38, "h": 24, "label": "Close player" }
+            }
+          ]
+        },
+        {
+          "type": "box",
+          "when": "=geigerRad > 0.5",
+          "style": { "flexDirection": "row", "alignItems": "center", "gap": 6, "height": 28 },
+          "children": [
+            {
+              "type": "box",
+              "fill": "=statBg",
+              "style": { "paddingHorizontal": 6, "height": 28, "justifyContent": "center", "flexShrink": 0 },
+              "children": [
+                {
+                  "type": "text",
+                  "text": "RADS",
+                  "font": "fonts/barlowcondensed-semibold.ttf",
+                  "case": "upper",
+                  "size": 12,
+                  "lineHeight": 16,
+                  "tracking": 0.8,
+                  "color": "=lampOut > 0.4 ? dangerCol : accentCol",
+                  "lines": 1
+                }
+              ]
+            },
+            {
+              "type": "box",
+              "style": { "flex": 1, "height": 28 },
+              "children": [
+                {
+                  "type": "shader",
+                  "shader": "pipgeiger",
+                  "uniforms": {
+                    "radVal": "=radOut",
+                    "hotLamp": "=lampOut",
+                    "bgCol": "=surfaceCol",
+                    "hairlineCol": "=hairlineCol",
+                    "borderCol": "=borderCol",
+                    "accentCol": "=accentCol",
+                    "dangerCol": "=dangerCol",
+                    "brightCol": "=brightCol"
+                  },
+                  "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "signalScope": {
+      "with": { "tapId": "scopeTapP" },
+      "type": "box",
+      "as": "$tapId",
+      "role": "button",
+      "label": "Return to RADIO view",
+      "stroke": "#00000000",
+      "strokeWidth": 1.5,
+      "hovered": { "stroke": "=brightCol" },
+      "style": { "flex": 1, "width": "100%", "height": "100%", "minHeight": 0 },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "pipscope",
+          "density": 1,
+          "data": { "waveL": "waveBufL", "waveR": "waveBufR", "bars": "specB", "peaks": "specP" },
+          "uniforms": {
+            "isActive": "=scopeActive",
+            "bgCol": "=bgCol",
+            "hairlineCol": "=hairlineCol",
+            "borderCol": "=borderCol",
+            "accentCol": "=accentCol",
+            "brightCol": "=brightCol"
+          },
+          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        }
+      ]
+    },
+    "dataManifest": {
+      "type": "box",
+      "fill": "=surfaceCol",
+      "stroke": "=borderCol",
+      "strokeWidth": 1.5,
+      "style": { "flex": 1, "width": "100%", "height": "100%", "padding": 10, "gap": 6, "justifyContent": "center" },
+      "children": [
+        {
+          "type": "box",
+          "when": "=lyricsOn",
+          "style": { "flex": 1, "width": "100%", "height": "100%" },
+          "children": [
+            { "type": "lyrics", "font": "fonts/barlowcondensed-semibold.ttf", "size": 19, "color": "=skin.alpha(accentCol, 0.56)", "sung": "=brightCol", "style": { "flex": 1, "width": "100%", "height": "100%" } }
+          ]
+        },
+        {
+          "type": "box",
+          "when": "=!lyricsOn",
+          "style": { "gap": 6 },
+          "children": [
+            { "type": "text", "text": "ROBCO AUDIO DATA // SIGNAL TELEMETRY", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 13, "lineHeight": 17, "tracking": 0.9, "color": "=brightCol", "lines": 1 },
+            { "type": "box", "fill": "=borderCol", "style": { "height": 1.5 } },
+            {
+              "type": "box",
+              "fill": "=statBg",
+              "style": { "flexDirection": "row", "justifyContent": "space-between", "paddingHorizontal": 8, "paddingVertical": 5 },
+              "children": [
+                { "type": "text", "text": "TRACK", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 },
+                { "type": "text", "text": "{title}", "font": "fonts/barlowcondensed-semibold.ttf", "size": 13, "lineHeight": 16, "color": "=brightCol", "align": "right", "lines": 1, "style": { "flex": 1, "marginLeft": 8 } }
+              ]
+            },
+            {
+              "type": "box",
+              "fill": "=statBg",
+              "style": { "flexDirection": "row", "justifyContent": "space-between", "paddingHorizontal": 8, "paddingVertical": 5 },
+              "children": [
+                { "type": "text", "text": "STATION", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 },
+                { "type": "text", "text": "{artist}", "font": "fonts/barlowcondensed-semibold.ttf", "size": 13, "lineHeight": 16, "color": "=accentCol", "align": "right", "lines": 1, "style": { "flex": 1, "marginLeft": 8 } }
+              ]
+            },
+            {
+              "type": "box",
+              "fill": "=statBg",
+              "style": { "flexDirection": "row", "justifyContent": "space-between", "paddingHorizontal": 8, "paddingVertical": 5 },
+              "children": [
+                { "type": "text", "text": "HOLOTAPE", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 },
+                { "type": "text", "text": "{albumYear}", "font": "fonts/barlowcondensed-semibold.ttf", "size": 13, "lineHeight": 16, "color": "=accentCol", "align": "right", "lines": 1, "style": { "flex": 1, "marginLeft": 8 } }
+              ]
+            },
+            {
+              "type": "box",
+              "fill": "=statBg",
+              "style": { "flexDirection": "row", "justifyContent": "space-between", "paddingHorizontal": 8, "paddingVertical": 5 },
+              "children": [
+                { "type": "text", "text": "SIGNAL", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "lines": 1 },
+                { "type": "text", "text": "{format}", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=brightCol", "align": "right", "lines": 1, "style": { "flex": 1, "marginLeft": 8 } }
+              ]
+            },
+            { "use": "pipTextKey", "action": "lyrics", "with": { "text": "OPEN LYRICS FEED", "w": 120, "h": 28, "label": "Open lyrics" } }
+          ]
+        }
+      ]
+    },
+    "pipMeta": {
+      "type": "box",
+      "fill": "=statBg",
+      "style": { "flexDirection": "row", "alignItems": "center", "paddingHorizontal": 9, "paddingVertical": 6, "gap": 9 },
+      "children": [
+        {
+          "type": "box",
+          "when": "=showScope > 0.5 && (!tv || !beside)",
+          "stroke": "=borderCol",
+          "strokeWidth": 1,
+          "style": { "width": 44, "height": 44, "padding": 1, "flexShrink": 0 },
+          "children": [
+            { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } }
+          ]
+        },
+        {
+          "type": "box",
+          "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+          "children": [
+            {
+              "type": "box",
+              "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 6 },
+              "children": [
+                {
+                  "type": "text",
+                  "text": "{title}",
+                  "font": "fonts/barlowcondensed-semibold.ttf",
+                  "case": "upper",
+                  "size": 18,
+                  "lineHeight": 21,
+                  "tracking": 0.5,
+                  "color": "=brightCol",
+                  "lines": 1,
+                  "style": { "flex": 1, "minWidth": 0 }
+                },
+                { "type": "rating", "color": "=accentCol", "track": "=hairlineCol", "size": 8, "gap": 2, "style": { "flexShrink": 0 } }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "{artist}",
+              "font": "fonts/barlowcondensed-semibold.ttf",
+              "case": "upper",
+              "size": 13,
+              "lineHeight": 16,
+              "tracking": 0.5,
+              "color": "=accentCol",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "text": "{albumYear}[ · TRK {queuePosition}/{queueLength}]",
+              "font": "fonts/sharetechmono-regular.ttf",
+              "size": 10,
+              "lineHeight": 14,
+              "color": "=mutedInk",
+              "lines": 1
+            }
+          ]
+        }
+      ]
+    },
+    "pipSeek": {
+      "type": "box",
+      "style": { "gap": 3 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "height": 18 },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "pipbar",
+              "uniforms": {
+                "val": "=floor(progress * 400.0) / 400.0",
+                "statBg": "=statBg",
+                "borderCol": "=borderCol",
+                "accentCol": "=accentCol",
+                "brightCol": "=brightCol"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            {
+              "type": "seek",
+              "focusRing": true,
+              "color": "#00000000",
+              "track": "#00000000",
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            }
+          ]
+        },
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 8 },
+          "children": [
+            { "type": "text", "text": "{time}", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=accentCol", "lines": 1, "style": { "minWidth": 44 } },
+            { "type": "text", "text": "PIP-OS V7.1.0.8", "font": "fonts/sharetechmono-regular.ttf", "size": 10, "lineHeight": 14, "tracking": 0.6, "color": "=mutedInk", "lines": 1 },
+            { "type": "text", "text": "{end}", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 14, "color": "=mutedInk", "align": "right", "lines": 1, "style": { "minWidth": 44 } }
+          ]
+        }
+      ]
+    },
+    "transportRow": {
+      "type": "box",
+      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 7 },
+      "children": [
+        { "use": "pipIconKey", "action": "shuffle", "with": { "glyph": "shuffle", "label": "Shuffle", "w": 36, "h": 34, "size": 15, "active": "=shuffled ? 1.0 : 0.0", "iconCol": "=shuffled ? brightCol : accentCol" } },
+        { "use": "pipIconKey", "action": "prev", "with": { "glyph": "previous", "label": "Previous track", "w": 42, "h": 34, "size": 16 } },
+        { "use": "pipPlayKey" },
+        { "use": "pipIconKey", "action": "next", "with": { "glyph": "next", "label": "Next track", "w": 42, "h": 34, "size": 16 } },
+        { "use": "pipDualKey", "action": "repeat", "with": { "glyph": "repeat", "glyphOn": "repeat-one", "cond": "repeat == 1", "label": "Repeat", "w": 36, "h": 34, "size": 15, "active": "=repeat > 0 ? 1.0 : 0.0", "iconCol": "=repeat > 0 ? brightCol : accentCol" } }
+      ]
+    },
+    "volumeStrip": {
+      "type": "box",
+      "when": "=!tv && volumeControl < 2",
+      "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
+      "children": [
+        { "use": "pipDualKey", "action": "mute", "with": { "glyph": "volume-high", "glyphOn": "volume-mute", "cond": "muted", "label": "Mute", "w": 28, "h": 22, "size": 13, "active": "=muted ? 1.0 : 0.0", "iconCol": "=muted ? dangerCol : accentCol" } },
+        {
+          "type": "box",
+          "style": { "flex": 1, "height": 16 },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "pipbar",
+              "uniforms": {
+                "val": "=muted ? 0.0 : floor(volume * 100.0) / 100.0",
+                "statBg": "=statBg",
+                "borderCol": "=borderCol",
+                "accentCol": "=accentCol",
+                "brightCol": "=brightCol"
+              },
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            },
+            {
+              "type": "volume",
+              "focusRing": true,
+              "color": "#00000000",
+              "track": "#00000000",
+              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+            }
+          ]
+        }
+      ]
+    },
+    "vaultStatusStrip": {
+      "type": "box",
+      "style": { "gap": 4 },
+      "children": [
+        { "type": "box", "fill": "=accentCol", "style": { "height": 2 } },
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "gap": 4 },
+          "children": [
+            {
+              "type": "box",
+              "fill": "=statBg",
+              "style": { "paddingHorizontal": 6, "height": 22, "flexDirection": "row", "alignItems": "center", "gap": 5 },
+              "children": [
+                { "type": "text", "text": "HP", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "tracking": 0.5, "color": "=accentCol", "lines": 1 },
+                {
+                  "type": "shader",
+                  "shader": "pipbar",
+                  "uniforms": {
+                    "val": "=floor(progress * 100.0) / 100.0",
+                    "statBg": "=bgCol",
+                    "borderCol": "=borderCol",
+                    "accentCol": "=accentCol",
+                    "brightCol": "=brightCol"
+                  },
+                  "style": { "width": 44, "height": 12 }
+                }
+              ]
+            },
+            {
+              "type": "box",
+              "fill": "=statBg",
+              "style": { "flex": 1, "minWidth": 0, "paddingHorizontal": 7, "height": 22, "justifyContent": "center" },
+              "children": [
+                { "type": "text", "text": "CND {format}", "when": ["landscape", "=quality > 0 || bitrate > 0"], "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "tracking": 0.4, "color": "=accentCol", "lines": 1 },
+                { "type": "text", "text": "CND {codec}", "when": ["portrait", "=quality > 0 || bitrate > 0"], "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "tracking": 0.4, "color": "=accentCol", "lines": 1 },
+                { "type": "text", "text": "CND NOMINAL", "when": "=quality == 0 && bitrate == 0", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "tracking": 0.4, "color": "=accentCol", "lines": 1 }
+              ]
+            },
+            {
+              "type": "box",
+              "fill": "=statBg",
+              "style": { "paddingHorizontal": 6, "height": 22, "flexDirection": "row", "alignItems": "center", "gap": 5 },
+              "children": [
+                { "type": "text", "text": "AP", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "tracking": 0.5, "color": "=accentCol", "lines": 1 },
+                {
+                  "type": "shader",
+                  "shader": "pipbar",
+                  "uniforms": {
+                    "val": "=muted ? 0.0 : floor(volume * 100.0) / 100.0",
+                    "statBg": "=bgCol",
+                    "borderCol": "=borderCol",
+                    "accentCol": "=accentCol",
+                    "brightCol": "=brightCol"
+                  },
+                  "style": { "width": 44, "height": 12 }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "utilityBar": {
+      "with": { "statBtnId": "statBtnP" },
+      "type": "box",
+      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 4 },
+      "children": [
+        {
+          "type": "box",
+          "style": { "flex": 1, "minWidth": 0, "flexDirection": "row", "alignItems": "center", "gap": 3 },
+          "children": [
+            {
+              "type": "box",
+              "as": "$statBtnId",
+              "role": "button",
+              "label": "Toggle RobCo Signal Scope",
+              "style": { "minWidth": 38, "height": 28, "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
+              "children": [
+                {
+                  "type": "shader",
+                  "shader": "pipkey",
+                  "uniforms": {
+                    "surfaceCol": "=surfaceCol",
+                    "statBg": "=statBg",
+                    "borderCol": "=borderCol",
+                    "accentCol": "=accentCol",
+                    "brightCol": "=brightCol",
+                    "primary": 0.0,
+                    "lit": "=hovered ? 1.0 : 0.0",
+                    "down": 0.0,
+                    "active": "=showScope > 0.5 ? 1.0 : 0.0"
+                  },
+                  "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                },
+                {
+                  "type": "text",
+                  "text": "SCOPE",
+                  "font": "fonts/barlowcondensed-semibold.ttf",
+                  "case": "upper",
+                  "size": 12,
+                  "lineHeight": 16,
+                  "tracking": 0.5,
+                  "color": "=showScope > 0.5 ? brightCol : accentCol",
+                  "hovered": { "color": "=onAccent" },
+                  "lines": 1
+                }
+              ]
+            },
+            { "use": "pipTextKey", "action": "dj", "with": { "text": "DJ", "w": 26, "h": 28, "label": "Guest DJ", "active": "=dj > 0.5 ? 1.0 : 0.0", "fg": "=dj > 0.5 ? brightCol : accentCol" } },
+            { "use": "pipTextKey", "action": "eq", "with": { "text": "EQ", "w": 26, "h": 28, "label": "Equalizer", "active": "=eq ? 1.0 : 0.0", "fg": "=eq ? brightCol : accentCol" } },
+            { "use": "pipTextKey", "action": "lyrics", "with": { "text": "LYR", "w": 30, "h": 28, "label": "Lyrics", "active": "=lyricsOn ? 1.0 : 0.0", "fg": "=lyricsOn ? brightCol : accentCol" } },
+            { "use": "pipTextKey", "action": "signalPath", "when": "=quality > 0", "with": { "text": "SIG", "w": 30, "h": 28, "label": "Signal path" } }
+          ]
+        },
+        {
+          "type": "box",
+          "style": { "flexDirection": "row", "alignItems": "center", "gap": 3, "flexShrink": 0 },
+          "children": [
+            { "use": "pipDualKey", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 28, "h": 28, "size": 13, "active": "=casting ? 1.0 : 0.0", "iconCol": "=casting ? brightCol : accentCol" } },
+            { "use": "pipIconKey", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 28, "h": 28, "size": 13, "active": "=rooms > 1 ? 1.0 : 0.0", "iconCol": "=rooms > 1 ? brightCol : accentCol" } },
+            { "use": "pipIconKey", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue", "w": 28, "h": 28, "size": 13 } },
+            { "use": "pipTextKey", "action": "menu", "with": { "text": "MENU", "w": 42, "h": 28, "label": "Menu" } }
+          ]
+        }
+      ]
+    }
+  },
+  "root": {
+    "type": "box",
+    "bleed": true,
+    "fill": "=bgCol",
+    "style": { "flex": 1 },
+    "children": [
+      {
+        "type": "shader",
+        "shader": "pipcrt",
+        "bleed": true,
+        "fixed": true,
+        "density": 1,
+        "uniforms": {
+          "isTv": "=tv ? 1.0 : 0.0",
+          "bgCol": "=bgCol",
+          "surfaceCol": "=surfaceCol",
+          "accentCol": "=accentCol",
+          "hairlineCol": "=hairlineCol"
+        },
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+      },
+      {
+        "when": "portrait",
+        "type": "box",
+        "safe": "both",
+        "style": { "flex": 1, "paddingHorizontal": 10, "paddingTop": 14, "paddingBottom": 8, "gap": 6 },
+        "styleBeside": { "paddingHorizontal": 10, "paddingTop": 10, "paddingBottom": 8, "gap": 6 },
+        "children": [
+          { "use": "robcoTabHeader", "with": { "statId": "tabStatP", "dataId": "tabDataP", "radioId": "tabRadioP" } },
+          {
+            "when": "=!tv || !beside",
+            "type": "box",
+            "style": { "flex": 1, "minHeight": 0, "gap": 6 },
+            "children": [
+              {
+                "type": "box",
+                "style": { "flex": 1, "minHeight": 0, "width": "100%", "alignItems": "center", "justifyContent": "center" },
+                "children": [
+                  { "use": "signalScope", "when": "=showScope > 0.5", "with": { "tapId": "scopeTapP" } },
+                  { "use": "dataManifest", "when": "=showData > 0.5" },
+                  {
+                    "type": "box",
+                    "when": "=showRadio > 0.5",
+                    "fill": "=surfaceCol",
+                    "stroke": "=borderCol",
+                    "strokeWidth": 1.5,
+                    "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1, "padding": 4, "alignItems": "center", "justifyContent": "center" },
+                    "children": [
+                      { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "width": "100%", "height": "100%", "aspectRatio": 1 } }
+                    ]
+                  }
+                ]
+              },
+              { "use": "pipMeta" }
+            ]
+          },
+          {
+            "when": "=tv && beside",
+            "type": "box",
+            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 12 },
+            "children": [
+              {
+                "type": "box",
+                "when": "=!lyricsOn",
+                "fill": "=surfaceCol",
+                "stroke": "=borderCol",
+                "strokeWidth": 1.5,
+                "style": { "width": 176, "height": 176, "padding": 4, "flexShrink": 0 },
+                "children": [
+                  { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } }
+                ]
+              },
+              {
+                "type": "box",
+                "when": "=!lyricsOn",
+                "style": { "flex": 1, "minWidth": 0, "height": 176, "gap": 6, "justifyContent": "center" },
+                "children": [
+                  { "use": "signalScope", "with": { "tapId": "scopeTapB" } },
+                  { "use": "pipMeta" }
+                ]
+              },
+              { "use": "dataManifest", "when": "=lyricsOn" }
+            ]
+          },
+          { "use": "pipSeek" },
+          { "use": "transportRow" },
+          { "use": "volumeStrip" },
+          { "use": "utilityBar", "with": { "statBtnId": "statBtnP" } },
+          { "use": "vaultStatusStrip" }
+        ]
+      },
+      {
+        "when": "landscape",
+        "type": "box",
+        "safe": "both",
+        "style": { "flex": 1, "paddingHorizontal": 14, "paddingTop": 12, "paddingBottom": 8, "gap": 7 },
+        "children": [
+          { "use": "robcoTabHeader", "with": { "statId": "tabStatL", "dataId": "tabDataL", "radioId": "tabRadioL" } },
+          {
+            "type": "box",
+            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 14 },
+            "children": [
+              {
+                "type": "box",
+                "when": "=showScope > 0.5",
+                "style": { "flex": 1, "height": "100%", "minWidth": 200 },
+                "children": [ { "use": "signalScope", "with": { "tapId": "scopeTapL" } } ]
+              },
+              {
+                "type": "box",
+                "when": "=showData > 0.5",
+                "style": { "flex": 1.05, "height": "100%", "minWidth": 200 },
+                "children": [ { "use": "dataManifest" } ]
+              },
+              {
+                "type": "box",
+                "when": "=showRadio > 0.5",
+                "fill": "=surfaceCol",
+                "stroke": "=borderCol",
+                "strokeWidth": 1.5,
+                "style": { "height": "100%", "maxWidth": "44%", "aspectRatio": 1, "padding": 5, "flexShrink": 1 },
+                "children": [
+                  { "type": "art", "contain": true, "containAlign": "center", "style": { "flex": 1, "aspectRatio": 1 } }
+                ]
+              },
+              {
+                "type": "box",
+                "style": { "flex": 1.1, "minWidth": 0, "gap": 7, "justifyContent": "center" },
+                "children": [
+                  { "use": "pipMeta" },
+                  { "use": "pipSeek" },
+                  { "use": "transportRow" },
+                  { "use": "volumeStrip" }
+                ]
+              }
+            ]
+          },
+          { "use": "utilityBar", "with": { "statBtnId": "statBtnL" } },
+          { "use": "vaultStatusStrip" }
+        ]
+      },
+      {
+        "type": "box",
+        "safe": "top",
+        "when": "=!tv && hasGrabber",
+        "style": { "position": "absolute", "left": 0, "right": 0, "top": 3, "alignItems": "center" },
+        "children": [
+          { "type": "box", "fill": "=borderCol", "style": { "width": 44, "height": 3 } }
+        ]
+      }
+    ]
+  },
+  "below": {
+    "type": "box",
+    "fill": "=bgCol",
+    "style": { "paddingHorizontal": 12, "paddingTop": 10, "paddingBottom": 20, "gap": 8 },
+    "styleBeside": { "flex": 1, "paddingHorizontal": 12, "paddingTop": 10, "paddingBottom": 16 },
+    "children": [
+      {
+        "type": "box",
+        "when": "=listenTogether > 0",
+        "fill": "=statBg",
+        "stroke": "=accentCol",
+        "strokeWidth": 1.5,
+        "style": { "flexDirection": "row", "alignItems": "center", "padding": 10, "gap": 10 },
+        "children": [
+          { "type": "box", "fill": "=accentCol", "style": { "width": 4, "height": 30 } },
+          {
+            "type": "box",
+            "style": { "flex": 1, "minWidth": 0, "gap": 2 },
+            "children": [
+              { "type": "text", "text": "{party}", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 14, "lineHeight": 18, "color": "=brightCol", "lines": 1 },
+              { "type": "text", "text": "{partyStatus}", "when": "=listenTogether == 1", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=accentCol", "lines": 1 },
+              { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=accentCol", "lines": 1 }
+            ]
+          },
+          { "use": "pipIconKey", "action": "room", "with": { "glyph": "watch-together", "label": "Room", "w": 36, "h": 34, "size": 16, "iconCol": "=accentCol" } },
+          {
+            "type": "box",
+            "when": "=partyQr",
+            "fill": "#ffffffff",
+            "style": { "padding": 3 },
+            "children": [ { "type": "art", "image": "partyQr", "style": { "width": 48, "height": 48 } } ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "fill": "=surfaceCol",
+        "stroke": "=hairlineCol",
+        "strokeWidth": 1.5,
+        "style": { "flex": 1, "minHeight": 0, "padding": 10, "gap": 6 },
+        "children": [
+          {
+            "type": "box",
+            "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 4 },
+            "children": [
+              { "type": "text", "text": "RADIO SIGNAL // QUEUE", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 13, "lineHeight": 17, "tracking": 0.9, "color": "=accentCol", "lines": 1 },
+              { "type": "text", "text": "TIME", "font": "fonts/sharetechmono-regular.ttf", "case": "upper", "size": 10, "lineHeight": 14, "color": "=mutedInk", "lines": 1 }
+            ]
+          },
+          { "type": "box", "fill": "=accentCol", "style": { "height": 2 } },
+          {
+            "type": "box",
+            "scrolls": true,
+            "follow": "current",
+            "style": { "paddingVertical": 2 },
+            "styleBeside": { "flex": 1, "minHeight": 0, "paddingVertical": 2 },
+            "children": [
+              {
+                "type": "repeat",
+                "of": "queue",
+                "from": -2,
+                "when": "=listenTogether == 0",
+                "item": {
+                  "type": "button",
+                  "action": "play",
+                  "fill": "=bgCol",
+                  "stroke": "#00000000",
+                  "strokeWidth": 1.5,
+                  "current": { "fill": "=accentCol", "stroke": "=brightCol" },
+                  "hovered": { "fill": "=accentCol", "stroke": "=brightCol" },
+                  "transition": 0.14,
+                  "style": { "flexDirection": "row", "alignItems": "center", "height": 50, "paddingHorizontal": 7, "gap": 6, "marginBottom": 3 },
+                  "children": [
+                    { "type": "box", "fill": "=onAccent", "opacity": 0.0, "current": { "opacity": 1.0 }, "style": { "width": 7, "height": 7, "flexShrink": 0 } },
+                    {
+                      "type": "text",
+                      "text": "{=queuePosition > 0 ? queuePosition + item.rel : item.index + 1}.",
+                      "font": "fonts/sharetechmono-regular.ttf",
+                      "size": 11,
+                      "lineHeight": 15,
+                      "color": "=mutedInk",
+                      "current": { "color": "=onAccent" },
+                      "hovered": { "color": "=onAccent" },
+                      "align": "right",
+                      "lines": 1,
+                      "style": { "minWidth": 22, "flexShrink": 0 }
+                    },
+                    { "type": "art", "image": "item", "style": { "width": 32, "height": 32, "flexShrink": 0 } },
+                    {
+                      "type": "box",
+                      "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                      "children": [
+                        { "type": "text", "text": "{item.title}", "font": "fonts/barlowcondensed-semibold.ttf", "size": 14, "lineHeight": 17, "color": "=accentCol", "current": { "color": "=onAccent" }, "hovered": { "color": "=onAccent" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist}[ · {item.album}]", "font": "fonts/sharetechmono-regular.ttf", "size": 10, "lineHeight": 14, "color": "=mutedInk", "current": { "color": "=onAccent" }, "hovered": { "color": "=onAccent" }, "lines": 1 }
+                      ]
+                    },
+                    { "type": "rating", "color": "=accentCol", "track": "=hairlineCol", "current": { "color": "=onAccent" }, "hovered": { "color": "=onAccent" }, "size": 7, "gap": 1, "style": { "flexShrink": 0 } },
+                    { "type": "text", "text": "{item.duration}", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "current": { "color": "=onAccent" }, "hovered": { "color": "=onAccent" }, "align": "right", "lines": 1, "style": { "minWidth": 36, "flexShrink": 0 } }
+                  ]
+                }
+              },
+              {
+                "type": "repeat",
+                "of": "queue",
+                "from": "next",
+                "pool": false,
+                "when": "=listenTogether > 0",
+                "item": {
+                  "type": "button",
+                  "action": "play",
+                  "fill": "=bgCol",
+                  "stroke": "#00000000",
+                  "strokeWidth": 1.5,
+                  "hovered": { "fill": "=accentCol", "stroke": "=brightCol" },
+                  "transition": 0.14,
+                  "style": { "flexDirection": "row", "alignItems": "center", "height": 54, "paddingHorizontal": 7, "gap": 7, "marginBottom": 3 },
+                  "children": [
+                    {
+                      "type": "box",
+                      "style": { "width": 34, "height": 34, "flexShrink": 0 },
+                      "children": [
+                        { "type": "art", "image": "item", "style": { "width": 34, "height": 34 } },
+                        { "type": "art", "image": "itemAddedBy", "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 16, "height": 16 } }
+                      ]
+                    },
+                    {
+                      "type": "box",
+                      "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                      "children": [
+                        { "type": "text", "text": "{item.title}", "font": "fonts/barlowcondensed-semibold.ttf", "size": 14, "lineHeight": 17, "color": "=accentCol", "hovered": { "color": "=onAccent" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/sharetechmono-regular.ttf", "size": 10, "lineHeight": 14, "color": "=mutedInk", "hovered": { "color": "=onAccent" }, "lines": 1 },
+                        { "type": "text", "text": "{item.artist} · YOUR PICK", "when": "=item.addedByMe", "font": "fonts/sharetechmono-regular.ttf", "size": 10, "lineHeight": 14, "color": "=brightCol", "hovered": { "color": "=onAccent" }, "lines": 1 }
+                      ]
+                    },
+                    { "type": "text", "text": "{item.duration}", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "hovered": { "color": "=onAccent" }, "align": "right", "lines": 1, "style": { "minWidth": 36, "flexShrink": 0 } }
+                  ]
+                }
+              },
+              {
+                "type": "box",
+                "when": "=poolSongs > 0",
+                "style": { "marginTop": 10, "gap": 4 },
+                "children": [
+                  {
+                    "type": "box",
+                    "fill": "=statBg",
+                    "style": { "flexDirection": "row", "justifyContent": "space-between", "alignItems": "center", "paddingHorizontal": 8, "paddingVertical": 4 },
+                    "children": [
+                      { "type": "text", "text": "SIGNAL RELAY POOL", "font": "fonts/barlowcondensed-semibold.ttf", "case": "upper", "size": 11, "lineHeight": 15, "tracking": 0.8, "color": "=brightCol", "lines": 1 },
+                      { "type": "text", "text": "{=poolSongs} SIGNALS", "font": "fonts/sharetechmono-regular.ttf", "size": 10, "lineHeight": 14, "color": "=accentCol", "lines": 1 }
+                    ]
+                  },
+                  {
+                    "type": "repeat",
+                    "of": "queue",
+                    "from": "pool",
+                    "item": {
+                      "type": "button",
+                      "action": "play",
+                      "opacity": 0.88,
+                      "fill": "=bgCol",
+                      "stroke": "#00000000",
+                      "strokeWidth": 1.5,
+                      "hovered": { "fill": "=accentCol", "stroke": "=brightCol", "opacity": 1.0 },
+                      "transition": 0.14,
+                      "style": { "flexDirection": "row", "alignItems": "center", "height": 50, "paddingHorizontal": 7, "gap": 7, "marginBottom": 3 },
+                      "children": [
+                        {
+                          "type": "box",
+                          "style": { "width": 32, "height": 32, "flexShrink": 0 },
+                          "children": [
+                            { "type": "art", "image": "item", "style": { "width": 32, "height": 32 } },
+                            { "type": "art", "image": "itemAddedBy", "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 14, "height": 14 } }
+                          ]
+                        },
+                        {
+                          "type": "box",
+                          "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                          "children": [
+                            { "type": "text", "text": "{item.title}", "font": "fonts/barlowcondensed-semibold.ttf", "size": 14, "lineHeight": 17, "color": "=accentCol", "hovered": { "color": "=onAccent" }, "lines": 1 },
+                            { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/sharetechmono-regular.ttf", "size": 10, "lineHeight": 14, "color": "=mutedInk", "hovered": { "color": "=onAccent" }, "lines": 1 },
+                            { "type": "text", "text": "{item.artist} · YOUR PICK", "when": "=item.addedByMe", "font": "fonts/sharetechmono-regular.ttf", "size": 10, "lineHeight": 14, "color": "=brightCol", "hovered": { "color": "=onAccent" }, "lines": 1 }
+                          ]
+                        },
+                        { "type": "text", "text": "{item.duration}", "font": "fonts/sharetechmono-regular.ttf", "size": 11, "lineHeight": 15, "color": "=mutedInk", "hovered": { "color": "=onAccent" }, "align": "right", "lines": 1, "style": { "minWidth": 36, "flexShrink": 0 } }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

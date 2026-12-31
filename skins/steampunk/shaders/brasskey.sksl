@@ -1,0 +1,91 @@
+uniform float2 resolution;
+uniform float4 surfaceCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float primary;
+uniform float lit;
+uniform float down;
+uniform float active;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+  float rad = 4.0;
+
+  float dOut = sdRoundBox(rel, halfSz - float2(0.5), rad);
+  float aOut = smoothstep(0.65, -0.65, dOut);
+  if (aOut <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float2 capRel = rel - float2(0.0, down * 1.0);
+  float dCap = sdRoundBox(capRel, halfSz - float2(2.0), 3.0);
+  float uvY = clamp((capRel.y + halfSz.y) / h, 0.0, 1.0);
+
+  // Dark bronze recess housing.
+  float3 col = borderCol.rgb * 0.52;
+
+  if (dCap <= 0.5) {
+    float3 face = mix(surfaceCol.rgb * 1.24, surfaceCol.rgb * 0.80, uvY);
+
+    if (primary > 0.5) {
+      face = mix(accentCol.rgb * 1.06, accentCol.rgb * 0.72, uvY);
+      if (lit > 0.05) {
+        face = mix(face, float3(1.0, 0.96, 0.84), lit * 0.16);
+      }
+    } else if (active > 0.5) {
+      face = mix(face, accentCol.rgb, 0.28 + lit * 0.18);
+    } else if (lit > 0.05) {
+      face = mix(face, accentCol.rgb, 0.18);
+    }
+
+    if (down > 0.5) {
+      face *= 0.86;
+    }
+
+    // Metallic top specular bevel & lower edge shadow.
+    if (p.y < 3.6 && p.y >= 1.8) {
+      face = mix(face, float3(1.0, 0.97, 0.88), primary > 0.5 ? 0.28 : 0.12);
+    }
+
+    // Active brass indicator rail at top of toggle switches.
+    if (active > 0.5 && primary < 0.5 && p.y >= 2.0 && p.y <= 4.0 && p.x > 4.0 && p.x < w - 4.0) {
+      face = accentCol.rgb;
+    }
+
+    // Micro-rivets on wider control keys.
+    if (w >= 40.0 && h >= 30.0) {
+      float2 qRiv = abs(capRel) - float2(halfSz.x - 5.5, halfSz.y - 5.5);
+      float dRiv = length(qRiv);
+      if (dRiv < 1.8) {
+        face = mix(face, primary > 0.5 ? surfaceCol.rgb : accentCol.rgb, smoothstep(1.7, 0.7, dRiv) * 0.7);
+      }
+    }
+
+    if (dCap > -1.0) {
+      face = mix(face, (active > 0.5 || primary > 0.5) ? accentCol.rgb : borderCol.rgb * 1.25, 0.72);
+    }
+
+    col = mix(col, face, smoothstep(0.5, -0.5, dCap));
+  }
+
+  // Bright gold/brass hover & TV D-pad focus border.
+  if (lit > 0.05) {
+    float dRing = abs(dOut + 1.0);
+    if (dRing < 1.45) {
+      col = primary > 0.5 ? accent2Col.rgb : accentCol.rgb;
+    }
+  }
+
+  float a = clamp(aOut, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

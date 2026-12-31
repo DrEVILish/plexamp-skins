@@ -1,0 +1,38 @@
+uniform float2 resolution;
+uniform float isTv;
+uniform float4 deskBg;
+uniform float4 stripBg;
+uniform float4 edgeCol;
+
+half4 main(float2 p) {
+  float2 sz = max(resolution, float2(1.0));
+  float2 uv = p / sz;
+
+  // Brushed anodized studio console chassis base gradient.
+  float3 col = mix(stripBg.rgb, deskBg.rgb, smoothstep(0.0, 1.0, uv.y));
+
+  // Subtle vertical brushed-slate micro-grain (static, zero time dependency).
+  float grain = fract(sin(floor(p.x * 0.5) * 97.3 + floor(p.y * 0.05) * 53.1) * 43758.5453);
+  col += float3((grain - 0.5) * 0.018);
+
+  // Subtle modular console channel-strip bay seams (inset clear of edges; never at x=0 on TV).
+  if (isTv < 0.5) {
+    float bayW = max(sz.x / 6.0, 64.0);
+    float seamX = abs(mod(p.x, bayW));
+    if (p.x > 16.0 && p.x < sz.x - 16.0 && seamX < 0.85) {
+      col = mix(col, edgeCol.rgb * 0.65, 0.25);
+    }
+  }
+
+  // Machined top meter-bridge shadow band.
+  float bridgeShadow = smoothstep(26.0, 0.0, p.y) * 0.16;
+  col *= (1.0 - bridgeShadow);
+
+  // Subtle studio desk edge accent rim at top.
+  if (p.y < 1.5) {
+    col = mix(col, edgeCol.rgb, 0.55);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

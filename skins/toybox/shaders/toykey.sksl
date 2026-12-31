@@ -1,0 +1,120 @@
+uniform float2 resolution;
+uniform float brand;     // 0 = LEGO Classic, 1 = Barbie Malibu, 2 = Hot Wheels Track
+uniform float kind;      // 0 = standard key, 1 = primary play key
+uniform float lit;       // hovered / TV D-pad focus
+uniform float down;      // pressed
+uniform float active;    // toggled on
+uniform float4 btnCol;
+uniform float4 accentCol;
+uniform float4 accent2;
+uniform float4 accent3;
+uniform float4 borderCol;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w * 0.5, h * 0.5);
+  float2 rel = p - halfSz;
+  float2 uv = p / float2(w, h);
+
+  float rad = 4.0;
+  if (brand > 0.5 && brand < 1.5) {
+    rad = min(w, h) * 0.48;
+  } else if (brand >= 1.5) {
+    rad = 6.0;
+  }
+
+  float dBox = sdRoundBox(rel, halfSz - float2(1.0), rad);
+  float shapeA = smoothstep(0.8, -0.5, dBox);
+  if (shapeA <= 0.005) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float3 baseFill = (kind > 0.5 || active > 0.5) ? accentCol.rgb : btnCol.rgb;
+  float3 col = baseFill;
+
+  if (brand < 0.5) {
+    // 0: LEGO Brick Key — molded bevel + subtle circular stud emboss + crisp black moulding line
+    float bevelTop = smoothstep(4.5, 1.2, p.y) * (1.0 - down * 0.6);
+    float bevelBot = smoothstep(h - 4.5, h - 1.2, p.y);
+    col += float3(0.18, 0.18, 0.18) * bevelTop;
+    col *= (1.0 - 0.16 * bevelBot);
+
+    // Subtle LEGO brick stud relief in upper center
+    if (w >= 26.0 && h >= 24.0) {
+      float studR = min(w, h) * 0.17;
+      float2 sPos = rel - float2(0.0, -h * 0.18);
+      if (w >= 48.0) {
+        // Two studs side by side for wide bricks (Play / Prev / Next)
+        float d1 = length(rel - float2(-w * 0.20, -h * 0.16));
+        float d2 = length(rel - float2(w * 0.20, -h * 0.16));
+        float dS = min(d1, d2);
+        float ring = smoothstep(studR + 0.9, studR - 0.4, dS) - smoothstep(studR - 1.3, studR - 2.2, dS);
+        col = mix(col, col * 0.84 + float3(0.08), clamp(ring, 0.0, 1.0) * 0.45);
+      } else {
+        float dS = length(sPos);
+        float ring = smoothstep(studR + 0.8, studR - 0.4, dS) - smoothstep(studR - 1.2, studR - 2.0, dS);
+        col = mix(col, col * 0.84 + float3(0.08), clamp(ring, 0.0, 1.0) * 0.40);
+      }
+    }
+
+    if (lit > 0.5) {
+      col = mix(col, (kind > 0.5 || active > 0.5) ? float3(1.0, 0.22, 0.22) : float3(1.0, 0.96, 0.72), 0.35);
+    }
+
+    float borderW = lit > 0.5 ? 2.6 : 2.0;
+    float edgeMask = smoothstep(-borderW - 0.6, -borderW + 0.5, dBox);
+    float3 rimCol = lit > 0.5 ? accent2.rgb : borderCol.rgb;
+    col = mix(col, rimCol, edgeMask);
+  } else if (brand < 1.5) {
+    // 1: Barbie Glossy Candy-Pink Pill — pearlescent liquid highlight arc + Malibu rim
+    float topGrad = smoothstep(0.55, 0.04, uv.y);
+    col = mix(col, col * 1.16 + float3(0.14, 0.10, 0.12), topGrad * (1.0 - down * 0.5));
+    float botShade = smoothstep(0.65, 1.0, uv.y);
+    col *= (1.0 - 0.10 * botShade);
+
+    // Glossy specular pill highlight near top
+    float2 glossPt = (uv - float2(0.5, 0.22)) / float2(0.36, 0.13);
+    float gloss = exp(-dot(glossPt, glossPt) * 1.8) * 0.36 * (1.0 - down * 0.5);
+    col += float3(1.0, 0.97, 0.99) * gloss;
+
+    if (lit > 0.5) {
+      col = mix(col, (kind > 0.5 || active > 0.5) ? float3(0.95, 0.12, 0.56) : float3(1.0, 0.78, 0.90), 0.32);
+    }
+
+    float borderW = lit > 0.5 ? 2.2 : 1.4;
+    float edgeMask = smoothstep(-borderW - 0.6, -borderW + 0.5, dBox);
+    float3 rimCol = lit > 0.5 ? accent3.rgb : borderCol.rgb;
+    col = mix(col, rimCol, edgeMask);
+  } else {
+    // 2: Hot Wheels Track Booster Key — metallic speedway bevel + orange/blue booster stripe
+    float topSheen = smoothstep(0.45, 0.0, uv.y) * 0.16;
+    col += float3(topSheen * 0.8, topSheen * 0.9, topSheen * 1.1);
+
+    // Bottom booster track stripe
+    float stripeMask = smoothstep(h - 4.2, h - 2.6, p.y);
+    float3 stripeC = (kind > 0.5 || active > 0.5) ? accent3.rgb : accent2.rgb;
+    col = mix(col, stripeC, stripeMask * 0.75);
+
+    if (lit > 0.5) {
+      col = mix(col, (kind > 0.5 || active > 0.5) ? float3(1.0, 0.52, 0.08) : float3(0.16, 0.28, 0.52), 0.42);
+    }
+
+    float borderW = lit > 0.5 ? 2.2 : 1.5;
+    float edgeMask = smoothstep(-borderW - 0.6, -borderW + 0.5, dBox);
+    float3 rimCol = lit > 0.5 ? accent3.rgb : (kind > 0.5 || active > 0.5 ? accent3.rgb : borderCol.rgb);
+    col = mix(col, rimCol, edgeMask);
+  }
+
+  if (down > 0.5) {
+    col *= 0.88;
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(shapeA), half(shapeA));
+}

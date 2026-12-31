@@ -1,0 +1,67 @@
+uniform float2 resolution;
+uniform float era;      // 0=iOS 6, 1=Flat Light, 2=Flat Dark, 3=Liquid Glass Light, 4=Liquid Glass Dark
+uniform float3 coverA;
+uniform float tiltBal;
+uniform float midE;
+
+float sdRBox(float2 q, float2 b, float r) {
+  float2 d = abs(q) - b + r;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 c = float2(w, h) * 0.5;
+  float2 q = p - c;
+
+  // Era 0: iOS 6 Skeuomorphic — crisp glossy frame + classic subtle glass reflection strip along bottom!
+  if (era < 0.5) {
+    float d = sdRBox(q, float2(w * 0.5 - 2.0, h * 0.5 - 2.0), 4.0);
+    float shape = smoothstep(0.8, -0.8, d);
+    if (shape <= 0.001) { return half4(0.0); }
+    float3 col = float3(0.08, 0.09, 0.11);
+    // Subtle reflected shelf shine along bottom 10% below artwork.
+    float botRef = smoothstep(h - 16.0, h - 2.0, p.y);
+    col = mix(col, mix(float3(0.42, 0.48, 0.58), coverA, 0.35), botRef * 0.42);
+    if (d > -1.5) { col = float3(0.55, 0.60, 0.68); }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(shape), half(shape));
+  }
+
+  // Era 1 & 2: iOS Flat Light / Dark — soft Apple Music elevation shadow halo tinted by cover art!
+  if (era < 2.5) {
+    bool isDark = era > 1.5;
+    float d = sdRBox(q - float2(0.0, 3.0), float2(w * 0.5 - 8.0, h * 0.5 - 8.0), 14.0);
+    float sh = exp(-max(d, 0.0) * 0.24) * (isDark ? 0.52 : 0.26);
+    float3 shCol = isDark ? mix(float3(0.0), coverA * 0.45, 0.35) : mix(float3(0.10, 0.12, 0.18), coverA * 0.35, 0.25);
+    shCol = clamp(shCol, 0.0, 1.0);
+    float a = clamp(sh, 0.0, 1.0);
+    return half4(half3(shCol) * half(a), half(a));
+  }
+
+  // Era 3 & 4: Liquid Glass Light / Dark — refractive beveled glass frame with specular corners!
+  bool lgDark = era > 3.5;
+  float d = sdRBox(q, float2(w * 0.5 - 1.5, h * 0.5 - 1.5), 18.0);
+  float shape = smoothstep(0.8, -0.8, d);
+  float halo = exp(-max(d, 0.0) * 0.35) * 0.22;
+  if (shape <= 0.001 && halo <= 0.01) { return half4(0.0); }
+
+  float2 nrm = normalize(q + float2(0.0001));
+  float lightAng = -0.7854 + tiltBal * 0.85;
+  float2 lightDir = float2(cos(lightAng), sin(lightAng));
+  float rimSpec = max(clamp(dot(nrm, lightDir), 0.0, 1.0), clamp(dot(nrm, -lightDir), 0.0, 1.0) * 0.55);
+
+  float3 baseC = lgDark ? float3(0.16, 0.19, 0.26) : float3(0.94, 0.96, 0.99);
+  float3 irid = float3(
+    0.76 + 0.24 * sin(nrm.x * 3.0 + tiltBal * 2.2),
+    0.84 + 0.16 * sin(nrm.y * 3.0 + tiltBal * 2.2 + 2.0),
+    1.0
+  );
+  float rimBand = smoothstep(-5.5, -0.6, d);
+  float3 col = mix(baseC, mix(float3(1.0), irid, 0.25 + midE * 0.65), rimBand * (0.45 + 0.50 * rimSpec));
+  float a = mix(lgDark ? 0.42 : 0.56, 0.92, rimBand) * shape + halo * (1.0 - shape);
+  col = clamp(col, 0.0, 1.0);
+  a = clamp(a, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

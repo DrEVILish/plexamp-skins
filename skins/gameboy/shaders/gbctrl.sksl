@@ -1,0 +1,105 @@
+uniform float2 resolution;
+uniform float4 capCol;
+uniform float4 edgeCol;
+uniform float4 accentCol;
+uniform float4 focusCol;
+uniform float kind;     // 0 = D-Pad square arm, 1 = Round A/B button, 2 = Slanted SELECT/START pill, 3 = Utility pixel button
+uniform float down;
+uniform float active;
+uniform float focused;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 ctr = float2(w, h) * 0.5;
+  float2 rel = p - ctr;
+
+  if (kind > 2.5) {
+    // Kind 3: Crisp pixel utility button (2px hard border + tactile drop).
+    float shift = down > 0.5 ? 1.5 : 0.0;
+    float d = sdRoundBox(rel - float2(0.0, shift * 0.4), ctr - float2(1.0), 2.0);
+    float a = smoothstep(0.8, -0.5, d);
+    if (a <= 0.001) { return half4(0.0); }
+    float3 col = active > 0.5 ? accentCol.rgb : capCol.rgb;
+    if (down > 0.5) { col *= 0.86; }
+    if (d > -1.5) { col = edgeCol.rgb; }
+    if (focused > 0.5 && d > -2.8) { col = focusCol.rgb; }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(a), half(a));
+  }
+
+  if (kind > 1.5) {
+    // Kind 2: Slanted rubber SELECT / START capsule tilted -20 degrees!
+    float ca = 0.940;
+    float sa = 0.342;
+    float2 rPt = float2(rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca);
+    float pillH = min(h * 0.34, 8.5);
+    float pillW = min(w * 0.42, 22.0);
+    float dSlot = sdRoundBox(rPt, float2(pillW + 2.5, pillH + 2.5), pillH + 2.5);
+    float dPill = sdRoundBox(rPt - float2(0.0, down > 0.5 ? 1.0 : -0.5), float2(pillW, pillH), pillH);
+    float aSlot = smoothstep(0.9, -0.5, dSlot);
+    if (aSlot <= 0.001) { return half4(0.0); }
+
+    float3 col = edgeCol.rgb * 0.72;
+    float aPill = smoothstep(0.8, -0.5, dPill);
+    if (aPill > 0.01) {
+      float3 pCol = active > 0.5 ? accentCol.rgb : capCol.rgb;
+      float sheen = smoothstep(pillH, -pillH, rPt.y) * 0.16;
+      pCol += float3(sheen);
+      if (down > 0.5) { pCol *= 0.84; }
+      col = mix(col, pCol, aPill);
+    }
+    if (focused > 0.5 && abs(dSlot) < 2.2) {
+      col = focusCol.rgb;
+      aSlot = 1.0;
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(aSlot), half(aSlot));
+  }
+
+  if (kind > 0.5) {
+    // Kind 1: Iconic glossy circular B / A arcade button!
+    float rad = min(w, h) * 0.46;
+    float r = length(rel);
+    float aWell = smoothstep(rad + 2.2, rad + 0.6, r);
+    if (aWell <= 0.001) { return half4(0.0); }
+
+    float3 col = edgeCol.rgb * 0.65;
+    float2 btnC = float2(0.0, down > 0.5 ? 1.2 : -0.8);
+    float rb = length(rel - btnC);
+    float aBtn = smoothstep(rad - 0.8, rad - 2.0, rb);
+    if (aBtn > 0.01) {
+      float3 base = active > 0.5 ? mix(capCol.rgb, float3(1.0), 0.14) : capCol.rgb;
+      // Convex glossy plastic dome shading.
+      float dome = clamp(1.0 - rb / max(rad, 1.0), 0.0, 1.0);
+      float spec = smoothstep(rad * 0.55, 0.0, length(rel - btnC - float2(-rad * 0.28, -rad * 0.30))) * 0.34;
+      float3 face = base * (0.78 + 0.30 * dome) + float3(spec);
+      if (down > 0.5) { face *= 0.88; }
+      col = mix(col, face, aBtn);
+    }
+    if (focused > 0.5 && abs(r - (rad + 0.8)) < 2.2) {
+      col = focusCol.rgb;
+      aWell = 1.0;
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(aWell), half(aWell));
+  }
+
+  // Kind 0: Molded charcoal Cross D-Pad arm!
+  float d = sdRoundBox(rel, ctr - float2(0.5), 2.5);
+  float a = smoothstep(0.8, -0.5, d);
+  if (a <= 0.001) { return half4(0.0); }
+  float3 col = active > 0.5 ? accentCol.rgb : capCol.rgb;
+  float v = clamp(p.y / h, 0.0, 1.0);
+  col = mix(col * 1.15, col * 0.84, v);
+  if (down > 0.5) { col *= 0.80; }
+  if (d > -1.3) { col = edgeCol.rgb; }
+  if (focused > 0.5 && d > -2.6) { col = focusCol.rgb; }
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

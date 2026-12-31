@@ -1,0 +1,38 @@
+uniform float2 resolution;
+uniform float isTv;
+uniform float4 bgCol;
+uniform float4 surfaceCol;
+uniform float4 accentCol;
+uniform float4 hairlineCol;
+
+half4 main(float2 p) {
+  float2 sz = max(resolution, float2(1.0));
+  float2 uv = p / sz;
+
+  // Curved monochrome CRT phosphor base with gentle dome falloff.
+  float vx = (uv.x - 0.5) * 2.0;
+  float vy = (uv.y - 0.5) * 2.0;
+  float rSq = vx * vx * 0.42 + vy * vy * 0.46;
+  float dome = clamp(1.0 - rSq * 0.34, 0.58, 1.0);
+
+  float3 col = mix(bgCol.rgb * 0.72, surfaceCol.rgb, dome);
+
+  // Faint center phosphor ambient bloom.
+  float centerBloom = exp(-rSq * 1.5) * 0.055;
+  col += accentCol.rgb * centerBloom;
+
+  // Static CRT horizontal scanlines (1px dark / 2px clear, never animated).
+  float scan = mod(p.y, 3.0) < 1.0 ? 0.88 : 1.0;
+  col *= scan;
+
+  // Subtle recessed inner CRT housing bevel on non-TV layouts (never at x=0 on TV).
+  if (isTv < 0.5) {
+    float edge = min(min(p.x, sz.x - p.x), min(p.y, sz.y - p.y));
+    if (edge > 3.0 && edge < 4.2) {
+      col = mix(col, hairlineCol.rgb, 0.42);
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

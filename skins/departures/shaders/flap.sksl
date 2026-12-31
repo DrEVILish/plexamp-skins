@@ -1,0 +1,80 @@
+uniform float2 resolution;
+uniform float4 cardCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 dotCol;
+uniform float isFlipDot;
+uniform float lit;
+uniform float active;
+uniform float down;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = cardCol.rgb;
+
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+
+  if (isFlipDot > 0.5) {
+    // Hanover Flip-Dot mechanical disc panel.
+    float cell = 6.0;
+    float2 local = float2(mod(p.x, cell), mod(p.y, cell)) - float2(cell * 0.5, cell * 0.5);
+    float d2 = local.x * local.x + local.y * local.y;
+    float disc = smoothstep(4.2, 2.8, d2);
+    float glowAmt = (active > 0.5 ? 0.16 : 0.06) + (lit > 0.5 ? 0.10 : 0.0);
+    col = mix(col, dotCol.rgb, disc * glowAmt);
+
+    if (edge < 1.3) {
+      col = lit > 0.5 ? accentCol.rgb : (active > 0.5 ? accentCol.rgb : borderCol.rgb);
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Solari Split-Flap mechanical tile: upper flap slightly brighter, lower flap subtly shaded.
+  float midY = h * 0.5;
+  float vGrad = p.y < midY ? 1.05 : 0.92;
+  col *= vGrad;
+
+  if (down > 0.5) {
+    col *= 0.85;
+  } else if (lit > 0.5) {
+    col = mix(col, accentCol.rgb, 0.14);
+  }
+
+  // Top specular bevel & bottom recessed shadow.
+  if (p.y < 1.3) {
+    col = mix(col, float3(1.0, 1.0, 1.0), 0.10);
+  } else if (p.y > h - 1.5) {
+    col *= 0.55;
+  }
+
+  // Signature Solari horizontal split-flap hinge seam + specular lower lip.
+  float seamD = abs(p.y - midY);
+  if (seamD < 1.05) {
+    col *= 0.22;
+  } else if (p.y > midY && p.y < midY + 2.1) {
+    col = mix(col, float3(1.0, 1.0, 1.0), 0.08);
+  }
+
+  // Metallic side hinge rivets/pins at left and right edges on the split seam.
+  if ((p.x < 4.5 || p.x > w - 4.5) && seamD < 3.0) {
+    col = mix(borderCol.rgb, float3(0.85, 0.86, 0.88), 0.35);
+    if (seamD < 1.0) {
+      col *= 0.55;
+    }
+  }
+
+  // Active top indicator accent bar.
+  if (active > 0.5 && p.y < 2.2) {
+    col = accentCol.rgb;
+  }
+
+  // Outer card bezel / focus ring.
+  if (edge < 1.25) {
+    col = lit > 0.5 ? accentCol.rgb : borderCol.rgb;
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

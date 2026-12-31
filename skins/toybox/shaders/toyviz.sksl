@@ -1,0 +1,293 @@
+uniform float2 resolution;
+uniform float brand;     // 0 = LEGO Brick Towers, 1 = Barbie Sparkle Pop, 2 = Hot Wheels Flame EQ & Nitro
+uniform float compact;   // 1 = compact inline mini EQ strip, 0 = full playroom visualizer
+uniform float bassLvl;
+uniform float4 cardCol;
+uniform float4 trackCol;
+uniform float4 accentCol;
+uniform shader bars;     // 16x1 specB
+uniform shader pks;      // 16x1 peakB
+uniform shader scopeL;   // 64x1 waveLBuf
+uniform shader scopeR;   // 64x1 waveRBuf
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.0001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float3 legoBrickColor(float idx) {
+  float m = mod(floor(idx), 4.0);
+  if (m < 0.5) return float3(0.816, 0.063, 0.071); // #d01012 Brick Red
+  if (m < 1.5) return float3(0.000, 0.333, 0.749); // #0055bf Brick Blue
+  if (m < 2.5) return float3(1.000, 0.835, 0.000); // #ffd500 Brick Yellow
+  return float3(0.000, 0.522, 0.169);              // #00852b Brick Green
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+
+  // Compact inline 16-band strip above seek bar
+  if (compact > 0.5) {
+    float padX = 4.0;
+    float iw = max(w - padX * 2.0, 16.0);
+    float bands = 16.0;
+    float cellW = iw / bands;
+    float ix = p.x - padX;
+
+    float3 col = float3(0.0);
+    float a = 0.0;
+
+    if (ix >= 0.0 && ix < iw) {
+      float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+      float cx = padX + (bIdx + 0.5) * cellW;
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float halfW = clamp(cellW * 0.36, 2.5, 7.0);
+      float maxH = max(h - 4.0, 6.0);
+      float barH = max(3.5, lvl * maxH);
+      float rad = (brand > 0.5 && brand < 1.5) ? halfW : 1.8;
+
+      // Subtle resting track
+      float dTr = sdRoundBox(p - float2(cx, h * 0.5), float2(halfW, maxH * 0.5), rad);
+      float aTr = smoothstep(0.8, -0.5, dTr) * 0.28;
+      col = mix(col, trackCol.rgb, aTr);
+      a = max(a, aTr);
+
+      // Active mini column growing from bottom
+      float barCy = (h - 2.0) - barH * 0.5;
+      float dBar = sdRoundBox(p - float2(cx, barCy), float2(halfW, barH * 0.5), rad);
+      float aBar = smoothstep(0.8, -0.5, dBar);
+      if (aBar > 0.01) {
+        float3 bCol = accentCol.rgb;
+        if (brand < 0.5) {
+          bCol = legoBrickColor(bIdx);
+          // Crisp dark LEGO brick outline on yellow bricks
+          if (mod(floor(bIdx), 4.0) > 1.5 && mod(floor(bIdx), 4.0) < 2.5) {
+            float edge = smoothstep(-1.1, -0.2, dBar);
+            bCol = mix(bCol, float3(0.11, 0.11, 0.11), edge * 0.75);
+          }
+        } else if (brand < 1.5) {
+          float g = clamp(((h - 2.0) - p.y) / maxH, 0.0, 1.0);
+          bCol = mix(float3(0.80, 0.00, 0.47), float3(1.00, 0.74, 0.05), g * 0.85);
+        } else {
+          float g = clamp(((h - 2.0) - p.y) / maxH, 0.0, 1.0);
+          bCol = mix(float3(1.00, 0.40, 0.00), float3(1.00, 0.83, 0.00), g);
+        }
+        col = mix(col, bCol, aBar);
+        a = max(a, aBar);
+      }
+    }
+
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(a), half(a));
+  }
+
+  // Full Playroom Sonic Visualizer stage
+  float3 col = cardCol.rgb;
+  float padX = 12.0;
+  float padTop = 12.0;
+  float padBot = 12.0;
+  float iw = max(w - padX * 2.0, 20.0);
+  float ih = max(h - padTop - padBot, 24.0);
+  float ix = p.x - padX;
+  float2 uv = p / float2(w, h);
+
+  if (brand < 0.5) {
+    // 0: LEGO Classic — clean white studio baseplate + 3D stacking LEGO Brick Towers + 2D segDist wave
+    col = float3(0.985, 0.98, 0.95);
+    // Faint LEGO instruction-manual grid lines
+    float gx = abs(fract(p.x / 24.0) - 0.5);
+    float gy = abs(fract(p.y / 24.0) - 0.5);
+    if (gx > 0.48 || gy > 0.48) {
+      col = mix(col, float3(0.85, 0.84, 0.78), 0.35);
+    }
+  } else if (brand < 1.5) {
+    // 1: Barbie Malibu — glossy pearl-rose pop stage with soft Malibu glow
+    col = mix(float3(1.00, 0.94, 0.975), float3(1.00, 0.84, 0.925), uv.y);
+    float2 glowPt = (uv - float2(0.5, 0.45)) / float2(0.52, 0.42);
+    col += float3(1.0, 0.78, 0.12) * exp(-dot(glowPt, glowPt) * 2.2) * (0.08 + 0.16 * bassLvl);
+  } else {
+    // 2: Hot Wheels Track — dark midnight speedway telemetry stage with flame aura
+    col = mix(float3(0.04, 0.065, 0.13), float3(0.08, 0.12, 0.22), uv.y);
+    float2 aura = (uv - float2(0.5, 0.88)) / float2(0.65, 0.38);
+    col += float3(1.00, 0.38, 0.00) * exp(-dot(aura, aura) * 2.0) * (0.14 + 0.28 * bassLvl);
+    // Track horizon grid
+    if (abs(fract(p.y / 20.0) - 0.5) > 0.475) {
+      col += float3(0.00, 0.45, 0.85) * 0.10;
+    }
+  }
+
+  // Upper 36%: Dual stereo 2D segDist waveform
+  float waveMid = padTop + ih * 0.20;
+  float waveAmp = ih * 0.165;
+  if (ix >= 0.0 && ix <= iw) {
+    if (abs(p.y - waveMid) < 0.7) {
+      col = mix(col, trackCol.rgb, 0.40);
+    }
+
+    float uW = clamp(ix / iw, 0.0, 1.0);
+    float segW = iw / 63.0;
+    float i0 = clamp(floor(uW * 63.0), 0.0, 63.0);
+    float iM = max(i0 - 1.0, 0.0);
+    float i1 = min(i0 + 1.0, 63.0);
+    float i2 = min(i0 + 2.0, 63.0);
+    float2 q = float2(ix, p.y);
+
+    // Right channel trace
+    float rM = clamp(scopeR.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float r0 = clamp(scopeR.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float r1 = clamp(scopeR.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float r2 = clamp(scopeR.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+    float rBase = waveMid + 3.0;
+    float2 pRM = float2(iM * segW, rBase - rM * waveAmp);
+    float2 pR0 = float2(i0 * segW, rBase - r0 * waveAmp);
+    float2 pR1 = float2(i1 * segW, rBase - r1 * waveAmp);
+    float2 pR2 = float2(i2 * segW, rBase - r2 * waveAmp);
+    float dR = min(segDist(q, pR0, pR1), min(segDist(q, pRM, pR0), segDist(q, pR1, pR2)));
+
+    // Left channel trace
+    float lM = clamp(scopeL.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float l0 = clamp(scopeL.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float l1 = clamp(scopeL.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float l2 = clamp(scopeL.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+    float2 pLM = float2(iM * segW, waveMid - lM * waveAmp);
+    float2 pL0 = float2(i0 * segW, waveMid - l0 * waveAmp);
+    float2 pL1 = float2(i1 * segW, waveMid - l1 * waveAmp);
+    float2 pL2 = float2(i2 * segW, waveMid - l2 * waveAmp);
+    float dL = min(segDist(q, pL0, pL1), min(segDist(q, pLM, pL0), segDist(q, pL1, pL2)));
+
+    if (brand < 0.5) {
+      // LEGO Classic: crisp Brick Blue (R) + Brick Red (L)
+      col = mix(col, float3(0.00, 0.333, 0.749), smoothstep(2.4, 0.5, dR) * 0.85);
+      col = mix(col, float3(0.816, 0.063, 0.071), smoothstep(2.6, 0.5, dL));
+    } else if (brand < 1.5) {
+      // Barbie Malibu: Malibu Gold (R) + Glossy Barbie Pink (L)
+      col = mix(col, float3(1.00, 0.745, 0.043), smoothstep(3.4, 0.6, dR) * 0.82);
+      col = mix(col, float3(0.88, 0.13, 0.54), smoothstep(4.8, 0.8, dL) * 0.35);
+      col = mix(col, float3(0.80, 0.00, 0.47), smoothstep(2.4, 0.45, dL));
+    } else {
+      // Hot Wheels: Flame Orange (R) + Electric Nitro Blue (L) with luminous glow
+      col += float3(1.00, 0.40, 0.00) * (smoothstep(7.0, 0.8, dR) * 0.38 + smoothstep(2.2, 0.4, dR) * 0.85);
+      col += float3(0.00, 0.635, 1.00) * smoothstep(7.5, 0.7, dL) * 0.42;
+      col = mix(col, float3(0.82, 0.96, 1.00), smoothstep(2.0, 0.35, dL));
+    }
+  }
+
+  // Lower 60%: Brand-adaptive 16-band spectrum towers
+  float eqTop = padTop + ih * 0.40;
+  float eqBot = h - padBot;
+  float eqH = max(eqBot - eqTop, 24.0);
+
+  if (ix >= 0.0 && ix < iw && p.y >= eqTop - 8.0 && p.y <= eqBot + 4.0) {
+    float bands = 16.0;
+    float cellW = iw / bands;
+    float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+    float cx = padX + (bIdx + 0.5) * cellW;
+    float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+    float pk = clamp(pks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+
+    if (brand < 0.5) {
+      // 0: 3D Stacking LEGO Brick Towers!
+      float rows = 9.0;
+      float brickH = eqH / rows;
+      float halfW = clamp(cellW * 0.40, 3.0, 10.0);
+      float rowFromBot = floor((eqBot - p.y) / brickH);
+      float activeRows = floor(lvl * rows + 0.25);
+
+      if (rowFromBot >= 0.0 && rowFromBot < rows) {
+        float rowCy = eqBot - (rowFromBot + 0.5) * brickH;
+        float rowHalfH = max(brickH * 0.42, 2.2);
+        float dBrick = sdRoundBox(p - float2(cx, rowCy), float2(halfW, rowHalfH), 1.4);
+
+        if (rowFromBot < activeRows) {
+          float aBrick = smoothstep(0.7, -0.4, dBrick);
+          if (aBrick > 0.01) {
+            float3 bCol = legoBrickColor(bIdx + floor(rowFromBot * 0.5));
+            // 3D molded top highlight + bottom shadow + dark brick outline
+            float localY = (p.y - (rowCy - rowHalfH)) / max(rowHalfH * 2.0, 1.0);
+            bCol += float3(0.20) * smoothstep(0.32, 0.0, localY);
+            bCol *= (1.0 - 0.18 * smoothstep(0.68, 1.0, localY));
+            float outline = smoothstep(-1.3, -0.2, dBrick);
+            bCol = mix(bCol, float3(0.11, 0.11, 0.11), outline * 0.85);
+            col = mix(col, bCol, aBrick);
+          }
+        } else {
+          // Faint molded placeholder outline
+          float aGhost = smoothstep(0.7, -0.4, dBrick) * 0.12;
+          col = mix(col, float3(0.72, 0.72, 0.70), aGhost);
+        }
+      }
+
+      // Floating LEGO stud cap at peak height
+      if (pk > 0.05) {
+        float pkY = eqBot - clamp(pk * eqH, 6.0, eqH);
+        float dCap = sdRoundBox(p - float2(cx, pkY), float2(halfW * 0.62, 2.2), 1.0);
+        col = mix(col, float3(0.11, 0.11, 0.11), smoothstep(0.8, -0.4, dCap));
+      }
+    } else if (brand < 1.5) {
+      // 1: Barbie Glossy Candy-Pink Sparkle Columns
+      float pillW = clamp(cellW * 0.34, 3.0, 8.0);
+      float dTr = sdRoundBox(p - float2(cx, (eqTop + eqBot) * 0.5), float2(pillW, eqH * 0.5), pillW);
+      col = mix(col, float3(0.98, 0.78, 0.88), smoothstep(0.8, -0.5, dTr) * 0.45);
+
+      float barH = max(pillW * 2.0, lvl * eqH);
+      float barCy = eqBot - barH * 0.5;
+      float dBar = sdRoundBox(p - float2(cx, barCy), float2(pillW, barH * 0.5), pillW);
+      float aBar = smoothstep(0.8, -0.5, dBar);
+      if (aBar > 0.01) {
+        float g = clamp((eqBot - p.y) / eqH, 0.0, 1.0);
+        float3 bCol = mix(float3(0.80, 0.00, 0.47), float3(1.00, 0.52, 0.75), g);
+        bCol = mix(bCol, float3(1.00, 0.745, 0.043), smoothstep(0.68, 1.0, g));
+        // Glossy vertical specular streak on left edge
+        float spec = smoothstep(pillW * 0.4, -pillW * 0.6, p.x - cx) * 0.32;
+        bCol += float3(1.0, 0.96, 0.98) * spec;
+        col = mix(col, bCol, aBar);
+      }
+
+      // Malibu Gold diamond sparkle at peak
+      if (pk > 0.05) {
+        float pkY = eqBot - clamp(pk * eqH, pillW * 2.0, eqH);
+        float2 dp = abs(p - float2(cx, pkY));
+        float dStar = (dp.x + dp.y) - 4.2;
+        col = mix(col, float3(1.00, 0.745, 0.043), smoothstep(0.9, -0.4, dStar));
+        col = mix(col, float3(1.0, 1.0, 1.0), smoothstep(2.0, 0.2, length(dp)) * 0.75);
+      }
+    } else {
+      // 2: Hot Wheels Glowing Flame EQ Columns
+      float halfW = clamp(cellW * 0.35, 3.0, 8.5);
+      float dTr = sdRoundBox(p - float2(cx, (eqTop + eqBot) * 0.5), float2(halfW, eqH * 0.5), 2.0);
+      col = mix(col, float3(0.14, 0.22, 0.38), smoothstep(0.8, -0.5, dTr) * 0.55);
+
+      float barH = max(4.0, lvl * eqH);
+      float barCy = eqBot - barH * 0.5;
+      float dBar = sdRoundBox(p - float2(cx, barCy), float2(halfW, barH * 0.5), 2.0);
+      float aBar = smoothstep(0.8, -0.5, dBar);
+      if (aBar > 0.01) {
+        float g = clamp((eqBot - p.y) / eqH, 0.0, 1.0);
+        float3 bCol = mix(float3(0.90, 0.16, 0.02), float3(1.00, 0.45, 0.00), smoothstep(0.0, 0.52, g));
+        bCol = mix(bCol, float3(1.00, 0.84, 0.00), smoothstep(0.45, 0.92, g));
+        bCol = mix(bCol, float3(1.00, 0.98, 0.82), smoothstep(0.86, 1.0, g));
+        col = mix(col, bCol, aBar);
+      }
+
+      // Electric nitro blue spark cap at peak
+      if (pk > 0.05) {
+        float pkY = eqBot - clamp(pk * eqH, 5.0, eqH);
+        float dPk = sdRoundBox(p - float2(cx, pkY), float2(halfW, 1.8), 1.0);
+        col += float3(0.00, 0.635, 1.00) * smoothstep(3.5, 0.0, dPk) * 0.45;
+        col = mix(col, float3(0.75, 0.95, 1.00), smoothstep(0.7, -0.4, dPk));
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

@@ -1,0 +1,95 @@
+uniform float2 resolution;
+uniform float era;      // 0=iOS 6, 1=Flat Light, 2=Flat Dark, 3=Liquid Glass Light, 4=Liquid Glass Dark
+uniform float val;      // 0..1 progress or volume
+uniform float lit;      // 0..1 hover / focus
+uniform float tiltBal;  // -1..1 real stereo balance when tiltGloss enabled
+uniform float midE;     // 0..1 real mid-band energy when tiltGloss enabled
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float mid = h * 0.5;
+  float pad = 10.0;
+  float trackL = pad;
+  float trackR = max(w - pad, trackL + 2.0);
+  float xHead = trackL + clamp(val, 0.0, 1.0) * (trackR - trackL);
+
+  float trackHalf = era < 0.5 ? 3.8 : (era < 2.5 ? 2.4 : 3.6);
+  float dx = max(max(trackL + trackHalf - p.x, p.x - (trackR - trackHalf)), 0.0);
+  float dy = abs(p.y - mid);
+  float dTrack = length(float2(dx, dy)) - trackHalf;
+  float inTrack = smoothstep(0.75, -0.75, dTrack);
+
+  float ty = clamp((p.y - (mid - trackHalf)) / max(trackHalf * 2.0, 1.0), 0.0, 1.0);
+  float played = step(p.x, xHead);
+
+  float3 trackRgb;
+  float trackA = inTrack;
+  float3 knobCol;
+  float knobR = era < 0.5 ? 8.2 : (era < 2.5 ? 6.0 : 8.4);
+  float2 kq = p - float2(xHead, mid);
+  float hd = length(kq);
+  // Liquid Glass uses a wider capsule lens thumb!
+  if (era > 2.5) {
+    float2 bq = abs(kq) - float2(4.2, 0.0);
+    hd = length(max(bq, 0.0)) + min(max(bq.x, bq.y), 0.0);
+    knobR = 6.4;
+  }
+  float knob = smoothstep(knobR + 0.75, knobR - 0.75, hd);
+  float glow = exp(-max(hd - knobR, 0.0) * 0.55) * (lit * 0.65);
+
+  if (era < 0.5) {
+    // Era 0: iOS 6 UISlider — glossy blue minimum track, pale-grey groove, reflective brushed chrome sphere knob!
+    float3 minC = mix(float3(0.06, 0.42, 0.90), float3(0.32, 0.68, 0.98), ty);
+    float3 maxC = mix(float3(0.72, 0.74, 0.78), float3(0.96, 0.97, 0.98), ty);
+    trackRgb = played > 0.5 ? minC : maxC;
+    if (inTrack > 0.01 && dTrack > -0.95) { trackRgb *= 0.65; }
+    // Classic iOS 6 reflective brushed chrome knob with gyro-tilting metallic sheen!
+    float ang = atan(kq.y, kq.x) + tiltBal * 1.65;
+    float sheen = (sin(ang * 2.0) * 0.5 + 0.5) * (0.28 + 0.25 * midE);
+    float kTy = clamp((kq.y + knobR) / (knobR * 2.0), 0.0, 1.0);
+    knobCol = mix(float3(0.98, 0.99, 1.0), float3(0.74, 0.76, 0.80), kTy);
+    knobCol = mix(knobCol, float3(1.0), sheen);
+    float2 sq = (kq - float2(tiltBal * 2.2, -knobR * 0.36)) / float2(knobR * 0.62, knobR * 0.36);
+    knobCol = mix(knobCol, float3(1.0), smoothstep(1.0, 0.1, length(sq)) * 0.65);
+    if (hd > knobR - 1.2) { knobCol = mix(float3(0.36, 0.38, 0.42), float3(0.16, 0.54, 1.0), lit * 0.95); }
+  } else if (era < 2.5) {
+    // Era 1 & 2: iOS Flat Light / Dark — clean minimal Apple Music pill track & crisp thumb!
+    bool isDark = era > 1.5;
+    float3 accentC = isDark ? float3(1.00, 0.216, 0.373) : float3(0.980, 0.176, 0.282);
+    float3 maxC = isDark ? float3(0.28, 0.28, 0.31) : float3(0.84, 0.84, 0.87);
+    trackRgb = played > 0.5 ? accentC : maxC;
+    knobCol = float3(1.0);
+    if (hd > knobR - 1.2) { knobCol = mix(isDark ? float3(0.78) : float3(0.82), accentC, lit * 0.95); }
+  } else {
+    // Era 3 & 4: Liquid Glass Light / Dark — thick refractive capsule groove + refractive liquid-glass lens thumb!
+    bool lgDark = era > 3.5;
+    float3 accentC = lgDark ? float3(0.12, 0.58, 1.00) : float3(0.00, 0.48, 0.96);
+    float3 maxC = lgDark ? float3(0.28, 0.31, 0.38) : float3(0.62, 0.65, 0.72);
+    trackRgb = played > 0.5 ? mix(accentC * 1.15, accentC * 0.88, ty) : maxC;
+    trackA = inTrack * (played > 0.5 ? 0.94 : 0.46);
+    // Refractive liquid-glass lens thumb with specular edge & iridescent tilt shift.
+    float kTy = clamp((kq.y + knobR) / (knobR * 2.0), 0.0, 1.0);
+    knobCol = lgDark
+      ? mix(float3(0.82, 0.88, 0.96), float3(0.55, 0.64, 0.76), kTy)
+      : mix(float3(1.00, 1.00, 1.00), float3(0.88, 0.92, 0.97), kTy);
+    float rim = smoothstep(knobR - 2.2, knobR - 0.4, hd);
+    float3 irid = float3(
+      0.75 + 0.25 * sin(kq.x * 0.5 + tiltBal * 2.4),
+      0.84 + 0.16 * cos(kq.y * 0.6 + tiltBal * 2.4),
+      1.0
+    );
+    knobCol = mix(knobCol, mix(float3(1.0), irid, 0.35 + midE * 0.55), rim * 0.85);
+    if (hd > knobR - 1.1 && lit > 0.05) { knobCol = mix(knobCol, accentC, lit * 0.90); }
+  }
+
+  trackRgb = clamp(trackRgb, 0.0, 1.0);
+  knobCol = clamp(knobCol, 0.0, 1.0);
+  float3 glowTint = era < 0.5 ? float3(0.25, 0.62, 1.0) : (era < 2.5 ? float3(0.98, 0.20, 0.35) : float3(0.20, 0.65, 1.0));
+  float3 col = trackRgb * trackA + glowTint * glow * (1.0 - trackA);
+  float a = clamp(trackA + glow * (1.0 - trackA), 0.0, 1.0);
+  col = knobCol * knob + col * (1.0 - knob);
+  a = clamp(knob + a * (1.0 - knob), 0.0, 1.0);
+  col = clamp(col, float3(0.0), float3(a));
+  return half4(half3(col), half(a));
+}

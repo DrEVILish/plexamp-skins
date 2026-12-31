@@ -1,0 +1,69 @@
+uniform float2 resolution;
+uniform float isTv;
+uniform float isLight;
+uniform float4 bgTop;
+uniform float4 bgBot;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float4 hairlineCol;
+
+half4 main(float2 p) {
+  float2 sz = max(resolution, float2(1.0));
+  float2 uv = p / sz;
+
+  // Deep radial JARVIS / Cerebro backdrop gradient.
+  float3 col = mix(bgTop.rgb, bgBot.rgb, smoothstep(0.0, 1.0, uv.y));
+
+  // Center of polar HUD optics.
+  float2 center = float2(sz.x * 0.5, sz.y * 0.42);
+  float2 rel = p - center;
+  float minSide = min(sz.x, sz.y);
+  float dist = length(rel);
+  float rn = dist / max(minSide * 0.52, 1.0);
+
+  // Soft ambient core aura behind the Arc Reactor / Cerebro stage.
+  float aura = exp(-(rn * rn) * 2.1);
+  float auraStrength = isLight > 0.5 ? 0.08 : 0.14;
+  col = mix(col, accentCol.rgb, aura * auraStrength);
+
+  // Subtle secondary horizon tint in lower corners.
+  float2 rel2 = p - float2(sz.x * 0.84, sz.y * 0.86);
+  float rn2 = length(rel2) / max(minSide * 0.72, 1.0);
+  col = mix(col, accent2Col.rgb, exp(-(rn2 * rn2) * 2.6) * (isLight > 0.5 ? 0.05 : 0.08));
+
+  // Concentric polar azimuth rings (subtle precision instrumentation).
+  float ringAlpha = isLight > 0.5 ? 0.11 : 0.13;
+  float r1 = smoothstep(1.2, 0.25, abs(dist - minSide * 0.34));
+  float r2 = smoothstep(1.2, 0.25, abs(dist - minSide * 0.52));
+  float r3 = smoothstep(1.2, 0.25, abs(dist - minSide * 0.72));
+
+  // 15-degree compass ticks along outer azimuth rings.
+  float ang = atan(rel.y, rel.x);
+  if (ang < 0.0) { ang += 6.2831853; }
+  float seg15 = 6.2831853 / 24.0;
+  float tickDist = abs(mod(ang + seg15 * 0.5, seg15) - seg15 * 0.5) * max(dist, 1.0);
+  float tickMask = smoothstep(1.1, 0.25, tickDist) *
+                   (smoothstep(7.0, 2.0, abs(dist - minSide * 0.52)) +
+                    smoothstep(6.0, 1.5, abs(dist - minSide * 0.72)) * 0.7);
+
+  // Fine crosshairs outside inner stage.
+  float crossMask = max(smoothstep(0.9, 0.2, abs(rel.x)), smoothstep(0.9, 0.2, abs(rel.y))) *
+                    smoothstep(minSide * 0.24, minSide * 0.36, dist) *
+                    smoothstep(minSide * 0.85, minSide * 0.45, dist) * 0.55;
+
+  float hudLines = clamp(max(max(r1 * 0.7, max(r2, r3 * 0.75)), max(tickMask * 0.85, crossMask)), 0.0, 1.0);
+  float3 lineInk = isLight > 0.5 ? hairlineCol.rgb : mix(hairlineCol.rgb, accentCol.rgb, 0.45);
+  col = mix(col, lineInk, hudLines * ringAlpha);
+
+  // Subtle vertical HUD calibration rail on non-TV layouts (never drawn at x=0 on TV).
+  if (isTv < 0.5) {
+    float edgeR = abs(p.x - (sz.x - 4.5));
+    if (edgeR < 1.2 && uv.y > 0.14 && uv.y < 0.86) {
+      float vFade = sin(clamp((uv.y - 0.14) / 0.72, 0.0, 1.0) * 3.14159);
+      col = mix(col, accentCol.rgb, vFade * (isLight > 0.5 ? 0.18 : 0.28));
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

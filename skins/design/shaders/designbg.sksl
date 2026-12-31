@@ -1,0 +1,165 @@
+uniform float2 resolution;
+uniform float styleKind;   // 0=Tonal(Catppuccin/Material), 1=Neobrutalism, 2=Editorial/Minimal, 3=Tokie, 4=Baize, 5=Haight
+uniform float sysId;       // 0..19 exact sub-theme index
+uniform float isLight;
+uniform float gridOn;      // Easter egg: Swiss Print Registration Marks
+uniform float isTv;        // Safe inset for TV overscan
+uniform float bassLvl;
+uniform float4 bgCol;
+uniform float4 accentCol;
+uniform float4 accent2;
+uniform float4 borderCol;
+uniform float4 chromaCol;
+
+float hash21(float2 cell) {
+  float2 c = fract(cell * float2(127.1, 311.7));
+  c += dot(c, c + 34.53);
+  return fract(c.x * c.y);
+}
+
+float sdSeg(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.0001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+float regMark(float2 p, float2 center, float r) {
+  float2 d = p - center;
+  float distC = abs(length(d) - r);
+  float ring = smoothstep(1.1, 0.25, distC);
+  float hLine = smoothstep(0.95, 0.2, abs(d.y)) * smoothstep(r + 5.5, r + 4.0, abs(d.x));
+  float vLine = smoothstep(0.95, 0.2, abs(d.x)) * smoothstep(r + 5.5, r + 4.0, abs(d.y));
+  return clamp(max(ring, max(hLine, vLine)), 0.0, 1.0);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 uv = p / float2(w, h);
+  float3 col = bgCol.rgb;
+
+  if (styleKind < 0.5) {
+    // 0: Catppuccin (0..3) & Material You (12) — smooth tonal elevation wash
+    float2 g1 = (uv - float2(0.18, 0.16)) / float2(0.55, 0.45);
+    float2 g2 = (uv - float2(0.84, 0.86)) / float2(0.55, 0.45);
+    float a1 = exp(-dot(g1, g1) * 1.8) * (isLight > 0.5 ? 0.07 : 0.11);
+    float a2 = exp(-dot(g2, g2) * 1.8) * (isLight > 0.5 ? 0.05 : 0.08);
+    col = mix(col, accentCol.rgb, a1);
+    col = mix(col, accent2.rgb, a2);
+  } else if (styleKind < 1.5) {
+    // 1: Neobrutalism (4..6) — Bauhaus architectural dot-matrix halftone + crisp geometric frame
+    float pitch = 18.0;
+    float2 loc = fract(p / pitch) * pitch - float2(pitch * 0.5);
+    float dotMask = smoothstep(1.6, 0.8, length(loc));
+    col = mix(col, borderCol.rgb, dotMask * (isLight > 0.5 ? 0.14 : 0.16));
+
+    // Raygun zine subtle newsprint speckle
+    if (sysId > 5.5 && sysId < 6.5) {
+      float n = hash21(floor(p * 0.5));
+      col += float3(n - 0.5) * 0.035;
+    }
+
+    // Bold Bauhaus top-right geometric triangle block (safely away from x=0)
+    float cornerCoord = (p.x - (w - 92.0)) + (92.0 - p.y);
+    if (p.x > w - 92.0 && p.y < 92.0 && cornerCoord > 92.0) {
+      col = mix(col, accent2.rgb, 0.18);
+    }
+  } else if (styleKind < 2.5) {
+    // 2: Editorial (7..11) & Minimal (13..14) — tactile paper / mulberry Washi / Swiss grid
+    float grain = hash21(floor(p * 0.75)) - 0.5;
+    col += float3(grain) * (isLight > 0.5 ? 0.022 : 0.026);
+
+    if (sysId > 9.5 && sysId < 10.5) {
+      // Swiss Grid: subtle horizontal typographic baseline rules
+      float ruleY = smoothstep(0.75, 0.15, abs(fract(p.y / 28.0) - 0.5) * 28.0);
+      col = mix(col, borderCol.rgb, ruleY * 0.07);
+    } else if (sysId > 10.5 && sysId < 11.5) {
+      // Washi Paper: delicate Japanese mulberry cross-fibers
+      float f1 = sin(p.x * 0.35 + p.y * 0.52) * 0.5 + 0.5;
+      float f2 = sin(p.x * 0.48 - p.y * 0.28) * 0.5 + 0.5;
+      float fiber = smoothstep(0.92, 0.99, f1 * f2);
+      col = mix(col, accentCol.rgb, fiber * 0.07);
+    } else {
+      // Gentle warm editorial folio radial
+      float2 cPt = (uv - float2(0.24, 0.20)) / float2(0.60, 0.52);
+      col = mix(col, accentCol.rgb, exp(-dot(cPt, cPt) * 1.9) * (isLight > 0.5 ? 0.04 : 0.06));
+    }
+  } else if (styleKind < 3.5) {
+    // 3: Tokie (15) — dark pebble-grain leather atelier with warm gold overhead vignette
+    float2 cellA = floor(p / 5.0);
+    float2 cellB = floor(p / 2.5);
+    float pebble = hash21(cellA) * 0.65 + hash21(cellB) * 0.35;
+    col += float3(pebble - 0.5) * 0.036;
+    float2 vPt = (uv - float2(0.5, 0.34)) / float2(0.65, 0.58);
+    col += accentCol.rgb * exp(-dot(vPt, vPt) * 1.8) * 0.07;
+  } else if (styleKind < 4.5) {
+    // 4: Baize (16..17) — woven diagonal billiard wool felt / burgundy velvet twill + overhead lamp glow
+    float diag1 = sin((p.x + p.y) * 1.15) * 0.5 + 0.5;
+    float diag2 = sin((p.x - p.y) * 0.85) * 0.5 + 0.5;
+    float nap = hash21(floor(p * 0.85)) - 0.5;
+    col += float3((diag1 * 0.6 + diag2 * 0.4 - 0.5) * 0.028 + nap * 0.022);
+    // Warm parlor lamp spotlight from above
+    float2 lamp = (uv - float2(0.5, 0.28)) / float2(0.62, 0.55);
+    float spot = exp(-dot(lamp, lamp) * 1.5);
+    col = mix(col, col * 1.24 + accentCol.rgb * 0.06, spot * 0.65);
+  } else {
+    // 5: Haight (18..19) — 1967 Fillmore psychedelic sunset radial waves
+    float2 c1 = (uv - float2(0.5, 0.36)) * float2(w / max(h, 1.0), 1.0);
+    float radD = length(c1);
+    float wave = sin(radD * 14.0 - bassLvl * 1.6) * 0.5 + 0.5;
+    float glowA = exp(-radD * radD * 2.1);
+    col = mix(col, accentCol.rgb * 0.52, glowA * (0.28 + 0.14 * bassLvl));
+    col = mix(col, accent2.rgb * 0.42, smoothstep(0.55, 0.95, wave) * glowA * 0.22);
+    // Soft outer Fillmore poster vignette
+    float vig = smoothstep(0.45, 1.15, radD);
+    col *= (1.0 - vig * 0.22);
+  }
+
+  // Easter Egg: Swiss Print Registration Marks (crop marks + crosshairs safely inset from TV overscan & x=0)
+  if (gridOn > 0.5) {
+    float inset = isTv > 0.5 ? 54.0 : 20.0;
+    float cropLen = 10.0;
+    float cropGap = 4.0;
+    float3 regInk = mix(isLight > 0.5 ? borderCol.rgb : float3(0.92, 0.92, 0.90), clamp(chromaCol.rgb, 0.25, 1.0), 0.52);
+
+    // 4 Corner trim crop-marks
+    float m = 0.0;
+    // Top-left
+    m = max(m, smoothstep(1.0, 0.25, sdSeg(p, float2(inset - cropGap - cropLen, inset), float2(inset - cropGap, inset))));
+    m = max(m, smoothstep(1.0, 0.25, sdSeg(p, float2(inset, inset - cropGap - cropLen), float2(inset, inset - cropGap))));
+    // Top-right
+    m = max(m, smoothstep(1.0, 0.25, sdSeg(p, float2(w - inset + cropGap, inset), float2(w - inset + cropGap + cropLen, inset))));
+    m = max(m, smoothstep(1.0, 0.25, sdSeg(p, float2(w - inset, inset - cropGap - cropLen), float2(w - inset, inset - cropGap))));
+    // Bottom-left
+    m = max(m, smoothstep(1.0, 0.25, sdSeg(p, float2(inset - cropGap - cropLen, h - inset), float2(inset - cropGap, h - inset))));
+    m = max(m, smoothstep(1.0, 0.25, sdSeg(p, float2(inset, h - inset + cropGap), float2(inset, h - inset + cropGap + cropLen))));
+    // Bottom-right
+    m = max(m, smoothstep(1.0, 0.25, sdSeg(p, float2(w - inset + cropGap, h - inset), float2(w - inset + cropGap + cropLen, h - inset))));
+    m = max(m, smoothstep(1.0, 0.25, sdSeg(p, float2(w - inset, h - inset + cropGap), float2(w - inset, h - inset + cropGap + cropLen))));
+
+    // Registration target crosshairs at left-mid & right-mid (safely inset)
+    m = max(m, regMark(p, float2(inset, h * 0.5), 4.5));
+    m = max(m, regMark(p, float2(w - inset, h * 0.5), 4.5));
+
+    col = mix(col, regInk, m * 0.58);
+
+    // Subtle CMYK print calibration pips centered along bottom safe margin
+    float pipY = h - inset * 0.5;
+    float midX = w * 0.5;
+    if (abs(p.y - pipY) < 4.5 && abs(p.x - midX) < 34.0) {
+      float dC = length(p - float2(midX - 18.0, pipY)) - 2.3;
+      float dM = length(p - float2(midX - 6.0, pipY)) - 2.3;
+      float dY = length(p - float2(midX + 6.0, pipY)) - 2.3;
+      float dK = length(p - float2(midX + 18.0, pipY)) - 2.3;
+      col = mix(col, float3(0.00, 0.66, 0.91), smoothstep(0.8, -0.3, dC) * 0.72);
+      col = mix(col, float3(0.90, 0.00, 0.49), smoothstep(0.8, -0.3, dM) * 0.72);
+      col = mix(col, float3(1.00, 0.87, 0.00), smoothstep(0.8, -0.3, dY) * 0.72);
+      col = mix(col, isLight > 0.5 ? float3(0.10, 0.10, 0.10) : float3(0.92, 0.92, 0.92), smoothstep(0.8, -0.3, dK) * 0.72);
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

@@ -1,0 +1,70 @@
+uniform float2 resolution;
+uniform float isLight;
+uniform float4 keyBg;
+uniform float4 lineCol;
+uniform float4 blueCol;
+uniform float4 orangeCol;
+uniform float4 ruleCol;
+uniform float primary; // 1 = Play/Pause primary Aperture actuator
+uniform float lit;     // 0..1 hover / TV focus
+uniform float down;    // 0..1 pressed
+uniform float active;  // 0..1 toggled on
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz - float2(0.0, down * 0.9);
+
+  float d = sdRoundBox(rel, halfSz - float2(0.6), 4.0);
+  float mask = smoothstep(0.65, -0.65, d);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float uvY = clamp((rel.y + halfSz.y) / h, 0.0, 1.0);
+  float3 col = isLight > 0.5
+    ? mix(keyBg.rgb * 1.04, keyBg.rgb * 0.95, uvY)
+    : mix(keyBg.rgb * 1.12, keyBg.rgb * 0.88, uvY);
+
+  if (primary > 0.5) {
+    col = mix(blueCol.rgb * 1.04, blueCol.rgb * 0.88, uvY);
+    col = mix(col, orangeCol.rgb, lit * 0.24);
+  } else if (active > 0.5) {
+    col = mix(col, blueCol.rgb, isLight > 0.5 ? 0.16 : 0.24);
+  }
+
+  if (lit > 0.05 && primary < 0.5) {
+    col = mix(col, blueCol.rgb, isLight > 0.5 ? 0.14 : 0.22);
+  }
+
+  // Tactile press shift highlight.
+  col = mix(col, isLight > 0.5 ? float3(0.75, 0.82, 0.88) : float3(1.0, 1.0, 1.0), down * 0.14);
+
+  // Clean ceramic bevel rim along top edge.
+  if (rel.y < -halfSz.y + 2.2 && primary < 0.5) {
+    col += float3(isLight > 0.5 ? 0.06 : 0.04);
+  }
+
+  // Active status stripe along top edge of toggled keys.
+  if (active > 0.5 && primary < 0.5 && rel.y < -halfSz.y + 3.0) {
+    col = blueCol.rgb;
+  }
+
+  // Crisp perimeter border; high-contrast unmistakable ring on hover / TV D-pad focus.
+  float borderMask = smoothstep(1.8, 0.7, -d);
+  float3 focusCol = isLight > 0.5 ? ruleCol.rgb : float3(1.0, 1.0, 1.0);
+  float3 bCol = lit > 0.05
+    ? focusCol
+    : (primary > 0.5 ? mix(blueCol.rgb, ruleCol.rgb, 0.25) : (active > 0.5 ? blueCol.rgb : lineCol.rgb));
+  col = mix(col, bCol, borderMask * (lit > 0.05 ? 1.0 : 0.88));
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

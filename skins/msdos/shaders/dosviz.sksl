@@ -1,0 +1,197 @@
+uniform float2 resolution;
+uniform float animT;
+uniform float defragOn;
+uniform float bBeat;
+uniform float mBeat;
+uniform float tBeat;
+uniform float4 deepCol;
+uniform float4 borderCol;
+uniform float4 lowCol;
+uniform float4 midCol;
+uniform float4 hiCol;
+uniform float4 writeCol;
+uniform float4 readCol;
+uniform shader bars;   // 16x1 specB
+uniform shader peaks;  // 16x1 specP
+uniform shader scope;  // 64x1 waveBuf
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(dot(ba, ba), 0.00001);
+  float t = clamp(dot(pa, ba) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = deepCol.rgb;
+
+  // Outer 1px frame border.
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.2) {
+    return half4(half3(clamp(borderCol.rgb, 0.0, 1.0)), 1.0);
+  }
+
+  if (defragOn > 0.5) {
+    // MS-DOS 6.22 DEFRAG.EXE Disk-Cluster Sector Map driven by real spectrum[0..63] + beats.
+    float padX = 6.0;
+    float padTop = 22.0;
+    float padBot = 20.0;
+    float gw = max(w - padX * 2.0, 16.0);
+    float gh = max(h - padTop - padBot, 16.0);
+    float gx = p.x - padX;
+    float gy = p.y - padTop;
+
+    if (gx >= 0.0 && gx < gw && gy >= 0.0 && gy < gh) {
+      float cols = 16.0;
+      float rows = 10.0;
+      float cw = gw / cols;
+      float ch = gh / rows;
+      float ci = clamp(floor(gx / cw), 0.0, cols - 1.0);
+      float ri = clamp(floor(gy / ch), 0.0, rows - 1.0);
+      float lx = gx - ci * cw;
+      float ly = gy - ri * ch;
+
+      if (lx >= 1.2 && lx <= cw - 1.2 && ly >= 1.2 && ly <= ch - 1.2) {
+        float lvl = clamp(bars.eval(float2(ci + 0.5, 0.5)).r, 0.0, 1.0);
+        float pk = clamp(peaks.eval(float2(ci + 0.5, 0.5)).r, 0.0, 1.0);
+        float rowFromBot = (rows - 1.0 - ri) / rows; // 0.0 at bottom, 0.9 at top
+        float sectorIdx = ri * cols + ci;
+
+        // Moving read/write heads swept by animT (frozen cleanly when paused).
+        float headPos = mod(animT * 24.0, cols * rows);
+        float headDist = abs(sectorIdx - headPos);
+        float writeHead = mod(animT * 13.0 + 47.0, cols * rows);
+        float writeDist = abs(sectorIdx - writeHead);
+
+        // Deterministic sector fragmentation shimmer gated by real band peak.
+        float hashV = fract(sin(sectorIdx * 12.9898 + ci * 78.233) * 43758.5453);
+
+        if (headDist < 1.6 && (lvl > 0.04 || mBeat > 0.1)) {
+          // Reading sector: bright white block.
+          col = readCol.rgb;
+        } else if ((writeDist < 1.6 && bBeat > 0.15) || (pk > 0.05 && abs(rowFromBot - pk * 0.92) < 0.095)) {
+          // Writing sector: yellow/red hot cluster.
+          col = (bBeat > 0.45 || rowFromBot > 0.65) ? writeCol.rgb : hiCol.rgb;
+        } else if (rowFromBot < lvl * 0.95 && lvl > 0.015) {
+          // Active allocated / optimized clusters: lowCol (cyan) -> midCol (green) -> hiCol (yellow).
+          col = rowFromBot < 0.45 ? lowCol.rgb : (rowFromBot < 0.72 ? midCol.rgb : hiCol.rgb);
+          // Crisp inner block dot like MS-DOS Defrag '■' cluster marker.
+          if (lx > cw * 0.32 && lx < cw * 0.68 && ly > ch * 0.32 && ly < ch * 0.68) {
+            col = mix(col, deepCol.rgb, 0.28);
+          }
+        } else if (hashV < 0.18 + tBeat * 0.15 && rowFromBot < 0.78 && lvl > 0.01) {
+          // Unmoved fragmented cluster waiting for defrag.
+          col = mix(deepCol.rgb, lowCol.rgb, 0.42);
+        } else {
+          // Free space sector: CP437 ░ dither dots.
+          float dx = mod(floor(p.x), 2.0);
+          float dy = mod(floor(p.y), 2.0);
+          float dither = (dx == dy) ? 1.0 : 0.0;
+          col = mix(deepCol.rgb, borderCol.rgb, dither * 0.28);
+        }
+      }
+    }
+
+    // Subtle scanlines.
+    col *= mod(floor(p.y), 3.0) < 1.0 ? 0.92 : 1.0;
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Standard DOS Visualizer Mode: Top 62% = 16-band VGA block spectrum, Bottom 38% = 2D CRT waveform.
+  float splitY = h * 0.62;
+  float padX = 6.0;
+  float padTop = 20.0;
+
+  if (p.y < splitY) {
+    float iw = max(w - padX * 2.0, 16.0);
+    float ih = max(splitY - padTop - 4.0, 8.0);
+    float ix = p.x - padX;
+    float iy = (splitY - 4.0) - p.y;
+
+    if (ix >= 0.0 && ix < iw && iy >= 0.0 && iy <= ih) {
+      float bands = 16.0;
+      float cw = iw / bands;
+      float bIdx = clamp(floor(ix / cw), 0.0, bands - 1.0);
+      float cellX = ix - bIdx * cw;
+      float gapX = max(1.6, cw * 0.18);
+
+      if (cellX < cw - gapX) {
+        float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+        float pk = clamp(peaks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+
+        float rows = 10.0;
+        float rh = ih / rows;
+        float rIdx = clamp(floor(iy / rh), 0.0, rows - 1.0);
+        float cellY = iy - rIdx * rh;
+        float normY = (rIdx + 0.5) / rows;
+
+        if (cellY < rh - 1.6) {
+          float3 barCol = normY < 0.45 ? lowCol.rgb : (normY < 0.78 ? midCol.rgb : hiCol.rgb);
+          if (normY <= lvl && lvl > 0.015) {
+            col = barCol;
+          } else {
+            col = mix(deepCol.rgb, borderCol.rgb, 0.14);
+          }
+        }
+
+        // Peak hold block cap.
+        float pkY = pk * ih;
+        if (pk > 0.03 && abs(iy - pkY) <= 1.8) {
+          col = readCol.rgb;
+        }
+      }
+    }
+  } else {
+    // Divider line.
+    if (abs(p.y - splitY) < 1.0) {
+      col = borderCol.rgb;
+    } else {
+      // 2D Euclidean point-to-segment distance CRT waveform trace over 3 polyline segments.
+      float sw = max(w - padX * 2.0, 1.0);
+      float scopeTop = splitY + 3.0;
+      float scopeBot = h - 4.0;
+      float sh = max(scopeBot - scopeTop, 1.0);
+      float midY = (scopeTop + scopeBot) * 0.5;
+
+      if (p.x >= padX && p.x <= w - padX) {
+        if (abs(p.y - midY) < 0.65) {
+          col = mix(col, borderCol.rgb, 0.35);
+        }
+        float lx = p.x - padX;
+        float u = clamp(lx / sw, 0.0, 1.0);
+        float segW = sw / 63.0;
+        float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+        float iM = max(i0 - 1.0, 0.0);
+        float i1 = min(i0 + 1.0, 63.0);
+        float i2 = min(i0 + 2.0, 63.0);
+
+        float sM = clamp(scope.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+        float s0 = clamp(scope.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+        float s1 = clamp(scope.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+        float s2 = clamp(scope.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+
+        float amp = sh * 0.42;
+        float2 q = float2(lx, p.y);
+        float2 ptM = float2(iM * segW, midY - sM * amp);
+        float2 pt0 = float2(i0 * segW, midY - s0 * amp);
+        float2 pt1 = float2(i1 * segW, midY - s1 * amp);
+        float2 pt2 = float2(i2 * segW, midY - s2 * amp);
+
+        float dist = min(segDist(q, pt0, pt1), min(segDist(q, ptM, pt0), segDist(q, pt1, pt2)));
+        float core = smoothstep(1.9, 0.45, dist);
+        float glow = smoothstep(5.5, 0.8, dist) * 0.34;
+        float3 wCol = mix(midCol.rgb, hiCol.rgb, clamp(bBeat * 0.65, 0.0, 1.0));
+        col += wCol * glow;
+        col = mix(col, mix(wCol, readCol.rgb, 0.4), core);
+      }
+    }
+  }
+
+  col *= mod(floor(p.y), 3.0) < 1.0 ? 0.92 : 1.0;
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

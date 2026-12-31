@@ -1,0 +1,146 @@
+uniform float2 resolution;
+uniform float mode;      // 1 = 12-band pixel graphic EQ, 2 = Snake II Sonic Mode
+uniform float animT;
+uniform float meterL;
+uniform float meterR;
+uniform float beatGlow;
+uniform float4 lcdBg;
+uniform float4 lcdDim;
+uniform float4 lcdInk;
+uniform shader bars;     // 12x1 specB
+
+// Winding serpent grid coordinate for step k along a 16x9 dot-matrix arena.
+float2 snakeCell(float k) {
+  float idx = mod(floor(k), 128.0);
+  float band = floor(idx / 16.0); // 0..7 rows
+  float colIn = mod(idx, 16.0);
+  float cx = mod(band, 2.0) < 0.5 ? colIn : (15.0 - colIn);
+  return float2(cx, band);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = lcdBg.rgb;
+
+  // Fine monochrome pixel matrix.
+  float gx = mod(floor(p.x), 3.0) < 1.0 ? 1.0 : 0.0;
+  float gy = mod(floor(p.y), 3.0) < 1.0 ? 1.0 : 0.0;
+  col = mix(col, lcdDim.rgb, (gx + gy) * 0.10);
+
+  if (mode >= 1.5) {
+    // Mode 2: SNAKE II SONIC MODE — authentic Nokia 3310 dot-matrix Snake II chasing beat-pulsing pellets!
+    float pad = 4.0;
+    float specStripH = 14.0;
+    float arenaW = max(w - pad * 2.0, 32.0);
+    float arenaH = max(h - pad * 2.0 - specStripH - 3.0, 32.0);
+    float ax = p.x - pad;
+    float ay = p.y - pad;
+
+    // 2px solid monochrome arena wall.
+    if (ax >= -2.0 && ax <= arenaW + 2.0 && ay >= -2.0 && ay <= arenaH + 2.0) {
+      if (ax < 0.0 || ax > arenaW || ay < 0.0 || ay > arenaH) {
+        col = lcdInk.rgb;
+      } else {
+        float cols = 16.0;
+        float rows = 8.0;
+        float cw = arenaW / cols;
+        float ch = arenaH / rows;
+        float cIdx = clamp(floor(ax / cw), 0.0, cols - 1.0);
+        float rIdx = clamp(floor(ay / ch), 0.0, rows - 1.0);
+        float2 luv = float2((ax - cIdx * cw) / cw, (ay - rIdx * ch) / ch);
+
+        // Snake glides smoothly step-by-step on animT (freezes at 0 redraws when paused).
+        float headStep = floor(animT * 5.2);
+        // Snake body length breathes slightly with audio energy (7..11 segments).
+        float snakeLen = 8.0 + floor(clamp((meterL + meterR) * 2.0, 0.0, 3.0));
+        bool isHead = false;
+        bool isBody = false;
+
+        for (int s = 0; s < 11; s++) {
+          if (float(s) < snakeLen) {
+            float2 sc = snakeCell(headStep - float(s));
+            if (abs(sc.x - cIdx) < 0.1 && abs(sc.y - rIdx) < 0.1) {
+              if (s == 0) { isHead = true; }
+              else { isBody = true; }
+            }
+          }
+        }
+
+        // Beat-pulsing food pellet placed 6 steps ahead of the Snake head!
+        float2 foodC = snakeCell(headStep + 6.0);
+        bool isFood = abs(foodC.x - cIdx) < 0.1 && abs(foodC.y - rIdx) < 0.1;
+
+        if (isHead) {
+          // Iconic blocky Snake II head with single pixel eye cutout!
+          if (luv.x > 0.08 && luv.x < 0.92 && luv.y > 0.08 && luv.y < 0.92) {
+            bool eye = luv.x > 0.56 && luv.x < 0.78 && luv.y > 0.22 && luv.y < 0.46;
+            col = eye ? lcdBg.rgb : lcdInk.rgb;
+          }
+        } else if (isBody) {
+          // Segmented Nokia pixel snake body block with subtle inner notch.
+          if (luv.x > 0.10 && luv.x < 0.90 && luv.y > 0.10 && luv.y < 0.90) {
+            bool pip = luv.x > 0.38 && luv.x < 0.62 && luv.y > 0.38 && luv.y < 0.62;
+            col = pip ? lcdDim.rgb : lcdInk.rgb;
+          }
+        } else if (isFood) {
+          // Classic 3310 cross-diamond food pellet pulsing on real bass_beat!
+          float crossA = (abs(luv.x - 0.5) < 0.18 && luv.y > 0.12 && luv.y < 0.88) ? 1.0 : 0.0;
+          float crossB = (abs(luv.y - 0.5) < 0.18 && luv.x > 0.12 && luv.x < 0.88) ? 1.0 : 0.0;
+          float pulseBox = (beatGlow > 0.25 && luv.x > 0.12 && luv.x < 0.88 && luv.y > 0.12 && luv.y < 0.88) ? 1.0 : 0.0;
+          if (crossA > 0.5 || crossB > 0.5 || pulseBox > 0.5) {
+            col = lcdInk.rgb;
+          }
+        }
+      }
+    }
+
+    // Bottom 12-band monochrome sonic strip synced to real spectrum[] below the Snake II arena.
+    float syTop = pad + arenaH + 5.0;
+    float syBot = h - pad;
+    float syH = max(syBot - syTop, 6.0);
+    if (ax >= 0.0 && ax < arenaW && p.y >= syTop && p.y <= syBot) {
+      float bands = 12.0;
+      float bw = arenaW / bands;
+      float bIdx = clamp(floor(ax / bw), 0.0, bands - 1.0);
+      float lx = ax - bIdx * bw;
+      if (lx < bw * 0.72) {
+        float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+        float iy = syBot - p.y;
+        float normY = clamp(iy / syH, 0.0, 1.0);
+        if (mod(iy, 3.0) < 2.0) {
+          col = (normY <= lvl && lvl > 0.02) ? lcdInk.rgb : mix(col, lcdDim.rgb, 0.35);
+        }
+      }
+    }
+
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Mode 1: Crisp 12-Band Monochrome Pixel Graphic Equalizer!
+  float padX = 6.0;
+  float padY = 4.0;
+  float iw = max(w - padX * 2.0, 16.0);
+  float ih = max(h - padY * 2.0, 16.0);
+  float ix = p.x - padX;
+  float iy = (h - padY) - p.y;
+
+  if (ix >= 0.0 && ix < iw && iy >= 0.0 && iy <= ih) {
+    float bands = 12.0;
+    float cellW = iw / bands;
+    float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+    float cellX = ix - bIdx * cellW;
+    if (cellX < cellW * 0.72) {
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float normY = clamp(iy / ih, 0.0, 1.0);
+      float pitch = max(4.0, ih / 10.0);
+      if (mod(iy, pitch) < pitch * 0.68) {
+        col = (normY <= lvl && lvl > 0.015) ? lcdInk.rgb : mix(col, lcdDim.rgb, 0.38);
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

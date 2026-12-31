@@ -1,0 +1,83 @@
+uniform float2 resolution;
+uniform float4 lcdBg;
+uniform float4 bezelCol;
+uniform float4 headerHi;
+uniform float4 headerLo;
+uniform float4 borderCol;
+uniform float4 focusCol;
+uniform float headerH;
+uniform float focused;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+
+  // Outer glossy dark bezel housing around the recessed iPod LCD.
+  float dOut = sdRoundBox(rel, halfSz - float2(0.5), 10.0);
+  float aOut = smoothstep(0.9, -0.6, dOut);
+  float3 col = bezelCol.rgb;
+
+  // Subtle top-edge specular catchlight on bezel.
+  float bzV = clamp(p.y / h, 0.0, 1.0);
+  col += float3(smoothstep(0.28, 0.0, bzV) * 0.06);
+
+  // Inner LCD glass well (5px bezel inset).
+  float pad = 5.0;
+  float2 innerHalf = max(halfSz - float2(pad), float2(4.0));
+  float dIn = sdRoundBox(rel, innerHalf, 5.5);
+  float aIn = smoothstep(0.8, -0.5, dIn);
+
+  if (aIn > 0.01) {
+    float3 screen = lcdBg.rgb;
+    float localY = p.y - pad;
+
+    // Classic iPod glossy top title bar gradient.
+    if (localY < headerH) {
+      float hv = clamp(localY / max(headerH, 1.0), 0.0, 1.0);
+      float3 barCol = mix(headerHi.rgb, headerLo.rgb, hv);
+      // Glossy top-half aqua highlight.
+      if (hv < 0.48) {
+        barCol = mix(barCol, float3(1.0), (0.48 - hv) * 0.42);
+      }
+      if (localY > headerH - 1.2) {
+        barCol = borderCol.rgb;
+      }
+      screen = barCol;
+    } else {
+      // Subtle LCD vertical pixel texture & soft top shadow under title bar.
+      float shade = smoothstep(5.0, 0.0, localY - headerH) * 0.06;
+      float pxGrid = (mod(floor(p.x), 3.0) < 1.0 && mod(floor(p.y), 3.0) < 1.0) ? 0.012 : 0.0;
+      screen -= float3(shade + pxGrid);
+    }
+
+    // Subtle inset edge shadow on the LCD glass.
+    float insetEdge = smoothstep(-3.0, -0.2, dIn);
+    screen = mix(screen, borderCol.rgb, insetEdge * 0.35);
+
+    col = mix(col, screen, aIn);
+  }
+
+  // Crisp 1px outer chamfer rim.
+  if (dOut > -1.3 && dOut < 0.4) {
+    col = mix(col, borderCol.rgb, 0.75);
+  }
+
+  // Clear TV / pointer focus frame.
+  if (focused > 0.5) {
+    float dRing = abs(sdRoundBox(rel, halfSz - float2(1.5), 10.0));
+    if (dRing < 2.0) {
+      col = focusCol.rgb;
+      aOut = 1.0;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(aOut), half(aOut));
+}

@@ -1,0 +1,69 @@
+uniform float2 resolution;
+uniform float4 surfaceCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float isLight;
+uniform float primary;
+uniform float lit;
+uniform float down;
+uniform float active;
+
+float sdChamferBox(float2 pt, float2 b, float c) {
+  float2 q = abs(pt) - b;
+  float boxD = max(q.x, q.y);
+  float diagD = (q.x + q.y + c) * 0.70710678;
+  return max(boxD, diagD);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+  float chamf = min(min(w, h) * 0.16, 4.5);
+
+  float dOut = sdChamferBox(rel, halfSz - float2(0.5), chamf);
+  float aOut = smoothstep(0.65, -0.65, dOut);
+  if (aOut <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float uvY = clamp(p.y / h, 0.0, 1.0);
+  float3 base = isLight > 0.5
+    ? mix(surfaceCol.rgb * 1.04, surfaceCol.rgb * 0.94, uvY)
+    : mix(surfaceCol.rgb * 1.16, surfaceCol.rgb * 0.86, uvY);
+
+  if (primary > 0.5) {
+    base = mix(base, accentCol.rgb, isLight > 0.5 ? (0.86 + lit * 0.10) : (0.34 + lit * 0.24));
+  } else if (active > 0.5) {
+    base = mix(base, accentCol.rgb, isLight > 0.5 ? (0.20 + lit * 0.12) : (0.26 + lit * 0.18));
+  } else if (lit > 0.05) {
+    base = mix(base, accentCol.rgb, isLight > 0.5 ? 0.14 : 0.18);
+  }
+
+  if (down > 0.5) {
+    base = isLight > 0.5 ? base * 0.90 : mix(base, float3(1.0, 1.0, 1.0), 0.12);
+  }
+
+  // Active top indicator bar inside the chamfered switch.
+  if (active > 0.5 && primary < 0.5 && p.y >= 1.5 && p.y <= 3.6 && p.x > 4.0 && p.x < w - 4.0) {
+    base = accentCol.rgb;
+  }
+
+  // Crisp perimeter border & high-visibility hover/TV focus rim.
+  float rimW = lit > 0.05 ? 1.65 : 1.1;
+  if (dOut > -rimW) {
+    float3 rimCol = borderCol.rgb;
+    if (lit > 0.05) {
+      rimCol = primary > 0.5 ? accent2Col.rgb : accentCol.rgb;
+    } else if (active > 0.5 || primary > 0.5) {
+      rimCol = accentCol.rgb;
+    }
+    base = mix(base, rimCol, 0.92);
+  }
+
+  float a = clamp(aOut, 0.0, 1.0);
+  base = clamp(base, 0.0, 1.0);
+  return half4(half3(base) * half(a), half(a));
+}

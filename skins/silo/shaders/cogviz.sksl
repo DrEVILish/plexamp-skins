@@ -1,0 +1,252 @@
+uniform float2 resolution;
+uniform float isLight;
+uniform float mazeOn;
+uniform float trackProg;
+uniform float bBeat;
+uniform float animT;
+uniform float4 stageBg;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform shader bars;      // 16x1 specB
+uniform shader peaks;     // 16x1 specP
+uniform shader chromaTex; // 12x1 chromaBuf
+uniform shader waveTex;   // 64x1 waveBuf
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.00001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+  float radCorner = 6.0;
+
+  float dBox = sdRoundBox(rel, halfSz - float2(0.5), radCorner);
+  float maskOut = smoothstep(0.65, -0.65, dBox);
+  if (maskOut <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float2 uv = p / float2(w, h);
+  float3 col = stageBg.rgb;
+
+  // Clinical / bunker subtle grid inside the diagnostic bay.
+  float gStep = 24.0;
+  float gx = abs(mod(p.x + gStep * 0.5, gStep) - gStep * 0.5);
+  float gy = abs(mod(p.y + gStep * 0.5, gStep) - gStep * 0.5);
+  float grid = max(smoothstep(0.85, 0.15, gx), smoothstep(0.85, 0.15, gy));
+  col = mix(col, borderCol.rgb, grid * (isLight > 0.5 ? 0.12 : 0.18));
+
+  // Split bay: Upper/Main Radial Cognitive Loop + Lower Horizontal 2D segDist EEG Waveform Strip.
+  float eegFrac = h > 130.0 ? 0.30 : 0.38;
+  float splitY = h * (1.0 - eegFrac);
+
+  // Horizontal divider rule between radial loop and EEG strip.
+  float dSplit = abs(p.y - splitY);
+  if (dSplit < 1.0) {
+    col = mix(col, borderCol.rgb, 0.65);
+  }
+
+  // --- SECTION 1: Concentric Radial Host-Loop Ring (chroma[0..11] + 16-band polar spectrum + Maze Easter Egg) ---
+  if (p.y <= splitY + 1.0) {
+    float2 ctr = float2(w * 0.5, splitY * 0.5);
+    float maxR = min(w * 0.44, splitY * 0.45);
+    float2 dVec = p - ctr;
+    float distR = length(dVec);
+    float ang = atan(dVec.y, dVec.x); // -pi .. pi
+    float angN = (ang + 3.14159265) / 6.2831853; // 0 .. 1
+
+    // Precision concentric calibration rings & crosshairs.
+    float crossHair = max(smoothstep(0.85, 0.2, abs(dVec.x)), smoothstep(0.85, 0.2, abs(dVec.y))) * smoothstep(maxR * 1.06, maxR * 0.98, distR);
+    col = mix(col, borderCol.rgb, crossHair * 0.28);
+
+    float rInner = maxR * 0.44;
+    float rMid = maxR * 0.64;
+    float rOuter = maxR * 0.94;
+    float ringGuides = max(
+      smoothstep(1.0, 0.2, abs(distR - rInner)),
+      max(smoothstep(1.0, 0.2, abs(distR - rMid)), smoothstep(1.0, 0.2, abs(distR - rOuter)))
+    );
+    col = mix(col, borderCol.rgb, ringGuides * 0.52);
+
+    // 12-pitch Chroma Host-Loop Arcs between rInner and rMid.
+    if (distR >= rInner - 2.0 && distR <= rMid + 2.0) {
+      float cIdx = clamp(floor(angN * 12.0), 0.0, 11.0);
+      float cLocal = fract(angN * 12.0);
+      float gapMask = smoothstep(0.06, 0.13, cLocal) * smoothstep(0.94, 0.87, cLocal);
+      float cVal = clamp(chromaTex.eval(float2(cIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float bandTop = mix(rInner + 2.0, rMid - 1.5, 0.14 + cVal * 0.86);
+      float rMask = smoothstep(rInner - 0.8, rInner + 0.8, distR) * smoothstep(bandTop + 1.0, bandTop - 0.8, distR);
+      float arcFill = rMask * gapMask;
+      float3 arcTint = mix(accentCol.rgb, accent2Col.rgb, cVal * 0.55);
+      if (isLight > 0.5) {
+        col = mix(col, arcTint, arcFill * (0.28 + cVal * 0.64));
+      } else {
+        col += arcTint * arcFill * (0.22 + cVal * 0.72);
+      }
+    }
+
+    // 16-band Polar Spectrum Rays radiating outward from rMid to rOuter.
+    if (distR >= rMid - 1.5 && distR <= rOuter + 2.5) {
+      float sIdx = clamp(floor(angN * 16.0), 0.0, 15.0);
+      float sLocal = fract(angN * 16.0);
+      float rayGap = smoothstep(0.14, 0.24, sLocal) * smoothstep(0.86, 0.76, sLocal);
+      float sVal = clamp(bars.eval(float2(sIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float pVal = clamp(peaks.eval(float2(sIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float rayEnd = mix(rMid + 1.5, rOuter, sVal);
+      float pkR = mix(rMid + 1.5, rOuter, pVal);
+
+      float barMask = smoothstep(rMid - 0.5, rMid + 1.0, distR) * smoothstep(rayEnd + 1.1, rayEnd - 0.7, distR) * rayGap;
+      float pkMask = smoothstep(1.8, 0.4, abs(distR - pkR)) * rayGap * step(0.03, pVal);
+
+      float radialGrad = clamp((distR - rMid) / max(rOuter - rMid, 1.0), 0.0, 1.0);
+      float3 specTint = mix(accentCol.rgb, accent2Col.rgb, radialGrad * 0.68);
+      if (isLight > 0.5) {
+        col = mix(col, specTint, barMask * 0.85);
+        col = mix(col, accent2Col.rgb, pkMask * 0.92);
+      } else {
+        col += specTint * barMask * 0.88;
+        col += accent2Col.rgb * pkMask * 0.95;
+      }
+    }
+
+    // Center Hub / Easter Egg: "The Center of the Maze" (Westworld Labyrinth Maze).
+    if (distR <= rInner + 2.0) {
+      if (mazeOn > 0.5) {
+        // 4 concentric labyrinth rings illuminating progressively inward/outward with trackProg + bass_beat glow.
+        float mazeGlow = 0.0;
+        float mazeEtch = 0.0;
+        for (int k = 0; k < 4; k++) {
+          float fk = float(k);
+          float ringR = rInner * (0.26 + fk * 0.19);
+          float dRing = abs(distR - ringR);
+          // Create authentic labyrinth corridor openings per ring.
+          float gateAngle = mod(angN + fk * 0.27 + 0.12, 1.0);
+          float isOpen = smoothstep(0.06, 0.09, gateAngle) * smoothstep(0.94, 0.91, gateAngle);
+          // Second opposite portal on inner rings.
+          float gate2 = mod(angN + fk * 0.41 + 0.58, 1.0);
+          float isOpen2 = smoothstep(0.04, 0.07, gate2) * smoothstep(0.96, 0.93, gate2);
+          float wallMask = smoothstep(1.35, 0.35, dRing) * isOpen * isOpen2;
+
+          // Radial corridor wall bridges between rings.
+          float nextR = rInner * (0.26 + (fk + 1.0) * 0.19);
+          float bridgeAng = abs(mod(angN + fk * 0.31 + 0.25, 0.5) - 0.25);
+          float bridgeMask = smoothstep(0.018, 0.004, bridgeAng)
+            * smoothstep(ringR - 0.5, ringR + 0.5, distR)
+            * smoothstep(nextR + 0.5, nextR - 0.5, distR)
+            * step(fk, 2.5);
+
+          float seg = max(wallMask, bridgeMask * 0.85);
+          float ringThreshold = (3.0 - fk) * 0.24;
+          float litRing = smoothstep(ringThreshold, ringThreshold + 0.18, trackProg);
+          mazeEtch = max(mazeEtch, seg * 0.42);
+          mazeGlow = max(mazeGlow, seg * litRing * (0.72 + bBeat * 0.28));
+        }
+
+        // Iconic central maze figure / node at the heart of the labyrinth.
+        float headD = length(dVec - float2(0.0, -rInner * 0.07)) - rInner * 0.055;
+        float bodyD = segDist(dVec, float2(0.0, -rInner * 0.01), float2(0.0, rInner * 0.11)) - 1.2;
+        float armsD = segDist(dVec, float2(-rInner * 0.08, rInner * 0.02), float2(rInner * 0.08, rInner * 0.02)) - 1.0;
+        float figD = min(headD, min(bodyD, armsD));
+        float figMask = smoothstep(0.9, -0.3, figD);
+        float centerLit = 0.40 + trackProg * 0.60 + bBeat * 0.30;
+
+        float3 mazeCol = mix(accentCol.rgb, accent2Col.rgb, 0.38 + bBeat * 0.32);
+        if (isLight > 0.5) {
+          col = mix(col, borderCol.rgb, mazeEtch * 0.72);
+          col = mix(col, mazeCol, clamp(mazeGlow + figMask * centerLit, 0.0, 1.0));
+        } else {
+          col = mix(col, borderCol.rgb * 1.35, mazeEtch);
+          col += mazeCol * (mazeGlow * 0.92 + figMask * centerLit * 0.85);
+        }
+      } else {
+        // Clean biometric diagnostic reticle core when maze egg is off.
+        float coreR = rInner * (0.28 + bBeat * 0.10);
+        float coreRing = smoothstep(1.3, 0.25, abs(distR - coreR));
+        float coreDot = smoothstep(3.2, 1.0, distR);
+        float sweepAng = mod(ang - animT * 0.7 + 3.14159265, 6.2831853);
+        float sweepArc = smoothstep(0.55, 0.0, sweepAng) * smoothstep(rInner, rInner * 0.2, distR) * 0.16;
+
+        if (isLight > 0.5) {
+          col = mix(col, accentCol.rgb, coreRing * 0.75 + coreDot * 0.85 + sweepArc);
+        } else {
+          col += accentCol.rgb * (coreRing * 0.72 + coreDot * 0.85 + sweepArc);
+        }
+      }
+    }
+  }
+
+  // --- SECTION 2: Horizontal 2D segDist Biometric EEG / Waveform Trace ---
+  if (p.y >= splitY - 1.0) {
+    float padX = 8.0;
+    float eegH = max(h - splitY, 12.0);
+    float eegMidY = splitY + eegH * 0.5;
+    float iw = max(w - padX * 2.0, 16.0);
+    float ix = p.x - padX;
+
+    // Baseline zero-line inside the EEG strip.
+    float baseD = abs(p.y - eegMidY);
+    if (baseD < 0.85 && ix >= 0.0 && ix <= iw) {
+      col = mix(col, borderCol.rgb, 0.48);
+    }
+
+    if (ix >= 0.0 && ix <= iw) {
+      float u = clamp(ix / iw, 0.0, 1.0);
+      float segW = iw / 63.0;
+      float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+      float iM = max(i0 - 1.0, 0.0);
+      float i1 = min(i0 + 1.0, 63.0);
+      float i2 = min(i0 + 2.0, 63.0);
+      float amp = eegH * 0.39;
+      float2 q = float2(ix, p.y);
+
+      float sM = clamp(waveTex.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+      float s0 = clamp(waveTex.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+      float s1 = clamp(waveTex.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+      float s2 = clamp(waveTex.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+
+      float2 ptM = float2(iM * segW, eegMidY - sM * amp);
+      float2 pt0 = float2(i0 * segW, eegMidY - s0 * amp);
+      float2 pt1 = float2(i1 * segW, eegMidY - s1 * amp);
+      float2 pt2 = float2(i2 * segW, eegMidY - s2 * amp);
+
+      float dWave = min(segDist(q, pt0, pt1), min(segDist(q, ptM, pt0), segDist(q, pt1, pt2)));
+      float core = smoothstep(1.85, 0.38, dWave);
+      float halo = smoothstep(5.8, 0.7, dWave) * 0.32;
+      float3 traceCol = mix(accentCol.rgb, accent2Col.rgb, clamp(bBeat * 0.55, 0.0, 0.65));
+
+      if (isLight > 0.5) {
+        col = mix(col, traceCol, clamp(core * 0.95 + halo * 0.65, 0.0, 1.0));
+      } else {
+        col += traceCol * (core * 0.96 + halo);
+        col += float3(0.90, 0.98, 0.96) * smoothstep(0.85, 0.0, dWave) * 0.48;
+      }
+    }
+  }
+
+  // Outer clinical/bunker bezel stroke with subtle corner bracket accent.
+  if (dBox > -1.4) {
+    col = mix(col, borderCol.rgb, 0.9);
+  }
+  float cornerL = 12.0;
+  bool inCorner = (p.x < cornerL || p.x > w - cornerL) && (p.y < cornerL || p.y > h - cornerL);
+  if (inCorner && dBox > -2.0) {
+    col = mix(col, accentCol.rgb, 0.85);
+  }
+
+  float a = clamp(maskOut, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

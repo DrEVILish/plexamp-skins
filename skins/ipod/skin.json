@@ -1,0 +1,2195 @@
+{
+  "format": 0,
+  "name": "iPod Classic",
+  "author": {
+    "name": "Ryan Freeman",
+    "url": "https://github.com/DrEVILish/plexamp-skins"
+  },
+  "grabber": false,
+  "focusRing": false,
+  "landscape": "root",
+  "queueFade": 20,
+  "queueBackdrop": "continue",
+  "settings": [
+    {
+      "key": "model",
+      "type": "enum",
+      "label": "Hardware Model",
+      "group": "Appearance",
+      "default": 0,
+      "options": [
+        {
+          "value": 0,
+          "label": "Classic Silver"
+        },
+        {
+          "value": 1,
+          "label": "Classic Black"
+        },
+        {
+          "value": 2,
+          "label": "U2 Special Edition"
+        }
+      ]
+    },
+    {
+      "key": "brickMode",
+      "type": "bool",
+      "label": "Brick Mini-Game LCD",
+      "group": "Easter Eggs",
+      "default": false
+    }
+  ],
+  "program": "// iPod Classic — anodized aluminum & piano-black faceplate, glossy aqua LCD, circular Click Wheel dial, sonic EQ & Brick mini-game\nstate bool lowBat;\nstate float animT = 0.0;\nstate int lcdView = 0;\nstate float specB[16];\nstate float peakB[16];\nstate bool vizHot;\nstate float beatHold = 0.0;\n\nout color bodyCol, plateHi, plateLo, rimCol, bezelCol, lcdBg, lcdBorder;\nout color headerHi, headerLo, headerInk, lcdInk, lcdMuted;\nout color accentCol, accentHi, onAccent, trackBg;\nout color wheelHi, wheelLo, wheelRim, wheelInk, centerHi, centerLo, centerInk;\nout color btnHi, btnLo, btnBorder, btnInk, bodyInk, bodyMuted;\nout color rowCurBg, rowCurInk, rowCurSub, focusCol;\nout float isDark, activeMode, meterL, meterR, beatGlow;\nout string lcdHeaderTitle, stageBadge;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.wheelCenterP || e.node == nodes.wheelCenterPTv || e.node == nodes.wheelCenterL || e.node == nodes.wheelCenterLTv || e.node == nodes.lcdStageBtnP || e.node == nodes.lcdStageBtnL) {\n        lcdView = lcdView >= 2 ? 0 : lcdView + 1;\n        skin.haptic(\"select\");\n    }\n}\n\nvoid main() {\n    // 0: Classic Silver (anodized aluminum + white Click Wheel + aqua blue)\n    bodyCol = #e4e7eb;\n    plateHi = #f5f7f9;\n    plateLo = #d5dbe2;\n    rimCol = #8d95a0;\n    bezelCol = #1c2026;\n    lcdBg = #f7f8f9;\n    lcdBorder = #8a94a0;\n    headerHi = #408cff;\n    headerLo = #1d4ed8;\n    headerInk = #ffffff;\n    lcdInk = #181b18;\n    lcdMuted = #4a525c;\n    accentCol = #2563eb;\n    accentHi = #60a5fa;\n    onAccent = #ffffff;\n    trackBg = #d8dee6;\n    wheelHi = #ffffff;\n    wheelLo = #e7ebef;\n    wheelRim = #9ba3ae;\n    wheelInk = #333b45;\n    centerHi = #eaedf1;\n    centerLo = #cdd4dc;\n    centerInk = #181b18;\n    btnHi = #ffffff;\n    btnLo = #e0e5eb;\n    btnBorder = #98a1ac;\n    btnInk = #181b18;\n    bodyInk = #181b18;\n    bodyMuted = #464e57;\n    rowCurBg = #2563eb;\n    rowCurInk = #ffffff;\n    rowCurSub = #dbeafe;\n    focusCol = #1d4ed8;\n    isDark = 0.0;\n\n    if (model > 0.5 && model < 1.5) {\n        // 1: Classic Black (matte obsidian + slate Click Wheel + electric blue)\n        bodyCol = #121418;\n        plateHi = #1e2229;\n        plateLo = #0d0f13;\n        rimCol = #3c424f;\n        bezelCol = #07090c;\n        lcdBg = #11161f;\n        lcdBorder = #384459;\n        headerHi = #3b9eff;\n        headerLo = #1d64c8;\n        headerInk = #ffffff;\n        lcdInk = #edf3fc;\n        lcdMuted = #9cb0c9;\n        accentCol = #3b9eff;\n        accentHi = #7ec0ff;\n        onAccent = #0b111a;\n        trackBg = #202a38;\n        wheelHi = #2c313b;\n        wheelLo = #1c2028;\n        wheelRim = #4e5665;\n        wheelInk = #e2e8f0;\n        centerHi = #1c2027;\n        centerLo = #101218;\n        centerInk = #edf3fc;\n        btnHi = #2c313b;\n        btnLo = #1c2028;\n        btnBorder = #4e5665;\n        btnInk = #f0f2f5;\n        bodyInk = #f0f2f5;\n        bodyMuted = #a4aebc;\n        rowCurBg = #1f74d8;\n        rowCurInk = #ffffff;\n        rowCurSub = #dbeafe;\n        focusCol = #60b4ff;\n        isDark = 1.0;\n    } else if (model > 1.5) {\n        // 2: U2 Special Edition (gloss black + iconic crimson red Click Wheel)\n        bodyCol = #0e0e11;\n        plateHi = #1a1a20;\n        plateLo = #0a0a0d;\n        rimCol = #3c3c46;\n        bezelCol = #060608;\n        lcdBg = #141214;\n        lcdBorder = #54363a;\n        headerHi = #e12d39;\n        headerLo = #9b131c;\n        headerInk = #ffffff;\n        lcdInk = #f4f2f5;\n        lcdMuted = #b8aeb4;\n        accentCol = #e12d39;\n        accentHi = #ff7a82;\n        onAccent = #ffffff;\n        trackBg = #2a2024;\n        wheelHi = #dc2626;\n        wheelLo = #a81515;\n        wheelRim = #5e1818;\n        wheelInk = #ffffff;\n        centerHi = #1c1c22;\n        centerLo = #0e0e11;\n        centerInk = #f4f2f5;\n        btnHi = #27272f;\n        btnLo = #18181e;\n        btnBorder = #52525c;\n        btnInk = #f4f2f5;\n        bodyInk = #f4f2f5;\n        bodyMuted = #b0b0ba;\n        rowCurBg = #c81e28;\n        rowCurInk = #ffffff;\n        rowCurSub = #fee2e2;\n        focusCol = #ff6b72;\n        isDark = 1.0;\n    }\n\n    // Resolve active LCD view: brickMode setting promotes default view to Brick Mini-Game.\n    if (lcdView == 1) {\n        activeMode = 1.0;\n    } else if (lcdView == 2 || (brickMode > 0.5 && lcdView == 0)) {\n        activeMode = 2.0;\n    } else {\n        activeMode = 0.0;\n    }\n\n    if (lyricsOn) {\n        lcdHeaderTitle = \"Lyrics\";\n        stageBadge = \"LYR\";\n    } else if (activeMode >= 1.5) {\n        lcdHeaderTitle = \"Brick\";\n        stageBadge = \"BRK\";\n    } else if (activeMode >= 0.5) {\n        lcdHeaderTitle = \"Sonic EQ\";\n        stageBadge = \"EQ\";\n    } else {\n        lcdHeaderTitle = \"Now Playing\";\n        stageBadge = \"ART\";\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool vizOn = playing && !lowBat && !lyricsOn && activeMode >= 0.5;\n    if (vizOn) {\n        animT = mod(animT + dt, 628.3185);\n    }\n\n    float rawL = vizOn ? clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = vizOn ? clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.86);\n    meterR = skin.decay(rawR, 0.86);\n\n    if (vizOn || vizHot) {\n        bool anyHot = false;\n        float targetBeat = (vizOn && bass_beat) ? 1.0 : 0.0;\n        beatHold = vizOn ? max(targetBeat, beatHold * 0.86) : beatHold * 0.78;\n        if (beatHold < 0.006) { beatHold = 0.0; }\n        if (beatHold > 0.0) { anyHot = true; }\n\n        for (int i = 0; i < 16; i++) {\n            float rawS = 0.0;\n            float rawP = 0.0;\n            if (vizOn) {\n                int base = i * 4;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3]) * 0.25;\n                float pk = max(max(peaks[base], peaks[base + 1]), max(peaks[base + 2], peaks[base + 3]));\n                rawS = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n                rawP = clamp(sqrt(max(pk, 0.0)) * 1.15, 0.0, 1.0);\n            }\n            float bVal = vizOn ? max(rawS, specB[i] * 0.84) : specB[i] * 0.78;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            float pVal = vizOn ? max(rawP, peakB[i] * 0.92) : peakB[i] * 0.80;\n            if (pVal < 0.006) { pVal = 0.0; }\n            peakB[i] = pVal;\n            if (bVal > 0.0 || pVal > 0.0) { anyHot = true; }\n        }\n        vizHot = anyHot;\n    }\n    beatGlow = beatHold;\n}\n",
+  "parts": {
+    "ipodPillBtn": {
+      "with": {
+        "text": "BTN",
+        "w": 36,
+        "h": 26,
+        "active": "0.0",
+        "pill": 1
+      },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "style": {
+        "minWidth": "$w",
+        "height": "$h",
+        "paddingHorizontal": 7,
+        "alignItems": "center",
+        "justifyContent": "center"
+      },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "ipodbtn",
+          "uniforms": {
+            "btnHi": "=btnHi",
+            "btnLo": "=btnLo",
+            "borderCol": "=btnBorder",
+            "accentCol": "=accentCol",
+            "focusCol": "=focusCol",
+            "active": "$active",
+            "down": "=pressed ? 1.0 : 0.0",
+            "focused": "=hovered ? 1.0 : 0.0",
+            "pill": "$pill"
+          },
+          "style": {
+            "position": "absolute",
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+          }
+        },
+        {
+          "type": "text",
+          "text": "$text",
+          "font": "fonts/notosans-bold.ttf",
+          "case": "upper",
+          "size": 11,
+          "lineHeight": 14,
+          "tracking": 0.4,
+          "color": "=($active) > 0.5 ? onAccent : btnInk",
+          "lines": 1
+        }
+      ]
+    },
+    "ipodIconBtn": {
+      "with": {
+        "glyph": "queue",
+        "w": 28,
+        "h": 26,
+        "size": 13,
+        "active": "0.0",
+        "pill": 1
+      },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "style": {
+        "width": "$w",
+        "height": "$h",
+        "alignItems": "center",
+        "justifyContent": "center"
+      },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "ipodbtn",
+          "uniforms": {
+            "btnHi": "=btnHi",
+            "btnLo": "=btnLo",
+            "borderCol": "=btnBorder",
+            "accentCol": "=accentCol",
+            "focusCol": "=focusCol",
+            "active": "$active",
+            "down": "=pressed ? 1.0 : 0.0",
+            "focused": "=hovered ? 1.0 : 0.0",
+            "pill": "$pill"
+          },
+          "style": {
+            "position": "absolute",
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+          }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyph",
+          "color": "=($active) > 0.5 ? onAccent : btnInk",
+          "style": {
+            "width": "$size",
+            "height": "$size"
+          }
+        }
+      ]
+    },
+    "ipodDualBtn": {
+      "with": {
+        "glyph": "cast-off",
+        "glyphOn": "cast-on",
+        "cond": "false",
+        "w": 28,
+        "h": 26,
+        "size": 13,
+        "active": "0.0",
+        "pill": 1
+      },
+      "type": "button",
+      "action": "$action",
+      "label": "$label",
+      "style": {
+        "width": "$w",
+        "height": "$h",
+        "alignItems": "center",
+        "justifyContent": "center"
+      },
+      "children": [
+        {
+          "type": "shader",
+          "shader": "ipodbtn",
+          "uniforms": {
+            "btnHi": "=btnHi",
+            "btnLo": "=btnLo",
+            "borderCol": "=btnBorder",
+            "accentCol": "=accentCol",
+            "focusCol": "=focusCol",
+            "active": "$active",
+            "down": "=pressed ? 1.0 : 0.0",
+            "focused": "=hovered ? 1.0 : 0.0",
+            "pill": "$pill"
+          },
+          "style": {
+            "position": "absolute",
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+          }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyph",
+          "when": "=!($cond)",
+          "color": "=($active) > 0.5 ? onAccent : btnInk",
+          "style": {
+            "width": "$size",
+            "height": "$size"
+          }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyphOn",
+          "when": "=$cond",
+          "color": "=($active) > 0.5 ? onAccent : btnInk",
+          "style": {
+            "width": "$size",
+            "height": "$size"
+          }
+        }
+      ]
+    },
+    "ipodTopBar": {
+      "type": "box",
+      "style": {
+        "flexDirection": "row",
+        "alignItems": "center",
+        "justifyContent": "space-between",
+        "gap": 4
+      },
+      "children": [
+        {
+          "type": "box",
+          "style": {
+            "flex": 1,
+            "minWidth": 0,
+            "flexDirection": "row",
+            "alignItems": "center",
+            "gap": 4
+          },
+          "children": [
+            {
+              "use": "ipodPillBtn",
+              "action": "dj",
+              "with": {
+                "text": "DJ",
+                "label": "Guest DJ",
+                "w": 32,
+                "h": 26,
+                "active": "=dj > 0.5 ? 1.0 : 0.0"
+              }
+            },
+            {
+              "use": "ipodPillBtn",
+              "action": "eq",
+              "with": {
+                "text": "EQ",
+                "label": "Equalizer",
+                "w": 32,
+                "h": 26,
+                "active": "=eq ? 1.0 : 0.0"
+              }
+            },
+            {
+              "use": "ipodPillBtn",
+              "action": "lyrics",
+              "with": {
+                "text": "LYR",
+                "label": "Lyrics",
+                "w": 36,
+                "h": 26,
+                "active": "=lyricsOn ? 1.0 : 0.0"
+              }
+            },
+            {
+              "use": "ipodPillBtn",
+              "action": "signalPath",
+              "when": "=quality > 0",
+              "with": {
+                "text": "SIG",
+                "label": "Signal path",
+                "w": 36,
+                "h": 26
+              }
+            }
+          ]
+        },
+        {
+          "type": "box",
+          "style": {
+            "flexDirection": "row",
+            "alignItems": "center",
+            "gap": 4,
+            "flexShrink": 0
+          },
+          "children": [
+            {
+              "use": "ipodDualBtn",
+              "action": "cast",
+              "when": "!tv",
+              "with": {
+                "glyph": "cast-off",
+                "glyphOn": "cast-on",
+                "cond": "casting",
+                "label": "Cast",
+                "w": 28,
+                "h": 26,
+                "size": 13,
+                "active": "=casting ? 1.0 : 0.0"
+              }
+            },
+            {
+              "use": "ipodIconBtn",
+              "action": "speakers",
+              "when": "=!tv && mesh",
+              "with": {
+                "glyph": "speaker",
+                "label": "Speakers",
+                "w": 28,
+                "h": 26,
+                "size": 13,
+                "active": "=rooms > 1 ? 1.0 : 0.0"
+              }
+            },
+            {
+              "use": "ipodIconBtn",
+              "action": "queue",
+              "when": "!tv",
+              "with": {
+                "glyph": "queue",
+                "label": "Queue",
+                "w": 28,
+                "h": 26,
+                "size": 13
+              }
+            },
+            {
+              "use": "ipodIconBtn",
+              "action": "close",
+              "when": "!tv",
+              "with": {
+                "glyph": "chevron-down",
+                "label": "Close player",
+                "w": 28,
+                "h": 26,
+                "size": 13
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "ipodLcdHeader": {
+      "with": {
+        "btnAs": "lcdStageBtnP"
+      },
+      "type": "box",
+      "style": {
+        "height": 26,
+        "flexDirection": "row",
+        "alignItems": "center",
+        "justifyContent": "space-between",
+        "paddingHorizontal": 8,
+        "gap": 6
+      },
+      "styleTv": {
+        "height": 28
+      },
+      "children": [
+        {
+          "type": "box",
+          "style": {
+            "flexDirection": "row",
+            "alignItems": "center",
+            "gap": 5,
+            "flex": 1,
+            "minWidth": 0
+          },
+          "children": [
+            {
+              "type": "icon",
+              "icon": "play",
+              "when": "=playing",
+              "color": "=headerInk",
+              "style": {
+                "width": 10,
+                "height": 10
+              }
+            },
+            {
+              "type": "icon",
+              "icon": "pause",
+              "when": "=!playing",
+              "color": "=headerInk",
+              "style": {
+                "width": 10,
+                "height": 10
+              }
+            },
+            {
+              "type": "text",
+              "text": "{=lcdHeaderTitle}",
+              "font": "fonts/notosans-bold.ttf",
+              "size": 12,
+              "lineHeight": 16,
+              "color": "=headerInk",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "box",
+          "style": {
+            "flexDirection": "row",
+            "alignItems": "center",
+            "gap": 6,
+            "flexShrink": 0
+          },
+          "children": [
+            {
+              "type": "text",
+              "text": "{=queuePosition > 0 ? queuePosition : 1} of {queueLength}",
+              "when": "=queueLength > 0",
+              "font": "fonts/notosans-semibold.ttf",
+              "size": 11,
+              "lineHeight": 15,
+              "color": "=headerInk",
+              "lines": 1
+            },
+            {
+              "type": "box",
+              "as": "$btnAs",
+              "role": "button",
+              "label": "Switch LCD display between Art, Sonic EQ, and Brick",
+              "fill": "#33000000",
+              "stroke": "#66ffffff",
+              "strokeWidth": 1,
+              "radius": 4,
+              "hovered": {
+                "fill": "#66000000",
+                "stroke": "#ffffff"
+              },
+              "style": {
+                "minWidth": 34,
+                "paddingHorizontal": 6,
+                "height": 20,
+                "alignItems": "center",
+                "justifyContent": "center"
+              },
+              "styleTv": {
+                "minWidth": 42,
+                "height": 24
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "text": "{=stageBadge}",
+                  "font": "fonts/notosans-bold.ttf",
+                  "size": 11,
+                  "lineHeight": 14,
+                  "color": "=headerInk",
+                  "lines": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "ipodScrubber": {
+      "type": "box",
+      "style": {
+        "gap": 3,
+        "paddingHorizontal": 8,
+        "paddingBottom": 6
+      },
+      "children": [
+        {
+          "type": "box",
+          "style": {
+            "height": 18
+          },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "ipodscrubber",
+              "uniforms": {
+                "trackBg": "=trackBg",
+                "borderCol": "=lcdBorder",
+                "fillHi": "=accentHi",
+                "fillLo": "=accentCol",
+                "val": "=floor(progress * 400.0) / 400.0"
+              },
+              "style": {
+                "position": "absolute",
+                "left": 0,
+                "right": 0,
+                "top": 0,
+                "bottom": 0
+              }
+            },
+            {
+              "type": "seek",
+              "focusRing": true,
+              "color": "#00000000",
+              "track": "#00000000",
+              "style": {
+                "position": "absolute",
+                "left": 0,
+                "right": 0,
+                "top": 0,
+                "bottom": 0
+              }
+            }
+          ]
+        },
+        {
+          "type": "box",
+          "style": {
+            "flexDirection": "row",
+            "alignItems": "center",
+            "justifyContent": "space-between",
+            "gap": 8
+          },
+          "children": [
+            {
+              "type": "text",
+              "text": "{time}",
+              "font": "fonts/notosans-bold.ttf",
+              "size": 11,
+              "lineHeight": 14,
+              "color": "=lcdInk",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "text": "{format}",
+              "when": "=quality > 0 || bitrate > 0",
+              "font": "fonts/notosans-semibold.ttf",
+              "size": 11,
+              "lineHeight": 14,
+              "color": "=lcdMuted",
+              "align": "center",
+              "lines": 1,
+              "style": {
+                "flex": 1,
+                "minWidth": 0
+              }
+            },
+            {
+              "type": "text",
+              "text": "{end}",
+              "font": "fonts/notosans-bold.ttf",
+              "size": 11,
+              "lineHeight": 14,
+              "color": "=lcdInk",
+              "align": "right",
+              "lines": 1
+            }
+          ]
+        }
+      ]
+    },
+    "ipodWheelButtons": {
+      "with": {
+        "centerAs": "wheelCenterP",
+        "cSize": 66
+      },
+      "type": "box",
+      "style": {
+        "position": "absolute",
+        "left": 0,
+        "right": 0,
+        "top": 0,
+        "bottom": 0,
+        "alignItems": "center",
+        "justifyContent": "center"
+      },
+      "children": [
+        {
+          "type": "button",
+          "action": "menu",
+          "label": "Menu",
+          "fill": "#00000000",
+          "stroke": "#00000000",
+          "strokeWidth": 2,
+          "radius": 14,
+          "hovered": {
+            "fill": "=accentCol",
+            "stroke": "=focusCol"
+          },
+          "style": {
+            "position": "absolute",
+            "top": 8,
+            "width": 66,
+            "height": 28,
+            "alignItems": "center",
+            "justifyContent": "center"
+          },
+          "styleTv": {
+            "top": 5,
+            "width": 58,
+            "height": 24
+          },
+          "children": [
+            {
+              "type": "text",
+              "text": "MENU",
+              "font": "fonts/notosans-bold.ttf",
+              "size": 12,
+              "lineHeight": 15,
+              "tracking": 1.0,
+              "color": "=wheelInk",
+              "hovered": {
+                "color": "=onAccent"
+              },
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "button",
+          "action": "prev",
+          "label": "Previous track",
+          "fill": "#00000000",
+          "stroke": "#00000000",
+          "strokeWidth": 2,
+          "radius": 16,
+          "hovered": {
+            "fill": "=accentCol",
+            "stroke": "=focusCol"
+          },
+          "style": {
+            "position": "absolute",
+            "left": 8,
+            "width": 38,
+            "height": 38,
+            "alignItems": "center",
+            "justifyContent": "center"
+          },
+          "styleTv": {
+            "left": 4,
+            "width": 32,
+            "height": 32
+          },
+          "children": [
+            {
+              "type": "icon",
+              "icon": "previous",
+              "color": "=wheelInk",
+              "hovered": {
+                "color": "=onAccent"
+              },
+              "style": {
+                "width": 17,
+                "height": 17
+              }
+            }
+          ]
+        },
+        {
+          "type": "button",
+          "action": "next",
+          "label": "Next track",
+          "fill": "#00000000",
+          "stroke": "#00000000",
+          "strokeWidth": 2,
+          "radius": 16,
+          "hovered": {
+            "fill": "=accentCol",
+            "stroke": "=focusCol"
+          },
+          "style": {
+            "position": "absolute",
+            "right": 8,
+            "width": 38,
+            "height": 38,
+            "alignItems": "center",
+            "justifyContent": "center"
+          },
+          "styleTv": {
+            "right": 4,
+            "width": 32,
+            "height": 32
+          },
+          "children": [
+            {
+              "type": "icon",
+              "icon": "next",
+              "color": "=wheelInk",
+              "hovered": {
+                "color": "=onAccent"
+              },
+              "style": {
+                "width": 17,
+                "height": 17
+              }
+            }
+          ]
+        },
+        {
+          "type": "button",
+          "action": "toggle",
+          "buffering": "spinner",
+          "label": "Play or pause",
+          "fill": "#00000000",
+          "stroke": "#00000000",
+          "strokeWidth": 2,
+          "radius": 16,
+          "hovered": {
+            "fill": "=accentCol",
+            "stroke": "=focusCol"
+          },
+          "style": {
+            "position": "absolute",
+            "bottom": 8,
+            "width": 52,
+            "height": 32,
+            "alignItems": "center",
+            "justifyContent": "center"
+          },
+          "styleTv": {
+            "bottom": 4,
+            "width": 44,
+            "height": 26
+          },
+          "children": [
+            {
+              "type": "icon",
+              "icon": "pause",
+              "color": "=wheelInk",
+              "hovered": {
+                "color": "=onAccent"
+              },
+              "opacity": "=playing || buffering ? 1.0 : 0.0",
+              "style": {
+                "position": "absolute",
+                "width": 17,
+                "height": 17
+              }
+            },
+            {
+              "type": "icon",
+              "icon": "play",
+              "color": "=wheelInk",
+              "hovered": {
+                "color": "=onAccent"
+              },
+              "opacity": "=playing || buffering ? 0.0 : 1.0",
+              "translateX": 1.4,
+              "style": {
+                "position": "absolute",
+                "width": 17,
+                "height": 17
+              }
+            }
+          ]
+        },
+        {
+          "type": "box",
+          "as": "$centerAs",
+          "role": "button",
+          "label": "Center Select: cycle LCD view between Art, Sonic EQ, and Brick",
+          "style": {
+            "width": "$cSize",
+            "height": "$cSize",
+            "alignItems": "center",
+            "justifyContent": "center"
+          },
+          "styleTv": {
+            "width": 50,
+            "height": 50
+          },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "ipodbtn",
+              "uniforms": {
+                "btnHi": "=centerHi",
+                "btnLo": "=centerLo",
+                "borderCol": "=wheelRim",
+                "accentCol": "=accentCol",
+                "focusCol": "=focusCol",
+                "active": "=activeMode >= 0.5 ? 1.0 : 0.0",
+                "down": 0,
+                "focused": "=hovered ? 1.0 : 0.0",
+                "pill": 1
+              },
+              "style": {
+                "position": "absolute",
+                "left": 0,
+                "right": 0,
+                "top": 0,
+                "bottom": 0
+              }
+            },
+            {
+              "type": "text",
+              "text": "{=stageBadge}",
+              "font": "fonts/notosans-bold.ttf",
+              "size": 11,
+              "lineHeight": 14,
+              "tracking": 0.6,
+              "color": "=activeMode >= 0.5 ? onAccent : centerInk",
+              "lines": 1
+            }
+          ]
+        }
+      ]
+    },
+    "ipodClickWheel": {
+      "with": {
+        "centerAs": "wheelCenterP",
+        "centerAsAlt": "wheelCenterPTv",
+        "wSize": 192,
+        "cSize": 66
+      },
+      "type": "box",
+      "style": {
+        "width": "$wSize",
+        "height": "$wSize",
+        "alignItems": "center",
+        "justifyContent": "center"
+      },
+      "styleTv": {
+        "width": 148,
+        "height": 148
+      },
+      "children": [
+        {
+          "type": "dial",
+          "when": "=!tv && volumeControl < 2",
+          "motion": "ring",
+          "targets": "volume",
+          "inner": 0.36,
+          "haptic": "tick",
+          "label": "Click Wheel volume dial",
+          "style": {
+            "width": "100%",
+            "height": "100%",
+            "alignItems": "center",
+            "justifyContent": "center"
+          },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "ipodwheel",
+              "uniforms": {
+                "wheelHi": "=wheelHi",
+                "wheelLo": "=wheelLo",
+                "rimCol": "=wheelRim",
+                "accentCol": "=accentCol",
+                "focusCol": "=focusCol",
+                "dialAt": "=dialAt",
+                "dialTouch": "=dialTouch",
+                "vol": "=muted ? 0.0 : floor(volume * 100.0) / 100.0",
+                "focused": "=hovered ? 1.0 : 0.0"
+              },
+              "style": {
+                "position": "absolute",
+                "left": 0,
+                "right": 0,
+                "top": 0,
+                "bottom": 0
+              }
+            },
+            {
+              "use": "ipodWheelButtons",
+              "with": {
+                "centerAs": "$centerAs",
+                "cSize": "$cSize"
+              }
+            }
+          ]
+        },
+        {
+          "type": "dial",
+          "when": "=tv || volumeControl >= 2",
+          "motion": "ring",
+          "targets": "seek",
+          "inner": 0.36,
+          "haptic": "tick",
+          "label": "Click Wheel seek dial",
+          "style": {
+            "width": "100%",
+            "height": "100%",
+            "alignItems": "center",
+            "justifyContent": "center"
+          },
+          "children": [
+            {
+              "type": "shader",
+              "shader": "ipodwheel",
+              "uniforms": {
+                "wheelHi": "=wheelHi",
+                "wheelLo": "=wheelLo",
+                "rimCol": "=wheelRim",
+                "accentCol": "=accentCol",
+                "focusCol": "=focusCol",
+                "dialAt": "=dialAt",
+                "dialTouch": "=dialTouch",
+                "vol": "=floor(progress * 400.0) / 400.0",
+                "focused": "=hovered ? 1.0 : 0.0"
+              },
+              "style": {
+                "position": "absolute",
+                "left": 0,
+                "right": 0,
+                "top": 0,
+                "bottom": 0
+              }
+            },
+            {
+              "use": "ipodWheelButtons",
+              "with": {
+                "centerAs": "$centerAsAlt",
+                "cSize": "$cSize"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "ipodAuxCluster": {
+      "type": "box",
+      "style": {
+        "flexDirection": "row",
+        "alignItems": "center",
+        "justifyContent": "center",
+        "gap": 8
+      },
+      "children": [
+        {
+          "use": "ipodIconBtn",
+          "action": "shuffle",
+          "with": {
+            "glyph": "shuffle",
+            "label": "Shuffle",
+            "w": 36,
+            "h": 28,
+            "size": 14,
+            "active": "=shuffled ? 1.0 : 0.0"
+          }
+        },
+        {
+          "use": "ipodDualBtn",
+          "action": "repeat",
+          "with": {
+            "glyph": "repeat",
+            "glyphOn": "repeat-one",
+            "cond": "repeat == 1",
+            "label": "Repeat",
+            "w": 36,
+            "h": 28,
+            "size": 14,
+            "active": "=repeat > 0 ? 1.0 : 0.0"
+          }
+        },
+        {
+          "use": "ipodDualBtn",
+          "action": "mute",
+          "when": "=!tv && volumeControl < 2",
+          "with": {
+            "glyph": "volume-high",
+            "glyphOn": "volume-mute",
+            "cond": "muted",
+            "label": "Mute",
+            "w": 36,
+            "h": 28,
+            "size": 14,
+            "active": "=muted ? 1.0 : 0.0"
+          }
+        },
+        {
+          "type": "text",
+          "when": "=!tv && volumeControl < 2",
+          "text": "{=volume|percent}",
+          "font": "fonts/notosans-bold.ttf",
+          "size": 11,
+          "lineHeight": 14,
+          "color": "=bodyMuted",
+          "lines": 1,
+          "style": {
+            "minWidth": 34
+          }
+        }
+      ]
+    }
+  },
+  "root": {
+    "type": "box",
+    "bleed": true,
+    "fill": "=bodyCol",
+    "style": {
+      "flex": 1
+    },
+    "children": [
+      {
+        "type": "shader",
+        "shader": "ipodbody",
+        "bleed": true,
+        "fixed": true,
+        "uniforms": {
+          "plateHi": "=plateHi",
+          "plateLo": "=plateLo",
+          "rimCol": "=rimCol",
+          "isDark": "=isDark"
+        },
+        "style": {
+          "position": "absolute",
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "when": "portrait",
+        "type": "box",
+        "safe": "both",
+        "style": {
+          "flex": 1,
+          "paddingHorizontal": 10,
+          "paddingTop": 18,
+          "paddingBottom": 8,
+          "gap": 8
+        },
+        "styleTv": {
+          "paddingTop": 10,
+          "paddingBottom": 6,
+          "gap": 6
+        },
+        "children": [
+          {
+            "use": "ipodTopBar"
+          },
+          {
+            "type": "box",
+            "style": {
+              "flex": 1,
+              "minHeight": 0,
+              "width": "100%",
+              "padding": 5,
+              "gap": 4
+            },
+            "children": [
+              {
+                "type": "shader",
+                "shader": "ipodlcd",
+                "uniforms": {
+                  "lcdBg": "=lcdBg",
+                  "bezelCol": "=bezelCol",
+                  "headerHi": "=headerHi",
+                  "headerLo": "=headerLo",
+                  "borderCol": "=lcdBorder",
+                  "focusCol": "=focusCol",
+                  "headerH": "=tv ? 28.0 : 26.0",
+                  "focused": 0
+                },
+                "style": {
+                  "position": "absolute",
+                  "left": 0,
+                  "right": 0,
+                  "top": 0,
+                  "bottom": 0
+                }
+              },
+              {
+                "use": "ipodLcdHeader",
+                "with": {
+                  "btnAs": "lcdStageBtnP"
+                }
+              },
+              {
+                "type": "box",
+                "when": "=!lyricsOn && activeMode < 0.5",
+                "style": {
+                  "flex": 1,
+                  "minHeight": 0,
+                  "width": "100%",
+                  "paddingHorizontal": 8,
+                  "paddingVertical": 4,
+                  "gap": 8,
+                  "flexDirection": "row",
+                  "alignItems": "center"
+                },
+                "children": [
+                  {
+                    "type": "box",
+                    "style": {
+                      "width": "48%",
+                      "height": "100%",
+                      "maxWidth": 210,
+                      "maxHeight": 210,
+                      "alignItems": "center",
+                      "justifyContent": "center"
+                    },
+                    "styleTv": {
+                      "width": 184,
+                      "height": 184
+                    },
+                    "children": [
+                      {
+                        "type": "art",
+                        "contain": true,
+                        "containAlign": "center",
+                        "radius": 3,
+                        "stroke": "=lcdBorder",
+                        "strokeWidth": 1,
+                        "style": {
+                          "width": "100%",
+                          "maxWidth": "100%",
+                          "maxHeight": "100%",
+                          "aspectRatio": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "box",
+                    "style": {
+                      "flex": 1,
+                      "minWidth": 0,
+                      "gap": 4,
+                      "justifyContent": "center"
+                    },
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "{title}",
+                        "font": "fonts/notosans-bold.ttf",
+                        "size": 16,
+                        "lineHeight": 21,
+                        "color": "=lcdInk",
+                        "lines": 1,
+                        "scroll": "bounce"
+                      },
+                      {
+                        "type": "text",
+                        "text": "{artist}",
+                        "font": "fonts/notosans-semibold.ttf",
+                        "size": 13,
+                        "lineHeight": 17,
+                        "color": "=lcdInk",
+                        "lines": 1
+                      },
+                      {
+                        "type": "text",
+                        "text": "{albumYear}",
+                        "font": "fonts/notosans-regular.ttf",
+                        "size": 12,
+                        "lineHeight": 16,
+                        "color": "=lcdMuted",
+                        "lines": 1
+                      },
+                      {
+                        "type": "rating",
+                        "color": "=accentCol",
+                        "track": "=lcdBorder",
+                        "size": 10,
+                        "gap": 2,
+                        "style": {
+                          "marginTop": 2
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "when": "=!lyricsOn && activeMode >= 0.5",
+                "style": {
+                  "flex": 1,
+                  "minHeight": 0,
+                  "width": "100%",
+                  "paddingHorizontal": 6,
+                  "gap": 2
+                },
+                "children": [
+                  {
+                    "type": "box",
+                    "style": {
+                      "flexDirection": "row",
+                      "alignItems": "center",
+                      "justifyContent": "space-between",
+                      "paddingHorizontal": 4,
+                      "gap": 8
+                    },
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "{title}",
+                        "font": "fonts/notosans-bold.ttf",
+                        "size": 12,
+                        "lineHeight": 16,
+                        "color": "=lcdInk",
+                        "lines": 1,
+                        "scroll": "once",
+                        "style": {
+                          "flex": 1,
+                          "minWidth": 0
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "text": "{artist}",
+                        "font": "fonts/notosans-regular.ttf",
+                        "size": 11,
+                        "lineHeight": 15,
+                        "color": "=lcdMuted",
+                        "lines": 1,
+                        "style": {
+                          "maxWidth": "42%"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "shader",
+                    "shader": "ipodviz",
+                    "data": {
+                      "bars": "specB",
+                      "peaksBuf": "peakB"
+                    },
+                    "uniforms": {
+                      "mode": "=activeMode",
+                      "animT": "=animT",
+                      "meterL": "=meterL",
+                      "meterR": "=meterR",
+                      "beatGlow": "=beatGlow",
+                      "lcdBg": "=lcdBg",
+                      "inkCol": "=lcdInk",
+                      "mutedCol": "=lcdMuted",
+                      "accentCol": "=accentCol",
+                      "hiCol": "=accentHi"
+                    },
+                    "style": {
+                      "flex": 1,
+                      "minHeight": 0,
+                      "width": "100%"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "when": "=lyricsOn",
+                "style": {
+                  "flex": 1,
+                  "minHeight": 0,
+                  "width": "100%",
+                  "paddingHorizontal": 10,
+                  "paddingVertical": 4
+                },
+                "children": [
+                  {
+                    "type": "lyrics",
+                    "font": "fonts/notosans-bold.ttf",
+                    "size": 18,
+                    "color": "=lcdMuted",
+                    "sung": "=accentCol",
+                    "style": {
+                      "flex": 1,
+                      "width": "100%",
+                      "height": "100%"
+                    }
+                  }
+                ]
+              },
+              {
+                "use": "ipodScrubber"
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "style": {
+              "alignItems": "center",
+              "justifyContent": "center",
+              "gap": 8
+            },
+            "styleTv": {
+              "flexDirection": "row",
+              "gap": 16
+            },
+            "children": [
+              {
+                "use": "ipodClickWheel",
+                "with": {
+                  "centerAs": "wheelCenterP",
+                  "centerAsAlt": "wheelCenterPTv",
+                  "wSize": 192,
+                  "cSize": 66
+                }
+              },
+              {
+                "use": "ipodAuxCluster"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "when": "landscape",
+        "type": "box",
+        "safe": "both",
+        "style": {
+          "flex": 1,
+          "paddingHorizontal": 12,
+          "paddingTop": 14,
+          "paddingBottom": 8,
+          "gap": 8
+        },
+        "children": [
+          {
+            "use": "ipodTopBar"
+          },
+          {
+            "type": "box",
+            "style": {
+              "flex": 1,
+              "minHeight": 0,
+              "flexDirection": "row",
+              "alignItems": "center",
+              "gap": 14
+            },
+            "children": [
+              {
+                "type": "box",
+                "style": {
+                  "flex": 1,
+                  "minWidth": 0,
+                  "height": "100%",
+                  "padding": 5,
+                  "gap": 4
+                },
+                "children": [
+                  {
+                    "type": "shader",
+                    "shader": "ipodlcd",
+                    "uniforms": {
+                      "lcdBg": "=lcdBg",
+                      "bezelCol": "=bezelCol",
+                      "headerHi": "=headerHi",
+                      "headerLo": "=headerLo",
+                      "borderCol": "=lcdBorder",
+                      "focusCol": "=focusCol",
+                      "headerH": "=tv ? 28.0 : 26.0",
+                      "focused": 0
+                    },
+                    "style": {
+                      "position": "absolute",
+                      "left": 0,
+                      "right": 0,
+                      "top": 0,
+                      "bottom": 0
+                    }
+                  },
+                  {
+                    "use": "ipodLcdHeader",
+                    "with": {
+                      "btnAs": "lcdStageBtnL"
+                    }
+                  },
+                  {
+                    "type": "box",
+                    "when": "=!lyricsOn && activeMode < 0.5",
+                    "style": {
+                      "flex": 1,
+                      "minHeight": 0,
+                      "width": "100%",
+                      "paddingHorizontal": 10,
+                      "paddingVertical": 6,
+                      "gap": 12,
+                      "flexDirection": "row",
+                      "alignItems": "center"
+                    },
+                    "children": [
+                      {
+                        "type": "box",
+                        "style": {
+                          "height": "100%",
+                          "maxWidth": "46%",
+                          "aspectRatio": 1,
+                          "alignItems": "center",
+                          "justifyContent": "center"
+                        },
+                        "children": [
+                          {
+                            "type": "art",
+                            "contain": true,
+                            "containAlign": "center",
+                            "radius": 3,
+                            "stroke": "=lcdBorder",
+                            "strokeWidth": 1,
+                            "style": {
+                              "width": "100%",
+                              "maxWidth": "100%",
+                              "maxHeight": "100%",
+                              "aspectRatio": 1
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "type": "box",
+                        "style": {
+                          "flex": 1,
+                          "minWidth": 0,
+                          "gap": 5,
+                          "justifyContent": "center"
+                        },
+                        "children": [
+                          {
+                            "type": "text",
+                            "text": "{title}",
+                            "font": "fonts/notosans-bold.ttf",
+                            "size": 19,
+                            "lineHeight": 24,
+                            "color": "=lcdInk",
+                            "lines": 1,
+                            "scroll": "bounce"
+                          },
+                          {
+                            "type": "text",
+                            "text": "{artist}",
+                            "font": "fonts/notosans-semibold.ttf",
+                            "size": 14,
+                            "lineHeight": 19,
+                            "color": "=lcdInk",
+                            "lines": 1
+                          },
+                          {
+                            "type": "text",
+                            "text": "{albumYear}",
+                            "font": "fonts/notosans-regular.ttf",
+                            "size": 13,
+                            "lineHeight": 17,
+                            "color": "=lcdMuted",
+                            "lines": 1
+                          },
+                          {
+                            "type": "rating",
+                            "color": "=accentCol",
+                            "track": "=lcdBorder",
+                            "size": 11,
+                            "gap": 2,
+                            "style": {
+                              "marginTop": 2
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "box",
+                    "when": "=!lyricsOn && activeMode >= 0.5",
+                    "style": {
+                      "flex": 1,
+                      "minHeight": 0,
+                      "width": "100%",
+                      "paddingHorizontal": 8,
+                      "gap": 2
+                    },
+                    "children": [
+                      {
+                        "type": "box",
+                        "style": {
+                          "flexDirection": "row",
+                          "alignItems": "center",
+                          "justifyContent": "space-between",
+                          "paddingHorizontal": 4,
+                          "gap": 8
+                        },
+                        "children": [
+                          {
+                            "type": "text",
+                            "text": "{title}",
+                            "font": "fonts/notosans-bold.ttf",
+                            "size": 13,
+                            "lineHeight": 17,
+                            "color": "=lcdInk",
+                            "lines": 1,
+                            "scroll": "once",
+                            "style": {
+                              "flex": 1,
+                              "minWidth": 0
+                            }
+                          },
+                          {
+                            "type": "text",
+                            "text": "{artist}",
+                            "font": "fonts/notosans-regular.ttf",
+                            "size": 12,
+                            "lineHeight": 16,
+                            "color": "=lcdMuted",
+                            "lines": 1,
+                            "style": {
+                              "maxWidth": "42%"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "type": "shader",
+                        "shader": "ipodviz",
+                        "data": {
+                          "bars": "specB",
+                          "peaksBuf": "peakB"
+                        },
+                        "uniforms": {
+                          "mode": "=activeMode",
+                          "animT": "=animT",
+                          "meterL": "=meterL",
+                          "meterR": "=meterR",
+                          "beatGlow": "=beatGlow",
+                          "lcdBg": "=lcdBg",
+                          "inkCol": "=lcdInk",
+                          "mutedCol": "=lcdMuted",
+                          "accentCol": "=accentCol",
+                          "hiCol": "=accentHi"
+                        },
+                        "style": {
+                          "flex": 1,
+                          "minHeight": 0,
+                          "width": "100%"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "box",
+                    "when": "=lyricsOn",
+                    "style": {
+                      "flex": 1,
+                      "minHeight": 0,
+                      "width": "100%",
+                      "paddingHorizontal": 12,
+                      "paddingVertical": 6
+                    },
+                    "children": [
+                      {
+                        "type": "lyrics",
+                        "font": "fonts/notosans-bold.ttf",
+                        "size": 20,
+                        "color": "=lcdMuted",
+                        "sung": "=accentCol",
+                        "style": {
+                          "flex": 1,
+                          "width": "100%",
+                          "height": "100%"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "use": "ipodScrubber"
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "style": {
+                  "width": 224,
+                  "alignItems": "center",
+                  "justifyContent": "center",
+                  "gap": 10,
+                  "flexShrink": 0
+                },
+                "children": [
+                  {
+                    "use": "ipodClickWheel",
+                    "with": {
+                      "centerAs": "wheelCenterL",
+                      "centerAsAlt": "wheelCenterLTv",
+                      "wSize": 204,
+                      "cSize": 70
+                    }
+                  },
+                  {
+                    "use": "ipodAuxCluster"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "safe": "top",
+        "when": "=!tv && hasGrabber",
+        "style": {
+          "position": "absolute",
+          "left": 0,
+          "right": 0,
+          "top": 2,
+          "alignItems": "center"
+        },
+        "children": [
+          {
+            "type": "box",
+            "fill": "=rimCol",
+            "radius": 2,
+            "style": {
+              "width": 44,
+              "height": 4
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "below": {
+    "type": "box",
+    "fill": "=beside ? #00000000 : bodyCol",
+    "style": {
+      "paddingHorizontal": 10,
+      "paddingTop": 8,
+      "paddingBottom": 16,
+      "gap": 6
+    },
+    "styleBeside": {
+      "flex": 1,
+      "paddingHorizontal": 10,
+      "paddingTop": 14,
+      "paddingBottom": 16
+    },
+    "children": [
+      {
+        "type": "box",
+        "when": "=listenTogether > 0",
+        "fill": "=bezelCol",
+        "stroke": "=accentCol",
+        "strokeWidth": 2,
+        "radius": 6,
+        "style": {
+          "flexDirection": "row",
+          "alignItems": "center",
+          "padding": 8,
+          "gap": 8
+        },
+        "children": [
+          {
+            "type": "box",
+            "style": {
+              "flex": 1,
+              "minWidth": 0,
+              "gap": 2
+            },
+            "children": [
+              {
+                "type": "text",
+                "text": "{party}",
+                "font": "fonts/notosans-bold.ttf",
+                "size": 12,
+                "lineHeight": 16,
+                "color": "#ffffff",
+                "lines": 1
+              },
+              {
+                "type": "text",
+                "text": "{partyStatus}",
+                "when": "=listenTogether == 1",
+                "font": "fonts/notosans-regular.ttf",
+                "size": 11,
+                "lineHeight": 15,
+                "color": "#dbeafe",
+                "lines": 1
+              },
+              {
+                "type": "text",
+                "text": "{roomStatus}",
+                "when": "=listenTogether == 2",
+                "font": "fonts/notosans-regular.ttf",
+                "size": 11,
+                "lineHeight": 15,
+                "color": "#dbeafe",
+                "lines": 1
+              }
+            ]
+          },
+          {
+            "use": "ipodIconBtn",
+            "action": "room",
+            "with": {
+              "glyph": "watch-together",
+              "label": "Room",
+              "w": 32,
+              "h": 30,
+              "size": 14,
+              "active": "1.0"
+            }
+          },
+          {
+            "type": "box",
+            "when": "=partyQr",
+            "fill": "#ffffff",
+            "radius": 4,
+            "style": {
+              "padding": 3
+            },
+            "children": [
+              {
+                "type": "art",
+                "image": "partyQr",
+                "style": {
+                  "width": 48,
+                  "height": 48
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "fill": "=headerLo",
+        "radius": 6,
+        "style": {
+          "flexDirection": "row",
+          "alignItems": "center",
+          "justifyContent": "space-between",
+          "paddingHorizontal": 10,
+          "paddingVertical": 5
+        },
+        "children": [
+          {
+            "type": "text",
+            "text": "TRACKLIST",
+            "font": "fonts/notosans-bold.ttf",
+            "size": 11,
+            "lineHeight": 15,
+            "tracking": 0.9,
+            "color": "=headerInk",
+            "lines": 1
+          },
+          {
+            "type": "text",
+            "text": "{=queuePosition > 0 ? queuePosition : 1} of {queueLength}",
+            "when": "=queueLength > 0",
+            "font": "fonts/notosans-semibold.ttf",
+            "size": 11,
+            "lineHeight": 15,
+            "color": "=headerInk",
+            "lines": 1
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "fill": "=lcdBg",
+        "stroke": "=lcdBorder",
+        "strokeWidth": 1,
+        "radius": 7,
+        "style": {
+          "flex": 1,
+          "minHeight": 0,
+          "padding": 4
+        },
+        "children": [
+          {
+            "type": "box",
+            "scrolls": true,
+            "follow": "current",
+            "style": {
+              "gap": 2,
+              "paddingTop": 2
+            },
+            "styleBeside": {
+              "flex": 1,
+              "minHeight": 0
+            },
+            "children": [
+              {
+                "type": "repeat",
+                "of": "queue",
+                "from": -2,
+                "when": "=listenTogether == 0",
+                "item": {
+                  "type": "button",
+                  "action": "play",
+                  "fill": "#00000000",
+                  "stroke": "#00000000",
+                  "strokeWidth": 2,
+                  "radius": 5,
+                  "current": {
+                    "fill": "=rowCurBg",
+                    "stroke": "=accentHi"
+                  },
+                  "hovered": {
+                    "fill": "=rowCurBg",
+                    "stroke": "=focusCol"
+                  },
+                  "style": {
+                    "flexDirection": "row",
+                    "alignItems": "center",
+                    "height": 48,
+                    "paddingHorizontal": 8,
+                    "gap": 8
+                  },
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "{=queuePosition > 0 ? queuePosition + item.rel : item.index + 1}.",
+                      "font": "fonts/notosans-semibold.ttf",
+                      "size": 11,
+                      "lineHeight": 15,
+                      "color": "=lcdMuted",
+                      "current": {
+                        "color": "=rowCurSub"
+                      },
+                      "hovered": {
+                        "color": "=rowCurSub"
+                      },
+                      "align": "right",
+                      "lines": 1,
+                      "style": {
+                        "width": 24
+                      }
+                    },
+                    {
+                      "type": "art",
+                      "image": "item",
+                      "radius": 3,
+                      "style": {
+                        "width": 32,
+                        "height": 32
+                      }
+                    },
+                    {
+                      "type": "box",
+                      "style": {
+                        "flex": 1,
+                        "minWidth": 0,
+                        "gap": 1
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "text": "{item.title}",
+                          "font": "fonts/notosans-bold.ttf",
+                          "size": 12,
+                          "lineHeight": 16,
+                          "color": "=lcdInk",
+                          "current": {
+                            "color": "=rowCurInk"
+                          },
+                          "hovered": {
+                            "color": "=rowCurInk"
+                          },
+                          "lines": 1
+                        },
+                        {
+                          "type": "text",
+                          "text": "{item.artist}[ · {item.album}]",
+                          "font": "fonts/notosans-regular.ttf",
+                          "size": 11,
+                          "lineHeight": 14,
+                          "color": "=lcdMuted",
+                          "current": {
+                            "color": "=rowCurSub"
+                          },
+                          "hovered": {
+                            "color": "=rowCurSub"
+                          },
+                          "lines": 1
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rating",
+                      "color": "=accentCol",
+                      "current": {
+                        "color": "=rowCurInk"
+                      },
+                      "hovered": {
+                        "color": "=rowCurInk"
+                      },
+                      "size": 8,
+                      "style": {
+                        "width": 44,
+                        "justifyContent": "flex-end"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "text": "{item.duration}",
+                      "font": "fonts/notosans-semibold.ttf",
+                      "size": 11,
+                      "lineHeight": 15,
+                      "color": "=lcdMuted",
+                      "current": {
+                        "color": "=rowCurSub"
+                      },
+                      "hovered": {
+                        "color": "=rowCurSub"
+                      },
+                      "align": "right",
+                      "lines": 1,
+                      "style": {
+                        "minWidth": 38
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "repeat",
+                "of": "queue",
+                "from": "next",
+                "pool": false,
+                "when": "=listenTogether > 0",
+                "item": {
+                  "type": "button",
+                  "action": "play",
+                  "fill": "#00000000",
+                  "stroke": "#00000000",
+                  "strokeWidth": 2,
+                  "radius": 5,
+                  "hovered": {
+                    "fill": "=rowCurBg",
+                    "stroke": "=focusCol"
+                  },
+                  "style": {
+                    "flexDirection": "row",
+                    "alignItems": "center",
+                    "height": 50,
+                    "paddingHorizontal": 8,
+                    "gap": 8
+                  },
+                  "children": [
+                    {
+                      "type": "box",
+                      "style": {
+                        "width": 32,
+                        "height": 32
+                      },
+                      "children": [
+                        {
+                          "type": "art",
+                          "image": "item",
+                          "radius": 3,
+                          "style": {
+                            "width": 32,
+                            "height": 32
+                          }
+                        },
+                        {
+                          "type": "art",
+                          "image": "itemAddedBy",
+                          "radius": 3,
+                          "style": {
+                            "position": "absolute",
+                            "right": -4,
+                            "bottom": -4,
+                            "width": 14,
+                            "height": 14
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "box",
+                      "style": {
+                        "flex": 1,
+                        "minWidth": 0,
+                        "gap": 1
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "text": "{item.title}",
+                          "font": "fonts/notosans-bold.ttf",
+                          "size": 12,
+                          "lineHeight": 16,
+                          "color": "=lcdInk",
+                          "hovered": {
+                            "color": "=rowCurInk"
+                          },
+                          "lines": 1
+                        },
+                        {
+                          "type": "text",
+                          "text": "{item.artist}[ · {item.addedBy}'s pick]",
+                          "when": "=!item.addedByMe",
+                          "font": "fonts/notosans-regular.ttf",
+                          "size": 11,
+                          "lineHeight": 14,
+                          "color": "=lcdMuted",
+                          "hovered": {
+                            "color": "=rowCurSub"
+                          },
+                          "lines": 1
+                        },
+                        {
+                          "type": "text",
+                          "text": "{item.artist} · Your pick",
+                          "when": "=item.addedByMe",
+                          "font": "fonts/notosans-semibold.ttf",
+                          "size": 11,
+                          "lineHeight": 14,
+                          "color": "=accentCol",
+                          "hovered": {
+                            "color": "=rowCurInk"
+                          },
+                          "lines": 1
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "{item.duration}",
+                      "font": "fonts/notosans-semibold.ttf",
+                      "size": 11,
+                      "lineHeight": 15,
+                      "color": "=lcdMuted",
+                      "hovered": {
+                        "color": "=rowCurSub"
+                      },
+                      "align": "right",
+                      "lines": 1,
+                      "style": {
+                        "minWidth": 38
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "box",
+                "when": "=poolSongs > 0",
+                "style": {
+                  "marginTop": 6,
+                  "gap": 3
+                },
+                "children": [
+                  {
+                    "type": "box",
+                    "fill": "=headerLo",
+                    "radius": 4,
+                    "style": {
+                      "flexDirection": "row",
+                      "justifyContent": "space-between",
+                      "paddingHorizontal": 8,
+                      "paddingVertical": 4
+                    },
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "POOL",
+                        "font": "fonts/notosans-bold.ttf",
+                        "size": 11,
+                        "lineHeight": 14,
+                        "tracking": 0.9,
+                        "color": "=headerInk",
+                        "lines": 1
+                      },
+                      {
+                        "type": "text",
+                        "text": "{=poolSongs} waiting",
+                        "font": "fonts/notosans-semibold.ttf",
+                        "size": 11,
+                        "lineHeight": 14,
+                        "color": "=headerInk",
+                        "lines": 1
+                      }
+                    ]
+                  },
+                  {
+                    "type": "repeat",
+                    "of": "queue",
+                    "from": "pool",
+                    "item": {
+                      "type": "button",
+                      "action": "play",
+                      "opacity": 0.88,
+                      "fill": "#00000000",
+                      "stroke": "#00000000",
+                      "strokeWidth": 2,
+                      "radius": 5,
+                      "hovered": {
+                        "fill": "=rowCurBg",
+                        "stroke": "=focusCol",
+                        "opacity": 1.0
+                      },
+                      "style": {
+                        "flexDirection": "row",
+                        "alignItems": "center",
+                        "height": 48,
+                        "paddingHorizontal": 8,
+                        "gap": 8
+                      },
+                      "children": [
+                        {
+                          "type": "box",
+                          "style": {
+                            "width": 30,
+                            "height": 30
+                          },
+                          "children": [
+                            {
+                              "type": "art",
+                              "image": "item",
+                              "radius": 3,
+                              "style": {
+                                "width": 30,
+                                "height": 30
+                              }
+                            },
+                            {
+                              "type": "art",
+                              "image": "itemAddedBy",
+                              "radius": 3,
+                              "style": {
+                                "position": "absolute",
+                                "right": -4,
+                                "bottom": -4,
+                                "width": 14,
+                                "height": 14
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "box",
+                          "style": {
+                            "flex": 1,
+                            "minWidth": 0,
+                            "gap": 1
+                          },
+                          "children": [
+                            {
+                              "type": "text",
+                              "text": "{item.title}",
+                              "font": "fonts/notosans-bold.ttf",
+                              "size": 12,
+                              "lineHeight": 16,
+                              "color": "=lcdInk",
+                              "hovered": {
+                                "color": "=rowCurInk"
+                              },
+                              "lines": 1
+                            },
+                            {
+                              "type": "text",
+                              "text": "{item.artist}[ · {item.addedBy}'s pick]",
+                              "when": "=!item.addedByMe",
+                              "font": "fonts/notosans-regular.ttf",
+                              "size": 11,
+                              "lineHeight": 14,
+                              "color": "=lcdMuted",
+                              "hovered": {
+                                "color": "=rowCurSub"
+                              },
+                              "lines": 1
+                            },
+                            {
+                              "type": "text",
+                              "text": "{item.artist} · Your pick",
+                              "when": "=item.addedByMe",
+                              "font": "fonts/notosans-semibold.ttf",
+                              "size": 11,
+                              "lineHeight": 14,
+                              "color": "=accentCol",
+                              "hovered": {
+                                "color": "=rowCurInk"
+                              },
+                              "lines": 1
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "{item.duration}",
+                          "font": "fonts/notosans-semibold.ttf",
+                          "size": 11,
+                          "lineHeight": 15,
+                          "color": "=lcdMuted",
+                          "hovered": {
+                            "color": "=rowCurSub"
+                          },
+                          "align": "right",
+                          "lines": 1,
+                          "style": {
+                            "minWidth": 38
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,49 @@
+uniform float2 resolution;
+uniform float4 keyBg;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 headCol;
+uniform float primary; // 1 = PLAY/PAUSE key
+uniform float lit;     // 0..1 hover / TV focus
+uniform float down;    // 0..1 pressed
+uniform float active;  // 0..1 toggled on
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+
+  // Hard 0px terminal cell — zero border radius.
+  float3 col = keyBg.rgb;
+
+  if (primary > 0.5) {
+    col = mix(keyBg.rgb, accentCol.rgb, 0.16 + lit * 0.24);
+  } else if (active > 0.5) {
+    col = mix(keyBg.rgb, accentCol.rgb, 0.20 + lit * 0.18);
+  } else {
+    col = mix(keyBg.rgb, accentCol.rgb, lit * 0.22);
+  }
+
+  // Subtle inward phosphor glow when active or focused.
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (lit > 0.05 || active > 0.5 || primary > 0.5) {
+    float insetGlow = exp(-edge * 0.22) * (lit > 0.05 ? 0.34 : 0.16);
+    col = mix(col, accentCol.rgb, insetGlow);
+  }
+
+  // Press feedback flash.
+  col = mix(col, headCol.rgb, down * 0.18);
+
+  // Top illuminated rule when toggled active.
+  if (active > 0.5 && p.y < 2.5) {
+    col = accentCol.rgb;
+  }
+
+  // Crisp 1px terminal border (2px blazing phosphor on hover / TV focus).
+  float bw = lit > 0.05 ? 2.0 : (primary > 0.5 || active > 0.5 ? 1.4 : 1.0);
+  if (edge < bw) {
+    col = lit > 0.05 ? headCol.rgb : (primary > 0.5 || active > 0.5 ? accentCol.rgb : borderCol.rgb);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

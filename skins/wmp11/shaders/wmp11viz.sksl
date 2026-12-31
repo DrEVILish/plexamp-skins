@@ -1,0 +1,127 @@
+uniform float2 resolution;
+uniform float edition;  // 0=Obsidian, 1=Sapphire, 2=Live Light, 3=Live Dark
+uniform float beatE;    // 0..1 real bass_beat glow
+uniform shader bars;    // 20x1 specB
+uniform shader peaks;   // 20x1 specP
+uniform shader scopeL;  // 64x1 waveLBuf
+uniform shader scopeR;  // 64x1 waveRBuf
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(dot(ba, ba), 0.00001);
+  float t = clamp(dot(pa, ba) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 uv = p / float2(w, h);
+
+  // WMP 11 Alchemy / Battery deep black-glass visualizer stage!
+  float3 bgTop = float3(0.015, 0.025, 0.055);
+  float3 bgBot = float3(0.025, 0.075, 0.165);
+  float3 barLo = float3(0.08, 0.42, 0.94);
+  float3 barHi = float3(0.45, 0.88, 1.00);
+  float3 scopeAccent = float3(0.32, 0.82, 1.00);
+
+  if (edition > 0.5 && edition < 1.5) {
+    bgTop = float3(0.020, 0.050, 0.120);
+    bgBot = float3(0.040, 0.130, 0.280);
+    barLo = float3(0.14, 0.52, 1.00);
+    barHi = float3(0.66, 0.94, 1.00);
+  } else if (edition > 1.5) {
+    // Windows Live Messenger lime + electric cyan neon bars!
+    bgTop = float3(0.020, 0.055, 0.100);
+    bgBot = float3(0.035, 0.125, 0.195);
+    barLo = float3(0.12, 0.58, 0.94);
+    barHi = float3(0.46, 0.94, 0.36);
+    scopeAccent = float3(0.54, 0.98, 0.46);
+  }
+
+  float3 col = mix(bgTop, bgBot, smoothstep(0.0, 0.72, uv.y));
+  float lowE = (bars.eval(float2(0.5, 0.5)).r + bars.eval(float2(1.5, 0.5)).r + bars.eval(float2(2.5, 0.5)).r) * 0.3333;
+
+  // Alchemy radial energy bloom driven strictly by real low-band spectrum + bass_beat.
+  float2 cDist = (uv - float2(0.5, 0.64)) / float2(0.56, 0.42);
+  col += barLo * exp(-dot(cDist, cDist) * 2.0) * (0.20 + 0.38 * lowE + 0.22 * beatE);
+
+  // 20-band reflective neon spectrum + crisp peak-hold caps + mirror glass floor.
+  float horizon = 0.74;
+  float horizonPx = horizon * h;
+  float bands = 20.0;
+  float cellW = w / bands;
+  float idx = clamp(floor(p.x / cellW), 0.0, bands - 1.0);
+  float fx = fract(p.x / cellW);
+  float inBar = smoothstep(0.10, 0.20, fx) * smoothstep(0.90, 0.80, fx);
+
+  float barH = clamp(bars.eval(float2(idx + 0.5, 0.5)).r, 0.0, 0.95);
+  float peakH = clamp(peaks.eval(float2(idx + 0.5, 0.5)).r, 0.0, 0.98);
+
+  if (uv.y <= horizon) {
+    float barY = (horizon - uv.y) / horizon;
+    if (barH > 0.01 && barY <= barH) {
+      float3 bCol = mix(barLo, barHi, smoothstep(0.0, 0.86, barY));
+      float sheen = smoothstep(0.52, 0.22, fx) * 0.36;
+      col += (bCol + float3(0.58, 0.90, 1.0) * sheen) * inBar * 0.94;
+    }
+    if (peakH > 0.025) {
+      float peakPxY = horizonPx - peakH * horizonPx;
+      float cap = smoothstep(1.9, 0.6, abs(p.y - peakPxY)) * inBar;
+      col += float3(0.90, 0.99, 1.0) * cap;
+    }
+  } else {
+    float refY = (uv.y - horizon) / max(1.0 - horizon, 0.01);
+    float fade = (1.0 - refY) * 0.38;
+    if (barH > 0.01 && refY * 0.64 <= barH) {
+      col += mix(barLo, barHi, 0.42) * inBar * fade;
+    }
+  }
+
+  // Horizon glass reflection hairline.
+  col += barHi * smoothstep(0.008, 0.0, abs(uv.y - horizon)) * 0.32;
+
+  // Dual-channel real stereo oscilloscope ribbon (strict 2D Euclidean segDist over 3 polyline segments).
+  float uWave = clamp(p.x / w, 0.0, 1.0);
+  float segW = w / 63.0;
+  float i0 = clamp(floor(uWave * 63.0), 0.0, 63.0);
+  float iM = max(i0 - 1.0, 0.0);
+  float i1 = min(i0 + 1.0, 63.0);
+  float i2 = min(i0 + 2.0, 63.0);
+
+  float waveMidY = h * 0.27;
+  float waveAmp = h * 0.16;
+
+  float rM = clamp(scopeR.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+  float r0 = clamp(scopeR.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+  float r1 = clamp(scopeR.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+  float r2 = clamp(scopeR.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+  float rBaseY = waveMidY + h * 0.03;
+  float2 pRM = float2(iM * segW, rBaseY - rM * waveAmp);
+  float2 pR0 = float2(i0 * segW, rBaseY - r0 * waveAmp);
+  float2 pR1 = float2(i1 * segW, rBaseY - r1 * waveAmp);
+  float2 pR2 = float2(i2 * segW, rBaseY - r2 * waveAmp);
+  float dR = min(segDist(p, pR0, pR1), min(segDist(p, pRM, pR0), segDist(p, pR1, pR2)));
+  col += barLo * (smoothstep(7.8, 0.7, dR) * 0.44 + smoothstep(2.0, 0.4, dR) * 0.74);
+
+  float lM = clamp(scopeL.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+  float l0 = clamp(scopeL.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+  float l1 = clamp(scopeL.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+  float l2 = clamp(scopeL.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+  float2 pLM = float2(iM * segW, waveMidY - lM * waveAmp);
+  float2 pL0 = float2(i0 * segW, waveMidY - l0 * waveAmp);
+  float2 pL1 = float2(i1 * segW, waveMidY - l1 * waveAmp);
+  float2 pL2 = float2(i2 * segW, waveMidY - l2 * waveAmp);
+  float dL = min(segDist(p, pL0, pL1), min(segDist(p, pLM, pL0), segDist(p, pL1, pL2)));
+  col += scopeAccent * smoothstep(8.2, 0.6, dL) * 0.48;
+  col += float3(0.94, 0.99, 1.0) * smoothstep(1.9, 0.35, dL) * 0.92;
+
+  // Vista glass inner 1px specular border.
+  if (p.x < 1.2 || p.y < 1.2 || p.x > w - 1.2 || p.y > h - 1.2) {
+    col = mix(col, float3(0.55, 0.85, 1.0), 0.38);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

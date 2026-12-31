@@ -1,0 +1,79 @@
+uniform float2 resolution;
+uniform float val;
+uniform float focused;
+uniform float4 deepCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float midY = h * 0.5;
+  float padX = 6.0;
+  float trackW = max(w - padX * 2.0, 12.0);
+  float tx = p.x - padX;
+  float fillX = clamp(val, 0.0, 1.0) * trackW;
+
+  float3 col = deepCol.rgb;
+  float a = 0.0;
+  float dy = abs(p.y - midY);
+  float tubeHalf = 4.2;
+
+  if (tx >= 0.0 && tx <= trackW && dy <= tubeHalf + 1.4) {
+    a = smoothstep(tubeHalf + 1.2, tubeHalf - 0.3, dy);
+    // Cylindrical dark glass sight-tube shading.
+    float cyl = clamp(1.0 - (dy / max(tubeHalf, 1.0)) * (dy / max(tubeHalf, 1.0)), 0.0, 1.0);
+    col = mix(deepCol.rgb * 0.72, deepCol.rgb * 1.35, cyl);
+
+    // Pressurized glowing amber/brass fluid fill.
+    if (tx <= fillX && dy <= tubeHalf - 0.8) {
+      float frac = clamp(tx / max(trackW, 1.0), 0.0, 1.0);
+      float3 fluid = mix(accentCol.rgb, accent2Col.rgb, frac * 0.45);
+      col = mix(fluid * 0.65, fluid * 1.18, cyl);
+      // Specular glass highlight stripe along upper sight-glass tube.
+      if (p.y < midY - 0.6 && p.y > midY - 2.3) {
+        col = mix(col, float3(1.0, 0.97, 0.88), 0.32);
+      }
+    }
+
+    // Graduated brass gauge tick marks etched over sight-glass.
+    float tickStep = max(trackW / 16.0, 10.0);
+    float tk = abs(mod(tx + tickStep * 0.5, tickStep) - tickStep * 0.5);
+    if (tk < 0.75 && dy > tubeHalf - 2.5 && dy < tubeHalf - 0.4) {
+      col = mix(col, accentCol.rgb, 0.65);
+    }
+
+    // Brass tube retaining collar border.
+    if (dy > tubeHalf - 0.9) {
+      col = mix(col, focused > 0.5 ? accentCol.rgb : borderCol.rgb, 0.92);
+    }
+  }
+
+  // Machined brass gauge needle/collar cursor.
+  float headX = padX + fillX;
+  float dxH = abs(p.x - headX);
+  if (dxH <= 4.5 && dy <= 7.5) {
+    float body = smoothstep(3.2, 1.8, dxH) * smoothstep(7.2, 5.6, dy);
+    if (body > 0.01) {
+      float3 collar = mix(accentCol.rgb * 0.75, accentCol.rgb * 1.25, smoothstep(3.0, -3.0, p.x - headX));
+      if (dxH < 0.9) {
+        collar = float3(1.0, 0.96, 0.86);
+      }
+      col = mix(col, collar, body);
+      a = max(a, body);
+    }
+  }
+
+  if (focused > 0.5) {
+    float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+    if (edge < 1.35) {
+      col = accentCol.rgb;
+      a = max(a, 0.92);
+    }
+  }
+
+  a = clamp(a, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

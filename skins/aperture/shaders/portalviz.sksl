@@ -1,0 +1,158 @@
+uniform float2 resolution;
+uniform float4 vizBg;
+uniform float4 gridCol;
+uniform float4 blueCol;
+uniform float4 orangeCol;
+uniform float beatVal;     // 0..1 bass_beat envelope
+uniform float animT;       // wrapped time (gated on playing && !lowBat)
+uniform shader waveL;      // 64x1 waveBufL
+uniform shader waveR;      // 64x1 waveBufR
+uniform shader specL;      // 16x1 spectrum[0..31] collapsed
+uniform shader specR;      // 16x1 spectrum[32..63] collapsed
+
+// True 2D Euclidean point-to-segment distance.
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.00001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = vizBg.rgb;
+
+  // Clinical Aperture observation-bay grid.
+  float gx = mod(p.x, 28.0);
+  float gy = mod(p.y, 28.0);
+  if (gx < 0.85 || gy < 0.85) {
+    col = mix(col, gridCol.rgb, 0.24);
+  }
+
+  float topPad = 20.0;
+  float midY = topPad + (h - topPad - 8.0) * 0.5;
+  float chamberH = max(h - topPad - 12.0, 44.0);
+
+  // Left Blue Portal & Right Orange Portal elliptical coordinates.
+  float pRx = clamp(w * 0.085, 16.0, 34.0);
+  float pRy = clamp(chamberH * 0.34, 24.0, 56.0);
+  float2 leftCtr = float2(clamp(w * 0.145, pRx + 14.0, w * 0.22), midY);
+  float2 rightCtr = float2(w - leftCtr.x, midY);
+
+  // Subtle horizontal hard-light bridge axis line.
+  if (p.x >= leftCtr.x && p.x <= rightCtr.x && abs(p.y - midY) < 0.8) {
+    float bridgeU = (p.x - leftCtr.x) / max(rightCtr.x - leftCtr.x, 1.0);
+    float3 bCol = mix(blueCol.rgb, orangeCol.rgb, bridgeU);
+    col = mix(col, bCol, 0.18 + beatVal * 0.18);
+  }
+
+  // Left Blue Portal: elliptical rim + radial spectrum[0..31] rays.
+  float2 dL = p - leftCtr;
+  float2 nL = float2(dL.x / max(pRx, 1.0), dL.y / max(pRy, 1.0));
+  float eL = sqrt(nL.x * nL.x + nL.y * nL.y);
+  float angL = atan(nL.y, nL.x); // -pi..pi
+  float idxL = clamp(floor(((angL + 3.14159265) / 6.2831853) * 16.0), 0.0, 15.0);
+  float lvlL = clamp(specL.eval(float2(idxL + 0.5, 0.5)).r, 0.0, 1.0);
+
+  // Dark portal interior vortex + swirling rim shimmer.
+  if (eL < 0.96) {
+    float swirlL = 0.5 + 0.5 * sin(angL * 5.0 - animT * 2.6 + eL * 4.0);
+    col = mix(col, vizBg.rgb * 0.45 + blueCol.rgb * (0.10 + swirlL * 0.08 + beatVal * 0.12), smoothstep(0.96, 0.68, eL));
+  }
+  float rimL = abs(eL - 1.0);
+  col += blueCol.rgb * (smoothstep(0.16, 0.02, rimL) * (0.95 + beatVal * 0.35) + smoothstep(0.45, 0.05, rimL) * 0.28);
+  col += float3(0.85, 0.96, 1.0) * smoothstep(0.06, 0.0, rimL) * 0.55;
+
+  // Radial Blue Portal audio spectrum spikes outside rim.
+  float spikeExtL = 1.0 + 0.06 + lvlL * (0.48 + beatVal * 0.14);
+  float sectL = fract(((angL + 3.14159265) / 6.2831853) * 16.0);
+  if (eL > 1.04 && eL <= spikeExtL && sectL > 0.16 && sectL < 0.84 && lvlL > 0.02) {
+    float fadeL = smoothstep(spikeExtL, 1.04, eL);
+    col += blueCol.rgb * (0.45 + fadeL * 0.55);
+  }
+
+  // Right Orange Portal: elliptical rim + radial spectrum[32..63] rays.
+  float2 dR = p - rightCtr;
+  float2 nR = float2(dR.x / max(pRx, 1.0), dR.y / max(pRy, 1.0));
+  float eR = sqrt(nR.x * nR.x + nR.y * nR.y);
+  float angR = atan(nR.y, nR.x);
+  float idxR = clamp(floor(((angR + 3.14159265) / 6.2831853) * 16.0), 0.0, 15.0);
+  float lvlR = clamp(specR.eval(float2(idxR + 0.5, 0.5)).r, 0.0, 1.0);
+
+  if (eR < 0.96) {
+    float swirlR = 0.5 + 0.5 * sin(angR * 5.0 + animT * 2.6 + eR * 4.0);
+    col = mix(col, vizBg.rgb * 0.45 + orangeCol.rgb * (0.10 + swirlR * 0.08 + beatVal * 0.12), smoothstep(0.96, 0.68, eR));
+  }
+  float rimR = abs(eR - 1.0);
+  col += orangeCol.rgb * (smoothstep(0.16, 0.02, rimR) * (0.95 + beatVal * 0.35) + smoothstep(0.45, 0.05, rimR) * 0.28);
+  col += float3(1.0, 0.95, 0.85) * smoothstep(0.06, 0.0, rimR) * 0.55;
+
+  float spikeExtR = 1.0 + 0.06 + lvlR * (0.48 + beatVal * 0.14);
+  float sectR = fract(((angR + 3.14159265) / 6.2831853) * 16.0);
+  if (eR > 1.04 && eR <= spikeExtR && sectR > 0.16 && sectR < 0.84 && lvlR > 0.02) {
+    float fadeR = smoothstep(spikeExtR, 1.04, eR);
+    col += orangeCol.rgb * (0.45 + fadeR * 0.55);
+  }
+
+  // Luminous Hard-Light Audio Arc bridging left Blue Portal to right Orange Portal via 2D segDist.
+  float arcX0 = leftCtr.x;
+  float arcX1 = rightCtr.x;
+  float arcW = max(arcX1 - arcX0, 16.0);
+  float ix = p.x - arcX0;
+  if (ix >= -2.0 && ix <= arcW + 2.0 && p.y >= topPad && p.y <= h - 6.0) {
+    float u = clamp(ix / arcW, 0.0, 1.0);
+    float segW = arcW / 63.0;
+    float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+    float iM = max(i0 - 1.0, 0.0);
+    float i1 = min(i0 + 1.0, 63.0);
+    float i2 = min(i0 + 2.0, 63.0);
+    float amp = chamberH * 0.36;
+    float2 q = float2(ix, p.y);
+
+    // Taper amplitude smoothly into the portal apertures at both ends.
+    float envM = sin(clamp(iM / 63.0, 0.0, 1.0) * 3.14159265);
+    float env0 = sin(clamp(i0 / 63.0, 0.0, 1.0) * 3.14159265);
+    float env1 = sin(clamp(i1 / 63.0, 0.0, 1.0) * 3.14159265);
+    float env2 = sin(clamp(i2 / 63.0, 0.0, 1.0) * 3.14159265);
+    float wEnvM = 0.28 + 0.72 * envM;
+    float wEnv0 = 0.28 + 0.72 * env0;
+    float wEnv1 = 0.28 + 0.72 * env1;
+    float wEnv2 = 0.28 + 0.72 * env2;
+
+    float lM = clamp(waveL.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95) * wEnvM;
+    float l0 = clamp(waveL.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95) * wEnv0;
+    float l1 = clamp(waveL.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95) * wEnv1;
+    float l2 = clamp(waveL.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95) * wEnv2;
+    float2 lPtM = float2(iM * segW, midY - lM * amp);
+    float2 lPt0 = float2(i0 * segW, midY - l0 * amp);
+    float2 lPt1 = float2(i1 * segW, midY - l1 * amp);
+    float2 lPt2 = float2(i2 * segW, midY - l2 * amp);
+    float distL = min(segDist(q, lPt0, lPt1), min(segDist(q, lPtM, lPt0), segDist(q, lPt1, lPt2)));
+
+    float rM = clamp(waveR.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95) * wEnvM;
+    float r0 = clamp(waveR.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95) * wEnv0;
+    float r1 = clamp(waveR.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95) * wEnv1;
+    float r2 = clamp(waveR.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95) * wEnv2;
+    float2 rPtM = float2(iM * segW, midY - rM * amp);
+    float2 rPt0 = float2(i0 * segW, midY - r0 * amp);
+    float2 rPt1 = float2(i1 * segW, midY - r1 * amp);
+    float2 rPt2 = float2(i2 * segW, midY - r2 * amp);
+    float distR = min(segDist(q, rPt0, rPt1), min(segDist(q, rPtM, rPt0), segDist(q, rPt1, rPt2)));
+
+    float3 arcColL = mix(blueCol.rgb, float3(0.75, 0.94, 1.0), 0.32 * u);
+    float3 arcColR = mix(orangeCol.rgb, float3(1.0, 0.92, 0.78), 0.32 * (1.0 - u));
+    col += arcColR * (smoothstep(2.0, 0.45, distR) * 0.92 + smoothstep(6.0, 0.8, distR) * 0.25);
+    col += arcColL * (smoothstep(2.1, 0.45, distL) * 0.96 + smoothstep(6.2, 0.8, distL) * 0.28);
+    col += float3(0.95, 0.98, 1.0) * smoothstep(0.95, 0.0, min(distL, distR)) * (0.48 + beatVal * 0.22);
+  }
+
+  // Crisp observation window border.
+  if (p.x < 1.2 || p.x > w - 1.2 || p.y < 1.2 || p.y > h - 1.2) {
+    col = gridCol.rgb;
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

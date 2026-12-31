@@ -1,0 +1,62 @@
+uniform float2 resolution;
+uniform float edition;  // 0=Obsidian, 1=Sapphire, 2=Live Light, 3=Live Dark
+uniform float progress;
+uniform float lit;      // 0..1 hover / focus
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float mid = h * 0.5;
+  float trackHalf = 3.0;
+  float pad = 8.0;
+  float trackL = pad;
+  float trackR = max(w - pad, trackL + 2.0);
+  float xHead = trackL + clamp(progress, 0.0, 1.0) * (trackR - trackL);
+
+  float dx = max(max(trackL + trackHalf - p.x, p.x - (trackR - trackHalf)), 0.0);
+  float dy = abs(p.y - mid);
+  float dTrack = length(float2(dx, dy)) - trackHalf;
+  float inTrack = smoothstep(0.75, -0.75, dTrack);
+
+  bool isLiveLight = edition > 1.5 && edition < 2.5;
+  float ty = clamp((p.y - (mid - trackHalf)) / max(trackHalf * 2.0, 1.0), 0.0, 1.0);
+  float played = step(p.x, xHead);
+
+  float3 grooveCol = isLiveLight
+    ? mix(float3(0.74, 0.80, 0.86), float3(0.92, 0.95, 0.98), ty)
+    : mix(float3(0.02, 0.03, 0.05), float3(0.18, 0.22, 0.30), ty);
+  float3 fillCol = isLiveLight
+    ? mix(float3(0.46, 0.90, 0.36), float3(0.12, 0.68, 0.14), ty) // Windows Live glossy green progress!
+    : mix(float3(0.72, 0.94, 1.00), float3(0.12, 0.56, 0.98), ty); // WMP 11 glowing blue liquid seek!
+
+  float3 trackRgb = played > 0.5 ? fillCol : grooveCol;
+  float trackA = inTrack * (played > 0.5 ? 0.98 : 0.82);
+  if (inTrack > 0.01 && dTrack > -0.95 && played < 0.5) {
+    trackRgb = isLiveLight ? float3(0.56, 0.64, 0.74) : float3(0.32, 0.44, 0.58);
+  }
+
+  // Glossy electric-blue / Aero orb seek thumb with glowing cyan halo!
+  float2 bq = p - float2(xHead, mid);
+  float hd = length(bq);
+  float beadR = 5.8;
+  float bead = smoothstep(beadR + 0.75, beadR - 0.75, hd);
+  float glow = exp(-max(hd - beadR, 0.0) * 0.45) * (0.42 + 0.48 * lit);
+  float bTy = clamp((bq.y + beadR) / (beadR * 2.0), 0.0, 1.0);
+
+  float3 beadCol = mix(float3(0.84, 0.96, 1.00), isLiveLight ? float3(0.16, 0.54, 0.92) : float3(0.10, 0.46, 0.95), smoothstep(0.0, 0.85, bTy));
+  float2 sq = (bq - float2(0.0, -beadR * 0.34)) / float2(beadR * 0.62, beadR * 0.36);
+  beadCol = mix(beadCol, float3(1.0), smoothstep(1.0, 0.1, length(sq)) * 0.80);
+  if (hd > beadR - 1.2 && hd < beadR + 0.3) {
+    beadCol = mix(float3(0.05, 0.18, 0.38), float3(1.0), lit * 0.92);
+  }
+
+  trackRgb = clamp(trackRgb, 0.0, 1.0);
+  beadCol = clamp(beadCol, 0.0, 1.0);
+  float3 glowC = isLiveLight ? float3(0.24, 0.72, 1.0) : float3(0.24, 0.74, 1.0);
+  float3 col = trackRgb * trackA + glowC * glow * (1.0 - trackA);
+  float a = clamp(trackA + glow * (1.0 - trackA), 0.0, 1.0);
+  col = beadCol * bead + col * (1.0 - bead);
+  a = clamp(bead + a * (1.0 - bead), 0.0, 1.0);
+  col = clamp(col, float3(0.0), float3(a));
+  return half4(half3(col), half(a));
+}

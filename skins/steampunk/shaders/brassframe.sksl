@@ -1,0 +1,59 @@
+uniform float2 resolution;
+uniform float4 surfaceCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float lit;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+  float rad = 5.0;
+
+  float dOut = sdRoundBox(rel, halfSz - float2(0.5), rad);
+  float aOut = smoothstep(0.65, -0.65, dOut);
+  if (aOut <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float uvY = clamp(p.y / h, 0.0, 1.0);
+  float3 col = mix(surfaceCol.rgb * 1.12, surfaceCol.rgb * 0.86, uvY);
+
+  // Subtle brass bevel rim.
+  if (dOut > -1.5) {
+    float3 rim = lit > 0.5 ? accentCol.rgb : borderCol.rgb;
+    col = mix(col, rim, 0.92);
+  } else if (dOut > -2.7) {
+    col = mix(col, accentCol.rgb * 0.72, 0.45);
+  }
+
+  // Engraved brass corner plates with machined rivets.
+  float cSize = min(min(w, h) * 0.25, 13.0);
+  bool nearC = (p.x < cSize || p.x > w - cSize) && (p.y < cSize || p.y > h - cSize);
+  if (nearC && dOut > -3.0) {
+    col = mix(col, lit > 0.5 ? accent2Col.rgb : accentCol.rgb, 0.78);
+  }
+
+  float rOff = 5.5;
+  if (w > 28.0 && h > 22.0) {
+    float2 qRiv = abs(rel) - (halfSz - float2(rOff, rOff));
+    float dRiv = length(qRiv);
+    if (dRiv < 2.6) {
+      float rMask = smoothstep(2.3, 1.1, dRiv);
+      float spec = smoothstep(1.8, 0.0, length(qRiv + float2(0.6, 0.6)));
+      float3 rCol = mix(borderCol.rgb * 0.6, accentCol.rgb * 1.25, 0.55 + spec * 0.45);
+      col = mix(col, rCol, rMask * 0.9);
+    }
+  }
+
+  float a = clamp(aOut, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

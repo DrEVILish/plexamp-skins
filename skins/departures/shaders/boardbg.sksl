@@ -1,0 +1,28 @@
+uniform float4 bgCol;
+uniform float4 railCol;
+uniform float4 dotCol;
+uniform float isFlipDot;
+
+half4 main(float2 p) {
+  float3 col = bgCol.rgb;
+
+  if (isFlipDot > 0.5) {
+    // Subtle recessed Hanover flip-dot unlit disc matrix across the board backing.
+    float cell = 8.0;
+    float2 local = float2(mod(p.x, cell), mod(p.y, cell)) - float2(cell * 0.5, cell * 0.5);
+    float d2 = local.x * local.x + local.y * local.y;
+    float disc = smoothstep(7.2, 5.2, d2);
+    col = mix(col, dotCol.rgb, disc * 0.08);
+  } else {
+    // Subtle anodized Solari departure-board chassis rails (horizontal grooves every 48pt).
+    float row = mod(p.y, 48.0);
+    if (row < 1.0) {
+      col = mix(col, railCol.rgb, 0.35);
+    } else if (row >= 1.0 && row < 2.0) {
+      col = col * 0.78;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

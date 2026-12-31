@@ -1,0 +1,283 @@
+uniform float2 resolution;
+uniform float animT;
+uniform float bBeat;
+uniform float tBeat;
+uniform float overdrive;      // 1.0 = Red Pill Overdrive
+uniform float constructLight; // 1.0 = Blue Pill Construct white void
+uniform float isActive;       // 1.0 = audio live/hot
+uniform float4 bgCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 headCol;
+uniform float4 mutedCol;
+uniform shader bars;          // 32x1 specB
+uniform shader waveL;         // 64x1 waveBufL
+
+float hash21(float2 q) {
+  return fract(sin(q.x * 127.1 + q.y * 311.7) * 43758.5453);
+}
+
+// True 2D Euclidean point-to-segment distance for smooth vector waveform trace.
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.00001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+// Procedural 5x7 mirrored katakana-like glyph bitmask (7 rows of 5-bit patterns).
+float glyphRowBits(float gid, float row) {
+  // 8 distinct katakana / matrix terminal character silhouettes.
+  if (gid < 0.5) {
+    // Katakana-like "A / ア"
+    if (row < 0.5) return 31.0;
+    if (row < 1.5) return 1.0;
+    if (row < 2.5) return 10.0;
+    if (row < 3.5) return 8.0;
+    if (row < 4.5) return 8.0;
+    if (row < 5.5) return 16.0;
+    return 16.0;
+  }
+  if (gid < 1.5) {
+    // Katakana-like "KA / カ"
+    if (row < 0.5) return 4.0;
+    if (row < 1.5) return 31.0;
+    if (row < 2.5) return 5.0;
+    if (row < 3.5) return 5.0;
+    if (row < 4.5) return 9.0;
+    if (row < 5.5) return 17.0;
+    return 2.0;
+  }
+  if (gid < 2.5) {
+    // Katakana-like "SA / サ"
+    if (row < 0.5) return 10.0;
+    if (row < 1.5) return 31.0;
+    if (row < 2.5) return 10.0;
+    if (row < 3.5) return 10.0;
+    if (row < 4.5) return 2.0;
+    if (row < 5.5) return 4.0;
+    return 8.0;
+  }
+  if (gid < 3.5) {
+    // Katakana-like "TA / タ"
+    if (row < 0.5) return 4.0;
+    if (row < 1.5) return 15.0;
+    if (row < 2.5) return 17.0;
+    if (row < 3.5) return 10.0;
+    if (row < 4.5) return 4.0;
+    if (row < 5.5) return 8.0;
+    return 16.0;
+  }
+  if (gid < 4.5) {
+    // Katakana-like "NA / ナ"
+    if (row < 0.5) return 4.0;
+    if (row < 1.5) return 31.0;
+    if (row < 2.5) return 4.0;
+    if (row < 3.5) return 4.0;
+    if (row < 4.5) return 8.0;
+    if (row < 5.5) return 8.0;
+    return 16.0;
+  }
+  if (gid < 5.5) {
+    // Katakana-like "RA / ラ"
+    if (row < 0.5) return 14.0;
+    if (row < 1.5) return 0.0;
+    if (row < 2.5) return 31.0;
+    if (row < 3.5) return 1.0;
+    if (row < 4.5) return 2.0;
+    if (row < 5.5) return 4.0;
+    return 24.0;
+  }
+  if (gid < 6.5) {
+    // Mirrored digit / symbol "3 / ヨ"
+    if (row < 0.5) return 31.0;
+    if (row < 1.5) return 1.0;
+    if (row < 2.5) return 1.0;
+    if (row < 3.5) return 31.0;
+    if (row < 4.5) return 1.0;
+    if (row < 5.5) return 1.0;
+    return 31.0;
+  }
+  // Katakana-like "KI / キ"
+  if (row < 0.5) return 4.0;
+  if (row < 1.5) return 14.0;
+  if (row < 2.5) return 4.0;
+  if (row < 3.5) return 31.0;
+  if (row < 4.5) return 4.0;
+  if (row < 5.5) return 2.0;
+  return 2.0;
+}
+
+float sampleGlyph(float2 cellUv, float gid) {
+  // Inset inside cell so adjacent columns & rows keep clean dark gaps.
+  float2 guv = (cellUv - float2(0.16, 0.14)) / float2(0.68, 0.72);
+  if (guv.x < 0.0 || guv.x >= 1.0 || guv.y < 0.0 || guv.y >= 1.0) {
+    return 0.0;
+  }
+  // Mirror horizontally for authentic Matrix rain orientation.
+  float gx = floor((1.0 - guv.x) * 5.0);
+  float gy = floor(guv.y * 7.0);
+  float bits = glyphRowBits(gid, gy);
+  return mod(floor(bits / exp2(gx)), 2.0);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = bgCol.rgb;
+
+  // Faint CRT phosphor background grid inside the terminal viewport.
+  float bgGridX = smoothstep(0.8, 0.2, abs(mod(p.x, 16.0) - 8.0));
+  float bgGridY = smoothstep(0.8, 0.2, abs(mod(p.y, 16.0) - 8.0));
+  col = mix(col, borderCol.rgb, max(bgGridX, bgGridY) * (constructLight > 0.5 ? 0.12 : 0.08));
+
+  // Digital rain glyph columns driven directly by real 32-band spectrum + bass_beat.
+  float cellW = overdrive > 0.5 ? 11.0 : 13.0;
+  float cellH = overdrive > 0.5 ? 13.0 : 15.0;
+  float colIdx = floor(p.x / cellW);
+  float rowIdx = floor(p.y / cellH);
+  float numCols = max(floor(w / cellW), 1.0);
+  float numRows = max(floor(h / cellH), 1.0);
+  float2 cellUv = float2(fract(p.x / cellW), fract(p.y / cellH));
+
+  // Map column horizontally across 32 real spectrum bins.
+  float specBin = clamp(floor((colIdx / numCols) * 32.0), 0.0, 31.0);
+  float bandE = clamp(bars.eval(float2(specBin + 0.5, 0.5)).r, 0.0, 1.0);
+
+  // Per-column deterministic seed, speed and streak length.
+  float cSeed = hash21(float2(colIdx, 7.31));
+  float cSeed2 = hash21(float2(colIdx, 19.83));
+  float speed = (2.6 + cSeed * 3.8 + bandE * 6.5 + bBeat * 1.4) * (overdrive > 0.5 ? 1.38 : 1.0);
+  float spanRows = numRows + 12.0;
+  float headRow = mod(cSeed2 * spanRows + animT * speed, spanRows) - 2.0;
+  float tailLen = (6.0 + cSeed * 8.0 + bandE * 9.0) * (overdrive > 0.5 ? 1.25 : 1.0);
+
+  float distBehind = headRow - rowIdx;
+  if (distBehind < 0.0) {
+    distBehind += spanRows;
+  }
+
+  float trailMask = 0.0;
+  float isHead = 0.0;
+  if (distBehind >= 0.0 && distBehind < 1.0) {
+    isHead = 1.0;
+    trailMask = 1.0;
+  } else if (distBehind >= 1.0 && distBehind < tailLen) {
+    float fracT = 1.0 - (distBehind / max(tailLen, 1.0));
+    trailMask = fracT * fracT * (0.48 + 0.52 * bandE + 0.18 * overdrive);
+  } else {
+    // Faint residual ghost glyphs between active rain streaks.
+    float ghostSeed = hash21(float2(colIdx, rowIdx));
+    if (ghostSeed > (overdrive > 0.5 ? 0.52 : 0.68)) {
+      trailMask = 0.10 + bandE * 0.14;
+    }
+  }
+
+  // Secondary overlapping streak in Red Pill Overdrive for denser cascade.
+  if (overdrive > 0.5) {
+    float head2 = mod((cSeed + 0.5) * spanRows + animT * speed * 1.25, spanRows) - 2.0;
+    float d2 = head2 - rowIdx;
+    if (d2 < 0.0) { d2 += spanRows; }
+    if (d2 >= 0.0 && d2 < 1.0) {
+      isHead = 1.0;
+      trailMask = 1.0;
+    } else if (d2 >= 1.0 && d2 < tailLen * 0.72) {
+      float f2 = 1.0 - (d2 / max(tailLen * 0.72, 1.0));
+      trailMask = max(trailMask, f2 * f2 * (0.55 + 0.45 * bandE));
+    }
+  }
+
+  // Glyph index flips faster on energetic columns; freezes cleanly when animT stops.
+  float flipRate = 1.2 + bandE * 5.0 + overdrive * 1.8;
+  float flipTick = floor(animT * flipRate + cSeed * 17.0 + rowIdx * 0.37);
+  float gid = floor(hash21(float2(colIdx * 3.1 + flipTick, rowIdx * 1.7)) * 8.0);
+  float gBit = sampleGlyph(cellUv, gid);
+
+  if (gBit > 0.5 && trailMask > 0.01) {
+    float3 glyphCol = isHead > 0.5
+      ? headCol.rgb
+      : mix(mutedCol.rgb, accentCol.rgb, clamp(trailMask + bandE * 0.4, 0.0, 1.0));
+    float intensity = clamp(trailMask * (0.68 + 0.32 * isActive + 0.25 * bBeat), 0.0, 1.0);
+    col = mix(col, glyphCol, intensity);
+  } else if (isHead > 0.5 && constructLight < 0.5) {
+    // Tight phosphor bloom halo around the white-hot rain head cell.
+    float2 hc = cellUv - float2(0.5);
+    float hd = sqrt(hc.x * hc.x + hc.y * hc.y);
+    float halo = smoothstep(0.65, 0.1, hd) * (0.24 + 0.18 * bandE + 0.14 * bBeat);
+    col += accentCol.rgb * halo;
+  }
+
+  // Subtle horizontal dark moat around center waveform lane so the trace reads crisply over rain.
+  float midY = h * 0.52;
+  float laneDy = abs(p.y - midY);
+  float laneMoat = exp(-(laneDy * laneDy) / max(h * h * 0.032, 36.0));
+  col = mix(col, bgCol.rgb, laneMoat * 0.68);
+
+  // Subtle waveform centerline reticle.
+  if (laneDy < 0.7) {
+    col = mix(col, borderCol.rgb, 0.45);
+  }
+
+  // Luminous 2D vector phosphor waveform cutting across the middle (exact 3-segment segDist).
+  float padX = 6.0;
+  float iw = max(w - padX * 2.0, 16.0);
+  float ix = p.x - padX;
+  if (ix >= 0.0 && ix <= iw) {
+    float u = clamp(ix / iw, 0.0, 1.0);
+    float segW = iw / 63.0;
+    float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+    float iM = max(i0 - 1.0, 0.0);
+    float i1 = min(i0 + 1.0, 63.0);
+    float i2 = min(i0 + 2.0, 63.0);
+    float amp = h * (overdrive > 0.5 ? 0.34 : 0.28);
+    float2 q = float2(ix, p.y);
+
+    float sM = clamp(waveL.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float s0 = clamp(waveL.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float s1 = clamp(waveL.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float s2 = clamp(waveL.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+
+    float2 ptM = float2(iM * segW, midY - sM * amp);
+    float2 pt0 = float2(i0 * segW, midY - s0 * amp);
+    float2 pt1 = float2(i1 * segW, midY - s1 * amp);
+    float2 pt2 = float2(i2 * segW, midY - s2 * amp);
+
+    float wDist = min(segDist(q, pt0, pt1), min(segDist(q, ptM, pt0), segDist(q, pt1, pt2)));
+    float core = smoothstep(2.1, 0.45, wDist);
+    float halo = smoothstep(overdrive > 0.5 ? 10.0 : 7.5, 0.8, wDist) * (0.42 + 0.22 * bBeat + 0.14 * overdrive);
+
+    if (constructLight > 0.5) {
+      col = mix(col, accentCol.rgb, clamp(core * 0.95 + halo * 0.45, 0.0, 1.0));
+    } else {
+      col += accentCol.rgb * (core * 0.95 + halo);
+      col += headCol.rgb * smoothstep(1.05, 0.0, wDist) * (0.62 + 0.18 * tBeat);
+    }
+  }
+
+  // Bottom real-time spectrum floor bar along lower edge of rain monitor.
+  float floorH = 6.0;
+  if (p.y >= h - floorH - 3.0 && p.y <= h - 3.0) {
+    float bLevel = clamp(bars.eval(float2(specBin + 0.5, 0.5)).r, 0.0, 1.0);
+    float fy = (h - 3.0 - p.y) / floorH;
+    if (fy <= bLevel && bLevel > 0.02 && cellUv.x > 0.15 && cellUv.x < 0.85) {
+      col = mix(col, accentCol.rgb, 0.82);
+    }
+  }
+
+  // Fine CRT scanlines on dark terminal modes.
+  if (constructLight < 0.5) {
+    col *= (mod(p.y, 3.0) < 1.0 ? 0.90 : 1.0);
+  }
+
+  // Hard 0px double-rule SYSTEM FAILURE / terminal border.
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.5) {
+    col = mix(borderCol.rgb, accentCol.rgb, 0.55 + 0.35 * bBeat);
+  } else if (edge >= 3.0 && edge < 4.0) {
+    col = mix(col, borderCol.rgb, 0.42);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

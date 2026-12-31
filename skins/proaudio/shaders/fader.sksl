@@ -1,0 +1,92 @@
+uniform float2 resolution;
+uniform float val; // 0..1 fader travel
+uniform float4 wellBg;
+uniform float4 edgeCol;
+uniform float4 accentCol;
+uniform float4 stripBg;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float v = clamp(val, 0.0, 1.0);
+
+  float padX = 10.0;
+  float trackW = max(w - padX * 2.0, 14.0);
+  float midY = h * 0.5;
+
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  // Engraved console scale tick marks above & below the fader slot.
+  if (p.x >= padX && p.x <= padX + trackW) {
+    float u = (p.x - padX) / trackW;
+    float tickPitch = 1.0 / 10.0;
+    float tf = abs(mod(u + tickPitch * 0.5, tickPitch) - tickPitch * 0.5);
+    float dy = abs(p.y - midY);
+    if (tf < 0.008 && dy >= 4.5 && dy <= 9.5) {
+      a = 0.85;
+      col = abs(u - 0.75) < 0.02 ? accentCol.rgb : edgeCol.rgb * 1.25;
+    }
+  }
+
+  // Deep recessed black machined fader slot.
+  float dSlot = sdRoundBox(p - float2(w * 0.5, midY), float2(trackW * 0.5, 3.0), 1.5);
+  float aSlot = smoothstep(0.7, -0.6, dSlot);
+  if (aSlot > 0.01) {
+    float3 slotC = wellBg.rgb;
+    float fillX = padX + trackW * v;
+    if (p.x >= padX && p.x <= fillX && abs(p.y - midY) < 1.6) {
+      slotC = mix(accentCol.rgb * 0.75, accentCol.rgb, 0.85);
+    }
+    if (dSlot > -1.0) {
+      slotC = p.y > midY ? edgeCol.rgb * 1.25 : wellBg.rgb * 0.5;
+    }
+    col = mix(col, slotC, aSlot);
+    a = max(a, aSlot);
+  }
+
+  // Sculpted concave motorized studio fader cap (hourglass/beveled contour + center witness line).
+  float capX = padX + trackW * v;
+  float2 relCap = p - float2(capX, midY);
+  float capHalfW = 9.0;
+  float capHalfH = clamp(h * 0.44, 7.5, 10.5);
+  float dCap = sdRoundBox(relCap, float2(capHalfW, capHalfH), 2.0);
+  float aCap = smoothstep(0.7, -0.6, dCap);
+
+  if (aCap > 0.01) {
+    // Concave finger-saddle shading across X (bright outer ridges, recessed dark center trough).
+    float nx = clamp(relCap.x / capHalfW, -1.0, 1.0);
+    float ridge = nx * nx;
+    float3 capFace = mix(stripBg.rgb * 0.70, edgeCol.rgb * 1.22, ridge * 0.82);
+
+    // Subtle top/bottom anodized bevel highlight.
+    float ny = relCap.y / capHalfH;
+    capFace += float3((0.12 - ny * 0.14) * 0.45);
+
+    // Fine grip ridges on left & right shoulders of fader cap.
+    if (abs(relCap.x) > 3.2 && abs(relCap.x) < capHalfW - 1.4 && mod(abs(relCap.x), 2.0) < 0.85) {
+      capFace *= 0.82;
+    }
+
+    // Crisp outer dark border on fader cap.
+    if (dCap > -1.1) {
+      capFace = wellBg.rgb;
+    }
+
+    // Iconic illuminated center witness line across the fader cap.
+    if (abs(relCap.x) <= 1.1 && abs(relCap.y) <= capHalfH - 1.5) {
+      capFace = accentCol.rgb;
+    }
+
+    col = mix(col, capFace, aCap);
+    a = max(a, aCap);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

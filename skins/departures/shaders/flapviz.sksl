@@ -1,0 +1,88 @@
+uniform float2 resolution;
+uniform float isFlipDot;
+uniform float bBeat;
+uniform float4 deepCol;
+uniform float4 borderCol;
+uniform float4 unlitCol;
+uniform float4 lowCol;
+uniform float4 midCol;
+uniform float4 hiCol;
+uniform float4 peakCol;
+uniform shader bars;   // 16x1 specB
+uniform shader peaks;  // 16x1 specP
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = deepCol.rgb;
+
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.2) {
+    return half4(half3(clamp(borderCol.rgb, 0.0, 1.0)), 1.0);
+  }
+
+  float padX = 5.0;
+  float padY = 4.0;
+  float iw = max(w - padX * 2.0, 16.0);
+  float ih = max(h - padY * 2.0, 8.0);
+  float ix = p.x - padX;
+  float iy = (h - padY) - p.y; // 0 at bottom, ih at top
+
+  if (ix >= 0.0 && ix < iw && iy >= 0.0 && iy <= ih) {
+    float bands = 16.0;
+    float cw = iw / bands;
+    float bIdx = clamp(floor(ix / cw), 0.0, bands - 1.0);
+    float lx = ix - bIdx * cw;
+
+    float steps = clamp(floor(ih / 5.5), 6.0, 12.0);
+    float rh = ih / steps;
+    float rIdx = clamp(floor(iy / rh), 0.0, steps - 1.0);
+    float ly = iy - rIdx * rh;
+
+    float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+    float pk = clamp(peaks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+
+    // Quantize level to discrete mechanical steps!
+    float litSteps = floor(lvl * steps + 0.35);
+    float pkStep = floor(pk * steps);
+    float normY = (rIdx + 0.5) / steps;
+
+    bool isLit = (lvl > 0.015 && rIdx < litSteps);
+    bool isPeak = (pk > 0.04 && abs(rIdx - min(pkStep, steps - 1.0)) < 0.5);
+
+    float3 tileCol = normY < 0.50 ? lowCol.rgb : (normY < 0.80 ? midCol.rgb : hiCol.rgb);
+    if (isPeak && !isLit) {
+      tileCol = peakCol.rgb;
+    }
+
+    if (isFlipDot > 0.5) {
+      // Hanover Flip-Dot circular electromagnetic discs!
+      float2 cCtr = float2(cw * 0.5, rh * 0.5);
+      float2 dv = float2(lx, ly) - cCtr;
+      float rad = min(cw, rh) * 0.38;
+      float d2 = dv.x * dv.x + dv.y * dv.y;
+      float disc = smoothstep((rad + 0.6) * (rad + 0.6), max(rad - 0.5, 0.2) * max(rad - 0.5, 0.2), d2);
+      float3 dCol = (isLit || isPeak) ? tileCol : unlitCol.rgb;
+      if (isLit && bBeat > 0.35 && rIdx >= litSteps - 1.5) {
+        dCol = mix(dCol, peakCol.rgb, 0.35);
+      }
+      col = mix(deepCol.rgb, dCol, disc);
+    } else {
+      // Solari Mechanical Split-Flap discrete tiles with horizontal hinge seams!
+      float gapX = max(1.6, cw * 0.16);
+      float gapY = max(1.2, rh * 0.18);
+      if (lx >= gapX * 0.5 && lx <= cw - gapX * 0.5 && ly >= gapY * 0.5 && ly <= rh - gapY * 0.5) {
+        float3 c = (isLit || isPeak) ? tileCol : unlitCol.rgb;
+        float midR = rh * 0.5;
+        c *= (ly > midR ? 1.06 : 0.90);
+        if (abs(ly - midR) < 0.65) {
+          c *= 0.28;
+        }
+        col = c;
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

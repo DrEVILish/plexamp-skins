@@ -1,0 +1,109 @@
+uniform float2 resolution;
+uniform float animT;
+uniform float subMode;     // 0 = standard 16-band 2x3 mosaic spectrum, 1 = Page 888 RGBCMY test-card mosaic bars
+uniform float bBeat;
+uniform float mBeat;
+uniform float tBeat;
+uniform float4 deepCol;
+uniform float4 borderCol;
+uniform float4 cRed;
+uniform float4 cGreen;
+uniform float4 cYellow;
+uniform float4 cCyan;
+uniform float4 cMagenta;
+uniform float4 cBlue;
+uniform float4 cWhite;
+uniform shader bars;       // 16x1 specB
+uniform shader peaks;      // 16x1 specP
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = deepCol.rgb;
+
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.5) {
+    return half4(half3(clamp(borderCol.rgb, 0.0, 1.0)), 1.0);
+  }
+
+  float padX = 4.0;
+  float padY = 4.0;
+  float iw = max(w - padX * 2.0, 16.0);
+  float ih = max(h - padY * 2.0, 8.0);
+  float ix = p.x - padX;
+  float iy = (h - padY) - p.y; // 0 at bottom, ih at top
+
+  if (ix >= 0.0 && ix < iw && iy >= 0.0 && iy <= ih) {
+    float bands = 16.0;
+    float cw = iw / bands;
+    float bIdx = clamp(floor(ix / cw), 0.0, bands - 1.0);
+    float lx = ix - bIdx * cw;
+
+    // 2x3 SAA5050 Teletext mosaic cell geometry: 2 sub-columns per band, 3 sub-rows per character row.
+    float charRows = clamp(floor(ih / 12.0), 3.0, 10.0);
+    float subRows = charRows * 3.0;
+    float subH = ih / subRows;
+    float sRow = clamp(floor(iy / subH), 0.0, subRows - 1.0);
+    float ly = iy - sRow * subH;
+
+    // 2 sub-columns within each character cell, separated by crisp black gaps.
+    float subW = cw * 0.5;
+    float sCol = floor(lx / subW);
+    float slx = lx - sCol * subW;
+
+    bool inSubCell = (slx >= 1.0 && slx <= subW - 1.2 && ly >= 1.0 && ly <= subH - 1.2);
+
+    if (inSubCell) {
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float pk = clamp(peaks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float normY = (sRow + 0.5) / subRows;
+
+      if (subMode > 0.5) {
+        // Page 888 Easter Egg: RGBCMY Broadcast Teletext Test-Card Mosaic Bars!
+        float stripe = floor((bIdx / 16.0) * 7.0);
+        float3 tcCol = stripe < 1.0 ? cWhite.rgb
+                     : (stripe < 2.0 ? cYellow.rgb
+                     : (stripe < 3.0 ? cCyan.rgb
+                     : (stripe < 4.0 ? cGreen.rgb
+                     : (stripe < 5.0 ? cMagenta.rgb
+                     : (stripe < 6.0 ? cRed.rgb : cBlue.rgb)))));
+
+        // Checkerboard mosaic pulse on beat at the top band edge.
+        float checker = mod(sRow + sCol + floor(animT * 6.0), 2.0);
+        float activeH = clamp(0.18 + lvl * 0.82, 0.0, 1.0);
+
+        if (normY <= activeH && (lvl > 0.015 || normY < 0.16)) {
+          col = tcCol;
+          // Crisp mosaic highlight on peak band or beat.
+          if (normY > activeH - (2.0 / subRows) && (bBeat > 0.25 || mBeat > 0.25) && checker > 0.5) {
+            col = cWhite.rgb;
+          }
+        } else if (pk > 0.04 && abs(normY - pk) <= (0.85 / subRows)) {
+          col = cWhite.rgb;
+        } else {
+          // Subtle dimmed broadcast test-card reference bars in unlit cells.
+          col = tcCol * 0.14;
+        }
+      } else {
+        // Standard Ceefax 2x3 Mosaic 16-Band Spectrum Analyzer.
+        float3 barCol = normY < 0.34 ? cCyan.rgb
+                      : (normY < 0.64 ? cGreen.rgb
+                      : (normY < 0.84 ? cYellow.rgb : cRed.rgb));
+        if (normY <= lvl && lvl > 0.015) {
+          col = barCol;
+          // Top sub-row of active bar flickers one mosaic half-cell on treble beat for authentic 2x3 steps.
+          if (normY > lvl - (0.7 / subRows) && sCol > 0.5 && tBeat > 0.35) {
+            col = cWhite.rgb;
+          }
+        } else if (pk > 0.04 && abs(normY - pk) <= (0.85 / subRows)) {
+          col = cMagenta.rgb;
+        } else {
+          col = mix(deepCol.rgb, cBlue.rgb, 0.22);
+        }
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

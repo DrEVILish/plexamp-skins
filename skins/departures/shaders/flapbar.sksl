@@ -1,0 +1,74 @@
+uniform float2 resolution;
+uniform float progress;
+uniform float4 deepCol;
+uniform float4 borderCol;
+uniform float4 fillCol;
+uniform float4 headCol;
+uniform float4 unlitCol;
+uniform float isFlipDot;
+uniform float focused;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = deepCol.rgb;
+
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.2) {
+    float3 bCol = focused > 0.5 ? headCol.rgb : borderCol.rgb;
+    return half4(half3(clamp(bCol, 0.0, 1.0)), 1.0);
+  }
+
+  float ix = p.x - 3.0;
+  float iy = p.y - 3.0;
+  float iw = max(w - 6.0, 1.0);
+  float ih = max(h - 6.0, 1.0);
+
+  if (ix >= 0.0 && ix <= iw && iy >= 0.0 && iy <= ih) {
+    float pr = clamp(progress, 0.0, 1.0);
+
+    if (isFlipDot > 0.5) {
+      // Hanover Flip-Dot circular disc bar (3 rows x N columns).
+      float rows = 3.0;
+      float rh = ih / rows;
+      float cols = clamp(floor(iw / max(rh, 4.0)), 18.0, 56.0);
+      float cw = iw / cols;
+      float ci = clamp(floor(ix / cw), 0.0, cols - 1.0);
+      float ri = clamp(floor(iy / rh), 0.0, rows - 1.0);
+      float2 cCtr = float2((ci + 0.5) * cw, (ri + 0.5) * rh);
+      float2 dv = float2(ix, iy) - cCtr;
+      float rad = min(cw, rh) * 0.38;
+      float d2 = dv.x * dv.x + dv.y * dv.y;
+      float disc = smoothstep((rad + 0.6) * (rad + 0.6), max(rad - 0.5, 0.2) * max(rad - 0.5, 0.2), d2);
+
+      float headIdx = floor(clamp(pr * cols - 0.0001, 0.0, cols - 1.0));
+      float cellU = (ci + 0.5) / cols;
+      bool litDisc = (pr > 0.001 && ci <= headIdx + 0.5 && cellU <= pr + 0.5 / cols);
+      float3 dCol = litDisc ? (abs(ci - headIdx) < 0.5 ? headCol.rgb : fillCol.rgb) : unlitCol.rgb;
+      col = mix(deepCol.rgb, dCol, disc);
+    } else {
+      // Solari Split-Flap discrete hinged progress tiles.
+      float segs = clamp(floor(iw / 9.0), 18.0, 40.0);
+      float cw = iw / segs;
+      float idx = floor(clamp(ix, 0.0, iw - 0.001) / cw);
+      float lx = ix - idx * cw;
+      float headIdx = floor(clamp(pr * segs - 0.0001, 0.0, segs - 1.0));
+      float cellU = (idx + 0.5) / segs;
+
+      if (lx < cw - 2.0) {
+        bool litTile = (pr > 0.001 && idx <= headIdx + 0.5 && cellU <= pr + 0.5 / segs);
+        float3 tCol = litTile ? (abs(idx - headIdx) < 0.5 ? headCol.rgb : fillCol.rgb) : unlitCol.rgb;
+        // Split-flap horizontal hinge seam across every tile!
+        float midY = ih * 0.5;
+        tCol *= (iy < midY ? 1.06 : 0.90);
+        if (abs(iy - midY) < 0.9) {
+          tCol *= 0.25;
+        }
+        col = tCol;
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

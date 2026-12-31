@@ -1,0 +1,76 @@
+uniform float2 resolution;
+uniform float4 surfaceCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float4 coreCol;
+uniform float isLight;
+uniform float primary; // 1 = PLAY/PAUSE key
+uniform float lit;     // 0..1 hover / TV D-pad focus
+uniform float down;    // 0..1 pressed
+uniform float active;  // 0..1 toggled on
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float cut = clamp(min(w, h) * 0.25, 4.5, 9.5);
+
+  // Sharp angular wing-beveled tactical key (symmetrical top wing bevels + crisp lower notches).
+  float2 q = p - float2(0.0, down * 0.9);
+  float dLeft = -q.x;
+  float dRight = q.x - w;
+  float dTop = -q.y;
+  float dBot = q.y - h;
+  float dTL = (cut - (q.x * 0.85 + q.y * 1.15)) * 0.70;
+  float dTR = (((q.x - w) * 0.85) - q.y * 1.15 + cut) * 0.70;
+  float dBL = (cut * 0.55 - q.x + (q.y - h)) * 0.70710678;
+  float dBR = ((q.x - w) + (q.y - h) + cut * 0.55) * 0.70710678;
+  float sd = max(max(max(dLeft, dRight), max(dTop, dBot)), max(max(dTL, dTR), max(dBL, dBR)));
+
+  float mask = smoothstep(0.7, -0.7, sd);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float3 col = surfaceCol.rgb;
+  if (primary > 0.5) {
+    // Solid emblem-accent Play/Pause armor key.
+    col = mix(accentCol.rgb, accent2Col.rgb, lit * 0.42);
+    col = mix(col, coreCol.rgb, down * 0.16);
+  } else if (active > 0.5) {
+    float blendAmt = isLight > 0.5 ? 0.14 : 0.20;
+    col = mix(surfaceCol.rgb, accentCol.rgb, blendAmt + lit * 0.14);
+  } else {
+    float hoverAmt = isLight > 0.5 ? 0.12 : 0.22;
+    col = mix(surfaceCol.rgb, accentCol.rgb, lit * hoverAmt);
+  }
+
+  // Faceted upper armor ridge sheen (subtle 3D stealth bevel).
+  float topFacet = smoothstep(h * 0.55, 0.0, q.y) * (isLight > 0.5 ? 0.04 : 0.065);
+  col += float3(topFacet);
+
+  // Tactile press highlight.
+  if (primary < 0.5) {
+    col = mix(col, coreCol.rgb, down * 0.14);
+  }
+
+  // Crisp beveled tactical border (bright focus rim for hover & TV D-pad).
+  float bw = lit > 0.05 ? 2.2 : (active > 0.5 || primary > 0.5 ? 1.5 : 1.15);
+  float borderMask = smoothstep(bw + 0.5, bw - 0.5, -sd);
+  float3 bCol = lit > 0.05
+    ? (primary > 0.5 ? coreCol.rgb : accentCol.rgb)
+    : (active > 0.5 ? accentCol.rgb : borderCol.rgb);
+  if (lit > 0.05 && isLight < 0.5 && primary < 0.5) {
+    bCol = coreCol.rgb;
+  }
+  col = mix(col, bCol, borderMask);
+
+  // Active bottom tactical indicator bar.
+  if (active > 0.5 && primary < 0.5 && q.y > h - 2.6 && q.x > cut * 0.6 && q.x < w - cut * 0.6) {
+    col = accentCol.rgb;
+  }
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

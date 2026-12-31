@@ -1,0 +1,58 @@
+uniform float2 resolution;
+uniform float val;
+uniform float4 trackCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float4 coreCol;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float v = clamp(val, 0.0, 1.0);
+  float cy = h * 0.5;
+  float dy = abs(p.y - cy);
+  float headX = clamp(v * w, 4.0, w - 4.0);
+
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  // Recessed energy conduit housing.
+  float slotHalf = clamp(h * 0.30, 3.2, 5.2);
+  if (dy <= slotHalf) {
+    a = 1.0;
+    col = trackCol.rgb;
+    if (dy > slotHalf - 1.0 || p.x < 1.0 || p.x > w - 1.0) {
+      col = borderCol.rgb;
+    }
+  }
+
+  // Segmented energy cells inside conduit.
+  float cellPitch = 8.0;
+  float cellX = mod(p.x, cellPitch);
+  float segMask = smoothstep(cellPitch - 1.6, cellPitch - 2.3, cellX) * smoothstep(0.4, 1.0, cellX);
+
+  if (dy <= slotHalf - 1.4) {
+    if (p.x <= headX) {
+      float nearHead = smoothstep(36.0, 0.0, headX - p.x);
+      float3 cellCol = mix(accentCol.rgb, accent2Col.rgb, nearHead * 0.55);
+      col = mix(col, cellCol, 0.28 + 0.72 * segMask);
+      a = 1.0;
+    } else {
+      col = mix(col, borderCol.rgb, segMask * 0.35);
+    }
+  }
+
+  // Luminous playhead core node.
+  float dxH = abs(p.x - headX);
+  if (dxH <= 3.6 && dy <= slotHalf + 2.4) {
+    float nodeMask = smoothstep(3.6, 2.2, dxH) * smoothstep(slotHalf + 2.4, slotHalf + 1.1, dy);
+    float innerHot = smoothstep(1.8, 0.4, dxH) * smoothstep(slotHalf + 0.4, 0.4, dy);
+    col = mix(accentCol.rgb, coreCol.rgb, innerHot * 0.85);
+    a = max(a, nodeMask);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  a = clamp(a, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

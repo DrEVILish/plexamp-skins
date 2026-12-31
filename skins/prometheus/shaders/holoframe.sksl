@@ -1,0 +1,50 @@
+uniform float2 resolution;
+uniform float4 surfaceCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float lit;
+
+float sdChamferBox(float2 pt, float2 b, float c) {
+  float2 q = abs(pt) - b;
+  float boxD = max(q.x, q.y);
+  float diagD = (q.x + q.y + c) * 0.70710678;
+  return max(boxD, diagD);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+  float chamf = min(min(w, h) * 0.12, 8.0);
+
+  float dOut = sdChamferBox(rel, halfSz - float2(0.5), chamf);
+  float aOut = smoothstep(0.65, -0.65, dOut);
+  if (aOut <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float uvY = clamp(p.y / h, 0.0, 1.0);
+  float3 col = mix(surfaceCol.rgb * 1.12, surfaceCol.rgb * 0.84, uvY);
+
+  // Diagonal holographic glass sheen across upper-left corner.
+  float sheen = smoothstep(0.45, 0.0, (p.x / w) * 0.65 + uvY * 0.55) * 0.08;
+  col += accentCol.rgb * sheen;
+
+  // Perimeter optical hairline.
+  if (dOut > -1.15) {
+    col = mix(col, lit > 0.5 ? accentCol.rgb : borderCol.rgb, 0.82);
+  }
+
+  // Crisp luminous angular corner optical brackets.
+  float bLen = min(min(w, h) * 0.24, 16.0);
+  bool nearCorner = (p.x < bLen || p.x > w - bLen) && (p.y < bLen || p.y > h - bLen);
+  if (nearCorner && dOut > -2.3) {
+    col = mix(col, lit > 0.5 ? accent2Col.rgb : accentCol.rgb, 0.96);
+  }
+
+  float a = clamp(aOut, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

@@ -1,0 +1,239 @@
+uniform float2 resolution;
+uniform float mode;      // 0 = compact mini pixel EQ, 1 = 16-band EQ + 2D chiptune scope, 2 = Falling Blocks LCD
+uniform float animT;
+uniform float meterL;
+uniform float meterR;
+uniform float beatGlow;
+uniform float4 gb0;      // lightest LCD
+uniform float4 gb1;      // mid-light LCD
+uniform float4 gb2;      // mid-dark LCD
+uniform float4 gb3;      // deepest ink
+uniform shader bars;     // 16x1 specB
+uniform shader scope;    // 64x1 waveBuf
+
+float segDist(float2 pt, float2 a, float2 b) {
+  float2 pa = pt - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.0001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+// Draw a 4-shade beveled Game Boy tetromino tile inside a cell (lx, ly in 0..1).
+float3 drawBlockTile(float2 luv, float shade, float3 c0, float3 c1, float3 c2, float3 c3) {
+  if (luv.x < 0.08 || luv.x > 0.92 || luv.y < 0.08 || luv.y > 0.92) {
+    return c3;
+  }
+  if (luv.x > 0.28 && luv.x < 0.72 && luv.y > 0.28 && luv.y < 0.72) {
+    return shade > 0.5 ? c1 : c0;
+  }
+  return shade > 0.5 ? c2 : c1;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = gb0.rgb;
+
+  // Dot-matrix LCD pixel lattice.
+  float gx = mod(floor(p.x), 3.0) < 1.0 ? 1.0 : 0.0;
+  float gy = mod(floor(p.y), 3.0) < 1.0 ? 1.0 : 0.0;
+  col = mix(col, gb1.rgb, (gx + gy) * 0.14);
+
+  if (mode >= 1.5) {
+    // Mode 2: FALLING BLOCKS LCD — 4-shade tetromino playfield driven by real spectrum[] & bass_beat!
+    float pad = 4.0;
+    float sideW = clamp(w * 0.28, 44.0, 72.0);
+    float wellW = max(w - sideW - pad * 3.0, 60.0);
+    float wellH = max(h - pad * 2.0, 60.0);
+    float wx = p.x - pad;
+    float wy = p.y - pad;
+
+    // 2px stepped ink frame around the 10-column well.
+    if (wx >= -2.0 && wx <= wellW + 2.0 && wy >= -2.0 && wy <= wellH + 2.0) {
+      if (wx < 0.0 || wx > wellW || wy < 0.0 || wy > wellH) {
+        col = gb3.rgb;
+      } else {
+        float cols = 10.0;
+        float rows = 12.0;
+        float cellW = wellW / cols;
+        float cellH = wellH / rows;
+        float cIdx = clamp(floor(wx / cellW), 0.0, cols - 1.0);
+        float rIdx = clamp(floor(wy / cellH), 0.0, rows - 1.0); // 0 = top, 11 = bottom
+        float rowFromBot = (rows - 1.0) - rIdx;
+        float2 luv = float2((wx - cIdx * cellW) / cellW, (wy - rIdx * cellH) / cellH);
+
+        // Map 10 columns across real 16-band spectrum!
+        float bF = clamp(cIdx * 1.55, 0.0, 15.0);
+        float sVal = clamp(bars.eval(float2(floor(bF) + 0.5, 0.5)).r, 0.0, 1.0);
+        float stackH = floor(sVal * 9.5 + 0.6);
+
+        // Active falling tetromino (T/L/Z shape cycling across columns on animT).
+        float dropStep = floor(animT * 3.2);
+        float dropRow = mod(dropStep, 9.0);
+        float pieceCol = mod(floor(dropStep / 9.0) * 3.0 + 2.0, 7.0) + 1.0;
+        bool inFalling = (rIdx == dropRow && abs(cIdx - pieceCol) <= 1.0)
+                      || (rIdx == dropRow + 1.0 && cIdx == pieceCol);
+
+        // Bass-beat line-clear flash on bottom 2 rows!
+        if (beatGlow > 0.25 && rowFromBot < 2.0) {
+          float flash = mod(floor(wx / 4.0) + floor(wy / 4.0), 2.0);
+          col = flash > 0.5 ? gb3.rgb : gb0.rgb;
+        } else if (inFalling) {
+          col = drawBlockTile(luv, 1.0, gb0.rgb, gb1.rgb, gb2.rgb, gb3.rgb);
+        } else if (rowFromBot < stackH) {
+          float tileShade = mod(cIdx + rowFromBot, 2.0);
+          col = drawBlockTile(luv, tileShade, gb0.rgb, gb1.rgb, gb2.rgb, gb3.rgb);
+        } else {
+          // Subtle well background pixel dots.
+          if (luv.x > 0.44 && luv.x < 0.56 && luv.y > 0.44 && luv.y < 0.56) {
+            col = gb1.rgb;
+          }
+        }
+      }
+    }
+
+    // Right side HUD column: NEXT tetromino box + real stereo L/R block gauges!
+    float sx0 = pad * 2.0 + wellW;
+    float sx = p.x - sx0;
+    float sy = p.y - pad;
+    if (sx >= 0.0 && sx <= sideW && sy >= 0.0 && sy <= wellH) {
+      // NEXT piece framed well in upper half.
+      float nextH = wellH * 0.42;
+      if (sy <= nextH) {
+        if (sx < 2.0 || sx > sideW - 2.0 || sy < 2.0 || sy > nextH - 2.0) {
+          col = gb3.rgb;
+        } else {
+          float nCell = min((sideW - 10.0) / 4.0, (nextH - 10.0) / 3.0);
+          float nx0 = (sideW - nCell * 4.0) * 0.5;
+          float ny0 = (nextH - nCell * 2.0) * 0.5;
+          float nc = floor((sx - nx0) / max(nCell, 1.0));
+          float nr = floor((sy - ny0) / max(nCell, 1.0));
+          float2 nluv = float2((sx - nx0 - nc * nCell) / max(nCell, 1.0), (sy - ny0 - nr * nCell) / max(nCell, 1.0));
+          bool inNext = (nr == 0.0 && nc >= 0.0 && nc <= 3.0) || (nr == 1.0 && nc == 1.0);
+          if (inNext && sx >= nx0 && sy >= ny0) {
+            col = drawBlockTile(nluv, 1.0, gb0.rgb, gb1.rgb, gb2.rgb, gb3.rgb);
+          }
+        }
+      } else {
+        // Lower half: Twin vertical L/R pixel level meters + beat indicator block.
+        float mTop = nextH + 8.0;
+        float mBot = wellH - 4.0;
+        float mH = max(mBot - mTop, 10.0);
+        if (sy >= mTop && sy <= mBot) {
+          float normY = clamp((mBot - sy) / mH, 0.0, 1.0);
+          float seg = step(mod(mBot - sy, 5.0), 3.4);
+          if (seg > 0.5) {
+            if (sx >= 6.0 && sx <= sideW * 0.44) {
+              col = normY <= clamp(meterL, 0.0, 1.0) ? gb3.rgb : gb1.rgb;
+            } else if (sx >= sideW * 0.56 && sx <= sideW - 6.0) {
+              col = normY <= clamp(meterR, 0.0, 1.0) ? gb3.rgb : gb1.rgb;
+            }
+          }
+        }
+      }
+    }
+
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  if (mode >= 0.5) {
+    // Mode 1: Full LCD — Upper 2D Chiptune Oscilloscope (3-segment Euclidean segDist) + Lower 16-Band Pixel Spectrum!
+    float padX = 6.0;
+    float iw = max(w - padX * 2.0, 16.0);
+    float ix = p.x - padX;
+    float splitY = h * 0.48;
+
+    // Horizontal pixel divider rule.
+    if (abs(p.y - splitY) < 1.0 && ix >= 0.0 && ix <= iw) {
+      col = gb2.rgb;
+    }
+
+    // Upper half: 2D Chiptune Oscilloscope using 3-segment polyline distance segDist(q, a, b)!
+    if (ix >= 0.0 && ix <= iw && p.y < splitY - 2.0) {
+      float midY = splitY * 0.5;
+      if (abs(p.y - midY) < 0.7 && mod(floor(p.x), 6.0) < 3.0) {
+        col = gb1.rgb;
+      }
+      float u = clamp(ix / iw, 0.0, 1.0);
+      float segW = iw / 63.0;
+      float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+      float iM = max(i0 - 1.0, 0.0);
+      float i1 = min(i0 + 1.0, 63.0);
+      float i2 = min(i0 + 2.0, 63.0);
+
+      float sM = clamp(scope.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+      float s0 = clamp(scope.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+      float s1 = clamp(scope.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+      float s2 = clamp(scope.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+
+      float amp = splitY * 0.40;
+      float2 q = float2(ix, p.y);
+      float2 ptM = float2(iM * segW, midY - sM * amp);
+      float2 pt0 = float2(i0 * segW, midY - s0 * amp);
+      float2 pt1 = float2(i1 * segW, midY - s1 * amp);
+      float2 pt2 = float2(i2 * segW, midY - s2 * amp);
+
+      float dist = min(segDist(q, pt0, pt1), min(segDist(q, ptM, pt0), segDist(q, pt1, pt2)));
+      if (dist < 2.1) {
+        col = dist < 1.2 ? gb3.rgb : gb2.rgb;
+      }
+    }
+
+    // Lower half: 16-Band 4-Shade Pixel Spectrum Analyzer.
+    float specTop = splitY + 4.0;
+    float specBot = h - 4.0;
+    float specH = max(specBot - specTop, 12.0);
+    if (ix >= 0.0 && ix < iw && p.y >= specTop && p.y <= specBot) {
+      float bands = 16.0;
+      float cellW = iw / bands;
+      float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+      float cellX = ix - bIdx * cellW;
+      if (cellX < cellW * 0.74) {
+        float iy = specBot - p.y;
+        float normY = clamp(iy / specH, 0.0, 1.0);
+        float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+        float segPitch = max(4.0, specH / 10.0);
+        if (mod(iy, segPitch) < segPitch * 0.72) {
+          if (normY <= lvl && lvl > 0.015) {
+            col = normY > 0.65 ? gb3.rgb : gb2.rgb;
+          } else {
+            col = gb1.rgb;
+          }
+        }
+      }
+    }
+
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Mode 0: Compact 16-Band Pixel Spectrum Strip tucked cleanly inside the LCD.
+  float padX = 4.0;
+  float iw = max(w - padX * 2.0, 16.0);
+  float ix = p.x - padX;
+  float iy = (h - 3.0) - p.y;
+  float ih = max(h - 6.0, 8.0);
+  if (ix >= 0.0 && ix < iw && iy >= 0.0 && iy <= ih) {
+    float bands = 16.0;
+    float cellW = iw / bands;
+    float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+    float cellX = ix - bIdx * cellW;
+    if (cellX < cellW * 0.74) {
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float normY = clamp(iy / ih, 0.0, 1.0);
+      float pitch = max(3.5, ih / 6.0);
+      if (mod(iy, pitch) < pitch * 0.70) {
+        if (normY <= lvl && lvl > 0.015) {
+          col = normY > 0.62 ? gb3.rgb : gb2.rgb;
+        } else {
+          col = gb1.rgb;
+        }
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

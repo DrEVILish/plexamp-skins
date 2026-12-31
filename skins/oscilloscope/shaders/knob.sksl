@@ -1,0 +1,94 @@
+uniform float2 resolution;
+uniform float val;      // 0..1 calibrated arc readout
+uniform float angle;    // radians for pointer notch
+uniform float focused;  // 1 = hover / TV focus
+uniform float touched;  // 1 = actively turning
+uniform float4 bezelCol;
+uniform float4 beamCol;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 c = float2(w * 0.5, h * 0.5);
+  float2 d = p - c;
+  float r = length(d);
+  float maxR = min(w, h) * 0.47;
+  float skirtR = maxR * 0.80;
+  float capR = maxR * 0.56;
+
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  // Outer calibrated dial arc (-135 deg to +135 deg) with 11 scale ticks.
+  if (r >= skirtR + 1.0 && r <= maxR) {
+    float theta = atan(d.x, -d.y); // 0 at top
+    float normA = (theta + 2.3562) / 4.7124;
+    if (normA >= 0.0 && normA <= 1.0) {
+      float tick = abs(fract(normA * 10.0 + 0.5) - 0.5);
+      bool onArc = abs(r - (skirtR + (maxR - skirtR) * 0.45)) < 1.35;
+      bool onTick = tick < 0.09 && r > skirtR + 1.5;
+      if (onArc || onTick) {
+        col = normA <= clamp(val, 0.0, 1.0) ? beamCol.rgb : bezelCol.rgb * 1.35;
+        a = 1.0;
+      }
+    }
+  }
+
+  // Soft cast drop shadow beneath machined aluminum skirt.
+  float rShad = length(d - float2(0.0, 2.2));
+  if (rShad <= skirtR + 1.2) {
+    col = mix(col, float3(0.02, 0.03, 0.03), smoothstep(skirtR + 1.2, skirtR - 1.0, rShad) * 0.72);
+    a = max(a, smoothstep(skirtR + 1.2, skirtR - 0.5, rShad) * 0.72);
+  }
+
+  // Machined fluted aluminum skirt (18 flutes).
+  if (r <= skirtR) {
+    float theta = atan(d.y, d.x) - angle;
+    float flute = 0.5 + 0.5 * cos(theta * 18.0);
+    float topLight = clamp(-d.y / max(skirtR, 1.0) * 0.5 + 0.5, 0.0, 1.0);
+    float3 alum = mix(float3(0.24, 0.27, 0.30), float3(0.56, 0.60, 0.64), topLight * 0.65 + flute * 0.35);
+    if (r > skirtR - 1.2) {
+      alum *= 0.52;
+    }
+    float skMask = smoothstep(skirtR + 0.5, skirtR - 0.6, r);
+    col = mix(col, alum, skMask);
+    a = max(a, skMask);
+  }
+
+  // Brushed dark-silver center pointer cap.
+  if (r <= capR) {
+    float radial = clamp(r / max(capR, 1.0), 0.0, 1.0);
+    float topL = clamp((-d.y - d.x * 0.4) / max(capR, 1.0) * 0.5 + 0.5, 0.0, 1.0);
+    float3 capCol = mix(float3(0.16, 0.19, 0.21), float3(0.38, 0.42, 0.45), topL * 0.75 + (1.0 - radial) * 0.25);
+    if (touched > 0.5) {
+      capCol = mix(capCol, beamCol.rgb, 0.14);
+    }
+    if (r > capR - 1.2) {
+      capCol = float3(0.66, 0.70, 0.74);
+    }
+
+    // Rotating phosphor pointer notch line.
+    float ca = cos(angle);
+    float sa = sin(angle);
+    float2 rd = float2(d.x * ca + d.y * sa, -d.x * sa + d.y * ca);
+    if (abs(rd.x) < 1.35 && rd.y < -1.0 && rd.y > -capR + 1.8) {
+      capCol = beamCol.rgb;
+    }
+
+    float cMask = smoothstep(capR + 0.4, capR - 0.5, r);
+    col = mix(col, capCol, cMask);
+    a = max(a, cMask);
+  }
+
+  // Unmistakable phosphor hover / TV focus ring.
+  if (focused > 0.5) {
+    float dRing = abs(r - (maxR - 0.6));
+    if (dRing < 1.55) {
+      col = beamCol.rgb;
+      a = 1.0;
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

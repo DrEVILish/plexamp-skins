@@ -1,0 +1,72 @@
+uniform float2 resolution;
+uniform float4 wheelHi;
+uniform float4 wheelLo;
+uniform float4 rimCol;
+uniform float4 accentCol;
+uniform float4 focusCol;
+uniform float dialAt;
+uniform float dialTouch;
+uniform float vol;
+uniform float focused;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 ctr = float2(w, h) * 0.5;
+  float2 d = p - ctr;
+  float r = length(d);
+  float outerR = min(w, h) * 0.49;
+  float innerR = outerR * 0.36;
+
+  float aOuter = smoothstep(outerR + 0.9, outerR - 0.6, r);
+  if (aOuter <= 0.001) {
+    return half4(0.0);
+  }
+
+  float vNorm = clamp((p.y - (ctr.y - outerR)) / max(outerR * 2.0, 1.0), 0.0, 1.0);
+  float3 col = mix(wheelHi.rgb, wheelLo.rgb, vNorm);
+
+  // Subtle concentric touch-wheel radial texture.
+  float ringGrad = clamp((r - innerR) / max(outerR - innerR, 1.0), 0.0, 1.0);
+  float sheen = sin((ringGrad - 0.5) * 3.14159) * 0.035;
+  col += float3(sheen);
+
+  // Subtle radial volume arc near outer rim (brightens when turning or focused).
+  float theta = atan(d.x, -d.y);
+  float turnU = fract(theta / 6.2831853 + 1.0);
+  float arcBand = smoothstep(outerR - 6.0, outerR - 4.0, r) * smoothstep(outerR - 1.5, outerR - 3.0, r);
+  if (arcBand > 0.01) {
+    float vClamped = clamp(vol, 0.0, 1.0);
+    float arcAlpha = (dialTouch > 0.5 || focused > 0.5) ? 0.85 : 0.28;
+    if (turnU <= vClamped) {
+      col = mix(col, accentCol.rgb, arcBand * arcAlpha);
+    } else {
+      col = mix(col, rimCol.rgb, arcBand * 0.22);
+    }
+  }
+
+  // Tactile finger indicator dot when turning the wheel.
+  if (dialTouch > 0.5) {
+    float ang = (dialAt - 0.25) * 6.2831853;
+    float2 thumbPt = ctr + float2(cos(ang), sin(ang)) * (outerR * 0.68);
+    float td = length(p - thumbPt);
+    col = mix(col, accentCol.rgb, smoothstep(7.5, 2.0, td) * 0.55);
+  }
+
+  // Outer machined bezel seam.
+  float outerSeam = smoothstep(1.8, 0.2, abs(r - (outerR - 0.9)));
+  col = mix(col, rimCol.rgb, outerSeam * 0.88);
+
+  // Inner center-button recessed seam.
+  float innerSeam = smoothstep(1.6, 0.2, abs(r - innerR));
+  col = mix(col, rimCol.rgb, innerSeam * 0.82);
+
+  // Unmistakable TV / pointer focus ring around wheel perimeter.
+  if (focused > 0.5) {
+    float fRing = smoothstep(2.4, 0.6, abs(r - (outerR - 1.6)));
+    col = mix(col, focusCol.rgb, fRing);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(aOuter), half(aOuter));
+}

@@ -1,0 +1,132 @@
+uniform float2 resolution;
+uniform float flavor;   // 0=Aqua Blue, 1=Graphite, 2=Bondi, 3=Blueberry, 4=Grape, 5=Tangerine
+uniform float progress;
+uniform float shimmer;  // 0..1 geniePulse beat energy
+uniform float animT;
+uniform float3 chromaCol;
+uniform shader bars;    // 16x1 specB
+uniform shader peaks;   // 16x1 specP
+
+float sdRBox(float2 q, float2 b, float r) {
+  float2 d = abs(q) - b + r;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 c = float2(w, h) * 0.5;
+  float2 q = p - c;
+  float r = 7.0;
+  float d = sdRBox(q, float2(w * 0.5 - 1.0, h * 0.5 - 1.0), r);
+  float shape = smoothstep(0.8, -0.8, d);
+  if (shape <= 0.001) { return half4(0.0); }
+
+  float2 uv = p / float2(w, h);
+
+  // Classic iTunes recessed sage-green LCD (#e4ebd3) in Aqua; translucent frosted candy-ice LCD in iMac G3.
+  float3 lcdTop = float3(0.863, 0.902, 0.788); // slightly shaded recessed top
+  float3 lcdBot = float3(0.914, 0.941, 0.855); // #e4ebd3 sage core
+  float3 eqCol  = float3(0.30, 0.36, 0.24);
+  float3 eqPeak = float3(0.14, 0.36, 0.68);
+  float3 rimTop = float3(0.46, 0.49, 0.44);
+  float3 rimBot = float3(0.96, 0.97, 0.95);
+
+  if (flavor > 0.5 && flavor < 1.5) {
+    lcdTop = float3(0.855, 0.878, 0.855);
+    lcdBot = float3(0.906, 0.925, 0.906);
+    eqCol  = float3(0.34, 0.38, 0.42);
+    eqPeak = float3(0.24, 0.30, 0.36);
+  } else if (flavor > 1.5 && flavor < 2.5) {
+    // Bondi frosted cyan-ice LCD
+    lcdTop = float3(0.820, 0.935, 0.955);
+    lcdBot = float3(0.902, 0.972, 0.984);
+    eqCol  = float3(0.04, 0.42, 0.50);
+    eqPeak = float3(0.02, 0.26, 0.34);
+    rimTop = float3(0.08, 0.34, 0.42);
+  } else if (flavor > 2.5 && flavor < 3.5) {
+    // Blueberry frosted ice LCD
+    lcdTop = float3(0.855, 0.905, 0.988);
+    lcdBot = float3(0.925, 0.955, 1.000);
+    eqCol  = float3(0.12, 0.34, 0.72);
+    eqPeak = float3(0.08, 0.20, 0.52);
+    rimTop = float3(0.12, 0.28, 0.62);
+  } else if (flavor > 3.5 && flavor < 4.5) {
+    // Grape frosted lavender LCD
+    lcdTop = float3(0.915, 0.865, 0.975);
+    lcdBot = float3(0.960, 0.925, 0.996);
+    eqCol  = float3(0.42, 0.18, 0.58);
+    eqPeak = float3(0.28, 0.10, 0.42);
+    rimTop = float3(0.34, 0.16, 0.48);
+  } else if (flavor > 4.5) {
+    // Tangerine frosted peach LCD
+    lcdTop = float3(0.985, 0.902, 0.825);
+    lcdBot = float3(1.000, 0.952, 0.902);
+    eqCol  = float3(0.68, 0.28, 0.04);
+    eqPeak = float3(0.48, 0.18, 0.02);
+    rimTop = float3(0.56, 0.24, 0.05);
+  }
+
+  float3 col = mix(lcdTop, lcdBot, smoothstep(0.0, 0.55, uv.y));
+  // Subtle sunken top inner shadow (classic iTunes display well).
+  float topShade = smoothstep(7.0, 0.0, p.y) * 0.11;
+  col -= topShade;
+  // Crisp faint LCD horizontal micro-line texture.
+  col -= mod(floor(p.y), 2.0) * 0.012;
+
+  // Live 16-band Aqua LCD Equalizer nestled subtly in the lower-right band so track text stays crisp!
+  float eqL = w * 0.54;
+  float eqR = w - 10.0;
+  float eqBot = h - 13.0;
+  float eqTop = 10.0;
+  if (p.x >= eqL && p.x <= eqR && p.y >= eqTop && p.y <= eqBot) {
+    float eqW = max(eqR - eqL, 1.0);
+    float eqH = max(eqBot - eqTop, 1.0);
+    float cellW = eqW / 16.0;
+    float lx = p.x - eqL;
+    float idx = clamp(floor(lx / cellW), 0.0, 15.0);
+    float fx = fract(lx / cellW);
+    float inCol = smoothstep(0.10, 0.20, fx) * smoothstep(0.90, 0.80, fx);
+    float barY = (eqBot - p.y) / eqH;
+    float seg = step(0.22, fract(barY * 8.0));
+    float bH = clamp(bars.eval(float2(idx + 0.5, 0.5)).r, 0.0, 0.96);
+    float pH = clamp(peaks.eval(float2(idx + 0.5, 0.5)).r, 0.0, 0.98);
+    if (bH > 0.01 && barY <= bH) {
+      col = mix(col, eqCol, inCol * (0.14 + 0.14 * seg));
+    }
+    if (pH > 0.025 && abs(barY - pH) < 0.06) {
+      col = mix(col, eqPeak, inCol * 0.34);
+    }
+  }
+
+  // Iconic iTunes recessed progress groove + crisp Audio Progress Diamond along bottom edge of LCD!
+  float barY = h - 7.0;
+  float barL = 12.0;
+  float barR = max(w - 12.0, barL + 2.0);
+  if (p.x >= barL && p.x <= barR && abs(p.y - barY) < 2.2) {
+    float inGroove = smoothstep(2.0, 0.8, abs(p.y - barY));
+    col = mix(col, rimTop * 0.72, inGroove * 0.55);
+  }
+  float xDia = barL + clamp(progress, 0.0, 1.0) * (barR - barL);
+  float diaDist = abs(p.x - xDia) + abs(p.y - barY);
+  float inDia = smoothstep(4.2, 3.0, diaDist);
+  if (inDia > 0.01) {
+    col = mix(col, eqPeak, inDia * 0.95);
+  }
+
+  // Easter Egg: Liquid Gel Beat Shimmer ripple along the LCD glass bevel.
+  if (shimmer > 0.005) {
+    float ripple = sin(uv.x * 12.0 - animT * 4.0) * 0.5 + 0.5;
+    float edgeMask = smoothstep(-5.0, -1.0, d);
+    float3 cTint = mix(float3(0.42, 0.78, 1.0), clamp(chromaCol, 0.25, 1.0), 0.5);
+    col = mix(col, cTint, edgeMask * ripple * shimmer * 0.55);
+  }
+
+  // Recessed 1px bezel (dark top/left, bright white bottom lip).
+  if (d > -1.3) {
+    col = q.y < 0.0 ? rimTop : rimBot;
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(shape), half(shape));
+}

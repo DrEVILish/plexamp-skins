@@ -1,0 +1,77 @@
+uniform float2 resolution;
+uniform float4 surfaceCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float4 coreCol;
+uniform float isLight;
+uniform float primary; // 1 = PLAY/PAUSE primary reactor key
+uniform float lit;     // 0..1 hover / TV D-pad focus
+uniform float down;    // 0..1 pressed
+uniform float active;  // 0..1 toggled on
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float cut = clamp(min(w, h) * 0.24, 4.5, 9.0);
+
+  // Chamfered Stark HUD control key.
+  float2 q = p - float2(0.0, down * 0.9);
+  float dLeft = -q.x;
+  float dRight = q.x - w;
+  float dTop = -q.y;
+  float dBot = q.y - h;
+  float dTL = (cut - (q.x + q.y)) * 0.70710678;
+  float dBR = ((q.x - (w - cut)) + (q.y - h)) * 0.70710678;
+  float sd = max(max(max(dLeft, dRight), max(dTop, dBot)), max(dTL, dBR));
+
+  float mask = smoothstep(0.7, -0.7, sd);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float3 col = surfaceCol.rgb;
+  if (primary > 0.5) {
+    // Solid hero-accent Play/Pause key for crisp contrast across dark & light sub-themes.
+    col = mix(accentCol.rgb, accent2Col.rgb, lit * 0.45);
+    col = mix(col, coreCol.rgb, down * 0.16);
+  } else if (active > 0.5) {
+    float blendAmt = isLight > 0.5 ? 0.14 : 0.20;
+    col = mix(surfaceCol.rgb, accentCol.rgb, blendAmt + lit * 0.14);
+  } else {
+    float hoverAmt = isLight > 0.5 ? 0.12 : 0.22;
+    col = mix(surfaceCol.rgb, accentCol.rgb, lit * hoverAmt);
+  }
+
+  // Subtle inward rim bloom on hover / TV focus.
+  float innerDist = clamp(-sd / max(min(w, h) * 0.36, 4.0), 0.0, 1.0);
+  float innerGlow = (1.0 - innerDist) * lit * (isLight > 0.5 ? 0.22 : 0.34);
+  if (primary < 0.5) {
+    col = mix(col, accentCol.rgb, clamp(innerGlow, 0.0, 0.55));
+  }
+
+  // Press tactile response.
+  if (primary < 0.5) {
+    col = mix(col, coreCol.rgb, down * 0.14);
+  }
+
+  // Crisp glowing chamfer border (unmistakable TV D-pad focus & hover ring).
+  float bw = lit > 0.05 ? 2.2 : (active > 0.5 || primary > 0.5 ? 1.5 : 1.15);
+  float borderMask = smoothstep(bw + 0.5, bw - 0.5, -sd);
+  float3 bCol = lit > 0.05
+    ? (primary > 0.5 ? coreCol.rgb : accentCol.rgb)
+    : (active > 0.5 ? accentCol.rgb : borderCol.rgb);
+  if (lit > 0.05 && isLight < 0.5 && primary < 0.5) {
+    bCol = coreCol.rgb;
+  }
+  col = mix(col, bCol, borderMask);
+
+  // Active top energy strip indicator.
+  if (active > 0.5 && primary < 0.5 && q.y < 2.6 && q.x > cut) {
+    col = accentCol.rgb;
+  }
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

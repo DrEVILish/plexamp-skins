@@ -1,0 +1,202 @@
+uniform float2 resolution;
+uniform float mode;      // 1 = 16-band LCD Sonic Equalizer, 2 = Brick Mini-Game LCD
+uniform float animT;
+uniform float meterL;
+uniform float meterR;
+uniform float beatGlow;
+uniform float4 lcdBg;
+uniform float4 inkCol;
+uniform float4 mutedCol;
+uniform float4 accentCol;
+uniform float4 hiCol;
+uniform shader bars;     // 16x1 specB
+uniform shader peaksBuf; // 16x1 peakB
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = lcdBg.rgb;
+
+  // Subtle LCD matrix grid.
+  float gridX = mod(floor(p.x), 4.0) < 1.0 ? 1.0 : 0.0;
+  float gridY = mod(floor(p.y), 4.0) < 1.0 ? 1.0 : 0.0;
+  col = mix(col, mutedCol.rgb, gridX * gridY * 0.08);
+
+  if (mode >= 1.5) {
+    // Mode 2: Classic iPod BRICK Mini-Game synced to real spectrum + bass_beat!
+    float padX = 8.0;
+    float padTop = 8.0;
+    float padBot = 10.0;
+    float gw = max(w - padX * 2.0, 24.0);
+    float gh = max(h - padTop - padBot, 24.0);
+    float gx = p.x - padX;
+    float gy = p.y - padTop;
+
+    // Playfield frame border.
+    float inField = (gx >= 0.0 && gx <= gw && gy >= 0.0 && gy <= gh) ? 1.0 : 0.0;
+    if (abs(gx) < 1.2 || abs(gx - gw) < 1.2 || abs(gy) < 1.2 || abs(gy - gh) < 1.2) {
+      if (gx >= -1.2 && gx <= gw + 1.2 && gy >= -1.2 && gy <= gh + 1.2) {
+        col = mix(col, mutedCol.rgb, 0.55);
+      }
+    }
+
+    if (inField > 0.5) {
+      // 5 rows x 8 columns of colored bricks driven by live spectrum[0..63] + beatGlow!
+      float cols = 8.0;
+      float rows = 5.0;
+      float brickAreaH = gh * 0.44;
+      float bw = gw / cols;
+      float bh = brickAreaH / rows;
+
+      if (gy < brickAreaH) {
+        float cIdx = clamp(floor(gx / bw), 0.0, cols - 1.0);
+        float rIdx = clamp(floor(gy / bh), 0.0, rows - 1.0);
+        float lx = gx - cIdx * bw;
+        float ly = gy - rIdx * bh;
+
+        // Read 2 adjacent spectrum bands per column so every brick row pulses to real audio!
+        float sA = clamp(bars.eval(float2(cIdx * 2.0 + 0.5, 0.5)).r, 0.0, 1.0);
+        float sB = clamp(bars.eval(float2(cIdx * 2.0 + 1.5, 0.5)).r, 0.0, 1.0);
+        float bandEnergy = (sA + sB) * 0.5;
+
+        // Lower rows "break" dynamically when spectrum energy dips or spikes past row threshold.
+        float rowRank = (rows - 1.0 - rIdx) / rows;
+        float intact = (rIdx < 2.0 || bandEnergy > rowRank * 0.55) ? 1.0 : 0.0;
+
+        float2 brHalf = float2(bw * 0.44, bh * 0.40);
+        float2 brCenter = float2(bw * 0.5, bh * 0.5);
+        float dBr = sdRoundBox(float2(lx, ly) - brCenter, brHalf, 2.0);
+        if (dBr < 0.0) {
+          // Classic iPod Brick rainbow row colors blended with skin accent.
+          float3 bCol = accentCol.rgb;
+          if (rIdx < 0.5) { bCol = float3(0.86, 0.24, 0.22); }
+          else if (rIdx < 1.5) { bCol = float3(0.92, 0.52, 0.14); }
+          else if (rIdx < 2.5) { bCol = float3(0.88, 0.74, 0.14); }
+          else if (rIdx < 3.5) { bCol = float3(0.20, 0.68, 0.34); }
+          else { bCol = accentCol.rgb; }
+
+          float pulse = clamp(bandEnergy * 0.55 + beatGlow * 0.35, 0.0, 0.8);
+          if (intact > 0.5) {
+            float gloss = smoothstep(bh * 0.45, 0.0, ly) * 0.30;
+            col = mix(bCol, float3(1.0), gloss + pulse * 0.32);
+            if (dBr > -1.0) { col *= 0.72; }
+          } else {
+            // Subtle ghost brick outline where ball/audio cleared it.
+            col = mix(col, bCol, 0.16 + bandEnergy * 0.22);
+          }
+        }
+      }
+
+      // Ball trajectory (bounces smoothly off walls, bricks, and paddle; freezes cleanly on pause).
+      float bxCycle = abs(fract(animT * 0.31 + 0.17) * 2.0 - 1.0);
+      float byCycle = abs(fract(animT * 0.47 + 0.62) * 2.0 - 1.0);
+      float ballX = mix(10.0, gw - 10.0, bxCycle);
+      float ballY = mix(brickAreaH + 6.0, gh - 16.0, byCycle);
+      float ballR = clamp(min(gw, gh) * 0.032, 3.2, 5.5) + beatGlow * 1.1;
+
+      // Crisp ball trail dot behind motion.
+      float prevX = mix(10.0, gw - 10.0, abs(fract(animT * 0.31 + 0.14) * 2.0 - 1.0));
+      float prevY = mix(brickAreaH + 6.0, gh - 16.0, abs(fract(animT * 0.47 + 0.59) * 2.0 - 1.0));
+      float dTrail = length(float2(gx - prevX, gy - prevY));
+      col = mix(col, accentCol.rgb, smoothstep(ballR * 0.9, 0.0, dTrail) * 0.32);
+
+      // Glossy metallic iPod Brick ball.
+      float dBall = length(float2(gx - ballX, gy - ballY));
+      float aBall = smoothstep(ballR + 0.8, ballR - 0.5, dBall);
+      if (aBall > 0.01) {
+        float3 ballCol = mix(inkCol.rgb, hiCol.rgb, smoothstep(ballR, 0.0, length(float2(gx - (ballX - 1.2), gy - (ballY - 1.2)))));
+        col = mix(col, ballCol, aBall);
+      }
+
+      // Sleek iPod paddle smoothly tracking the ball at the bottom.
+      float padW = clamp(gw * 0.24, 34.0, 68.0);
+      float padH = 6.5;
+      float padXPos = clamp(ballX, padW * 0.5 + 3.0, gw - padW * 0.5 - 3.0);
+      float padYPos = gh - 9.0;
+      float dPad = sdRoundBox(float2(gx - padXPos, gy - padYPos), float2(padW * 0.5, padH * 0.5), 3.0);
+      if (dPad < 0.5) {
+        float aPad = smoothstep(0.5, -0.5, dPad);
+        float pV = clamp((gy - (padYPos - padH * 0.5)) / padH, 0.0, 1.0);
+        float3 padCol = mix(hiCol.rgb, accentCol.rgb, pV);
+        if (abs(gx - padXPos) > padW * 0.36) {
+          padCol = mix(padCol, inkCol.rgb, 0.35);
+        }
+        col = mix(col, padCol, aPad);
+      }
+
+      // Bottom audio energy pulse bar synced to stereo RMS level.
+      float meterY = gh - 2.0;
+      if (gy > meterY - 1.5 && gy < gh) {
+        float uM = clamp(gx / gw, 0.0, 1.0);
+        float lvlM = uM < 0.5 ? clamp(meterL, 0.0, 1.0) : clamp(meterR, 0.0, 1.0);
+        float distC = abs(uM - 0.5) * 2.0;
+        if (distC <= lvlM) {
+          col = mix(col, accentCol.rgb, 0.75);
+        }
+      }
+    }
+
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Mode 1: Crisp 16-Band Sonic LCD Equalizer with Peak Caps & Stereo VU Strip.
+  float padX = 10.0;
+  float padTop = 8.0;
+  float padBot = 20.0;
+  float iw = max(w - padX * 2.0, 16.0);
+  float ih = max(h - padTop - padBot, 16.0);
+  float ix = p.x - padX;
+  float iy = (h - padBot) - p.y;
+
+  if (ix >= 0.0 && ix < iw && iy >= 0.0 && iy <= ih) {
+    float bands = 16.0;
+    float cellW = iw / bands;
+    float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+    float cellX = ix - bIdx * cellW;
+    float barW = cellW * 0.72;
+    if (cellX < barW) {
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float pk = clamp(peaksBuf.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float normY = iy / ih;
+      float segPitch = max(4.0, ih / 14.0);
+      float inSeg = step(mod(iy, segPitch), segPitch * 0.70);
+
+      if (inSeg > 0.5) {
+        if (normY <= lvl && lvl > 0.015) {
+          float3 barCol = mix(accentCol.rgb, hiCol.rgb, smoothstep(0.55, 0.95, normY));
+          col = mix(col, barCol, 0.95);
+        } else {
+          col = mix(col, mutedCol.rgb, 0.14);
+        }
+      }
+
+      // Floating peak cap bar.
+      float pkY = pk * ih;
+      if (pk > 0.03 && abs(iy - pkY) < 1.6) {
+        col = inkCol.rgb;
+      }
+    }
+  }
+
+  // Stereo L/R RMS VU bars along bottom of LCD equalizer.
+  float vuY0 = h - 14.0;
+  float vuY1 = h - 6.0;
+  if (p.x >= padX && p.x <= w - padX && p.y >= vuY0 && p.y <= vuY1) {
+    float u = clamp((p.x - padX) / iw, 0.0, 1.0);
+    float isR = p.y > (vuY0 + vuY1) * 0.5 ? 1.0 : 0.0;
+    float seg = step(fract(u * 28.0), 0.74);
+    float lvl = isR > 0.5 ? clamp(meterR, 0.0, 1.0) : clamp(meterL, 0.0, 1.0);
+    if (seg > 0.5 && abs(p.y - (vuY0 + vuY1) * 0.5) > 0.7) {
+      col = u <= lvl && lvl > 0.01 ? accentCol.rgb : mix(col, mutedCol.rgb, 0.22);
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

@@ -1,0 +1,70 @@
+uniform float2 resolution;
+uniform float4 glassCol;
+uniform float4 panelCol;
+uniform float4 armorLine;
+uniform float4 fxCol;
+uniform float4 fxCol2;
+uniform float lit;
+uniform float energy;
+
+float sdChamferBox(float2 pt, float2 b, float c) {
+  float2 q = abs(pt) - b;
+  float dBox = max(q.x, q.y);
+  float dDiag = ((abs(pt.x) + abs(pt.y)) - (b.x + b.y - c)) * 0.70710678;
+  return max(dBox, dDiag);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 hs = float2(w, h) * 0.5;
+  float2 rel = p - hs;
+  float cham = clamp(min(w, h) * 0.075, 8.0, 16.0);
+
+  float dOut = sdChamferBox(rel, hs - float2(0.5), cham);
+  float aOut = smoothstep(0.7, -0.7, dOut);
+  if (aOut <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float bezelW = 4.0;
+  float dIn = sdChamferBox(rel, max(hs - float2(bezelW), float2(6.0)), max(cham - 2.5, 4.0));
+  float uvY = clamp(p.y / h, 0.0, 1.0);
+
+  // Machined angular outer armor bezel.
+  float3 col = mix(panelCol.rgb * 1.18, panelCol.rgb * 0.80, uvY);
+
+  // Recessed OLED glass interior.
+  if (dIn <= 0.6) {
+    float3 glass = mix(glassCol.rgb * 1.15, glassCol.rgb * 0.85, uvY);
+    // Faint AlienFX corner energy spill inside glass.
+    float2 nuv = (p / float2(w, h)) - float2(0.5);
+    float vig = clamp(1.0 - (nuv.x * nuv.x + nuv.y * nuv.y) * 1.35, 0.0, 1.0);
+    glass += fxCol.rgb * vig * (0.025 + energy * 0.035);
+    col = mix(col, glass, smoothstep(0.6, -0.6, dIn));
+  }
+
+  // Crisp inner chamfered accent hairline.
+  float dInnerRim = abs(dIn);
+  col = mix(col, armorLine.rgb, smoothstep(1.1, 0.25, dInnerRim) * 0.78);
+
+  // Top & bottom center AlienFX stadium light-bar inlays on bezel.
+  float barSpan = min(w * 0.22, 64.0);
+  if (abs(rel.x) < barSpan && (p.y < 2.6 || p.y > h - 2.6)) {
+    float3 barC = p.y < h * 0.5 ? fxCol.rgb : fxCol2.rgb;
+    float edgeFade = smoothstep(barSpan, barSpan * 0.72, abs(rel.x));
+    col = mix(col, barC, edgeFade * (0.72 + energy * 0.28));
+  }
+
+  // Outer chamfer edge and unmistakable hover / TV D-pad focus highlight.
+  float dRim = abs(dOut + 0.8);
+  if (lit > 0.05) {
+    col = mix(col, fxCol.rgb, smoothstep(2.0, 0.3, dRim));
+  } else {
+    col = mix(col, armorLine.rgb, smoothstep(1.1, 0.25, dRim) * 0.85);
+  }
+
+  float a = clamp(aOut, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

@@ -1,0 +1,120 @@
+uniform float2 resolution;
+uniform float lvlL;
+uniform float lvlR;
+uniform float pkL;
+uniform float pkR;
+uniform float ovr;
+uniform float4 wellBg;
+uniform float4 edgeCol;
+uniform float4 ledGreen;
+uniform float4 ledYellow;
+uniform float4 onAirCol;
+uniform float4 accentCol;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 hs = float2(w, h) * 0.5;
+  float2 rel = p - hs;
+
+  float dOut = sdRoundBox(rel, hs - float2(0.5), 3.0);
+  float aOut = smoothstep(0.65, -0.65, dOut);
+  if (aOut <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float3 col = wellBg.rgb;
+
+  // Inner meter bridge recessed frame.
+  if (dOut > -1.4) {
+    col = edgeCol.rgb;
+  } else {
+    float padL = 8.0;
+    float clipW = 14.0;
+    float padR = 8.0 + clipW + 5.0;
+    float barW = max(w - padL - padR, 24.0);
+    float barStart = padL;
+    float barEnd = barStart + barW;
+
+    float midY = h * 0.5;
+    float gapH = 5.0;
+    float trackH = max((h - 10.0 - gapH) * 0.5, 5.0);
+    float lTop = midY - gapH * 0.5 - trackH;
+    float lBot = lTop + trackH;
+    float rTop = midY + gapH * 0.5;
+    float rBot = rTop + trackH;
+
+    // Center IEC dB calibration scale tick marks (-40, -24, -12, -6, -3, 0 dB).
+    if (abs(p.y - midY) < 1.6 && p.x >= barStart && p.x <= barEnd) {
+      float u = (p.x - barStart) / barW;
+      float tickStep = 1.0 / 14.0;
+      float tFrac = abs(mod(u + tickStep * 0.5, tickStep) - tickStep * 0.5);
+      if (tFrac < 0.006) {
+        col = mix(col, edgeCol.rgb * 1.45, 0.85);
+      }
+      // 0 dB unity calibration mark at 82% width.
+      if (abs(u - 0.82) < 0.007) {
+        col = accentCol.rgb;
+      }
+    }
+
+    // 28-segment stereo IEC Peak Program Meter LED ladders (L top, R bottom).
+    bool inL = p.y >= lTop && p.y <= lBot;
+    bool inR = p.y >= rTop && p.y <= rBot;
+    if ((inL || inR) && p.x >= barStart && p.x <= barEnd) {
+      float segs = 28.0;
+      float segW = barW / segs;
+      float bx = p.x - barStart;
+      float sIdx = clamp(floor(bx / segW), 0.0, segs - 1.0);
+      float inSegX = bx - sIdx * segW;
+      float normS = (sIdx + 0.5) / segs;
+
+      if (inSegX >= 1.0 && inSegX <= segW - 1.2) {
+        float val = inL ? clamp(lvlL, 0.0, 1.0) : clamp(lvlR, 0.0, 1.0);
+        float pk = inL ? clamp(pkL, 0.0, 1.0) : clamp(pkR, 0.0, 1.0);
+
+        float3 ledC = normS > 0.84 ? onAirCol.rgb : (normS > 0.62 ? ledYellow.rgb : ledGreen.rgb);
+        float pkIdx = clamp(floor(pk * segs), 0.0, segs - 1.0);
+        bool isLit = normS <= val && val > 0.012;
+        bool isPeak = pk > 0.035 && abs(sIdx - pkIdx) < 0.5;
+
+        if (isLit) {
+          // Crisp bright LED brick with slight center hotness.
+          float cy = inL ? (lTop + lBot) * 0.5 : (rTop + rBot) * 0.5;
+          float dy = abs(p.y - cy) / max(trackH * 0.5, 1.0);
+          col = mix(ledC * 1.15, ledC * 0.80, dy * 0.55);
+        } else if (isPeak) {
+          col = mix(ledC, float3(1.0, 1.0, 1.0), 0.35);
+        } else {
+          // Unlit dark phosphor LED cavity.
+          col = mix(wellBg.rgb, ledC, 0.12);
+        }
+      }
+    }
+
+    // Right-hand Overload / CLIP tally lamps for L and R channels.
+    float clipX0 = barEnd + 5.0;
+    float clipX1 = clipX0 + clipW;
+    if ((inL || inR) && p.x >= clipX0 && p.x <= clipX1) {
+      float val = inL ? lvlL : lvlR;
+      bool clipped = ovr > 0.45 || val > 0.90;
+      if (clipped) {
+        col = mix(onAirCol.rgb, float3(1.0, 0.88, 0.88), 0.25);
+      } else {
+        col = mix(wellBg.rgb, onAirCol.rgb, 0.16);
+      }
+      if (p.x < clipX0 + 1.0 || p.x > clipX1 - 1.0) {
+        col = edgeCol.rgb * 0.7;
+      }
+    }
+  }
+
+  float a = clamp(aOut, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

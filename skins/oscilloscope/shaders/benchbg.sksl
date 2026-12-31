@@ -1,0 +1,42 @@
+uniform float2 resolution;
+uniform float isTv;
+uniform float4 chassisTop;
+uniform float4 chassisBot;
+uniform float4 bezelLine;
+uniform float4 beamCol;
+
+half4 main(float2 p) {
+  float2 sz = max(resolution, float2(1.0));
+  float2 uv = p / sz;
+
+  // Brushed dark-slate anodized aluminum bench instrument housing.
+  float3 col = mix(chassisTop.rgb, chassisBot.rgb, smoothstep(0.0, 1.0, uv.y));
+
+  // Fine horizontal brushed-aluminum micro-grain (deterministic hash, zero time dependency).
+  float rowH = fract(sin(floor(p.y) * 127.1 + floor(p.x * 0.04) * 31.7) * 43758.5453);
+  col += float3((rowH - 0.5) * 0.022);
+
+  // Subtle recessed panel top highlight & bottom bevel seam.
+  if (p.y < 1.5) {
+    col += float3(0.045);
+  }
+  if (p.y > sz.y - 1.5) {
+    col *= 0.72;
+  }
+
+  // Faint ambient phosphor spill from the upper-center CRT screen onto the aluminum faceplate.
+  float dx = (uv.x - 0.5) / 0.55;
+  float dy = (uv.y - 0.34) / 0.38;
+  float spill = exp(-(dx * dx + dy * dy) * 2.2) * 0.035;
+  col += beamCol.rgb * spill;
+
+  // Subtle instrument panel framing groove (inset clear of edges; no x=0 rule on TV).
+  float margin = isTv > 0.5 ? 24.0 : 5.0;
+  bool onFrame = (abs(p.x - margin) < 0.8 || abs(p.x - (sz.x - margin)) < 0.8) && p.y > margin && p.y < sz.y - margin;
+  if (onFrame && isTv < 0.5) {
+    col = mix(col, bezelLine.rgb, 0.32);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

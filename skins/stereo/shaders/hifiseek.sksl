@@ -1,0 +1,54 @@
+uniform float2 resolution;
+uniform float val;       // 0..1 seek progress
+uniform float4 glassCol;
+uniform float4 edgeCol;
+uniform float4 accentCol;
+uniform float4 capCol;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float v = clamp(val, 0.0, 1.0);
+  float pad = 7.0;
+  float trackW = max(w - pad * 2.0, 10.0);
+  float midY = h * 0.5;
+
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  // Recessed machined slider channel
+  float dTrack = sdRoundBox(p - float2(w * 0.5, midY), float2(trackW * 0.5, 3.0), 2.0);
+  float aTrack = smoothstep(0.8, -0.6, dTrack);
+  if (aTrack > 0.01) {
+    col = dTrack > -1.0 ? edgeCol.rgb : glassCol.rgb;
+    float fillX = pad + trackW * v;
+    if (p.x >= pad && p.x <= fillX && abs(p.y - midY) < 1.8) {
+      col = accentCol.rgb;
+    }
+    a = max(a, aTrack);
+  }
+
+  // Brushed aluminum fader cap thumb
+  float capX = pad + trackW * v;
+  float2 relCap = p - float2(capX, midY);
+  float dCap = sdRoundBox(relCap, float2(6.5, 8.5), 2.0);
+  float aCap = smoothstep(0.8, -0.6, dCap);
+  if (aCap > 0.01) {
+    float3 cFace = mix(capCol.rgb * 1.08, capCol.rgb * 0.82, clamp((relCap.y + 8.5) / 17.0, 0.0, 1.0));
+    if (dCap > -1.1) {
+      cFace = edgeCol.rgb;
+    } else if (abs(relCap.x) < 0.9 && abs(relCap.y) < 5.5) {
+      cFace = accentCol.rgb;
+    }
+    col = mix(col, cFace, aCap);
+    a = max(a, aCap);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

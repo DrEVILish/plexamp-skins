@@ -1,0 +1,37 @@
+uniform float2 resolution;
+uniform float4 bandCol;
+uniform float4 yellowCol;
+uniform float4 cyanCol;
+uniform float4 redCol;
+uniform float bBeat;
+uniform float subMode;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = bandCol.rgb;
+
+  // Bottom 4px row: authentic 2x3 Teletext mosaic pixel rule.
+  if (p.y >= h - 4.0) {
+    float cell = floor(p.x / 6.0);
+    float lx = mod(p.x, 6.0);
+    float ly = p.y - (h - 4.0);
+    bool topHalf = ly < 2.0;
+    bool alt = mod(cell, 2.0) < 1.0;
+    if (lx < 4.5) {
+      if (subMode > 0.5) {
+        // Page 888 mode: high-contrast broadcast color mosaic stripe.
+        float cIdx = mod(cell, 4.0);
+        col = cIdx < 1.0 ? yellowCol.rgb : (cIdx < 2.0 ? cyanCol.rgb : (cIdx < 3.0 ? redCol.rgb : float3(0.0, 1.0, 0.0)));
+      } else {
+        float3 mCol = alt ? yellowCol.rgb : cyanCol.rgb;
+        col = (topHalf == alt) ? mCol : mix(bandCol.rgb, mCol, 0.25 + bBeat * 0.45);
+      }
+    } else {
+      col = float3(0.0);
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

@@ -1,0 +1,70 @@
+uniform float2 resolution;
+uniform float isTv;
+uniform float isWestworld;
+uniform float isLight;
+uniform float4 bgCol;
+uniform float4 surfaceCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+
+half4 main(float2 p) {
+  float2 sz = max(resolution, float2(1.0));
+  float2 uv = p / sz;
+
+  // Base vertical tonal gradient across the bunker console / Delos tablet surface.
+  float3 topTint = isLight > 0.5 ? bgCol.rgb * 1.02 : mix(bgCol.rgb, surfaceCol.rgb, 0.38);
+  float3 botTint = isLight > 0.5 ? mix(bgCol.rgb, surfaceCol.rgb, 0.55) : bgCol.rgb * 0.88;
+  float3 col = mix(topTint, botTint, smoothstep(0.0, 1.0, uv.y));
+
+  if (isWestworld > 0.5) {
+    // Delos architectural coordinate grid with faint micro-crosshairs.
+    float cell = 42.0;
+    float gx = abs(mod(p.x + cell * 0.5, cell) - cell * 0.5);
+    float gy = abs(mod(p.y + cell * 0.5, cell) - cell * 0.5);
+    float gridLine = max(smoothstep(0.85, 0.15, gx), smoothstep(0.85, 0.15, gy));
+    float crossX = smoothstep(0.9, 0.2, gx) * smoothstep(4.5, 2.5, gy);
+    float crossY = smoothstep(0.9, 0.2, gy) * smoothstep(4.5, 2.5, gx);
+    float crossMask = max(crossX, crossY);
+
+    float gridAlpha = isLight > 0.5 ? 0.08 : 0.11;
+    col = mix(col, borderCol.rgb, gridLine * gridAlpha);
+    col = mix(col, accentCol.rgb, crossMask * (isLight > 0.5 ? 0.18 : 0.22));
+
+    // Soft radial cognitive cove glow behind the display stage.
+    float dx = (uv.x - 0.5) / 0.62;
+    float dy = (uv.y - 0.36) / 0.48;
+    float halo = exp(-(dx * dx + dy * dy) * 2.2);
+    col = mix(col, accentCol.rgb, halo * (isLight > 0.5 ? 0.045 : 0.065));
+  } else {
+    // Silo 18 bunker painted-steel texture + faint CRT scanline patina.
+    float grain = fract(sin(floor(p.y) * 91.7 + floor(p.x * 0.08) * 37.3) * 43758.5453);
+    col += float3((grain - 0.5) * 0.018);
+
+    float scan = mod(p.y, 4.0) < 1.0 ? 0.965 : 1.0;
+    col *= scan;
+
+    // Subtle phosphor haze from the archive CRT screen.
+    float dx = (uv.x - 0.5) / 0.58;
+    float dy = (uv.y - 0.38) / 0.42;
+    float bloom = exp(-(dx * dx + dy * dy) * 2.0) * 0.042;
+    col += accentCol.rgb * bloom;
+
+    // Subtle outer CRT glass vignette.
+    float vx = (uv.x - 0.5) * 2.0;
+    float vy = (uv.y - 0.5) * 2.0;
+    float vig = clamp(1.0 - (vx * vx * 0.14 + vy * vy * 0.16), 0.72, 1.0);
+    col *= vig;
+  }
+
+  // Subtle recessed technical side rails (omitted on TV so no decorative ruler appears at x=0).
+  if (isTv < 0.5) {
+    float inset = 5.0;
+    bool onRail = (abs(p.x - inset) < 0.8 || abs(p.x - (sz.x - inset)) < 0.8) && p.y > 10.0 && p.y < sz.y - 10.0;
+    if (onRail) {
+      col = mix(col, borderCol.rgb, 0.32);
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

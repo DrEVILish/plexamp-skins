@@ -1,0 +1,85 @@
+uniform float2 resolution;
+uniform float4 keyBg;
+uniform float4 armorLine;
+uniform float4 fxCol;
+uniform float4 fxCol2;
+uniform float isLight;
+uniform float primary; // 1 = PLAY key
+uniform float lit;     // 0..1 hover / TV focus
+uniform float down;    // 0..1 pressed
+uniform float active;  // 0..1 backlit state on
+
+float sdChamferBox(float2 pt, float2 b, float c) {
+  float2 q = abs(pt) - b;
+  float dBox = max(q.x, q.y);
+  float dDiag = ((abs(pt.x) + abs(pt.y)) - (b.x + b.y - c)) * 0.70710678;
+  return max(dBox, dDiag);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 hs = float2(w, h) * 0.5;
+  float2 rel = p - hs;
+  float cham = clamp(min(w, h) * 0.22, 4.0, 8.0);
+
+  float dOut = sdChamferBox(rel, hs - float2(0.5), cham);
+  float aOut = smoothstep(0.65, -0.65, dOut);
+  if (aOut <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float2 capRel = rel - float2(0.0, down * 1.0);
+  float dCap = sdChamferBox(capRel, max(hs - float2(2.0), float2(3.0)), max(cham - 1.2, 2.5));
+  float uvY = clamp((capRel.y + hs.y) / h, 0.0, 1.0);
+
+  float3 col = isLight > 0.5 ? armorLine.rgb * 0.82 : armorLine.rgb * 0.45;
+
+  if (dCap <= 0.5) {
+    float3 face = mix(keyBg.rgb * (isLight > 0.5 ? 1.04 : 1.18), keyBg.rgb * (isLight > 0.5 ? 0.93 : 0.84), uvY);
+
+    if (primary > 0.5) {
+      face = mix(face, fxCol.rgb, isLight > 0.5 ? (0.20 + lit * 0.20) : (0.28 + lit * 0.22));
+    } else if (active > 0.5) {
+      face = mix(face, fxCol.rgb, isLight > 0.5 ? (0.18 + lit * 0.16) : (0.24 + lit * 0.18));
+    } else {
+      face = mix(face, fxCol.rgb, lit * (isLight > 0.5 ? 0.16 : 0.20));
+    }
+
+    // Center backlit AlienFX LED diffusion on active / primary keys.
+    if ((active > 0.5 || primary > 0.5) && isLight < 0.5) {
+      float gx = capRel.x / max(hs.x, 1.0);
+      float gy = capRel.y / max(hs.y, 1.0);
+      float lamp = exp(-(gx * gx + gy * gy) * 1.7) * 0.22;
+      face += mix(fxCol.rgb, fxCol2.rgb, uvY) * lamp;
+    }
+
+    // Press feedback flash.
+    face = mix(face, isLight > 0.5 ? float3(0.08, 0.10, 0.12) : float3(1.0, 1.0, 1.0), down * 0.14);
+
+    // Bottom AlienFX backlit light-strip on active keys.
+    if (active > 0.5 && p.y > h - 4.4 && p.y < h - 1.8 && abs(rel.x) < hs.x - cham * 0.7) {
+      face = mix(fxCol.rgb, fxCol2.rgb, clamp((rel.x + hs.x) / w, 0.0, 1.0));
+    }
+
+    // Beveled inner chamfer highlight.
+    if (dCap > -1.0) {
+      float3 rimC = (active > 0.5 || primary > 0.5) ? fxCol.rgb : armorLine.rgb;
+      face = mix(face, rimC, 0.65);
+    }
+
+    col = mix(col, face, smoothstep(0.5, -0.5, dCap));
+  }
+
+  // Crisp bright AlienFX hover / TV D-pad focus outline.
+  if (lit > 0.05) {
+    float dRing = abs(dOut + 1.0);
+    if (dRing < 1.45) {
+      col = fxCol.rgb;
+    }
+  }
+
+  float a = clamp(aOut, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

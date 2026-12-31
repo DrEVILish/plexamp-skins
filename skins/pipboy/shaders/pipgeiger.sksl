@@ -1,0 +1,90 @@
+uniform float2 resolution;
+uniform float radVal;   // 0..1 Geiger RADS level driven by treb_beat, bass_beat, overload & real audio level
+uniform float hotLamp;  // 0..1 overload / high RADS warning lamp
+uniform float4 bgCol;
+uniform float4 hairlineCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 dangerCol;
+uniform float4 brightCol;
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.00001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float v = clamp(radVal, 0.0, 1.0);
+
+  float3 col = bgCol.rgb;
+
+  // Curved Vault-Tec RADS arc gauge centered below the bottom edge so the dial sweeps cleanly across the strip.
+  float2 pivot = float2(w * 0.5, h * 1.48);
+  float radOuter = min(w * 0.44, h * 1.32);
+  float radInner = radOuter * 0.68;
+
+  float2 rel = p - pivot;
+  float dist = length(rel);
+  // Angle in [-PI/2 .. +PI/2] where 0 is straight up (rel.y < 0).
+  float ang = atan(rel.x, -rel.y);
+  float maxSpan = 0.88; // ~50 deg each side
+
+  if (abs(ang) <= maxSpan + 0.06) {
+    float normA = clamp((ang + maxSpan) / (2.0 * maxSpan), 0.0, 1.0);
+    bool inHazard = normA > 0.72;
+    float3 arcCol = inHazard ? dangerCol.rgb : accentCol.rgb;
+
+    // Outer calibrated arc rule.
+    float dArc = abs(dist - radOuter);
+    if (abs(ang) <= maxSpan) {
+      float arcLine = smoothstep(1.6, 0.4, dArc);
+      col = mix(col, arcCol, arcLine * 0.85);
+    }
+
+    // 13 calibrated Geiger tick marks along the curved arc.
+    if (dist >= radInner && dist <= radOuter && abs(ang) <= maxSpan + 0.015) {
+      float tickStep = (2.0 * maxSpan) / 12.0;
+      float tMod = abs(mod(ang + maxSpan + tickStep * 0.5, tickStep) - tickStep * 0.5);
+      float tickMask = smoothstep(0.018, 0.005, tMod);
+      float isLit = normA <= v ? 1.0 : 0.0;
+      float3 tickCol = inHazard ? dangerCol.rgb : (isLit > 0.5 ? brightCol.rgb : borderCol.rgb);
+      col = mix(col, tickCol, tickMask * (isLit > 0.5 ? 0.95 : 0.55));
+    }
+  }
+
+  // Sweeping mechanical Geiger needle pivoting from pivot toward current RADS level.
+  float needleAng = mix(-maxSpan, maxSpan, v);
+  float2 tip = pivot + float2(sin(needleAng), -cos(needleAng)) * (radOuter - 1.5);
+  float2 basePt = pivot + float2(sin(needleAng), -cos(needleAng)) * (radInner * 0.52);
+  float dNeedle = segDist(p, basePt, tip);
+  float nCore = smoothstep(1.8, 0.4, dNeedle);
+  float nGlow = smoothstep(5.0, 0.8, dNeedle) * 0.35;
+  float3 nCol = (v > 0.72 || hotLamp > 0.5) ? dangerCol.rgb : brightCol.rgb;
+  col += nCol * (nCore * 0.95 + nGlow);
+
+  // Subtle overload hazard lamp on far right of gauge.
+  float2 lampC = float2(w - 11.0, h * 0.5);
+  float dLamp = length(p - lampC);
+  if (dLamp < 4.5) {
+    float lMask = smoothstep(4.5, 3.0, dLamp);
+    float3 lCol = hotLamp > 0.25 ? dangerCol.rgb : hairlineCol.rgb;
+    col = mix(col, lCol, lMask * (0.45 + 0.55 * hotLamp));
+  }
+
+  // Static CRT scanlines.
+  col *= (mod(p.y, 3.0) < 1.0 ? 0.90 : 1.0);
+
+  // Hard rectangular Pip-Boy gauge border.
+  float edge = min(min(p.x, w - p.x), min(p.y, h - p.y));
+  if (edge < 1.2) {
+    col = mix(borderCol.rgb, dangerCol.rgb, hotLamp * 0.75);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

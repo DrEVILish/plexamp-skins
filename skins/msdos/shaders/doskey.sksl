@@ -1,0 +1,38 @@
+uniform float2 resolution;
+uniform float4 keyBg;
+uniform float4 borderCol;
+uniform float4 activeBg;
+uniform float4 hoverBg;
+uniform float4 focusCol;
+uniform float active;
+uniform float lit;
+uniform float down;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+
+  // Hard 2px black DOS drop shadow on bottom-right (drops when pressed).
+  float sh = down > 0.5 ? 0.0 : 2.0;
+  if (sh > 0.5 && (p.x >= w - sh || p.y >= h - sh)) {
+    return half4(0.0, 0.0, 0.0, 1.0);
+  }
+
+  float bw = w - sh;
+  float bh = h - sh;
+  float3 col = keyBg.rgb;
+  if (active > 0.5) {
+    col = activeBg.rgb;
+  }
+  if (lit > 0.5) {
+    col = hoverBg.rgb;
+  }
+
+  float edge = min(min(p.x, bw - p.x), min(p.y, bh - p.y));
+  if (edge < 1.2) {
+    col = lit > 0.5 ? focusCol.rgb : (active > 0.5 ? focusCol.rgb : borderCol.rgb);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

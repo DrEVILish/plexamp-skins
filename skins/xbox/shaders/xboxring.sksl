@@ -1,0 +1,109 @@
+uniform float2 resolution;
+uniform float qBass;     // 0..1 quadrant 1 (TL) bass level
+uniform float qMid;      // 0..1 quadrant 2 (TR) mid level
+uniform float qTreb;     // 0..1 quadrant 3 (BR) treble level
+uniform float qEnergy;   // 0..1 quadrant 4 (BL) stereo level
+uniform float playingF;  // 1 = playing
+uniform float rrod;      // 0..1 Red Ring of Clipping intensity
+uniform float rrodBlink; // 0..1 flash pulse while playing
+uniform float focused;   // 1 = hovered / TV D-pad focus
+uniform float down;      // 1 = pressed
+uniform float4 ringCol;
+uniform float4 bezelCol;
+uniform float4 coreCol;
+uniform float4 focusCol;
+
+// Signature Glowing Ring-of-Light Orb framing Play/Pause (with 3-quadrant Red Ring Easter Egg!)
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 c = float2(w, h) * 0.5;
+  float2 dv = p - c;
+  float r = length(dv);
+  float maxR = min(w, h) * 0.48;
+  float outerR = maxR * 0.96;
+  float ringOut = maxR * 0.85;
+  float ringIn = maxR * 0.65;
+  float coreR = maxR * 0.59;
+
+  float3 col = float3(0.0);
+  float a = 0.0;
+
+  // Soft outer ambient light halo around the Ring of Light
+  float3 rrodRed = float3(1.0, 0.14, 0.10);
+  float haloEnergy = max(max(qBass, qMid), max(qTreb, qEnergy));
+  float3 haloTint = mix(ringCol.rgb, rrodRed, clamp(rrod, 0.0, 1.0));
+  float haloD = (r - ringOut) / max(maxR * 0.25, 1.0);
+  float haloA = exp(-(haloD * haloD) * 2.2) * (0.28 + 0.32 * haloEnergy + 0.25 * rrod) * smoothstep(maxR * 1.05, ringIn, r);
+  col += haloTint * haloA;
+  a = max(a, clamp(haloA * 1.3, 0.0, 1.0));
+
+  // Brushed metallic outer bezel collar
+  float aOuter = smoothstep(outerR + 0.8, outerR - 0.6, r);
+  if (aOuter > 0.01) {
+    float sheen = 0.58 + 0.42 * cos(atan(dv.y, dv.x) + 1.1);
+    float3 bez = mix(bezelCol.rgb * 0.65, mix(bezelCol.rgb, float3(0.92), 0.38), sheen);
+    col = mix(col, bez, aOuter);
+    a = max(a, aOuter);
+  }
+
+  // Dark recessed ring channel
+  float aChan = smoothstep(ringOut + 1.2, ringOut - 0.4, r);
+  if (aChan > 0.01) {
+    col = mix(col, float3(0.05, 0.06, 0.05), aChan);
+  }
+
+  // 4 glowing Ring-of-Light LED quadrants separated by diagonal X gaps (45/135/-45/-135 deg)
+  if (r <= ringOut + 0.5 && r >= ringIn - 0.5) {
+    float ringMask = smoothstep(ringOut + 0.5, ringOut - 0.8, r) * smoothstep(ringIn - 0.5, ringIn + 0.8, r);
+    float gap = min(abs(dv.x), abs(dv.y));
+    float segMask = smoothstep(1.3, 2.7, gap) * ringMask;
+
+    if (segMask > 0.01) {
+      // Determine quadrant: TL (x<0,y<0), TR (x>=0,y<0), BR (x>=0,y>=0), BL (x<0,y>=0)
+      float isTR = (dv.x >= 0.0 && dv.y < 0.0) ? 1.0 : 0.0;
+      float isTL = (dv.x < 0.0 && dv.y < 0.0) ? 1.0 : 0.0;
+      float isBR = (dv.x >= 0.0 && dv.y >= 0.0) ? 1.0 : 0.0;
+
+      float qLvl = isTL > 0.5 ? qBass : (isTR > 0.5 ? qMid : (isBR > 0.5 ? qTreb : qEnergy));
+      float baseLit = playingF > 0.5 ? (0.48 + 0.52 * clamp(qLvl, 0.0, 1.0)) : 0.36;
+      float3 ledNormal = mix(ringCol.rgb * 0.28, mix(ringCol.rgb, float3(1.0), 0.28), baseLit);
+
+      // Iconic Xbox 360 3-quadrant Red Ring (TL, BL, BR flash crimson; TR stays dim!)
+      float isRrodQuad = 1.0 - isTR;
+      float rrodPulse = mix(0.32, 1.0, rrodBlink);
+      float3 ledRed = isRrodQuad > 0.5
+        ? mix(float3(0.35, 0.03, 0.02), float3(1.0, 0.22, 0.14), rrodPulse)
+        : float3(0.10, 0.11, 0.10);
+
+      float3 ledCol = mix(ledNormal, ledRed, clamp(rrod, 0.0, 1.0));
+      col = mix(col, ledCol, segMask);
+    }
+  }
+
+  // Inner concave chrome-trimmed Play/Pause orb dome
+  float aCore = smoothstep(coreR + 0.8, coreR - 0.6, r);
+  if (aCore > 0.01) {
+    float2 lightOff = (dv + float2(0.0, coreR * 0.28)) / max(coreR, 1.0);
+    float dome = clamp(1.0 - length(lightOff) * 0.62, 0.0, 1.0);
+    float3 domeCol = mix(coreCol.rgb * 0.78, mix(coreCol.rgb, float3(1.0), 0.24), dome);
+    if (down > 0.5) {
+      domeCol *= 0.85;
+    }
+    if (r > coreR - 1.4) {
+      domeCol = mix(bezelCol.rgb, float3(0.95), dv.y < 0.0 ? 0.55 : 0.18);
+    }
+    col = mix(col, domeCol, aCore);
+    a = max(a, aCore);
+  }
+
+  // Crisp TV D-pad / pointer focus ring
+  if (focused > 0.5) {
+    float fRing = smoothstep(2.0, 0.5, abs(r - (maxR - 0.6)));
+    col = mix(col, focusCol.rgb, fRing);
+    a = max(a, fRing);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

@@ -1,0 +1,267 @@
+uniform float2 resolution;
+uniform float gearAngle;
+uniform float rmsVal;
+uniform float overVal;
+uniform float steamOn;
+uniform float steamPulse;
+uniform float animT;
+uniform float4 deepCol;
+uniform float4 surfaceCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float4 dangerCol;
+uniform shader bars;   // 16x1 specB
+uniform shader peaks;  // 16x1 specP
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.00001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+// Signed distance approximation for an anti-aliased multi-tooth brass gear with spoked cutouts.
+float gearMask(float2 pt, float2 ctr, float pitchR, float teeth, float toothH, float ang) {
+  float2 d = pt - ctr;
+  float r = length(d);
+  if (r > pitchR + toothH + 2.0) {
+    return 0.0;
+  }
+  float th = atan(d.y, d.x) - ang;
+  // Crisp trapezoidal tooth profile via clamped cosine wave.
+  float toothWave = clamp(cos(th * teeth) * 2.2, -1.0, 1.0);
+  float outerR = pitchR + toothWave * (toothH * 0.5);
+  float outerM = smoothstep(outerR + 0.9, outerR - 0.7, r);
+
+  // Inner spoked cutouts between hub (0.28*pitchR) and rim (0.72*pitchR).
+  float rimIn = pitchR * 0.70;
+  float hubOut = pitchR * 0.30;
+  float axleIn = pitchR * 0.11;
+  float spokeWave = abs(sin(th * 2.5));
+  float inCutout = smoothstep(hubOut - 0.6, hubOut + 0.7, r)
+    * smoothstep(rimIn + 0.7, rimIn - 0.6, r)
+    * smoothstep(0.24, 0.38, spokeWave);
+  float axleHole = smoothstep(axleIn + 0.6, axleIn - 0.6, r);
+
+  return clamp(outerM * (1.0 - inCutout * 0.88) * (1.0 - axleHole * 0.55), 0.0, 1.0);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+  float radCorner = 6.0;
+
+  float dBox = sdRoundBox(rel, halfSz - float2(0.5), radCorner);
+  float maskOut = smoothstep(0.65, -0.65, dBox);
+  if (maskOut <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  // Deep recessed clockwork instrument chamber.
+  float2 uv = p / float2(w, h);
+  float3 col = mix(deepCol.rgb * 1.15, deepCol.rgb * 0.78, uv.y);
+
+  // Subtle brass chamber bulkhead grooves.
+  float splitX = w * 0.53;
+  if (abs(p.x - splitX) < 1.1 && p.y > 6.0 && p.y < h - 6.0) {
+    col = mix(col, borderCol.rgb, 0.55);
+  }
+
+  // --- LEFT BAY: Three Mathematically Meshing Clockwork Gears ---
+  float bayW = splitX - 8.0;
+  float bayH = h - 12.0;
+  float gScale = min(bayW * 0.25, bayH * 0.27);
+  float r1 = max(gScale * 1.02, 14.0);       // 12-tooth main brass drive gear
+  float r2 = r1 * (8.0 / 12.0);              // 8-tooth meshing upper-right pinion
+  float r3 = r1 * (10.0 / 12.0);             // 10-tooth meshing lower-left idler
+  float toothH = clamp(r1 * 0.16, 2.5, 6.0);
+
+  float2 c1 = float2(splitX * 0.44, h * 0.48);
+  // Position meshing centers at exact pitch circle tangent distance (r1 + r2) along crisp angles.
+  float meshAng2 = -0.68;
+  float2 c2 = c1 + float2(cos(meshAng2), sin(meshAng2)) * (r1 + r2 + toothH * 0.06);
+  float meshAng3 = 2.28;
+  float2 c3 = c1 + float2(cos(meshAng3), sin(meshAng3)) * (r1 + r3 + toothH * 0.06);
+
+  // Exact phase alignment so teeth interlock cleanly without overlap.
+  float a1 = gearAngle;
+  float a2 = -gearAngle * 1.5 + meshAng2 * 2.5 + 0.3927;
+  float a3 = -gearAngle * 1.2 + meshAng3 * 2.2 + 0.31416;
+
+  float m3 = gearMask(p, c3, r3, 10.0, toothH * 0.95, a3);
+  if (m3 > 0.01) {
+    float2 d3 = (p - c3) / max(r3, 1.0);
+    float sheen3 = clamp(0.65 - d3.y * 0.38 - d3.x * 0.22, 0.25, 1.15);
+    float3 g3Col = mix(borderCol.rgb, accent2Col.rgb, 0.62) * sheen3;
+    col = mix(col, g3Col, m3);
+  }
+
+  float m2 = gearMask(p, c2, r2, 8.0, toothH * 0.92, a2);
+  if (m2 > 0.01) {
+    float2 d2 = (p - c2) / max(r2, 1.0);
+    float sheen2 = clamp(0.68 - d2.y * 0.38 - d2.x * 0.22, 0.25, 1.18);
+    float3 g2Col = mix(accent2Col.rgb, accentCol.rgb, 0.45) * sheen2;
+    col = mix(col, g2Col, m2);
+  }
+
+  float m1 = gearMask(p, c1, r1, 12.0, toothH, a1);
+  if (m1 > 0.01) {
+    float2 d1 = (p - c1) / max(r1, 1.0);
+    float sheen1 = clamp(0.72 - d1.y * 0.38 - d1.x * 0.24, 0.28, 1.24);
+    float3 g1Col = accentCol.rgb * sheen1;
+    // Inner engraved bevel ring on primary brass gear.
+    float rimRing = smoothstep(1.2, 0.2, abs(length(p - c1) - r1 * 0.72));
+    g1Col = mix(g1Col, float3(1.0, 0.95, 0.80), rimRing * 0.42);
+    col = mix(col, g1Col, m1);
+  }
+
+  // Polished central brass axle cap pins on all three gears.
+  float pinD = min(length(p - c1), min(length(p - c2), length(p - c3)));
+  if (pinD < 3.6) {
+    col = mix(col, float3(0.98, 0.92, 0.76), smoothstep(3.2, 1.6, pinD) * 0.85);
+  }
+
+  // --- RIGHT BAY UPPER: Analog Brass Acoustic Pressure Gauge & Needle ---
+  float rLeft = splitX + 8.0;
+  float rRight = w - 8.0;
+  float rW = max(rRight - rLeft, 20.0);
+  float gaugeBotY = h * 0.54;
+  float2 gCtr = float2((rLeft + rRight) * 0.5, gaugeBotY - 4.0);
+  float gRad = min(rW * 0.44, (gaugeBotY - 12.0) * 0.88);
+
+  if (p.x >= rLeft - 2.0 && p.y <= gaugeBotY + 6.0 && gRad > 10.0) {
+    float2 gv = p - gCtr;
+    float gr = length(gv);
+    float ga = atan(gv.y, gv.x); // -pi .. 0 is upper semicircle
+
+    // Recessed gauge dial semicircle.
+    if (gv.y <= 3.0 && gr <= gRad + 2.5) {
+      float dialM = smoothstep(gRad + 1.2, gRad - 0.5, gr);
+      float3 dialCol = mix(surfaceCol.rgb * 0.72, deepCol.rgb * 1.1, clamp(gr / max(gRad, 1.0), 0.0, 1.0));
+      col = mix(col, dialCol, dialM * 0.85);
+
+      // Brass arc scale & redline overload arc.
+      float dArc = abs(gr - gRad * 0.82);
+      if (dArc < 2.2 && ga <= -0.18 && ga >= -2.96) {
+        float isRed = step(-0.82, ga);
+        float3 arcC = mix(accentCol.rgb, dangerCol.rgb, isRed);
+        col = mix(col, arcC, smoothstep(2.0, 0.5, dArc) * 0.85);
+      }
+
+      // Dial outer brass rim.
+      if (abs(gr - gRad) < 1.3 && gv.y <= 1.5) {
+        col = mix(col, accentCol.rgb, 0.85);
+      }
+
+      // Live acoustic pressure needle driven by stereo RMS + overload.
+      float needleNorm = clamp(rmsVal * 0.88 + overVal * 0.25, 0.0, 1.0);
+      float needleAng = mix(-2.86, -0.28, needleNorm);
+      float2 tip = gCtr + float2(cos(needleAng), sin(needleAng)) * (gRad * 0.86);
+      float dNeedle = segDist(p, gCtr, tip);
+      float nMask = smoothstep(1.5, 0.35, dNeedle);
+      col = mix(col, overVal > 0.35 ? dangerCol.rgb : float3(0.98, 0.94, 0.84), nMask);
+
+      // Brass needle pivot hub.
+      col = mix(col, accentCol.rgb, smoothstep(4.2, 2.2, gr));
+    }
+  }
+
+  // --- RIGHT BAY LOWER: 16-Band Brass-Pipe Acoustic Level Equalizer ---
+  float eqTop = gaugeBotY + 6.0;
+  float eqBot = h - 8.0;
+  float eqH = max(eqBot - eqTop, 14.0);
+  float ix = p.x - rLeft;
+  float iy = eqBot - p.y;
+
+  if (ix >= 0.0 && ix < rW && iy >= 0.0 && iy <= eqH + 2.0) {
+    float bands = 16.0;
+    float cellW = rW / bands;
+    float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+    float cMid = (bIdx + 0.5) * cellW;
+    float dxC = abs(ix - cMid);
+    float pipeHalf = max(cellW * 0.30, 1.2);
+
+    float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+    float pk = clamp(peaks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+    float barH = lvl * eqH;
+    float pkH = pk * eqH;
+
+    // Unlit recessed organ-pipe tube slot.
+    float slotM = smoothstep(pipeHalf + 0.5, pipeHalf * 0.5, dxC);
+    col = mix(col, surfaceCol.rgb * 0.72, slotM * 0.45);
+
+    if (iy <= barH && lvl > 0.015) {
+      float segM = mod(iy, 3.8) < 2.6 ? 1.0 : 0.38;
+      float pipeShad = clamp(1.0 - (dxC / max(pipeHalf, 1.0)) * 0.55, 0.4, 1.0);
+      float fracH = clamp(iy / max(eqH, 1.0), 0.0, 1.0);
+      float3 pipeCol = mix(accentCol.rgb, accent2Col.rgb, fracH * 0.55);
+      if (fracH > 0.80) {
+        pipeCol = mix(pipeCol, dangerCol.rgb, (fracH - 0.80) * 3.5);
+      }
+      col = mix(col, pipeCol * pipeShad * 1.15, slotM * segM * 0.92);
+    }
+
+    if (pk > 0.025) {
+      float dyP = abs(iy - pkH);
+      if (dyP < 1.8 && dxC < pipeHalf + 0.6) {
+        col = mix(col, float3(1.0, 0.95, 0.82), 0.90);
+      }
+    }
+  }
+
+  // --- EASTER EGG: High-Pressure Steam Relief (Ruby PRESSURE Lamp + Billowing Steam Wisps) ---
+  if (steamOn > 0.5) {
+    // Glowing ruby PRESSURE warning lamp in upper-right bezel.
+    float2 lampCtr = float2(w - 15.0, 14.0);
+    float dLamp = length(p - lampCtr);
+    float lampPower = 0.55 + steamPulse * 0.45 + overVal * 0.35;
+    float bezelRing = smoothstep(6.8, 5.2, dLamp) * smoothstep(4.2, 5.2, dLamp);
+    col = mix(col, accentCol.rgb, bezelRing * 0.85);
+    if (dLamp < 5.2) {
+      float core = smoothstep(4.8, 0.6, dLamp);
+      float3 ruby = mix(dangerCol.rgb * 0.5, dangerCol.rgb * 1.4, clamp(lampPower, 0.0, 1.0));
+      col = mix(col, ruby, core);
+      col += float3(1.0, 0.85, 0.85) * smoothstep(2.0, 0.0, dLamp) * clamp(lampPower * 0.65, 0.0, 0.75);
+    }
+    col += dangerCol.rgb * (smoothstep(16.0, 2.0, dLamp) * clamp(lampPower * 0.28, 0.0, 0.36));
+
+    // Translucent billowing steam wisps released on strong bass_beat / overload transients (0 when paused).
+    if (steamPulse > 0.01) {
+      float wisp = 0.0;
+      for (int s = 0; s < 3; s++) {
+        float fs = float(s);
+        float driftX = w * (0.20 + fs * 0.28) + sin(animT * (1.2 + fs * 0.4) + fs * 2.1) * 14.0;
+        float driftY = h * (0.72 - steamPulse * 0.35) - fs * 12.0 + cos(animT * (0.9 + fs * 0.3) + fs) * 8.0;
+        float2 sv = (p - float2(driftX, driftY)) / float2(w * 0.22, h * 0.24);
+        float cloud = exp(-(sv.x * sv.x + sv.y * sv.y) * 2.2);
+        wisp += cloud * 0.26;
+      }
+      float3 steamTint = float3(0.95, 0.94, 0.90);
+      col = mix(col, steamTint, clamp(wisp * steamPulse, 0.0, 0.42));
+    }
+  }
+
+  // Outer brass bezel rim & corner rivets.
+  if (dBox > -1.5) {
+    col = mix(col, borderCol.rgb, 0.92);
+  }
+  float rOff = 6.0;
+  float2 qRiv = abs(rel) - (halfSz - float2(rOff, rOff));
+  float dRiv = length(qRiv);
+  if (dRiv < 2.6) {
+    col = mix(col, accentCol.rgb * 1.15, smoothstep(2.4, 1.0, dRiv) * 0.85);
+  }
+
+  float a = clamp(maskOut, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

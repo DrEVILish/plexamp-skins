@@ -1,0 +1,46 @@
+uniform float2 resolution;
+uniform float4 shellHi;
+uniform float4 shellLo;
+uniform float4 rimCol;
+uniform float4 speakerCol;
+uniform float isTv;
+
+float hash21(float2 pt) {
+  return fract(sin(pt.x * 127.1 + pt.y * 311.7) * 43758.5453);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float u = clamp(p.x / w, 0.0, 1.0);
+  float v = clamp(p.y / h, 0.0, 1.0);
+
+  // Sculpted candy-bar horizontal barrel curvature + vertical matte-polycarbonate sheen.
+  float barrel = 1.0 - (u - 0.5) * (u - 0.5) * 1.45;
+  float3 base = mix(shellLo.rgb, shellHi.rgb, clamp(barrel * 0.65 + (1.0 - v) * 0.35, 0.0, 1.0));
+  float grain = (hash21(floor(p * 0.5)) - 0.5) * 0.015;
+  float3 col = base + float3(grain);
+
+  // Subtle curved Xpress-On side cheek contour grooves (well inset from edges).
+  float cheekL = w * 0.035 + sin(v * 3.14159) * 5.0;
+  float cheekR = w - cheekL;
+  if (isTv < 0.5 && (abs(p.x - cheekL) < 1.0 || abs(p.x - cheekR) < 1.0)) {
+    col = mix(col, rimCol.rgb, 0.25);
+  }
+
+  // Iconic 5-dot horizontal Nokia 3310 earpiece speaker grill centered near top!
+  float earY = 12.0;
+  float earSpacing = 8.0;
+  for (int i = -2; i <= 2; i++) {
+    float2 dotPt = float2(w * 0.5 + float(i) * earSpacing, earY);
+    float d = length(p - dotPt);
+    if (d < 2.2) {
+      col = speakerCol.rgb;
+    } else if (d < 3.0 && p.y > earY) {
+      col = mix(col, float3(1.0), 0.18);
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

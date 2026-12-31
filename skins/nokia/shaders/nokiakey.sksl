@@ -1,0 +1,74 @@
+uniform float2 resolution;
+uniform float4 keyHi;
+uniform float4 keyLo;
+uniform float4 wellCol;
+uniform float4 naviStripe;
+uniform float4 focusCol;
+uniform float kind;     // 0 = 3x4 oval numeric key, 1 = curved blue-stripe Navi bar, 2 = side softkey / utility pill
+uniform float tilt;     // -1 left col, 0 center col, +1 right col
+uniform float down;
+uniform float active;
+uniform float focused;
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 ctr = float2(w, h) * 0.5;
+  float2 rel = p - ctr;
+
+  if (kind > 0.5 && kind < 1.5) {
+    // Kind 1: Iconic Nokia 3310 curved silver Navi bar with signature blue center stripe!
+    float rad = min(h * 0.48, 12.0);
+    float d = sdRoundBox(rel, ctr - float2(1.0), rad);
+    float a = smoothstep(0.9, -0.5, d);
+    if (a <= 0.001) { return half4(0.0); }
+
+    float v = clamp(p.y / h, 0.0, 1.0);
+    float3 col = mix(keyHi.rgb, keyLo.rgb, v);
+    if (down > 0.5) { col *= 0.86; }
+
+    // Signature horizontal cyan-blue Navi bar line near top of pill!
+    if (abs(rel.y + h * 0.24) < 1.8 && abs(rel.x) < w * 0.34) {
+      col = active > 0.5 ? mix(naviStripe.rgb, float3(1.0), 0.22) : naviStripe.rgb;
+    }
+
+    if (d > -1.4) { col = wellCol.rgb; }
+    if (focused > 0.5 && d > -2.8) { col = focusCol.rgb; }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(a), half(a));
+  }
+
+  // Kind 0 (3x4 oval numeric key) & Kind 2 (compact softkey):
+  // Subtle Nokia 3310 smiley-curve tilt on outer keypad columns!
+  float ang = kind < 0.5 ? (tilt * 0.10) : 0.0;
+  float ca = cos(ang);
+  float sa = sin(ang);
+  float2 rPt = float2(rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca);
+  float2 boxB = ctr - float2(2.2, 2.0);
+  float rad = min(boxB.y, 11.0);
+
+  float d = sdRoundBox(rPt - float2(0.0, down > 0.5 ? 0.8 : -0.4), boxB, rad);
+  float a = smoothstep(0.9, -0.5, d);
+  if (a <= 0.001) { return half4(0.0); }
+
+  float v = clamp((rPt.y + boxB.y) / max(boxB.y * 2.0, 1.0), 0.0, 1.0);
+  float3 topC = active > 0.5 ? mix(naviStripe.rgb, float3(1.0), 0.18) : keyHi.rgb;
+  float3 botC = active > 0.5 ? naviStripe.rgb * 0.82 : keyLo.rgb;
+  float3 col = mix(topC, botC, v);
+
+  // Subtle curved glossy pill catchlight on upper rim.
+  if (v < 0.36 && down < 0.5) {
+    col = mix(col, float3(1.0), (0.36 - v) * 0.32);
+  }
+  if (down > 0.5) { col *= 0.84; }
+  if (d > -1.3) { col = wellCol.rgb; }
+  if (focused > 0.5 && d > -2.7) { col = focusCol.rgb; }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

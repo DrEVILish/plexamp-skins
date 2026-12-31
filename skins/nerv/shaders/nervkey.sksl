@@ -1,0 +1,60 @@
+uniform float2 resolution;
+uniform float4 keyBg;
+uniform float4 lineCol;
+uniform float4 accentCol;
+uniform float4 alertCol;
+uniform float primary; // 1 = Play/Pause tactical trigger
+uniform float lit;     // 0..1 hover / TV focus
+uniform float down;    // 0..1 pressed
+uniform float active;  // 0..1 toggled on
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float cut = clamp(min(w, h) * 0.18, 3.0, 6.5);
+
+  float2 q = p - float2(0.0, down * 1.0);
+  float dL = -q.x;
+  float dR = q.x - w;
+  float dT = -q.y;
+  float dB = q.y - h;
+  float dTR = ((q.x - (w - cut)) - q.y) * 0.70710678;
+  float dBL = (-q.x + (q.y - (h - cut))) * 0.70710678;
+  float sd = max(max(max(dL, dR), max(dT, dB)), max(dTR, dBL));
+
+  float mask = smoothstep(0.65, -0.65, sd);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float uvY = clamp(q.y / h, 0.0, 1.0);
+  float3 col = mix(keyBg.rgb * 1.16, keyBg.rgb * 0.86, uvY);
+
+  if (primary > 0.5) {
+    col = mix(accentCol.rgb * 0.96, accentCol.rgb * 0.76, uvY);
+    col = mix(col, alertCol.rgb, lit * 0.28);
+  } else if (active > 0.5) {
+    col = mix(keyBg.rgb, accentCol.rgb, 0.22 + lit * 0.18);
+  } else {
+    col = mix(col, accentCol.rgb, lit * 0.20);
+  }
+
+  // Press highlight flash.
+  col = mix(col, float3(1.0, 0.96, 0.90), down * 0.16);
+
+  // Active top status bar indicator.
+  if (active > 0.5 && primary < 0.5 && q.y < 3.0) {
+    col = accentCol.rgb;
+  }
+
+  // Crisp 1.6px tactical perimeter; unmistakably bright on hover / TV D-pad focus.
+  float edge = smoothstep(1.9, 0.8, -sd);
+  float3 bCol = lit > 0.05
+    ? float3(1.0, 0.96, 0.90)
+    : (primary > 0.5 ? accentCol.rgb * 1.15 : (active > 0.5 ? accentCol.rgb : lineCol.rgb));
+  col = mix(col, bCol, edge * (lit > 0.05 ? 1.0 : 0.88));
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

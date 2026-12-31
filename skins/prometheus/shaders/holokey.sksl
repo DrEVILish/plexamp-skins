@@ -1,0 +1,74 @@
+uniform float2 resolution;
+uniform float4 surfaceCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float primary;
+uniform float lit;
+uniform float down;
+uniform float active;
+
+float sdChamferBox(float2 pt, float2 b, float c) {
+  float2 q = abs(pt) - b;
+  float boxD = max(q.x, q.y);
+  float diagD = (q.x + q.y + c) * 0.70710678;
+  return max(boxD, diagD);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+  float chamf = min(min(w, h) * 0.18, 5.5);
+
+  float dOut = sdChamferBox(rel, halfSz - float2(0.5), chamf);
+  float aOut = smoothstep(0.65, -0.65, dOut);
+  if (aOut <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float uvY = clamp(p.y / h, 0.0, 1.0);
+  float3 col = mix(surfaceCol.rgb * 1.18, surfaceCol.rgb * 0.82, uvY);
+
+  if (primary > 0.5) {
+    col = mix(surfaceCol.rgb, accentCol.rgb, 0.34 + lit * 0.24);
+  } else if (active > 0.5) {
+    col = mix(surfaceCol.rgb, accentCol.rgb, 0.24 + lit * 0.18);
+  } else if (lit > 0.05) {
+    col = mix(col, accentCol.rgb, 0.20);
+  }
+
+  // Soft internal holographic bloom when active, primary, or focused.
+  if (primary > 0.5 || active > 0.5 || lit > 0.05) {
+    float gx = rel.x / max(halfSz.x, 1.0);
+    float gy = rel.y / max(halfSz.y, 1.0);
+    float bloom = exp(-(gx * gx + gy * gy) * 1.8) * (primary > 0.5 ? 0.28 : 0.18);
+    col += accentCol.rgb * bloom;
+  }
+
+  if (down > 0.5) {
+    col = mix(col, float3(1.0, 1.0, 1.0), 0.16);
+  }
+
+  // Top optical indicator strip for active toggles.
+  if (active > 0.5 && primary < 0.5 && p.y >= 1.5 && p.y <= 3.5 && p.x > 4.5 && p.x < w - 4.5) {
+    col = accent2Col.rgb;
+  }
+
+  // Luminous perimeter border + bright TV/pointer focus ring.
+  float rimW = lit > 0.05 ? 1.75 : 1.1;
+  if (dOut > -rimW) {
+    float3 rim = borderCol.rgb;
+    if (lit > 0.05) {
+      rim = primary > 0.5 ? accent2Col.rgb : accentCol.rgb;
+    } else if (active > 0.5 || primary > 0.5) {
+      rim = accentCol.rgb;
+    }
+    col = mix(col, rim, 0.94);
+  }
+
+  float a = clamp(aOut, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

@@ -1,0 +1,81 @@
+uniform float2 resolution;
+uniform float4 keyBg;
+uniform float4 bezelCol;
+uniform float4 beamCol;
+uniform float primary; // 1 = PLAY switch
+uniform float lit;     // 0..1 hover / TV focus
+uniform float down;    // 0..1 pressed
+uniform float active;  // 0..1 illuminated switch on
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+
+  // Recessed square Tektronix push-switch housing.
+  float dOut = sdRoundBox(rel, halfSz - float2(0.5), 3.0);
+  float aOut = smoothstep(0.65, -0.65, dOut);
+  if (aOut <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float2 capRel = rel - float2(0.0, down * 1.1);
+  float dCap = sdRoundBox(capRel, halfSz - float2(2.2), 2.2);
+  float uvY = clamp((capRel.y + halfSz.y) / h, 0.0, 1.0);
+
+  // Housing recess dark lip.
+  float3 col = bezelCol.rgb * 0.55;
+
+  if (dCap <= 0.5) {
+    float3 face = mix(keyBg.rgb * 1.18, keyBg.rgb * 0.86, uvY);
+
+    if (primary > 0.5) {
+      face = mix(keyBg.rgb, beamCol.rgb, 0.30 + lit * 0.25);
+    } else if (active > 0.5) {
+      face = mix(keyBg.rgb, beamCol.rgb, 0.26 + lit * 0.20);
+    } else {
+      face = mix(face, beamCol.rgb, lit * 0.18);
+    }
+
+    // Translucent backlit phosphor glow inside illuminated Tektronix switches.
+    if (active > 0.5 || primary > 0.5) {
+      float gx = capRel.x / max(halfSz.x, 1.0);
+      float gy = capRel.y / max(halfSz.y, 1.0);
+      float lamp = exp(-(gx * gx + gy * gy) * 1.6) * 0.24;
+      face += beamCol.rgb * lamp;
+    }
+
+    // Press feedback flash.
+    face = mix(face, float3(1.0, 1.0, 1.0), down * 0.14);
+
+    // Top-edge illuminated status bar on active push-switches.
+    if (active > 0.5 && p.y < 4.5 && p.y >= 1.8) {
+      face = beamCol.rgb;
+    }
+
+    // Beveled switch top rim.
+    if (dCap > -1.1) {
+      face = mix(face, (active > 0.5 || primary > 0.5) ? beamCol.rgb : bezelCol.rgb * 1.4, 0.72);
+    }
+
+    col = mix(col, face, smoothstep(0.5, -0.5, dCap));
+  }
+
+  // Crisp bright phosphor hover / TV D-pad focus border.
+  if (lit > 0.05) {
+    float dRing = abs(dOut + 1.0);
+    if (dRing < 1.35) {
+      col = beamCol.rgb;
+    }
+  }
+
+  float a = clamp(aOut, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

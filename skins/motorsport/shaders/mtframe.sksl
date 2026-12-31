@@ -1,0 +1,48 @@
+uniform float2 resolution;
+uniform float4 surfaceCol;
+uniform float4 lineCol;
+uniform float4 teamCol;
+uniform float4 accentCol;
+uniform float cutSize;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float cut = clamp(cutSize, 4.0, min(w, h) * 0.22);
+
+  // Angular chamfered top-right & bottom-left steering-wheel card silhouette.
+  float dL = -p.x;
+  float dR = p.x - w;
+  float dT = -p.y;
+  float dB = p.y - h;
+  float dTR = ((p.x - (w - cut)) - p.y) * 0.70710678;
+  float dBL = (-p.x + (p.y - (h - cut))) * 0.70710678;
+  float sd = max(max(max(dL, dR), max(dT, dB)), max(dTR, dBL));
+
+  float mask = smoothstep(0.65, -0.65, sd);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float uvY = clamp(p.y / h, 0.0, 1.0);
+  float3 col = mix(surfaceCol.rgb * 1.08, surfaceCol.rgb * 0.88, uvY);
+
+  // Subtle top carbon sheen strip.
+  float sheen = smoothstep(0.28, 0.0, uvY) * 0.032;
+  col += float3(sheen);
+
+  // Broadcast slanted team-color leading tab along top-left edge.
+  if (p.y < 3.0 && p.x < min(w * 0.34, 96.0) - p.y * 0.5) {
+    col = teamCol.rgb;
+  }
+
+  // Crisp 1px chassis hairline border, highlighted along chamfer corners.
+  float borderMask = smoothstep(1.5, 0.5, -sd);
+  float isCorner = (dTR > -2.5 || dBL > -2.5) ? 1.0 : 0.0;
+  float3 bCol = mix(lineCol.rgb, accentCol.rgb, isCorner * 0.65);
+  col = mix(col, bCol, borderMask);
+
+  float a = clamp(mask, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

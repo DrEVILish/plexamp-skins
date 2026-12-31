@@ -1,0 +1,155 @@
+uniform float2 resolution;
+uniform float compact;   // 1 = minimal inline rounded pill equalizer ribbon, 0 = expanded equalizer + 2D smooth waveform
+uniform float4 surfaceCol;
+uniform float4 accentCol;
+uniform float4 accent2;
+uniform float4 trackCol;
+uniform float isLight;
+uniform shader bars;     // 16x1 specB
+uniform shader pks;      // 16x1 peakB
+uniform shader scope;    // 64x1 waveBuf
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.0001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// Minimal Sonic Equalizer Ribbon (rounded vertical frequency pills + optional 2D smooth stereo waveform)
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+
+  if (compact > 0.5) {
+    // Inline Minimal Sonic Equalizer Ribbon: 16 clean rounded vertical frequency pills centered vertically
+    float padX = 4.0;
+    float iw = max(w - padX * 2.0, 16.0);
+    float bands = 16.0;
+    float cellW = iw / bands;
+    float ix = p.x - padX;
+
+    float3 col = float3(0.0);
+    float a = 0.0;
+
+    if (ix >= 0.0 && ix < iw) {
+      float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+      float cx = padX + (bIdx + 0.5) * cellW;
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+
+      float pillW = clamp(cellW * 0.28, 2.2, 5.0);
+      float minHalfH = 2.4;
+      float maxHalfH = max(h * 0.44, minHalfH + 1.0);
+      float halfH = mix(minHalfH, maxHalfH, lvl);
+
+      // Subtle resting track pill behind each bar
+      float dBg = sdRoundBox(p - float2(cx, h * 0.5), float2(pillW, maxHalfH), pillW);
+      float aBg = smoothstep(0.8, -0.5, dBg) * (isLight > 0.5 ? 0.28 : 0.24);
+      col = mix(col, trackCol.rgb, aBg);
+      a = max(a, aBg);
+
+      // Active rounded frequency pill
+      float dPill = sdRoundBox(p - float2(cx, h * 0.5), float2(pillW, halfH), pillW);
+      float aPill = smoothstep(0.8, -0.5, dPill);
+      if (aPill > 0.01) {
+        float3 pCol = mix(accentCol.rgb, accent2.rgb, clamp(lvl * 0.85, 0.0, 1.0));
+        if (lvl < 0.015) {
+          pCol = mix(trackCol.rgb, accentCol.rgb, 0.40);
+        }
+        col = mix(col, pCol, aPill);
+        a = max(a, aPill);
+      }
+    }
+
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col) * half(a), half(a));
+  }
+
+  // Expanded Mode: Clean modern rounded vertical frequency pills + crisp 2D segDist stereo waveform
+  float3 col = surfaceCol.rgb;
+  float padX = 14.0;
+  float padTop = 14.0;
+  float padBot = 14.0;
+  float iw = max(w - padX * 2.0, 20.0);
+  float ih = max(h - padTop - padBot, 24.0);
+  float ix = p.x - padX;
+
+  // Upper 38%: clean 2D segDist smooth stereo waveform
+  float waveMid = padTop + ih * 0.22;
+  float waveAmp = ih * 0.19;
+  if (ix >= 0.0 && ix <= iw) {
+    if (abs(p.y - waveMid) < 0.6) {
+      col = mix(col, trackCol.rgb, 0.45);
+    }
+    float u = clamp(ix / iw, 0.0, 1.0);
+    float segW = iw / 63.0;
+    float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+    float iM = max(i0 - 1.0, 0.0);
+    float i1 = min(i0 + 1.0, 63.0);
+    float i2 = min(i0 + 2.0, 63.0);
+
+    float sM = clamp(scope.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float s0 = clamp(scope.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float s1 = clamp(scope.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float s2 = clamp(scope.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+
+    float2 q = float2(ix, p.y);
+    float2 ptM = float2(iM * segW, waveMid - sM * waveAmp);
+    float2 pt0 = float2(i0 * segW, waveMid - s0 * waveAmp);
+    float2 pt1 = float2(i1 * segW, waveMid - s1 * waveAmp);
+    float2 pt2 = float2(i2 * segW, waveMid - s2 * waveAmp);
+
+    float dist = min(segDist(q, pt0, pt1), min(segDist(q, ptM, pt0), segDist(q, pt1, pt2)));
+    float lineA = smoothstep(2.0, 0.45, dist);
+    col = mix(col, accentCol.rgb, lineA);
+  }
+
+  // Lower 58%: 16 clean rounded vertical frequency pills with floating rounded peak dots
+  float eqTop = padTop + ih * 0.44;
+  float eqBot = h - padBot;
+  float eqH = max(eqBot - eqTop, 20.0);
+  if (ix >= 0.0 && ix < iw && p.y >= eqTop - 6.0 && p.y <= eqBot + 4.0) {
+    float bands = 16.0;
+    float cellW = iw / bands;
+    float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+    float cx = padX + (bIdx + 0.5) * cellW;
+    float pillW = clamp(cellW * 0.30, 3.0, 7.0);
+
+    float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+    float pk = clamp(pks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+
+    // Track capsule
+    float dTr = sdRoundBox(p - float2(cx, (eqTop + eqBot) * 0.5), float2(pillW, eqH * 0.5), pillW);
+    col = mix(col, trackCol.rgb, smoothstep(0.8, -0.5, dTr) * (isLight > 0.5 ? 0.38 : 0.32));
+
+    // Active rounded frequency bar growing from eqBot
+    float barH = max(pillW * 2.0, lvl * eqH);
+    float barCy = eqBot - barH * 0.5;
+    float dBar = sdRoundBox(p - float2(cx, barCy), float2(pillW, barH * 0.5), pillW);
+    float aBar = smoothstep(0.8, -0.5, dBar);
+    if (aBar > 0.01) {
+      float grad = clamp((eqBot - p.y) / eqH, 0.0, 1.0);
+      float3 bCol = mix(accentCol.rgb, accent2.rgb, grad);
+      if (lvl < 0.015) {
+        bCol = mix(trackCol.rgb, accentCol.rgb, 0.45);
+      }
+      col = mix(col, bCol, aBar);
+    }
+
+    // Floating rounded peak dot
+    if (pk > 0.04) {
+      float pkY = eqBot - clamp(pk * eqH, pillW * 2.0, eqH);
+      float dPk = length(p - float2(cx, pkY));
+      col = mix(col, accent2.rgb, smoothstep(pillW * 0.78, pillW * 0.35, dPk));
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

@@ -1,0 +1,220 @@
+uniform float2 resolution;
+uniform float animT;
+uniform float progress;
+uniform float mode;      // 1 = 16-band VFD Spectrum + 2D Scope, 2 = Spinning Vinyl Platter
+uniform float meterL;
+uniform float meterR;
+uniform float bassLvl;
+uniform float4 glassCol;
+uniform float4 vfdCol;
+uniform float4 accentCol;
+uniform float4 peakCol;
+uniform float4 artTint;
+uniform shader bars;     // 16x1 specB
+uniform shader pks;      // 16x1 peakB
+uniform shader scope;    // 64x1 waveBuf
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.0001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = glassCol.rgb;
+
+  if (mode >= 1.5) {
+    // Mode 2: Spinning Vinyl Platter with micro-groove specular shimmer & tracking tonearm
+    float2 c = float2(w * 0.46, h * 0.50);
+    float maxR = min(w * 0.43, h * 0.46);
+    float2 dv = p - c;
+    float r = length(dv);
+    float theta = atan(dv.y, dv.x);
+
+    // Subtle warm platter under-glow reactive to bass
+    float plinthGlow = exp(-((r - maxR) * (r - maxR)) / max(maxR * maxR * 0.025, 1.0)) * (0.28 + 0.30 * bassLvl);
+    col += accentCol.rgb * plinthGlow;
+
+    // Beveled aluminum strobe platter outer rim with rotating strobe dots
+    if (r <= maxR && r > maxR * 0.925) {
+      float rimShade = 0.42 + 0.25 * cos(theta - 0.8);
+      col = float3(rimShade * 0.85, rimShade * 0.86, rimShade * 0.90);
+      float strobeAng = mod(theta - animT * 1.45, 0.2618);
+      float dotD = abs(strobeAng - 0.1309) * r;
+      float rDot = abs(r - maxR * 0.962);
+      if (dotD < 1.6 && rDot < 1.6) {
+        col = mix(col, accentCol.rgb, 0.85);
+      }
+    }
+
+    // Black vinyl LP disc with concentric micro-grooves + rotating anisotropic specular shimmer
+    float vinylR = maxR * 0.925;
+    float labelR = maxR * 0.34;
+    if (r <= vinylR && r > labelR) {
+      float grv = sin(r * 3.8 + sin(theta * 2.0 - animT * 1.8) * 0.45) * 0.5 + 0.5;
+      float grvFine = sin(r * 11.5) * 0.5 + 0.5;
+      // Two opposing diagonal specular sheen fans that shimmer gently as the vinyl turns
+      float angSh1 = cos(2.0 * (theta - 0.65) + sin(animT * 1.8) * 0.08);
+      float sheen = smoothstep(0.55, 0.99, angSh1);
+      float sheen2 = smoothstep(0.82, 1.0, cos(2.0 * (theta + 0.85)));
+
+      float3 vBase = float3(0.055, 0.055, 0.062) + float3(0.025) * grv + float3(0.014) * grvFine;
+      // Track divider bands at 38% and 68% radius
+      float band1 = smoothstep(1.8, 0.4, abs(r - mix(labelR, vinylR, 0.38)));
+      float band2 = smoothstep(1.8, 0.4, abs(r - mix(labelR, vinylR, 0.68)));
+      vBase = mix(vBase, float3(0.025, 0.025, 0.03), max(band1, band2) * 0.8);
+
+      vBase += mix(float3(0.32, 0.34, 0.38), accentCol.rgb, 0.28) * sheen * (0.35 + 0.65 * grv);
+      vBase += float3(0.18, 0.19, 0.22) * sheen2 * 0.5;
+      col = vBase;
+    }
+
+    // Center rotating vinyl label tinted by cover color + accent ring + spindle
+    if (r <= labelR) {
+      float rotA = theta - animT * 1.8;
+      float3 lbl = mix(artTint.rgb, accentCol.rgb, 0.35);
+      lbl *= 0.72 + 0.18 * smoothstep(labelR, 0.0, r);
+      // Printed radial label stripe & rings
+      if (abs(r - labelR * 0.86) < 1.0) {
+        lbl = mix(lbl, float3(0.95, 0.92, 0.84), 0.72);
+      }
+      if (abs(sin(rotA)) < 0.09 && r > labelR * 0.25 && r < labelR * 0.80) {
+        lbl = mix(lbl, float3(0.12, 0.10, 0.09), 0.55);
+      }
+      col = lbl;
+      // Machined steel spindle hole
+      if (r < maxR * 0.055) {
+        col = float3(0.75, 0.77, 0.80);
+        if (r < maxR * 0.025) {
+          col = float3(0.20, 0.21, 0.23);
+        }
+      }
+    }
+
+    // S-curve machined aluminum tonearm pivoting from top-right tracking song progress
+    float2 armPivot = float2(w * 0.89, h * 0.18);
+    float armAngle = mix(0.32, 0.72, clamp(progress, 0.0, 1.0));
+    float armLen = maxR * 1.24;
+    float2 armElbow = armPivot + float2(-sin(armAngle * 0.72), cos(armAngle * 0.72)) * (armLen * 0.62);
+    float2 armHead = armPivot + float2(-sin(armAngle), cos(armAngle)) * armLen;
+
+    // Arm base gimbal
+    float dBase = length(p - armPivot);
+    if (dBase < 13.0) {
+      col = mix(float3(0.18, 0.19, 0.21), float3(0.62, 0.64, 0.68), smoothstep(13.0, 4.0, dBase));
+      if (dBase < 5.0) { col = float3(0.82, 0.84, 0.88); }
+    }
+
+    // Tonearm tube + drop shadow
+    float dArm = min(segDist(p, armPivot, armElbow), segDist(p, armElbow, armHead));
+    float dArmSh = min(segDist(p - float2(3.0, 4.0), armPivot, armElbow), segDist(p - float2(3.0, 4.0), armElbow, armHead));
+    col = mix(col, float3(0.02, 0.02, 0.02), smoothstep(4.2, 1.0, dArmSh) * 0.45);
+    col = mix(col, float3(0.82, 0.84, 0.87), smoothstep(2.6, 0.9, dArm));
+
+    // Headshell cartridge + glowing stylus tracking dot
+    float dHead = length(p - armHead);
+    if (dHead < 6.0) {
+      col = mix(col, float3(0.14, 0.14, 0.16), smoothstep(6.0, 4.2, dHead));
+    }
+    if (dHead < 2.2) {
+      col = accentCol.rgb;
+    }
+
+    // Subtle stereo level bar along bottom edge
+    if (p.y > h - 4.0) {
+      float u = p.x / w;
+      float midDist = abs(u - 0.5) * 2.0;
+      float sideLvl = u < 0.5 ? meterL : meterR;
+      if (midDist < sideLvl) {
+        col = mix(vfdCol.rgb, accentCol.rgb, midDist);
+      }
+    }
+
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Mode 1: 16-Band Vacuum Fluorescent Display (VFD) Spectrum Analyzer + Real Peak Hold + 2D segDist Scope
+  float padX = 10.0;
+  float padTop = 8.0;
+  float padBot = 10.0;
+  float iw = max(w - padX * 2.0, 16.0);
+  float ih = max(h - padTop - padBot, 20.0);
+
+  // Subtle VFD phosphor mesh grid lines
+  if (mod(p.y, 8.0) < 0.8) {
+    col += vfdCol.rgb * 0.04;
+  }
+
+  // Upper 34%: live 2D segDist stereo oscilloscope waveform
+  float scopeTop = padTop;
+  float scopeH = ih * 0.34;
+  float scopeMid = scopeTop + scopeH * 0.5;
+  float ix = p.x - padX;
+  if (ix >= 0.0 && ix <= iw && p.y >= scopeTop && p.y <= scopeTop + scopeH) {
+    if (abs(p.y - scopeMid) < 0.6) {
+      col = mix(col, vfdCol.rgb, 0.18);
+    }
+    float u = clamp(ix / iw, 0.0, 1.0);
+    float segW = iw / 63.0;
+    float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+    float iM = max(i0 - 1.0, 0.0);
+    float i1 = min(i0 + 1.0, 63.0);
+    float i2 = min(i0 + 2.0, 63.0);
+
+    float sM = clamp(scope.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float s0 = clamp(scope.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float s1 = clamp(scope.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float s2 = clamp(scope.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+
+    float amp = scopeH * 0.44;
+    float2 q = float2(ix, p.y);
+    float2 ptM = float2(iM * segW, scopeMid - sM * amp);
+    float2 pt0 = float2(i0 * segW, scopeMid - s0 * amp);
+    float2 pt1 = float2(i1 * segW, scopeMid - s1 * amp);
+    float2 pt2 = float2(i2 * segW, scopeMid - s2 * amp);
+
+    float dist = min(segDist(q, pt0, pt1), min(segDist(q, ptM, pt0), segDist(q, pt1, pt2)));
+    float glow = exp(-(dist * dist) * 0.18) * 0.45;
+    col += vfdCol.rgb * glow;
+    col = mix(col, mix(vfdCol.rgb, float3(1.0), 0.45), smoothstep(1.8, 0.4, dist));
+  }
+
+  // Lower 62%: 16-Band segmented VFD spectrum bars with floating peak caps
+  float eqTop = scopeTop + scopeH + 4.0;
+  float eqBot = h - padBot;
+  float eqH = max(eqBot - eqTop, 16.0);
+  if (ix >= 0.0 && ix < iw && p.y >= eqTop && p.y <= eqBot) {
+    float bands = 16.0;
+    float cellW = iw / bands;
+    float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+    float cellX = ix - bIdx * cellW;
+    if (cellX >= cellW * 0.12 && cellX <= cellW * 0.84) {
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float pk = clamp(pks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float iy = eqBot - p.y;
+      float segPitch = max(floor(eqH / 14.0), 4.0);
+      float segIn = mod(iy, segPitch);
+      if (segIn < segPitch * 0.66) {
+        float normY = clamp(iy / eqH, 0.0, 1.0);
+        float pkNorm = clamp(floor(pk * 14.0) / 14.0, 0.0, 1.0);
+        float isPeakSeg = pk > 0.05 && abs(normY - pkNorm) < (1.0 / 15.0) ? 1.0 : 0.0;
+        float3 segColor = normY > 0.78 ? peakCol.rgb : (normY > 0.48 ? accentCol.rgb : vfdCol.rgb);
+        if (normY <= lvl && lvl > 0.015) {
+          col = mix(col, segColor, 0.94);
+        } else if (isPeakSeg > 0.5) {
+          col = mix(col, peakCol.rgb, 0.95);
+        } else {
+          col = mix(col, vfdCol.rgb * 0.14, 0.65);
+        }
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

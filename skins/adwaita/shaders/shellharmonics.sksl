@@ -1,0 +1,58 @@
+uniform float2 resolution;
+uniform float animT;
+uniform float bassLvl;
+uniform float4 bgCol;
+uniform float4 artTint;
+uniform float4 accentCol;
+uniform float isLight;
+uniform float isFluent;
+uniform shader chroma; // 12x1 chromaB
+
+// Dynamic Cover Mica Harmonics — gentle low-frequency cover-tinted aurora bands driven by chroma[0..11] & bass
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 uv = p / float2(w, h);
+
+  float3 base = bgCol.rgb;
+
+  // Base calm Mica wash
+  float micaAmt = isFluent > 0.5 ? (isLight > 0.5 ? 0.08 : 0.12) : (isLight > 0.5 ? 0.045 : 0.075);
+  float2 dTop = (uv - float2(0.30, 0.20)) / float2(0.75, 0.65);
+  float wash = exp(-(dTop.x * dTop.x + dTop.y * dTop.y) * 1.4);
+  float3 col = mix(base, mix(accentCol.rgb, artTint.rgb, 0.65), clamp(wash * micaAmt, 0.0, 0.14));
+
+  // Sample 3 harmonic pitch groups from real chroma[0..11]
+  float cLow = clamp((chroma.eval(float2(0.5, 0.5)).r + chroma.eval(float2(1.5, 0.5)).r
+                    + chroma.eval(float2(2.5, 0.5)).r + chroma.eval(float2(3.5, 0.5)).r) * 0.25, 0.0, 1.0);
+  float cMid = clamp((chroma.eval(float2(4.5, 0.5)).r + chroma.eval(float2(5.5, 0.5)).r
+                    + chroma.eval(float2(6.5, 0.5)).r + chroma.eval(float2(7.5, 0.5)).r) * 0.25, 0.0, 1.0);
+  float cHi  = clamp((chroma.eval(float2(8.5, 0.5)).r + chroma.eval(float2(9.5, 0.5)).r
+                    + chroma.eval(float2(10.5, 0.5)).r + chroma.eval(float2(11.5, 0.5)).r) * 0.25, 0.0, 1.0);
+
+  // Three slow, wide low-frequency Mica aurora bands
+  float y1 = 0.28 + 0.08 * sin(uv.x * 2.6 + animT * 0.32) + 0.04 * (cLow - 0.3);
+  float y2 = 0.54 + 0.09 * cos(uv.x * 2.2 - animT * 0.26 + 1.2) - 0.04 * (cMid - 0.3);
+  float y3 = 0.78 + 0.07 * sin(uv.x * 3.0 + animT * 0.22 + 2.4) + 0.03 * (cHi - 0.3);
+
+  float d1 = (uv.y - y1) * 4.2;
+  float d2 = (uv.y - y2) * 3.8;
+  float d3 = (uv.y - y3) * 4.4;
+
+  float b1 = exp(-(d1 * d1)) * (0.045 + 0.085 * cLow + 0.045 * bassLvl);
+  float b2 = exp(-(d2 * d2)) * (0.040 + 0.080 * cMid);
+  float b3 = exp(-(d3 * d3)) * (0.035 + 0.075 * cHi);
+
+  // Keep blend strictly bounded so WCAG 4.5:1 contrast holds across Light & Dark modes
+  float maxCap = isLight > 0.5 ? 0.14 : 0.19;
+  float3 tintA = mix(artTint.rgb, accentCol.rgb, 0.35);
+  float3 tintB = mix(accentCol.rgb, artTint.rgb, 0.55);
+  float3 tintC = mix(artTint.rgb, float3(0.45, 0.68, 0.96), 0.40);
+
+  col = mix(col, tintA, clamp(b1, 0.0, maxCap));
+  col = mix(col, tintB, clamp(b2, 0.0, maxCap * 0.9));
+  col = mix(col, tintC, clamp(b3, 0.0, maxCap * 0.85));
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

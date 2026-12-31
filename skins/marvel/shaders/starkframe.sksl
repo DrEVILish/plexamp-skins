@@ -1,0 +1,44 @@
+uniform float2 resolution;
+uniform float4 surfaceCol;
+uniform float4 borderCol;
+uniform float4 accentCol;
+uniform float4 accent2Col;
+uniform float cutSize;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float cut = clamp(cutSize, 5.0, min(w, h) * 0.25);
+
+  // Stark HUD double-chamfered frame (top-left & bottom-right 45-deg precision bevel).
+  float dLeft = -p.x;
+  float dRight = p.x - w;
+  float dTop = -p.y;
+  float dBot = p.y - h;
+  float dTL = (cut - (p.x + p.y)) * 0.70710678;
+  float dBR = ((p.x - (w - cut)) + (p.y - h)) * 0.70710678;
+  float sd = max(max(max(dLeft, dRight), max(dTop, dBot)), max(dTL, dBR));
+
+  float mask = smoothstep(0.7, -0.7, sd);
+  if (mask <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float3 col = surfaceCol.rgb;
+
+  // Perimeter HUD border stroke.
+  float outerLine = smoothstep(1.65, 0.45, -sd);
+  col = mix(col, borderCol.rgb, outerLine * 0.88);
+
+  // Glowing accent highlight along top-left bevel and upper telemetry cap.
+  if (p.y < 2.2 && p.x > cut && p.x < min(w * 0.34, cut + 68.0)) {
+    col = mix(col, accentCol.rgb, 0.92);
+  }
+  if (p.y > h - 2.2 && p.x > max(w * 0.68, w - cut - 56.0) && p.x < w - cut) {
+    col = mix(col, accent2Col.rgb, 0.85);
+  }
+
+  float a = clamp(mask * max(surfaceCol.a, outerLine * 0.95), 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

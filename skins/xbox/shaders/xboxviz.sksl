@@ -1,0 +1,116 @@
+uniform float2 resolution;
+uniform float animT;
+uniform float bassLvl;
+uniform float midLvl;
+uniform float trebLvl;
+uniform float pulseLvl;
+uniform float4 bgCol;
+uniform float4 neonCol;
+uniform float4 accent2;
+uniform float4 peakCol;
+uniform shader bars;     // 16x1 specB
+uniform shader pks;      // 16x1 peakB
+uniform shader chroma;   // 12x1 chromaB
+uniform shader scope;    // 64x1 waveBuf
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.0001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+// XBMC MilkDrop / Plasma Sonic Visualizer: radial harmonic plasma + 16-band neon spectrum + 2D segDist stereo scope
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 uv = p / float2(w, h);
+  float aspect = w / h;
+
+  float3 col = bgCol.rgb;
+
+  // MilkDrop-inspired harmonic plasma field driven by real chroma[0..11], bass, mid, treble
+  float2 ctr = float2(0.5, 0.44);
+  float2 dv = float2((uv.x - ctr.x) * aspect, uv.y - ctr.y);
+  float r = length(dv);
+  float ang = atan(dv.y, dv.x);
+  float cBin = clamp(floor(fract((ang + 3.14159) / 6.28318) * 12.0), 0.0, 11.0);
+  float cVal = clamp(chroma.eval(float2(cBin + 0.5, 0.5)).r, 0.0, 1.0);
+
+  // Concentric neon sonic pulse rings modulated by real chroma & bass
+  float ringFreq = 16.0 + 6.0 * midLvl;
+  float ringWave = sin(r * ringFreq - animT * 2.4 + cVal * 2.2) * 0.5 + 0.5;
+  float radialGlow = exp(-(r * r) * (3.2 - 1.4 * bassLvl)) * (0.28 + 0.42 * bassLvl + 0.25 * cVal);
+  float petalGlow = exp(-((r - (0.22 + 0.14 * cVal)) * (r - (0.22 + 0.14 * cVal))) * 65.0) * (0.18 + 0.45 * cVal);
+
+  col += mix(accent2.rgb, neonCol.rgb, ringWave) * (radialGlow * 0.55 + petalGlow * 0.72);
+  col += neonCol.rgb * exp(-((r - (0.34 + 0.08 * pulseLvl)) * (r - (0.34 + 0.08 * pulseLvl))) * 160.0) * (0.22 + 0.35 * trebLvl);
+
+  // Subtle console scanline grid
+  if (mod(p.y, 4.0) < 0.9) {
+    col *= 0.90;
+  }
+
+  // Lower 46%: 16-band glowing neon MilkDrop bar analyzer with peak dots
+  float padX = 10.0;
+  float iw = max(w - padX * 2.0, 16.0);
+  float ix = p.x - padX;
+  float barTop = h * 0.52;
+  float barBot = h - 8.0;
+  float barH = max(barBot - barTop, 16.0);
+
+  if (ix >= 0.0 && ix < iw && p.y >= barTop && p.y <= barBot) {
+    float bands = 16.0;
+    float cellW = iw / bands;
+    float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+    float cellX = ix - bIdx * cellW;
+    if (cellX >= cellW * 0.14 && cellX <= cellW * 0.86) {
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float pk = clamp(pks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float iy = barBot - p.y;
+      float normY = clamp(iy / barH, 0.0, 1.0);
+      float segMask = step(mod(iy, 5.0), 3.4);
+      if (segMask > 0.5) {
+        if (normY <= lvl && lvl > 0.015) {
+          float3 bCol = mix(accent2.rgb, neonCol.rgb, clamp(normY * 1.25, 0.0, 1.0));
+          if (normY > 0.80) { bCol = mix(bCol, peakCol.rgb, 0.75); }
+          col = mix(col, bCol, 0.90);
+        } else if (pk > 0.04 && abs(normY - pk) < 0.055) {
+          col = mix(col, mix(neonCol.rgb, float3(1.0), 0.45), 0.95);
+        }
+      }
+    }
+  }
+
+  // Upper-center: razor-sharp 2D segDist stereo oscilloscope waveform over 3 polyline segments
+  float scopeMid = h * 0.34;
+  float scopeAmp = h * 0.24;
+  if (ix >= 0.0 && ix <= iw) {
+    float u = clamp(ix / iw, 0.0, 1.0);
+    float segW = iw / 63.0;
+    float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+    float iM = max(i0 - 1.0, 0.0);
+    float i1 = min(i0 + 1.0, 63.0);
+    float i2 = min(i0 + 2.0, 63.0);
+
+    float sM = clamp(scope.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float s0 = clamp(scope.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float s1 = clamp(scope.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float s2 = clamp(scope.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+
+    float2 q = float2(ix, p.y);
+    float2 ptM = float2(iM * segW, scopeMid - sM * scopeAmp);
+    float2 pt0 = float2(i0 * segW, scopeMid - s0 * scopeAmp);
+    float2 pt1 = float2(i1 * segW, scopeMid - s1 * scopeAmp);
+    float2 pt2 = float2(i2 * segW, scopeMid - s2 * scopeAmp);
+
+    float dist = min(segDist(q, pt0, pt1), min(segDist(q, ptM, pt0), segDist(q, pt1, pt2)));
+    float halo = exp(-(dist * dist) * 0.14) * 0.55;
+    col += neonCol.rgb * halo;
+    col = mix(col, mix(neonCol.rgb, float3(1.0), 0.65), smoothstep(1.9, 0.4, dist));
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

@@ -1,0 +1,81 @@
+uniform float2 resolution;
+uniform float4 keyBg;
+uniform float4 edgeCol;
+uniform float4 accentCol;
+uniform float4 wellBg;
+uniform float primary; // 1 = GO / PLAY broadcast key
+uniform float lit;     // 0..1 hover / TV focus
+uniform float down;    // 0..1 pressed
+uniform float active;  // 0..1 tally LED on
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 hs = float2(w, h) * 0.5;
+  float2 rel = p - hs;
+
+  // Recessed square hardware broadcast key housing.
+  float dOut = sdRoundBox(rel, hs - float2(0.5), 3.0);
+  float aOut = smoothstep(0.65, -0.65, dOut);
+  if (aOut <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float2 capRel = rel - float2(0.0, down * 1.1);
+  float dCap = sdRoundBox(capRel, max(hs - float2(2.0), float2(3.0)), 2.2);
+  float uvY = clamp((capRel.y + hs.y) / h, 0.0, 1.0);
+
+  float3 col = wellBg.rgb;
+
+  if (dCap <= 0.5) {
+    float3 face = mix(keyBg.rgb * 1.16, keyBg.rgb * 0.84, uvY);
+
+    if (primary > 0.5) {
+      face = mix(accentCol.rgb * 1.06, accentCol.rgb * 0.78, uvY);
+      face = mix(face, float3(1.0, 1.0, 1.0), lit * 0.16);
+    } else if (active > 0.5) {
+      face = mix(face, accentCol.rgb, 0.24 + lit * 0.16);
+    } else {
+      face = mix(face, accentCol.rgb, lit * 0.18);
+    }
+
+    // Soft backlit elastomer center glow when active.
+    if (active > 0.5 && primary < 0.5) {
+      float gx = capRel.x / max(hs.x, 1.0);
+      float gy = capRel.y / max(hs.y, 1.0);
+      face += accentCol.rgb * exp(-(gx * gx + gy * gy) * 1.8) * 0.18;
+    }
+
+    // Press feedback flash.
+    face = mix(face, float3(1.0, 1.0, 1.0), down * 0.12);
+
+    // Top-edge broadcast tally LED bar (Cue Lab / ProSeries style).
+    if (primary < 0.5 && p.y >= 2.2 && p.y <= 4.4 && abs(rel.x) < hs.x - 5.0) {
+      face = active > 0.5 ? accentCol.rgb : wellBg.rgb * 1.2;
+    }
+
+    // Subtle tactile top bevel rim.
+    if (dCap > -1.0) {
+      face = mix(face, primary > 0.5 ? float3(1.0, 0.96, 0.90) : edgeCol.rgb * 1.25, 0.55);
+    }
+
+    col = mix(col, face, smoothstep(0.5, -0.5, dCap));
+  }
+
+  // Crisp bright broadcast hover / TV D-pad focus outline.
+  if (lit > 0.05) {
+    float dRing = abs(dOut + 1.0);
+    if (dRing < 1.4) {
+      col = accentCol.rgb;
+    }
+  }
+
+  float a = clamp(aOut, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

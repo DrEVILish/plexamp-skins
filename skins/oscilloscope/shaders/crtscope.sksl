@@ -1,0 +1,246 @@
+uniform float2 resolution;
+uniform float scopeMode;  // 0 = CH1+2 Dual-Beam, 1 = 32-band Log FFT + Peaks, 2 = X-Y Lissajous Vectorscope
+uniform float isActive;   // 1 = audio live/hot, 0 = settled/paused
+uniform float4 glassCol;
+uniform float4 gratCol;
+uniform float4 beamCol;
+uniform float4 beam2Col;
+uniform float4 bezelCol;
+uniform shader waveL;     // 64x1 waveBufL
+uniform shader waveR;     // 64x1 waveBufR
+uniform shader bars;      // 32x1 specB
+uniform shader peaks;     // 32x1 specP
+
+float sdRoundBox(float2 pt, float2 b, float r) {
+  float2 q = abs(pt) - b + float2(r);
+  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.00001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 halfSz = float2(w, h) * 0.5;
+  float2 rel = p - halfSz;
+  float outerR = clamp(min(w, h) * 0.06, 8.0, 14.0);
+
+  // Recessed dark molded Tektronix CRT bezel outer hood.
+  float dOuter = sdRoundBox(rel, halfSz - float2(0.5), outerR);
+  float maskOuter = smoothstep(0.7, -0.7, dOuter);
+  if (maskOuter <= 0.001) {
+    return half4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  float bezelThick = 5.0;
+  float innerR = max(outerR - 3.0, 5.0);
+  float2 innerHalf = max(halfSz - float2(bezelThick), float2(8.0));
+  float dInner = sdRoundBox(rel, innerHalf, innerR);
+
+  // Outer bezel housing gradient (recessed shadow top, subtle machined rim bottom).
+  float bezUvY = clamp(p.y / h, 0.0, 1.0);
+  float3 col = mix(bezelCol.rgb * 0.62, bezelCol.rgb * 1.12, bezUvY);
+  if (abs(dOuter) < 1.2) {
+    col = bezelCol.rgb * 1.35;
+  }
+
+  if (dInner <= 0.6) {
+    float2 screenOrg = halfSz - innerHalf;
+    float2 screenSz = innerHalf * 2.0;
+    float2 sp = p - screenOrg;
+    float2 suv = clamp(sp / max(screenSz, float2(1.0)), float2(0.0), float2(1.0));
+
+    // Curved CRT glass depth vignette & subtle top-left dome reflection.
+    float vx = (suv.x - 0.5) * 2.0;
+    float vy = (suv.y - 0.5) * 2.0;
+    float vig = clamp(1.0 - (vx * vx * 0.20 + vy * vy * 0.24), 0.52, 1.0);
+    float3 screen = glassCol.rgb * (0.85 + 0.35 * vig);
+
+    // Subtle phosphor ambient glow at tube center.
+    screen += beamCol.rgb * (vig * vig * 0.032);
+
+    // Etched 10x8 graticule divisions with hairline center crosshairs + 5 sub-ticks per division.
+    float divX = screenSz.x / 10.0;
+    float divY = screenSz.y / 8.0;
+    float gx = abs(mod(sp.x + divX * 0.5, divX) - divX * 0.5);
+    float gy = abs(mod(sp.y + divY * 0.5, divY) - divY * 0.5);
+    float midX = screenSz.x * 0.5;
+    float midY = screenSz.y * 0.5;
+
+    float majorGrid = max(smoothstep(0.95, 0.25, gx), smoothstep(0.95, 0.25, gy));
+    screen = mix(screen, gratCol.rgb, majorGrid * 0.58);
+
+    // Center crosshair axes slightly brighter than major grid.
+    float centerCross = max(smoothstep(1.1, 0.25, abs(sp.x - midX)), smoothstep(1.1, 0.25, abs(sp.y - midY)));
+    screen = mix(screen, gratCol.rgb * 1.45, centerCross * 0.72);
+
+    // 5 sub-ticks per division along center horizontal & vertical axes.
+    float subX = abs(mod(sp.x + divX * 0.1, divX * 0.2) - divX * 0.1);
+    float subY = abs(mod(sp.y + divY * 0.1, divY * 0.2) - divY * 0.1);
+    float hSubTick = smoothstep(0.85, 0.2, subX) * smoothstep(3.6, 2.2, abs(sp.y - midY));
+    float vSubTick = smoothstep(0.85, 0.2, subY) * smoothstep(3.6, 2.2, abs(sp.x - midX));
+    screen = mix(screen, gratCol.rgb * 1.65, max(hSubTick, vSubTick) * 0.75);
+
+    // Mode 0: CH1+2 Dual-Beam Stereo Oscilloscope (true 2D segDist over 3 local polyline segments).
+    if (scopeMode < 0.5) {
+      float padX = 6.0;
+      float iw = max(screenSz.x - padX * 2.0, 16.0);
+      float ix = sp.x - padX;
+      if (ix >= 0.0 && ix <= iw) {
+        float u = clamp(ix / iw, 0.0, 1.0);
+        float segW = iw / 63.0;
+        float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+        float iM = max(i0 - 1.0, 0.0);
+        float i1 = min(i0 + 1.0, 63.0);
+        float i2 = min(i0 + 2.0, 63.0);
+        float amp = screenSz.y * 0.34;
+        float2 q = float2(ix, sp.y);
+
+        // CH1 (Left channel) centered slightly upper-mid.
+        float c1Y = screenSz.y * 0.44;
+        float lM = clamp(waveL.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+        float l0 = clamp(waveL.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+        float l1 = clamp(waveL.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+        float l2 = clamp(waveL.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+        float2 lPtM = float2(iM * segW, c1Y - lM * amp);
+        float2 lPt0 = float2(i0 * segW, c1Y - l0 * amp);
+        float2 lPt1 = float2(i1 * segW, c1Y - l1 * amp);
+        float2 lPt2 = float2(i2 * segW, c1Y - l2 * amp);
+        float dist1 = min(segDist(q, lPt0, lPt1), min(segDist(q, lPtM, lPt0), segDist(q, lPt1, lPt2)));
+
+        // CH2 (Right channel) centered slightly lower-mid.
+        float c2Y = screenSz.y * 0.58;
+        float rM = clamp(waveR.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+        float r0 = clamp(waveR.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+        float r1 = clamp(waveR.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+        float r2 = clamp(waveR.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+        float2 rPtM = float2(iM * segW, c2Y - rM * amp);
+        float2 rPt0 = float2(i0 * segW, c2Y - r0 * amp);
+        float2 rPt1 = float2(i1 * segW, c2Y - r1 * amp);
+        float2 rPt2 = float2(i2 * segW, c2Y - r2 * amp);
+        float dist2 = min(segDist(q, rPt0, rPt1), min(segDist(q, rPtM, rPt0), segDist(q, rPt1, rPt2)));
+
+        float b2Core = smoothstep(1.9, 0.4, dist2);
+        float b2Glow = smoothstep(6.8, 0.7, dist2) * 0.34;
+        screen += beam2Col.rgb * (b2Core * 0.85 + b2Glow);
+
+        float b1Core = smoothstep(2.0, 0.4, dist1);
+        float b1Glow = smoothstep(7.5, 0.7, dist1) * 0.40;
+        screen += beamCol.rgb * (b1Core * 0.98 + b1Glow);
+
+        // Hot white-phosphor cathode center on overlapping/peak beam core.
+        screen += float3(0.82, 0.96, 0.88) * smoothstep(0.95, 0.0, min(dist1, dist2)) * 0.52;
+      }
+    } else if (scopeMode < 1.5) {
+      // Mode 1: 32-Band Logarithmic Phosphor Spectrum Analyzer with Peak-Hold Dots.
+      float padX = 8.0;
+      float padTop = 18.0;
+      float padBot = 10.0;
+      float iw = max(screenSz.x - padX * 2.0, 16.0);
+      float ih = max(screenSz.y - padTop - padBot, 16.0);
+      float ix = sp.x - padX;
+      float iy = (screenSz.y - padBot) - sp.y;
+
+      if (ix >= 0.0 && ix < iw && iy >= 0.0 && iy <= ih) {
+        float bands = 32.0;
+        float cellW = iw / bands;
+        float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+        float cellCenter = (bIdx + 0.5) * cellW;
+        float dxC = abs(ix - cellCenter);
+
+        float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+        float pk = clamp(peaks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+        float barH = lvl * ih;
+        float pkY = pk * ih;
+
+        // Glowing vertical phosphor stem bar.
+        float stemW = max(cellW * 0.34, 1.2);
+        if (iy <= barH && lvl > 0.015) {
+          float stemMask = smoothstep(stemW + 0.8, stemW * 0.4, dxC);
+          float glowMask = smoothstep(stemW + 3.5, 0.0, dxC) * 0.30;
+          float heightTint = clamp(iy / max(ih, 1.0), 0.0, 1.0);
+          float3 bTint = mix(beamCol.rgb, beam2Col.rgb, heightTint * 0.45);
+          screen += bTint * (stemMask * 0.88 + glowMask);
+          // Bright top beam tip on each spectrum trace.
+          if (abs(iy - barH) < 2.2) {
+            screen += float3(0.85, 1.0, 0.92) * stemMask * 0.55;
+          }
+        }
+
+        // Luminous floating peak-hold phosphor dot.
+        if (pk > 0.025) {
+          float dyP = iy - pkY;
+          float dDot = sqrt(dxC * dxC + dyP * dyP);
+          screen += beam2Col.rgb * (smoothstep(2.2, 0.5, dDot) * 0.95 + smoothstep(5.5, 0.8, dDot) * 0.35);
+          screen += float3(0.92, 0.98, 1.0) * smoothstep(1.1, 0.0, dDot) * 0.65;
+        }
+      }
+    } else {
+      // Mode 2: X-Y Stereo Lissajous Phase Vectorscope plotting (waveL[i], waveR[i]).
+      float2 c = screenSz * 0.5;
+      float rad = min(screenSz.x, screenSz.y) * 0.42;
+
+      // Subtle phase calibration circle & 45-degree mono/stereo correlation axes.
+      float dCirc = abs(length(sp - c) - rad);
+      screen = mix(screen, gratCol.rgb * 1.4, smoothstep(1.1, 0.25, dCirc) * 0.52);
+
+      if (isActive < 0.5) {
+        // Calm centered cathode calibration spot when paused (zero redraws).
+        float dSpot = length(sp - c);
+        screen += beamCol.rgb * (smoothstep(4.0, 0.8, dSpot) * 0.95 + smoothstep(12.0, 1.2, dSpot) * 0.38);
+        screen += float3(0.9, 1.0, 0.95) * smoothstep(1.8, 0.0, dSpot) * 0.7;
+      } else {
+        // Plot 23 connected Lissajous phosphor vector segments across the stereo field.
+        float minD = 999.0;
+        float glowAccum = 0.0;
+        float px0 = clamp(waveL.eval(float2(0.5, 0.5)).r, -0.95, 0.95);
+        float py0 = clamp(waveR.eval(float2(0.5, 0.5)).r, -0.95, 0.95);
+        float2 prevPt = c + float2(px0 * rad, -py0 * rad);
+
+        for (int k = 1; k < 24; k++) {
+          float idx = floor(float(k) * 2.7) + 0.5;
+          float sx = clamp(waveL.eval(float2(idx, 0.5)).r, -0.95, 0.95);
+          float sy = clamp(waveR.eval(float2(idx, 0.5)).r, -0.95, 0.95);
+          float2 curPt = c + float2(sx * rad, -sy * rad);
+          float sdSeg = segDist(sp, prevPt, curPt);
+          minD = min(minD, sdSeg);
+          // Accumulate subtle phosphor persistence glow along intersecting Lissajous loops.
+          glowAccum += smoothstep(6.5, 0.8, sdSeg) * 0.11;
+          prevPt = curPt;
+        }
+
+        float core = smoothstep(2.0, 0.4, minD);
+        float halo = clamp(glowAccum, 0.0, 0.78);
+        screen += mix(beamCol.rgb, beam2Col.rgb, clamp(halo * 0.55, 0.0, 0.45)) * (core * 0.95 + halo);
+        screen += float3(0.88, 1.0, 0.94) * smoothstep(1.0, 0.0, minD) * 0.60;
+      }
+    }
+
+    // Subtle curved CRT glass specular glare in top-left corner.
+    float rx = (suv.x - 0.18) / 0.36;
+    float ry = (suv.y - 0.14) / 0.22;
+    float glare = exp(-(rx * rx + ry * ry) * 2.5) * 0.055;
+    screen += float3(glare);
+
+    // Subtle CRT shadow-mask scanline sheen (very fine).
+    float scan = mod(sp.y, 3.0) < 1.0 ? 0.95 : 1.0;
+    screen *= scan;
+
+    // Inner recessed glass shadow lip.
+    float lipShadow = smoothstep(-5.5, 0.0, dInner);
+    screen *= mix(1.0, 0.42, lipShadow);
+
+    float screenMask = smoothstep(0.6, -0.6, dInner);
+    col = mix(col, screen, screenMask);
+  }
+
+  float a = clamp(maskOuter, 0.0, 1.0);
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col) * half(a), half(a));
+}

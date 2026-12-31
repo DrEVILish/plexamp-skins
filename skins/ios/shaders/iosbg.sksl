@@ -1,0 +1,129 @@
+uniform float2 resolution;
+uniform float era;      // 0=iOS 6, 1=Flat Light, 2=Flat Dark, 3=Liquid Glass Light, 4=Liquid Glass Dark
+uniform float topBandH;
+uniform float botBandY;
+uniform float3 coverA;
+uniform float3 coverB;
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float tH = clamp(topBandH, 1.0, h);
+  float bY = clamp(botBandY, tH, h);
+  float2 uv = p / float2(w, h);
+
+  // Era 0: iOS 6 Skeuomorphic — brushed steel-blue UINavigationBar, woven Notification Center linen body, black split UITabBar dock.
+  if (era < 0.5) {
+    if (p.y < tH) {
+      float t = clamp(p.y / tH, 0.0, 1.0);
+      // Iconic iOS 6 steel-blue gradient with pale top sheen fading cleanly above mid-bar.
+      float3 baseBar = mix(float3(0.365, 0.467, 0.612), float3(0.310, 0.405, 0.545), t);
+      float sheen = smoothstep(0.46, 0.0, t) * 0.24;
+      float3 col = mix(baseBar, float3(0.86, 0.90, 0.96), sheen);
+      if (p.y < 1.2) { col = float3(0.92, 0.94, 0.97); }
+      else if (p.y > tH - 1.2) { col = float3(0.16, 0.23, 0.34); }
+      col = clamp(col, 0.0, 1.0);
+      return half4(half3(col), 1.0);
+    }
+    if (p.y >= bY) {
+      float ly = p.y - bY;
+      float botH = max(h - bY, 1.0);
+      float t = clamp(ly / botH, 0.0, 1.0);
+      // Glossy black split UITabBar / Music transport deck.
+      float3 col = t < 0.48
+        ? mix(float3(0.24, 0.25, 0.27), float3(0.15, 0.16, 0.18), smoothstep(0.0, 0.48, t))
+        : mix(float3(0.06, 0.06, 0.08), float3(0.02, 0.02, 0.03), smoothstep(0.48, 1.0, t));
+      if (ly < 1.2) { col = float3(0.04, 0.04, 0.06); }
+      else if (ly < 2.4) { col = float3(0.38, 0.40, 0.44); }
+      col = clamp(col, 0.0, 1.0);
+      return half4(half3(col), 1.0);
+    }
+    // Woven iOS 6 Notification Center / Lock Screen linen texture.
+    float3 baseLinen = float3(0.245, 0.268, 0.310);
+    float wH = mod(floor(p.y), 3.0) < 1.0 ? 0.022 : -0.016;
+    float wV = mod(floor(p.x), 2.0) < 1.0 ? -0.020 : 0.014;
+    float wH2 = mod(floor(p.y * 0.5), 5.0) < 1.0 ? -0.015 : 0.006;
+    float wV2 = mod(floor(p.x * 0.5), 7.0) < 1.0 ? 0.016 : -0.005;
+    float3 col = baseLinen + wH + wV + wH2 + wV2;
+    // Soft radial vignette.
+    float2 q = (uv - float2(0.5, 0.45)) * float2(1.15, 1.0);
+    col *= mix(1.06, 0.78, smoothstep(0.12, 0.92, length(q)));
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Era 1: iOS Flat Light — clean frosted #f8f8fa with subtle cover-art ambient wash.
+  if (era < 1.5) {
+    float3 base = float3(0.973, 0.973, 0.980);
+    float2 q1 = (uv - float2(0.26, 0.28)) / float2(0.62, 0.52);
+    float2 q2 = (uv - float2(0.78, 0.72)) / float2(0.64, 0.54);
+    float3 cA = mix(float3(0.98, 0.18, 0.28), coverA, 0.65);
+    float3 cB = mix(float3(0.35, 0.55, 0.95), coverB, 0.65);
+    float3 col = base;
+    col = mix(col, mix(base, cA, 0.20), exp(-dot(q1, q1) * 1.6));
+    col = mix(col, mix(base, cB, 0.16), exp(-dot(q2, q2) * 1.6));
+    if (p.y < tH) {
+      col = mix(col, float3(0.985, 0.985, 0.992), 0.72);
+      if (p.y > tH - 1.0) { col = mix(col, float3(0.78, 0.78, 0.82), 0.65); }
+    } else if (p.y >= bY) {
+      col = mix(col, float3(0.980, 0.980, 0.988), 0.68);
+      if (p.y - bY < 1.0) { col = mix(col, float3(0.78, 0.78, 0.82), 0.65); }
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Era 2: iOS Flat Dark — AMOLED charcoal #0d0d10 with soft cover-art ambient wash.
+  if (era < 2.5) {
+    float3 base = float3(0.051, 0.051, 0.063);
+    float2 q1 = (uv - float2(0.28, 0.26)) / float2(0.62, 0.50);
+    float2 q2 = (uv - float2(0.74, 0.72)) / float2(0.60, 0.52);
+    float3 cA = mix(float3(1.0, 0.22, 0.37), coverA, 0.70);
+    float3 cB = mix(float3(0.22, 0.42, 0.88), coverB, 0.70);
+    float3 col = base;
+    col += cA * exp(-dot(q1, q1) * 1.9) * 0.24;
+    col += cB * exp(-dot(q2, q2) * 2.0) * 0.18;
+    if (p.y < tH) {
+      col = mix(col, float3(0.08, 0.08, 0.10), 0.62);
+      if (p.y > tH - 1.0) { col = mix(col, float3(0.26, 0.26, 0.30), 0.70); }
+    } else if (p.y >= bY) {
+      col = mix(col, float3(0.07, 0.07, 0.09), 0.60);
+      if (p.y - bY < 1.0) { col = mix(col, float3(0.26, 0.26, 0.30), 0.70); }
+    }
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Era 3: Liquid Glass Light — Tahoe luminous refractive wallpaper wash tinted by cover art.
+  if (era < 3.5) {
+    float3 skyBase = mix(float3(0.84, 0.90, 0.97), float3(0.92, 0.95, 0.99), smoothstep(0.0, 1.0, uv.y));
+    float3 cA = mix(float3(0.16, 0.56, 0.92), coverA, 0.55);
+    float3 cB = mix(float3(0.96, 0.72, 0.62), coverB, 0.50);
+    float2 q1 = (uv - float2(0.18, 0.22)) / float2(0.58, 0.48);
+    float2 q2 = (uv - float2(0.82, 0.34)) / float2(0.54, 0.52);
+    float2 q3 = (uv - float2(0.45, 0.85)) / float2(0.68, 0.44);
+    float3 col = skyBase;
+    col = mix(col, mix(skyBase, cA, 0.42), exp(-dot(q1, q1) * 1.6));
+    col = mix(col, mix(skyBase, cB, 0.36), exp(-dot(q2, q2) * 1.7));
+    col = mix(col, mix(skyBase, float3(0.20, 0.72, 0.86), 0.32), exp(-dot(q3, q3) * 1.5));
+    // Soft luminous caustic arc sweeping across wallpaper.
+    float arc = abs(uv.y - (0.42 + 0.14 * sin(uv.x * 3.14159)));
+    col = mix(col, float3(1.0), smoothstep(0.18, 0.0, arc) * 0.24);
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col), 1.0);
+  }
+
+  // Era 4: Liquid Glass Dark — deep midnight refractive caustic wash tinted by cover art.
+  float3 nightBase = mix(float3(0.05, 0.07, 0.13), float3(0.03, 0.04, 0.08), uv.y);
+  float3 nA = mix(float3(0.12, 0.45, 0.88), coverA, 0.58);
+  float3 nB = mix(float3(0.52, 0.26, 0.78), coverB, 0.55);
+  float2 nq1 = (uv - float2(0.22, 0.24)) / float2(0.56, 0.48);
+  float2 nq2 = (uv - float2(0.80, 0.68)) / float2(0.60, 0.50);
+  float3 col = nightBase;
+  col += nA * exp(-dot(nq1, nq1) * 1.8) * 0.34;
+  col += nB * exp(-dot(nq2, nq2) * 1.9) * 0.28;
+  float arcD = abs(uv.y - (0.48 + 0.12 * cos(uv.x * 3.14159)));
+  col += float3(0.35, 0.70, 1.0) * smoothstep(0.15, 0.0, arcD) * 0.12;
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

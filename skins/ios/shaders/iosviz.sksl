@@ -1,0 +1,153 @@
+uniform float2 resolution;
+uniform float era;      // 0=iOS 6, 1=Flat Light, 2=Flat Dark, 3=Liquid Glass Light, 4=Liquid Glass Dark
+uniform float3 coverA;
+uniform float3 coverB;
+uniform float tiltBal;
+uniform shader bars;    // 20x1 specB
+uniform shader peaks;   // 20x1 specP
+uniform shader scopeL;  // 64x1 waveLBuf
+uniform shader scopeR;  // 64x1 waveRBuf
+
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(dot(ba, ba), 0.00001);
+  float t = clamp(dot(pa, ba) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float2 uv = p / float2(w, h);
+
+  // Era-adaptive ambient backdrop and bar/ribbon palette.
+  float3 bgTop = float3(0.06, 0.09, 0.16);
+  float3 bgBot = float3(0.02, 0.03, 0.07);
+  float3 barLo = float3(0.06, 0.42, 0.94);
+  float3 barHi = float3(0.45, 0.84, 1.00);
+  float3 ribCol = float3(0.86, 0.96, 1.00);
+
+  if (era > 0.5 && era < 1.5) {
+    // iOS Flat Light — soft airy frosted glass canvas with vivid Apple Music pink-red bars!
+    bgTop = mix(float3(0.95, 0.95, 0.97), coverA, 0.14);
+    bgBot = mix(float3(0.90, 0.91, 0.95), coverB, 0.14);
+    barLo = float3(0.94, 0.15, 0.28);
+    barHi = float3(1.00, 0.42, 0.52);
+    ribCol = float3(0.82, 0.08, 0.22);
+  } else if (era > 1.5 && era < 2.5) {
+    // iOS Flat Dark — deep OLED glass with glowing pink-red & cover-tinted ambient bars!
+    bgTop = mix(float3(0.08, 0.08, 0.12), coverA * 0.24, 0.45);
+    bgBot = float3(0.03, 0.03, 0.05);
+    barLo = float3(0.95, 0.18, 0.36);
+    barHi = float3(1.00, 0.55, 0.68);
+    ribCol = float3(1.00, 0.82, 0.88);
+  } else if (era > 2.5 && era < 3.5) {
+    // Liquid Glass Light — iridescent frosted prism canvas!
+    bgTop = mix(float3(0.88, 0.93, 0.99), coverA, 0.22);
+    bgBot = mix(float3(0.78, 0.88, 0.97), coverB, 0.22);
+    barLo = float3(0.00, 0.46, 0.92);
+    barHi = float3(0.28, 0.78, 1.00);
+    ribCol = float3(0.04, 0.36, 0.82);
+  } else if (era > 3.5) {
+    // Liquid Glass Dark — midnight refractive prism canvas!
+    bgTop = mix(float3(0.06, 0.10, 0.20), coverA * 0.28, 0.45);
+    bgBot = float3(0.02, 0.04, 0.09);
+    barLo = float3(0.10, 0.52, 1.00);
+    barHi = float3(0.54, 0.88, 1.00);
+    ribCol = float3(0.92, 0.98, 1.00);
+  }
+
+  bool isLightCanvas = (era > 0.5 && era < 1.5) || (era > 2.5 && era < 3.5);
+  float lowE = (bars.eval(float2(0.5, 0.5)).r + bars.eval(float2(1.5, 0.5)).r + bars.eval(float2(2.5, 0.5)).r) * 0.3333;
+
+  float3 col = mix(bgTop, bgBot, smoothstep(0.0, 1.0, uv.y));
+  float2 auraQ = (uv - float2(0.5 + tiltBal * 0.08, 0.62)) / float2(0.56, 0.44);
+  if (isLightCanvas) {
+    col = mix(col, mix(col, barHi, 0.28), exp(-dot(auraQ, auraQ) * 1.8) * (0.25 + 0.50 * lowE));
+  } else {
+    col += barLo * exp(-dot(auraQ, auraQ) * 2.0) * (0.20 + 0.42 * lowE);
+  }
+
+  // 20-band soft rounded vertical ambient spectrum bars + peak dots + reflection floor.
+  float horizon = 0.76;
+  float horizonPx = horizon * h;
+  float bands = 20.0;
+  float cellW = w / bands;
+  float idx = clamp(floor(p.x / cellW), 0.0, bands - 1.0);
+  float fx = fract(p.x / cellW);
+  float inBar = smoothstep(0.14, 0.26, fx) * smoothstep(0.86, 0.74, fx);
+
+  float barH = clamp(bars.eval(float2(idx + 0.5, 0.5)).r, 0.0, 0.94);
+  float peakH = clamp(peaks.eval(float2(idx + 0.5, 0.5)).r, 0.0, 0.98);
+
+  if (uv.y <= horizon) {
+    float barY = (horizon - uv.y) / horizon;
+    if (barH > 0.01 && barY <= barH) {
+      float3 bCol = mix(barLo, barHi, smoothstep(0.0, 0.88, barY));
+      if (isLightCanvas) {
+        col = mix(col, bCol, inBar * 0.78);
+      } else {
+        col += bCol * inBar * 0.86;
+      }
+    }
+    if (peakH > 0.025) {
+      float peakPxY = horizonPx - peakH * horizonPx;
+      float cap = smoothstep(2.0, 0.6, abs(p.y - peakPxY)) * inBar;
+      col = mix(col, isLightCanvas ? ribCol : float3(0.95, 0.99, 1.0), cap * 0.92);
+    }
+  } else {
+    float refY = (uv.y - horizon) / max(1.0 - horizon, 0.01);
+    float fade = (1.0 - refY) * (isLightCanvas ? 0.22 : 0.34);
+    if (barH > 0.01 && refY * 0.65 <= barH) {
+      col = mix(col, barLo, inBar * fade);
+    }
+  }
+
+  // Horizon hairline.
+  col = mix(col, barHi, smoothstep(0.008, 0.0, abs(uv.y - horizon)) * 0.28);
+
+  // Dual stereo ambient waveform ribbons (strict 2D Euclidean segDist over 3 polyline segments).
+  float uWave = clamp(p.x / w, 0.0, 1.0);
+  float segW = w / 63.0;
+  float i0 = clamp(floor(uWave * 63.0), 0.0, 63.0);
+  float iM = max(i0 - 1.0, 0.0);
+  float i1 = min(i0 + 1.0, 63.0);
+  float i2 = min(i0 + 2.0, 63.0);
+
+  float waveMidY = h * 0.28;
+  float waveAmp = h * 0.16;
+
+  float rM = clamp(scopeR.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+  float r0 = clamp(scopeR.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+  float r1 = clamp(scopeR.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+  float r2 = clamp(scopeR.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+  float rBaseY = waveMidY + h * 0.03;
+  float2 pRM = float2(iM * segW, rBaseY - rM * waveAmp);
+  float2 pR0 = float2(i0 * segW, rBaseY - r0 * waveAmp);
+  float2 pR1 = float2(i1 * segW, rBaseY - r1 * waveAmp);
+  float2 pR2 = float2(i2 * segW, rBaseY - r2 * waveAmp);
+  float dR = min(segDist(p, pR0, pR1), min(segDist(p, pRM, pR0), segDist(p, pR1, pR2)));
+
+  float lM = clamp(scopeL.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+  float l0 = clamp(scopeL.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+  float l1 = clamp(scopeL.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+  float l2 = clamp(scopeL.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+  float2 pLM = float2(iM * segW, waveMidY - lM * waveAmp);
+  float2 pL0 = float2(i0 * segW, waveMidY - l0 * waveAmp);
+  float2 pL1 = float2(i1 * segW, waveMidY - l1 * waveAmp);
+  float2 pL2 = float2(i2 * segW, waveMidY - l2 * waveAmp);
+  float dL = min(segDist(p, pL0, pL1), min(segDist(p, pLM, pL0), segDist(p, pL1, pL2)));
+
+  if (isLightCanvas) {
+    col = mix(col, barLo, smoothstep(6.0, 0.6, dR) * 0.35 + smoothstep(2.0, 0.4, dR) * 0.55);
+    col = mix(col, ribCol, smoothstep(5.5, 0.5, dL) * 0.35 + smoothstep(1.9, 0.35, dL) * 0.85);
+  } else {
+    col += barLo * (smoothstep(7.5, 0.7, dR) * 0.44 + smoothstep(2.0, 0.4, dR) * 0.70);
+    col += barHi * smoothstep(8.0, 0.6, dL) * 0.46;
+    col += ribCol * smoothstep(1.9, 0.35, dL) * 0.90;
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

@@ -1,0 +1,167 @@
+uniform float2 resolution;
+uniform float4 bgCol;
+uniform float4 lineCol;
+uniform float4 accentCol;
+uniform float4 alertCol;
+uniform float4 okCol;
+uniform float beatVal;     // 0..1 bass_beat envelope
+uniform float overVal;     // 0..1 overload / peak envelope
+uniform float animT;       // wrapped time (gated on playing && !lowBat)
+uniform float sync400;     // 1 = 400% Sync Ratio Berserk Alert easter egg
+uniform shader waveL;      // 64x1 waveBufL
+uniform shader waveR;      // 64x1 waveBufR
+uniform shader bars;       // 16x1 specB
+uniform shader peaks;      // 16x1 specP
+
+// True 2D Euclidean point-to-segment distance.
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.00001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+// Regular octagon signed distance centered at origin.
+float sdOctagon(float2 pt, float r) {
+  float2 q = abs(pt);
+  float dA = max(q.x, q.y);
+  float dB = (q.x + q.y) * 0.70710678;
+  return max(dA, dB) - r;
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = bgCol.rgb * 0.78;
+
+  // Frame border.
+  float3 frameCol = mix(lineCol.rgb, alertCol.rgb, sync400 * (0.45 + beatVal * 0.55));
+  if (p.x < 1.2 || p.x > w - 1.2 || p.y < 1.2 || p.y > h - 1.2) {
+    col = frameCol;
+  }
+
+  float padX = 8.0;
+  float topPad = 20.0;
+  float traceBot = h * 0.62;
+  float specTop = traceBot + 6.0;
+  float specBot = h - 7.0;
+  float iw = max(w - padX * 2.0, 16.0);
+  float ix = p.x - padX;
+
+  // Upper chamber: Octagonal AT-Field Shockwaves + Sync-Ratio 2D Dual Oscilloscope.
+  if (ix >= 0.0 && ix <= iw && p.y >= topPad && p.y <= traceBot) {
+    float trH = max(traceBot - topPad, 20.0);
+    float midY = topPad + trH * 0.5;
+    float2 ctr = float2(padX + iw * 0.5, midY);
+    float2 rel = p - ctr;
+    float maxR = min(iw * 0.44, trH * 0.46);
+
+    // Subtle tactical reference grid.
+    if (abs(p.y - midY) < 0.7 || abs(p.x - ctr.x) < 0.7) {
+      col = mix(col, lineCol.rgb, 0.35);
+    }
+
+    // Concentric octagonal AT-Field rings expanding on bass_beat (intensified in sync400 mode).
+    float expBoost = beatVal * (sync400 > 0.5 ? 0.34 : 0.20) + overVal * (sync400 > 0.5 ? 0.22 : 0.08);
+    float phase = fract(animT * (sync400 > 0.5 ? 0.55 : 0.28));
+    for (int k = 0; k < 4; k++) {
+      float fk = float(k);
+      float fracR = fract((fk * 0.25) + phase * 0.35);
+      float ringR = maxR * (0.24 + fracR * 0.78) * (1.0 + expBoost * 0.35);
+      float dOct = abs(sdOctagon(rel, ringR));
+      float ringCore = smoothstep(2.0, 0.4, dOct);
+      float ringGlow = smoothstep(7.0, 0.6, dOct);
+      float energy = (0.22 + beatVal * 0.65 + overVal * 0.45) * (1.0 - fracR * 0.42);
+      float3 atCol = sync400 > 0.5
+        ? mix(alertCol.rgb, accentCol.rgb, 0.28 + 0.22 * (1.0 - fracR))
+        : mix(accentCol.rgb, alertCol.rgb, fracR * 0.48);
+      col += atCol * (ringCore * 0.52 + ringGlow * 0.18) * energy * (sync400 > 0.5 ? 1.45 : 1.0);
+    }
+
+    // Extra Berserk 400% shockwave flash on strong bass_beat / overload peaks.
+    if (sync400 > 0.5 && (beatVal > 0.25 || overVal > 0.15)) {
+      float shockR = maxR * (0.35 + (1.0 - beatVal) * 0.72);
+      float dShock = abs(sdOctagon(rel, shockR));
+      float sGlow = smoothstep(9.0, 0.5, dShock) * max(beatVal, overVal);
+      col += alertCol.rgb * sGlow * 0.65;
+    }
+
+    // 2D Euclidean point-to-segment distance across 3 local polyline segments [iM,i0], [i0,i1], [i1,i2].
+    float u = clamp(ix / iw, 0.0, 1.0);
+    float segW = iw / 63.0;
+    float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+    float iM = max(i0 - 1.0, 0.0);
+    float i1 = min(i0 + 1.0, 63.0);
+    float i2 = min(i0 + 2.0, 63.0);
+    float amp = trH * 0.41;
+    float2 q = float2(ix, p.y);
+
+    float lM = clamp(waveL.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float l0 = clamp(waveL.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float l1 = clamp(waveL.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float l2 = clamp(waveL.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+    float2 lPtM = float2(iM * segW, midY - lM * amp);
+    float2 lPt0 = float2(i0 * segW, midY - l0 * amp);
+    float2 lPt1 = float2(i1 * segW, midY - l1 * amp);
+    float2 lPt2 = float2(i2 * segW, midY - l2 * amp);
+    float distL = min(segDist(q, lPt0, lPt1), min(segDist(q, lPtM, lPt0), segDist(q, lPt1, lPt2)));
+
+    float rM = clamp(waveR.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+    float r0 = clamp(waveR.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+    float r1 = clamp(waveR.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+    float r2 = clamp(waveR.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+    float2 rPtM = float2(iM * segW, midY - rM * amp);
+    float2 rPt0 = float2(i0 * segW, midY - r0 * amp);
+    float2 rPt1 = float2(i1 * segW, midY - r1 * amp);
+    float2 rPt2 = float2(i2 * segW, midY - r2 * amp);
+    float distR = min(segDist(q, rPt0, rPt1), min(segDist(q, rPtM, rPt0), segDist(q, rPt1, rPt2)));
+
+    float3 ch1Col = sync400 > 0.5 ? alertCol.rgb : accentCol.rgb;
+    float3 ch2Col = sync400 > 0.5 ? accentCol.rgb : okCol.rgb;
+    col += ch2Col * (smoothstep(1.9, 0.45, distR) * 0.90 + smoothstep(5.2, 0.8, distR) * 0.22);
+    col += ch1Col * (smoothstep(2.0, 0.45, distL) * 0.96 + smoothstep(5.5, 0.8, distL) * 0.26);
+    col += float3(1.0, 0.95, 0.86) * smoothstep(0.95, 0.0, min(distL, distR)) * 0.48;
+  }
+
+  // Divider bar between oscilloscope and 16-band spectrum.
+  if (abs(p.y - (traceBot + 3.0)) < 0.8 && ix >= 0.0 && ix <= iw) {
+    col = mix(lineCol.rgb, accentCol.rgb, 0.45);
+  }
+
+  // Lower chamber: 16-band segmented amber/red spectrum bars with peak caps.
+  float specH = max(specBot - specTop, 10.0);
+  if (ix >= 0.0 && ix < iw && p.y >= specTop && p.y <= specBot) {
+    float iy = specBot - p.y;
+    float bands = 16.0;
+    float cellW = iw / bands;
+    float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+    float cellX = ix - bIdx * cellW;
+    if (cellX < cellW * 0.74) {
+      float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float pk = clamp(peaks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float normY = clamp(iy / specH, 0.0, 1.0);
+      float segMask = step(mod(iy, 4.0), 2.7);
+
+      float3 sCol = normY < 0.55
+        ? mix(accentCol.rgb, mix(accentCol.rgb, alertCol.rgb, 0.45), normY / 0.55)
+        : mix(mix(accentCol.rgb, alertCol.rgb, 0.45), alertCol.rgb, (normY - 0.55) / 0.45);
+
+      if (segMask > 0.5) {
+        if (normY <= lvl && lvl > 0.015) {
+          col = sCol;
+        } else {
+          col = mix(col, lineCol.rgb * 0.35, 0.65);
+        }
+      }
+
+      float pkY = pk * specH;
+      if (pk > 0.03 && abs(iy - pkY) <= 1.6) {
+        col = sync400 > 0.5 ? alertCol.rgb : okCol.rgb;
+      }
+    }
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}

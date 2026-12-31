@@ -2,9 +2,13 @@
 
 Custom Caldera Music and Plexamp skins inspired by [`ftl-themes`](https://github.com/DrEVILish/ftl-themes).
 
-Every skin is authored in the Caldera skin language (engine level 37, verified on engine level 40) with external SkSL shaders under `skins/<slug>/shaders/`, full portrait / landscape / TV / beside-queue layouts, and Listen Together party & pool support.
+Every skin is authored in the Caldera skin language (engine level 37, verified on engine level 40) with external SkSL shaders under `skins/<slug>/shaders/`, bundled static fonts, real sonic audio visualizers (`spectrum[]`, `peaks[]`, `waveL`/`waveR`, `chroma[]`, `levelL`/`levelR`), full portrait / landscape / TV / beside-queue layouts, and Listen Together party & pool support.
+
+All **42 skins** cover **93 / 93** themes from `ftl-themes` (grouped with sub-theme variant selectors and non-intrusive **Easter Egg** settings).
 
 ## Skins
+
+### Core 12 Collection (`v1.0` – `v1.2`)
 
 | Skin | Folder | Aesthetic | Bundled Fonts (SIL OFL) | Special Feature | Built-in Variant Settings |
 |---|---|---|---|---|---|
@@ -21,10 +25,60 @@ Every skin is authored in the Caldera skin language (engine level 37, verified o
 | **Cyberpunk 2077** | [`skins/cyberpunk/`](skins/cyberpunk/) | Maroon/teal-black Night City HUD, 45° chamfered coral-red frames, cyan active/focus, yellow tags | `Rajdhani` (Medium, SemiBold, Bold) (+ built-in `mono`) | **`BREACH` Kiroshi HUD** (aspect-locked 3×5 bitmap hex matrix driven by real `spectrum[]` + dominant-band lock + 16-band cyberware EQ + beat RGB glitch) | **HUD Profile:** Night City Red, Edgerunner Yellow, Netrunner Cyan, Arasaka Black |
 | **Vaporwave** | [`skins/vaporwave/`](skins/vaporwave/) | Deep midnight purple glass cards, magenta-to-cyan neon rims, chrome Play key, high-contrast sunset queue scrim | `Audiowide` (+ built-in `inter`/`mono`) | **Animated Outrun Sun & Real Sonic Horizon** (AA wireframe mountains breathing with mirrored `spectrum[]` + beat-pulsed perspective grid + `SUN` solo mode) | **Horizon Palette:** Outrun Sunset, Miami Vice, Tokyo Midnight, Laser Chrome |
 
+### Handhelds, Broadcast & Retro CRT (`v2.0`)
+
+| Skin | Folder | Layout & Aesthetic | Bundled Fonts | Sonic Visualizer & Easter Egg Setting | Sub-Themes (`ftl-themes` Covered) |
+|---|---|---|---|---|---|
+| **iPod Classic** | [`skins/ipod/`](skins/ipod/) | Brushed/gloss iPod faceplate, recessed LCD screen, circular Click Wheel `dial` ring | `Noto Sans` | 16-band LCD EQ; **Easter Egg:** `Brick Mini-Game LCD` (sonic breakout) | Classic Silver, Classic Black, U2 Special Edition (`ipod-classic`) |
+| **Game Boy** | [`skins/gameboy/`](skins/gameboy/) | Grooved DMG-01 handheld, BATTERY LED, Cross D-Pad, A/B & SELECT/START, speaker louvers | `Silkscreen`, `Press Start 2P` | 16-band pixel EQ + 2D chiptune scope; **Easter Egg:** `Falling Blocks LCD` | DMG-01 Classic, Game Boy Pocket, Game Boy Light Amber (`gameboy`) |
+| **Nokia 3310** | [`skins/nokia/`](skins/nokia/) | Sculpted candy-bar faceplate, `#84a94c` green pixel LCD, Navi bar, working 3×4 numeric keypad | `Silkscreen`, `Jersey 15` | Live stereo signal bars + 12-band pixel EQ; **Easter Egg:** `Snake II Sonic Mode` | Classic Dark Navy, Arctic Silver, Xpress-On Red, Xpress-On Yellow (`nokia-3310`) |
+| **MS-DOS** | [`skins/msdos/`](skins/msdos/) | Edge-to-edge 80×25 VGA CRT terminal, double-line box frames, Norton F-key bar | `VT323`, `Share Tech Mono` | 16-band VGA block EQ + 2D CRT wave; **Easter Egg:** `DEFRAG.EXE Sector Map` | DOS Prompt, Norton TUI, Amber Monochrome, Green Hercules (`msdos`) |
+| **Teletext** | [`skins/teletext/`](skins/teletext/) | 40-column CEEFAX `P100` broadcast page, double-height header, 4-color Fastext bar | `Bedstead` (SAA5050) | 2×3 SAA5050 mosaic 16-band spectrum; **Easter Egg:** `Page 888 Subtitles Mode` | BBC CEEFAX, Sony Trinitron, ITV Oracle, ARD Text (`teletext`) |
+| **Departures** | [`skins/departures/`](skins/departures/) | Architectural Solari split-flap / Hanover flip-dot departure board & gate timetable | `Barlow Condensed`, `Share Tech Mono` | 16-band mechanical flap / flip-dot meter; **Easter Egg:** `Gate Status Lamps` | Solari Split-Flap, Hanover Flip-Dot, Heathrow Blue, Grand Central Brass (`departures`) |
+| **Motorsport Telemetry** | [`skins/motorsport/`](skins/motorsport/) | Carbon-fiber F1 steering HUD, top 15-LED RPM shift-light bar, 3-sector seek, Timing Tower queue | `Titillium Web`, `Barlow Condensed`, `Share Tech Mono` | Dual 2D throttle/steering traces + 16-band tire EQ; **Easter Egg:** `DRS & Box Box Pit Calls` | F1 Pit Wall, Scuderia Rosso, Silver Arrows, Papaya Racing, Le Mans Night (`motorsport-telemetry`) |
+| **Oscilloscope** | [`skins/oscilloscope/`](skins/oscilloscope/) | Tektronix anodized bench instrument, 10×8 etched CRT graticule, rotary aluminum `dial` | `Share Tech Mono`, `Space Mono` | Dual-beam 2D scope, 32-band FFT, X-Y vectorscope; **Easter Egg:** `Default to X-Y Stereo Vectorscope` | Tektronix P31 Green, HP P3 Amber, P7 Dual-Beam Blue, Lab Monochrome (`oscilloscope`) |
+
+### Apple, Linux & Windows Shells (`v2.0`)
+
+| Skin | Folder | Layout & Aesthetic | Bundled Fonts | Sonic Visualizer & Easter Egg Setting | Sub-Themes (`ftl-themes` Covered) |
+|---|---|---|---|---|---|
+| **Aqua & iMac G3** | [`skins/aqua/`](skins/aqua/) | Classic Mac OS X pinstripes & candy polycarbonate, traffic lights, gel pills, iTunes LCD | `Noto Sans` | iTunes LCD 16-band EQ + Jelly Visualizer; **Easter Egg:** `Liquid Gel Beat Shimmer` | Aqua Blue, Aqua Graphite, iMac G3 Bondi / Blueberry / Grape / Tangerine (`aqua`, `imac-g3`) |
+| **iOS Evolution** | [`skins/ios/`](skins/ios/) | Era-adaptive linen/steel skeuomorphic, clean Flat, and refractive Liquid Glass capsules | `Noto Sans` | 20-band ambient spectrum + 2D stereo ribbons; **Easter Egg:** `Dynamic Stereo Sheen` | iOS 6 Skeuomorphic, iOS Flat Light/Dark, Liquid Glass Light/Dark (`ios-skeuomorphic`, `ios-flat`, `liquid-glass`) |
+| **WMP 11 & Live** | [`skins/wmp11/`](skins/wmp11/) | Glossy Vista black-glass capsule, electric blue Play orb, seamless Aero ribbon | `Selawik` | WMP 11 Alchemy/Battery 20-band EQ + 2D wave; **Easter Egg:** `Messenger Nudge Pulse` | WMP 11 Obsidian, WMP 11 Sapphire, Windows Live Light/Dark (`wmp11`, `windows-live`) |
+| **Stereo Deck** | [`skins/stereo/`](skins/stereo/) | Brushed hi-fi rack aluminum faceplate, dual damped analog needle VU meters, knurled volume `dial` | `Barlow Condensed`, `DSEG7 Classic` | Analog L/R VU + spinning vinyl / 16-band VFD + 2D scope; **Easter Egg:** `Warm Vacuum Tube Glow` | Studio Black, Silverline 1978, Mixtape Deck, CD Player, Vinyl Turntable (`stereo-deck`) |
+| **Xbox & XBMC** | [`skins/xbox/`](skins/xbox/) | Curved media-center dashboard blades & glowing 4-quadrant Ring-of-Light Play orb | `Chakra Petch`, `Share Tech Mono` | XBMC MilkDrop/Plasma EQ + 2D stereo wave; **Easter Egg:** `Red Ring of Clipping` | Original Xbox, XBMC Project Mayhem, Xbox 360 Blades (`xbox`, `xbmc`) |
+| **Adwaita & Fluent** | [`skins/adwaita/`](skins/adwaita/) | Modern GNOME GTK4 HeaderBar & Windows 11 Mica rounded-card HIG player | `Noto Sans` | Minimal sonic EQ ribbon + 2D stereo wave; **Easter Egg:** `Dynamic Cover Mica Harmonics` | Adwaita Dark/Light, Windows 11 Fluent Dark/Light (`adwaita`, `fluent`) |
+
+### Iconic Sci-Fi Worlds (`v2.0`)
+
+| Skin | Folder | Layout & Aesthetic | Bundled Fonts | Sonic Visualizer & Easter Egg Setting | Sub-Themes (`ftl-themes` Covered) |
+|---|---|---|---|---|---|
+| **The Matrix** | [`skins/matrix/`](skins/matrix/) | Hard-corner CRT phosphor terminal, bracketed keys, falling digital rain stage | `Share Tech Mono`, `VT323` | 32-band sonic digital rain + 2D phosphor wave; **Easter Egg:** `Red Pill Overdrive / Blue Pill Construct` | Matrix Green, Nebuchadnezzar Cyan, Zion Amber, Sentinel Red (`matrix`) |
+| **TRON: Legacy** | [`skins/tron/`](skins/tron/) | Obsidian perspective Grid backdrop, chamfered neon glass, circular Identity Disc | `Michroma`, `Chakra Petch` | 24-band polar Identity Disc + 12-pitch chroma ring; **Easter Egg:** `Light-Cycle De-Rez Pulse` | Legacy Cyan, CLU Amber, Rinzler Red, Flynn Iso White (`tron`) |
+| **Pip-Boy 3000** | [`skins/pipboy/`](skins/pipboy/) | Curved monochrome RobCo CRT, `STAT / DATA / RADIO` tabs, `HP / CND / AP` footer | `Share Tech Mono`, `Barlow Condensed` | Dual 2D radio signal scope + 16-band scanner; **Easter Egg:** `Geiger RADS Peak Meter` | Vault-Tec Green, Mojave Amber, Pip-Boy White, Quantum Blue (`pipboy`) |
+| **NERV MAGI** | [`skins/nerv/`](skins/nerv/) | Evangelion honeycomb HUD, hazard tape, 3-node `MELCHIOR / BALTHASAR / CASPER` consensus bar | `Barlow Condensed`, `Share Tech Mono` | Octagonal AT-Field spectrum + 2D Sync-Ratio scope; **Easter Egg:** `400% Sync Ratio Berserk Alert` | MAGI Amber, EVA-01 Berserk, Pattern Blue, Ayanami Ice (`nerv`) |
+| **Aperture Science** | [`skins/aperture/`](skins/aperture/) | Ceramic test-chamber tile wall, illuminated Chamber Sign, Blue-to-Orange portal bars | `Archivo`, `Noto Sans` | Dual Blue/Orange portal rings + Hard-Light 2D wave; **Easter Egg:** `Companion Cube & Cake Protocol` | Test Chamber Clean, Dual Portal Slate, 1970s Cave Johnson, GLaDOS Dark Core (`aperture`) |
+| **Death Star Tactical** | [`skins/deathstar/`](skins/deathstar/) | Gloss obsidian Imperial overbridge, backlit diorama console keys, polar radar | `Chakra Petch`, `Share Tech Mono` | Polar tactical radar + superlaser EQ + 2D scope; **Easter Egg:** `1977 Vector Trench Run` | Imperial Overbridge, Trench Vector Gold, Yavin Rebel Blue, TIE Cockpit Green (`death-star`) |
+| **Silo & Westworld** | [`skins/silo/`](skins/silo/) | Bunker archive terminal / Delos surgical cognitive diagnostic tablet | `Share Tech`, `Noto Sans` | 12-pitch cognitive loop + 16-band polar EQ + 2D EEG; **Easter Egg:** `The Center of the Maze` | Silo Green Terminal, Silo Legacy Amber, Westworld Delos Glass, Cradle Red (`silo`, `westworld`) |
+| **Prometheus** | [`skins/prometheus/`](skins/prometheus/) | Radial holographic star-map bridge console with optical frame brackets | `Michroma`, `Titillium Web` | Orbital star-map + 16-band holo EQ + 2D stereo wave; **Easter Egg:** `Holographic Planetary Orrery` | Prometheus Holo-Blue / EVA Suit, Blue Future Clean / HUD, Cyber-Goth UV Neon (`prometheus`, `blue-future`, `cyber-goth`) |
+| **Steampunk** | [`skins/steampunk/`](skins/steampunk/) | Riveted brass clockwork / Tracy Island control desk with sight-glass bars | `IM Fell English SC`, `Barlow Condensed`, `Noto Sans` | Meshing brass clockwork gears + pressure gauge + pipe EQ; **Easter Egg:** `High-Pressure Steam Relief` | Victorian Brass, Copper Foundry, International Rescue IR-1, Thunderbird 2 Heavy (`steampunk`, `international-rescue`) |
+
+### Finance, Studio, Toys, Design Systems & Superheroes (`v2.0`)
+
+| Skin | Folder | Layout & Aesthetic | Bundled Fonts | Sonic Visualizer & Easter Egg Setting | Sub-Themes (`ftl-themes` Covered) |
+|---|---|---|---|---|---|
+| **Alienware AlienFX** | [`skins/alienware/`](skins/alienware/) | Faceted gaming-rig armor with stereo-backlit diagonal AlienFX vents & chevron bars | `Chakra Petch`, `Michroma` | 20-band slanted vent EQ + 2D cyber-wave; **Easter Egg:** `AlienFX Chroma Spectrum Breathing` | Classic Green, Darkstar, Invader, ALX Amber, AlienMorph, Area-51, Aurora Dark/Light (`alienware`) |
+| **Bloomberg Terminal** | [`skins/bloomberg/`](skins/bloomberg/) | Zero-radius Wall Street `<GO>` trading desk, ticker bar, Order Book queue | `Share Tech Mono`, `Barlow Condensed` | 16-candle real-time OHLC financial chart + 2D EMA curves; **Easter Egg:** `Live Audio Index Ticker %` | Classic Amber, Phosphor Terminal, Equities Cyan (`bloomberg`) |
+| **Pro Audio Console** | [`skins/proaudio/`](skins/proaudio/) | Mixing desk with top IEC PPM bridge, motorized studio faders, Cue Sheet queue | `Barlow Condensed`, `Share Tech Mono` | 32-band RTA spectrum + 45° X-Y stereo phase goniometer; **Easter Egg:** `Default to Stereo Phase Goniometer` | ProSeries Studio, Cue Lab Broadcast, SSL 4000 Slate, Neve Classic Blue (`proseries`, `cue-lab`) |
+| **Toy Box** | [`skins/toybox/`](skins/toybox/) | Brand-adaptive 3D molded LEGO studs, Barbie glossy pink jewels, Hot Wheels track boosters | `Archivo`, `Noto Sans` | Stacking 3D brick towers / sparkle pop wave / flame EQ; **Easter Egg:** `Rainbow Studs / Sparkle / Nitro` | LEGO Classic, Barbie Malibu, Hot Wheels Track (`lego-classic`, `barbie`, `hot-wheels`) |
+| **Design Studio** | [`skins/design/`](skins/design/) | Adaptive canvas across editorial paper, Bauhaus neobrutalism, billiard wool felt, psychedelic poster | `IM Fell English SC`, `Archivo`, `Noto Sans`, `Space Mono` | 20-band typographic analyzer + 2D stereo ink ribbon; **Easter Egg:** `Swiss Print Registration Marks` | 20 sub-themes: Catppuccin (×4), Neobrutalism (×3), Editorial (×5), Material You, Minimal (×2), Tokie, Baize (×2), Haight (×2) |
+| **Marvel HUD** | [`skins/marvel/`](skins/marvel/) | Circular J.A.R.V.I.S. / Arc Reactor & Cerebro polar HUD with dynamic hero callsigns | `Chakra Petch`, `Titillium Web`, `Share Tech Mono` | 12-segment chroma Arc Reactor + 24-band polar EQ + 2D wave; **Easter Egg:** `400% Power Overdrive` | 30 hero sub-themes covering all 21 Marvel `ftl-themes` + Stealth, Banner, Symbiote & 5 X-Men variants |
+| **DC Watchtower HUD** | [`skins/dc/`](skins/dc/) | Angular faceted stealth-wing Batcomputer & Justice League Watchtower console | `Barlow Condensed`, `Archivo`, `Share Tech Mono` | Symmetrical winged 16-band sonar EQ + 2D echo waveform; **Easter Egg:** `Gotham Bat-Signal Beacon` | 14 hero sub-themes covering all 12 DC `ftl-themes` + Batman Beyond & Fortress of Solitude |
+
 ## Compatibility & Requirements
 
 - **Player:** Plexamp `5.1.0-beta.3+` desktop/mobile/TV (verified live on `5.1.0-beta.5` macOS) or Caldera Music (`caldera-skins >= 0.37.0`).
-- **Engine level:** All 12 skins include synced `lyrics` views toggled by `lyricsOn` and `action: "lyrics"`, which require **engine level 37**, verified on **engine level 40** (`caldera-skins v0.40.0`).
+- **Engine level:** All 42 skins include synced `lyrics` views toggled by `lyricsOn` and `action: "lyrics"`, which require **engine level 37**, verified on **engine level 40** (`caldera-skins v0.40.0`).
 - **Local tooling:** Node.js 18+ and Python 3.10+.
 - **macOS `5.1.0-beta.5+` debug path note:** `/debug/skin/folder?path=...` and `/debug/skin/package?dest=...` only access paths inside Plexamp's configured `skinsFolder`.
 

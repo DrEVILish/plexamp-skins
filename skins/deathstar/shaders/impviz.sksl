@@ -1,0 +1,291 @@
+uniform float2 resolution;
+uniform float4 bgCol;
+uniform float4 lineCol;
+uniform float4 inlayCol;
+uniform float4 accentCol;
+uniform float4 amberCol;
+uniform float beatVal;     // 0..1 bass_beat envelope
+uniform float animT;       // wrapped time (gated on playing && !lowBat)
+uniform float trenchRun;   // 1 = 1977 Vector Trench Run Flythrough easter egg
+uniform float progVal;     // 0..1 quantized track progress
+uniform shader waveL;      // 64x1 waveBufL
+uniform shader waveR;      // 64x1 waveBufR
+uniform shader bars;       // 16x1 specB
+uniform shader peaks;      // 16x1 specP
+
+// True 2D Euclidean point-to-segment distance.
+float segDist(float2 q, float2 a, float2 b) {
+  float2 pa = q - a;
+  float2 ba = b - a;
+  float denom = max(ba.x * ba.x + ba.y * ba.y, 0.00001);
+  float t = clamp((pa.x * ba.x + pa.y * ba.y) / denom, 0.0, 1.0);
+  return length(pa - ba * t);
+}
+
+// Distance to rectangle outline centered at ctr with half-size hs.
+float rectEdge(float2 pt, float2 ctr, float2 hs) {
+  float2 d = abs(pt - ctr) - hs;
+  float outD = length(max(d, float2(0.0)));
+  float inD = min(max(d.x, d.y), 0.0);
+  return abs(outD + inD);
+}
+
+half4 main(float2 p) {
+  float w = max(resolution.x, 1.0);
+  float h = max(resolution.y, 1.0);
+  float3 col = bgCol.rgb * 0.72;
+
+  float padX = 8.0;
+  float topPad = 20.0;
+  float iw = max(w - padX * 2.0, 16.0);
+  float ix = p.x - padX;
+
+  if (trenchRun > 0.5) {
+    // === 1977 WIREFRAME TRENCH RUN FLYTHROUGH ===
+    float vpX = w * 0.5;
+    float vpY = topPad + (h - topPad) * 0.44;
+    float2 vp = float2(vpX, vpY);
+    float2 rel = p - vp;
+
+    // Classic 1977 vector gold/amber/accent palette for trench wireframe.
+    float3 vecCol = mix(amberCol.rgb, accentCol.rgb, 0.35);
+    float3 hotCol = mix(accentCol.rgb, inlayCol.rgb, 0.25);
+
+    // Horizon line & perspective trench canyon diagonal edges (4 corner rays from vanishing point).
+    float dHoriz = abs(p.y - vpY);
+    if (dHoriz < 0.85) {
+      col += vecCol * 0.24;
+    }
+
+    float halfW = w * 0.5;
+    float botH = max(h - vpY, 16.0);
+    float topH = max(vpY - topPad, 16.0);
+
+    // Left & right floor corner rays + left & right canyon rim rays.
+    float dFloorL = segDist(p, vp, float2(padX, h - 4.0));
+    float dFloorR = segDist(p, vp, float2(w - padX, h - 4.0));
+    float dWallL = segDist(p, vp, float2(padX, topPad + 2.0));
+    float dWallR = segDist(p, vp, float2(w - padX, topPad + 2.0));
+    float dMidL = segDist(p, vp, float2(padX + iw * 0.22, h - 4.0));
+    float dMidR = segDist(p, vp, float2(w - padX - iw * 0.22, h - 4.0));
+
+    float rayD = min(min(dFloorL, dFloorR), min(dWallL, dWallR));
+    col += vecCol * (smoothstep(1.6, 0.35, rayD) * 0.78 + smoothstep(4.5, 0.6, rayD) * 0.16);
+    float railD = min(dMidL, dMidR);
+    col += vecCol * smoothstep(1.3, 0.3, railD) * 0.36;
+
+    // 8 animated receding perspective trench cross-ribs pulsing to spectrum[0..63] + bass_beat!
+    float speed = fract(animT * 0.42);
+    for (int k = 0; k < 8; k++) {
+      float fk = float(k);
+      float zNorm = fract((fk * 0.125) + speed);
+      // Perspective projection: quadratic depth spacing so ribs accelerate toward the viewer.
+      float persp = 0.08 + zNorm * zNorm * 0.96;
+      float rx = halfW * persp;
+      float ryTop = topH * persp;
+      float ryBot = botH * persp;
+
+      float bandIdx = clamp(fk * 2.0, 0.0, 15.0);
+      float bLvl = clamp(bars.eval(float2(bandIdx + 0.5, 0.5)).r, 0.0, 1.0);
+      float bLvl2 = clamp(bars.eval(float2(min(bandIdx + 1.0, 15.0) + 0.5, 0.5)).r, 0.0, 1.0);
+      float ribEnergy = 0.32 + max(bLvl, bLvl2) * 0.68 + beatVal * 0.28;
+
+      // Left & right vertical wall ribs + trench floor cross-rib.
+      float xL = vpX - rx;
+      float xR = vpX + rx;
+      float yT = vpY - ryTop;
+      float yB = vpY + ryBot;
+
+      float dRibL = segDist(p, float2(xL, yT), float2(xL, yB));
+      float dRibR = segDist(p, float2(xR, yT), float2(xR, yB));
+      float dRibB = segDist(p, float2(xL, yB), float2(xR, yB));
+      float dRib = min(dRibB, min(dRibL, dRibR));
+
+      // Audio-reactive wall turret / trench panel spikes protruding inward along each rib.
+      float spikeW = rx * (0.08 + bLvl * 0.24);
+      float spikeY = vpY + (ryBot - ryTop) * 0.15;
+      float dSpkL = segDist(p, float2(xL, spikeY), float2(xL + spikeW, spikeY));
+      float dSpkR = segDist(p, float2(xR, spikeY), float2(xR - spikeW, spikeY));
+      float dSpk = min(dSpkL, dSpkR);
+
+      float3 ribTint = mix(vecCol, hotCol, clamp(bLvl * 0.8 + beatVal * 0.35, 0.0, 1.0));
+      float depthFade = smoothstep(0.08, 0.28, persp);
+      col += ribTint * (smoothstep(1.8, 0.35, dRib) * 0.82 + smoothstep(5.0, 0.6, dRib) * 0.18) * ribEnergy * depthFade;
+      col += hotCol * smoothstep(1.8, 0.4, dSpk) * (0.45 + bLvl * 0.75) * depthFade;
+    }
+
+    // Subtle 2D segDist stereo vector waveform gliding along the trench horizon.
+    if (ix >= 0.0 && ix <= iw && p.y >= topPad && p.y <= h - 4.0) {
+      float u = clamp(ix / iw, 0.0, 1.0);
+      float segW = iw / 63.0;
+      float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+      float iM = max(i0 - 1.0, 0.0);
+      float i1 = min(i0 + 1.0, 63.0);
+      float i2 = min(i0 + 2.0, 63.0);
+      float amp = min(topH, botH) * 0.42;
+      float2 q = float2(ix, p.y);
+
+      float lM = clamp(waveL.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+      float l0 = clamp(waveL.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+      float l1 = clamp(waveL.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+      float l2 = clamp(waveL.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+      float2 lPtM = float2(iM * segW, vpY - lM * amp);
+      float2 lPt0 = float2(i0 * segW, vpY - l0 * amp);
+      float2 lPt1 = float2(i1 * segW, vpY - l1 * amp);
+      float2 lPt2 = float2(i2 * segW, vpY - l2 * amp);
+      float distL = min(segDist(q, lPt0, lPt1), min(segDist(q, lPtM, lPt0), segDist(q, lPt1, lPt2)));
+
+      float rM = clamp(waveR.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+      float r0 = clamp(waveR.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+      float r1 = clamp(waveR.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+      float r2 = clamp(waveR.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+      float2 rPtM = float2(iM * segW, vpY - rM * amp);
+      float2 rPt0 = float2(i0 * segW, vpY - r0 * amp);
+      float2 rPt1 = float2(i1 * segW, vpY - r1 * amp);
+      float2 rPt2 = float2(i2 * segW, vpY - r2 * amp);
+      float distR = min(segDist(q, rPt0, rPt1), min(segDist(q, rPtM, rPt0), segDist(q, rPt1, rPt2)));
+
+      col += accentCol.rgb * (smoothstep(1.8, 0.4, distL) * 0.65 + smoothstep(4.8, 0.7, distL) * 0.16);
+      col += amberCol.rgb * (smoothstep(1.7, 0.4, distR) * 0.55 + smoothstep(4.5, 0.7, distR) * 0.14);
+    }
+
+    // Live Exhaust Port Target-Lock Reticle scaling up as progress approaches 1.0!
+    float lockScale = 0.28 + clamp(progVal, 0.0, 1.0) * 0.72;
+    float baseR = min(iw, h - topPad) * 0.34 * lockScale;
+    float dBox = rectEdge(p, vp, float2(baseR, baseR * 0.86));
+    float dInner = abs(abs(rel.x) + abs(rel.y) - baseR * 0.52);
+    float dCross = min(
+      (abs(rel.x) < baseR * 1.25 && abs(rel.x) > baseR * 0.35) ? abs(rel.y) : 99.0,
+      (abs(rel.y) < baseR * 1.10 && abs(rel.y) > baseR * 0.30) ? abs(rel.x) : 99.0
+    );
+    bool lockHot = progVal > 0.85;
+    float3 retCol = lockHot ? accentCol.rgb : mix(amberCol.rgb, accentCol.rgb, progVal * 0.7);
+    float retBright = 0.78 + beatVal * 0.35 + (lockHot ? 0.25 : 0.0);
+    col += retCol * (smoothstep(2.0, 0.45, dBox) * 0.95 + smoothstep(6.0, 0.8, dBox) * 0.25) * retBright;
+    col += inlayCol.rgb * smoothstep(1.6, 0.35, dInner) * (0.45 + progVal * 0.55);
+    col += retCol * smoothstep(1.6, 0.35, dCross) * 0.82;
+  } else {
+    // === STANDARD MODE: TACTICAL SECTOR RADAR + SUPERLASER SPECTRUM + 2D WAVEFORM ===
+    float traceBot = h * 0.62;
+    float specTop = traceBot + 6.0;
+    float specBot = h - 7.0;
+
+    if (ix >= 0.0 && ix <= iw && p.y >= topPad && p.y <= traceBot) {
+      float trH = max(traceBot - topPad, 20.0);
+      float midY = topPad + trH * 0.5;
+      float2 ctr = float2(padX + iw * 0.5, midY);
+      float2 rel = p - ctr;
+      float rad = length(rel);
+      float maxR = min(iw * 0.44, trH * 0.47);
+
+      // Polar targeting radar concentric range rings.
+      for (int rIdx = 1; rIdx <= 3; rIdx++) {
+        float rr = maxR * (float(rIdx) / 3.0);
+        float dr = abs(rad - rr);
+        col += lineCol.rgb * smoothstep(1.3, 0.35, dr) * 0.52;
+      }
+
+      // 8 polar targeting spokes + crisp crosshair axes.
+      if (rad <= maxR * 1.04) {
+        float ang = atan(rel.y, rel.x);
+        float spoke = abs(sin(ang * 4.0)) * max(rad, 1.0);
+        col += lineCol.rgb * smoothstep(1.2, 0.3, spoke) * 0.35;
+
+        // Sweeping radar scanner beam (driven by animT when playing).
+        float sweepAng = mod(animT * 1.45, 6.2831853) - 3.14159265;
+        float diffAng = mod(sweepAng - ang + 6.2831853, 6.2831853);
+        if (diffAng < 0.72) {
+          float wedge = (1.0 - diffAng / 0.72);
+          col += accentCol.rgb * (wedge * wedge * 0.28 * (0.65 + beatVal * 0.55));
+        }
+        if (diffAng < 0.045) {
+          col += inlayCol.rgb * 0.45;
+        }
+      }
+
+      // Central superlaser focal convergence core pulsing on bass_beat.
+      float coreGlow = exp(-(rad * rad) / max(maxR * maxR * 0.06, 8.0)) * (0.18 + beatVal * 0.52);
+      col += accentCol.rgb * coreGlow;
+
+      // 2D Euclidean point-to-segment distance across 3 local polyline segments [iM,i0], [i0,i1], [i1,i2].
+      float u = clamp(ix / iw, 0.0, 1.0);
+      float segW = iw / 63.0;
+      float i0 = clamp(floor(u * 63.0), 0.0, 63.0);
+      float iM = max(i0 - 1.0, 0.0);
+      float i1 = min(i0 + 1.0, 63.0);
+      float i2 = min(i0 + 2.0, 63.0);
+      float amp = trH * 0.40;
+      float2 q = float2(ix, p.y);
+
+      float lM = clamp(waveL.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+      float l0 = clamp(waveL.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+      float l1 = clamp(waveL.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+      float l2 = clamp(waveL.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+      float2 lPtM = float2(iM * segW, midY - lM * amp);
+      float2 lPt0 = float2(i0 * segW, midY - l0 * amp);
+      float2 lPt1 = float2(i1 * segW, midY - l1 * amp);
+      float2 lPt2 = float2(i2 * segW, midY - l2 * amp);
+      float distL = min(segDist(q, lPt0, lPt1), min(segDist(q, lPtM, lPt0), segDist(q, lPt1, lPt2)));
+
+      float rM = clamp(waveR.eval(float2(iM + 0.5, 0.5)).r, -0.95, 0.95);
+      float r0 = clamp(waveR.eval(float2(i0 + 0.5, 0.5)).r, -0.95, 0.95);
+      float r1 = clamp(waveR.eval(float2(i1 + 0.5, 0.5)).r, -0.95, 0.95);
+      float r2 = clamp(waveR.eval(float2(i2 + 0.5, 0.5)).r, -0.95, 0.95);
+      float2 rPtM = float2(iM * segW, midY - rM * amp);
+      float2 rPt0 = float2(i0 * segW, midY - r0 * amp);
+      float2 rPt1 = float2(i1 * segW, midY - r1 * amp);
+      float2 rPt2 = float2(i2 * segW, midY - r2 * amp);
+      float distR = min(segDist(q, rPt0, rPt1), min(segDist(q, rPtM, rPt0), segDist(q, rPt1, rPt2)));
+
+      col += amberCol.rgb * (smoothstep(1.9, 0.45, distR) * 0.88 + smoothstep(5.2, 0.8, distR) * 0.22);
+      col += accentCol.rgb * (smoothstep(2.0, 0.45, distL) * 0.96 + smoothstep(5.5, 0.8, distL) * 0.26);
+      col += inlayCol.rgb * smoothstep(0.95, 0.0, min(distL, distR)) * 0.45;
+    }
+
+    // Divider line.
+    if (abs(p.y - (traceBot + 3.0)) < 0.8 && ix >= 0.0 && ix <= iw) {
+      col = mix(lineCol.rgb, inlayCol.rgb, 0.45);
+    }
+
+    // Lower 16-band glowing superlaser charge spectrum bars.
+    float specH = max(specBot - specTop, 10.0);
+    if (ix >= 0.0 && ix < iw && p.y >= specTop && p.y <= specBot) {
+      float iy = specBot - p.y;
+      float bands = 16.0;
+      float cellW = iw / bands;
+      float bIdx = clamp(floor(ix / cellW), 0.0, bands - 1.0);
+      float cellX = ix - bIdx * cellW;
+      if (cellX < cellW * 0.74) {
+        float lvl = clamp(bars.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+        float pk = clamp(peaks.eval(float2(bIdx + 0.5, 0.5)).r, 0.0, 1.0);
+        float normY = clamp(iy / specH, 0.0, 1.0);
+        float segMask = step(mod(iy, 4.0), 2.7);
+
+        float3 bCol = normY < 0.62
+          ? mix(accentCol.rgb, amberCol.rgb, normY / 0.62)
+          : mix(amberCol.rgb, inlayCol.rgb, (normY - 0.62) / 0.38);
+
+        if (segMask > 0.5) {
+          if (normY <= lvl && lvl > 0.015) {
+            col = bCol;
+          } else {
+            col = mix(col, lineCol.rgb * 0.35, 0.65);
+          }
+        }
+
+        float pkY = pk * specH;
+        if (pk > 0.03 && abs(iy - pkY) <= 1.6) {
+          col = inlayCol.rgb;
+        }
+      }
+    }
+  }
+
+  // Crisp perimeter border.
+  if (p.x < 1.2 || p.x > w - 1.2 || p.y < 1.2 || p.y > h - 1.2) {
+    col = mix(lineCol.rgb, inlayCol.rgb, 0.45);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  return half4(half3(col), 1.0);
+}
