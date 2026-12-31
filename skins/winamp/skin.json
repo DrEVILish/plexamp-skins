@@ -740,7 +740,7 @@
                   "hovered": { "fill": "=selBg", "stroke": "=focusCol" },
                   "style": { "flexDirection": "row", "alignItems": "center", "height": 42, "paddingHorizontal": 6, "gap": 8 },
                   "children": [
-                    { "type": "text", "text": "{=queuePosition + item.rel}.", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "current": { "color": "#ffffff" }, "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 24 } },
+                    { "type": "text", "text": "{=queuePosition + item.rel + 1}.", "font": "mono", "size": 12, "lineHeight": 16, "color": "=plGreen", "current": { "color": "#ffffff" }, "hovered": { "color": "#ffffff" }, "align": "right", "lines": 1, "style": { "minWidth": 28 } },
                     {
                       "type": "box",
                       "style": { "flex": 1, "minWidth": 0, "gap": 1 },
