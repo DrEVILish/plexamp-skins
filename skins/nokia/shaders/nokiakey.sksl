@@ -44,23 +44,19 @@ half4 main(float2 p) {
   }
 
   // Kind 0 (3x4 oval numeric key) & Kind 2 (compact softkey):
-  // Subtle Nokia 3310 smiley-curve tilt on outer keypad columns, inset cleanly so corners never shear!
-  float maxAng = min(0.055, max(ctr.y - 8.5, 1.0) / max(ctr.x, 1.0));
-  float ang = kind < 0.5 ? (tilt * maxAng) : 0.0;
-  float ca = cos(ang);
-  float sa = sin(ang);
-  float2 rPt = float2(rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca);
-  float bx = max(ctr.x - 2.2 - sin(maxAng) * ctr.y, 6.0);
-  float yMargin = kind < 0.5 ? (sin(maxAng) * max(bx - 5.5, 0.0) + 2.2) : 2.0;
-  float by = max(ctr.y - yMargin, 5.5);
+  // Keep keypad pills upright so horizontal labels always sit squarely inside the rounded bezel on all sizes;
+  // use `tilt` for subtle Nokia 3310 curved-faceplate specular catchlight angling across outer columns.
+  float bx = max(ctr.x - 1.8, 6.0);
+  float by = max(ctr.y - 1.8, 7.5);
   float2 boxB = float2(bx, by);
-  float rad = min(by, 10.5);
+  float rad = min(by * 0.92, 10.5);
 
-  float d = sdRoundBox(rPt - float2(0.0, down > 0.5 ? 0.8 : -0.4), boxB, rad);
+  float d = sdRoundBox(rel - float2(0.0, down > 0.5 ? 0.6 : -0.3), boxB, rad);
   float a = smoothstep(0.9, -0.5, d);
   if (a <= 0.001) { return half4(0.0); }
 
-  float v = clamp((rPt.y + boxB.y) / max(boxB.y * 2.0, 1.0), 0.0, 1.0);
+  float nx = clamp(rel.x / max(bx, 1.0), -1.0, 1.0);
+  float v = clamp((rel.y + boxB.y) / max(boxB.y * 2.0, 1.0) + tilt * nx * 0.06, 0.0, 1.0);
   float3 topC = active > 0.5 ? mix(naviStripe.rgb, float3(1.0), 0.18) : keyHi.rgb;
   float3 botC = active > 0.5 ? naviStripe.rgb * 0.82 : keyLo.rgb;
   float3 col = mix(topC, botC, v);

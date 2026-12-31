@@ -18,10 +18,22 @@
       "group": "Appearance",
       "default": 0,
       "options": [
-        { "value": 0, "label": "Classic Dark Navy" },
-        { "value": 1, "label": "Arctic Silver" },
-        { "value": 2, "label": "Xpress-On Red" },
-        { "value": 3, "label": "Xpress-On Yellow" }
+        {
+          "value": 0,
+          "label": "Classic Dark Navy"
+        },
+        {
+          "value": 1,
+          "label": "Arctic Silver"
+        },
+        {
+          "value": 2,
+          "label": "Xpress-On Red"
+        },
+        {
+          "value": 3,
+          "label": "Xpress-On Yellow"
+        }
       ]
     },
     {
@@ -35,12 +47,22 @@
   "program": "// Nokia 3310 — sculpted candy-bar Xpress-On shell, #84a94c monochrome green pixel LCD, live signal/battery meters, blue Navi bar, tactile 3x4 keypad & Snake II\nstate bool lowBat;\nstate float animT = 0.0;\nstate int lcdView = 0;\nstate float specB[12];\nstate bool vizHot;\nstate float beatHold = 0.0;\n\nout color shellHi, shellLo, rimCol, speakerCol, ringCol, bezelCol;\nout color lcdBg, lcdDim, lcdInk;\nout color keyHi, keyLo, wellCol, keyInk, keySub, naviStripe, onActive, badgeBg, badgeInk, focusCol;\nout float activeMode, meterL, meterR, beatGlow;\nout string lcdTitle, modeTag;\n\nvoid onTap(Tap e) {\n    if (e.node == nodes.lcdModeP || e.node == nodes.lcdModeL || e.node == nodes.key6P || e.node == nodes.key6L) {\n        lcdView = lcdView >= 2 ? 0 : lcdView + 1;\n        skin.haptic(\"select\");\n    } else if (e.node == nodes.volDnP || e.node == nodes.volDnL) {\n        skin.setVolume(max(0.0, volume - 0.1));\n        skin.haptic(\"tick\");\n    } else if (e.node == nodes.volUpP || e.node == nodes.volUpL) {\n        skin.setVolume(min(1.0, volume + 0.1));\n        skin.haptic(\"tick\");\n    }\n}\n\nvoid main() {\n    // Authentic monochrome reflective #84a94c olive-green pixel LCD across all shells.\n    lcdBg = #84a94c;\n    lcdDim = #5e7a34;\n    lcdInk = #081004;\n\n    // 0: Classic Dark Navy (#1e2a3a + silver faceplate)\n    shellHi = #2b3a4f;\n    shellLo = #182230;\n    rimCol = #4d5f78;\n    speakerCol = #0c121a;\n    ringCol = #c6cacf;\n    bezelCol = #252e3d;\n    keyHi = #d4d8dd;\n    keyLo = #aeb4bc;\n    wellCol = #141c28;\n    keyInk = #121720;\n    keySub = #303a48;\n    naviStripe = #289be0;\n    onActive = #ffffff;\n    badgeBg = #141c28;\n    badgeInk = #e8edf2;\n    focusCol = #38b2ff;\n\n    if (shell > 0.5 && shell < 1.5) {\n        // 1: Arctic Silver (#b8c0c8 + charcoal bezel)\n        shellHi = #c8cfd6;\n        shellLo = #9fa8b2;\n        rimCol = #727b85;\n        speakerCol = #1e2228;\n        ringCol = #323740;\n        bezelCol = #1e222a;\n        keyHi = #dfe4ea;\n        keyLo = #b8c0c8;\n        wellCol = #3a404a;\n        keyInk = #12161d;\n        keySub = #343c47;\n        naviStripe = #1c7cd6;\n        onActive = #ffffff;\n        badgeBg = #1e222a;\n        badgeInk = #edf1f5;\n        focusCol = #1c7cd6;\n    } else if (shell > 1.5 && shell < 2.5) {\n        // 2: Xpress-On Red (#8a2028 + silver bezel)\n        shellHi = #9e2730;\n        shellLo = #6e151c;\n        rimCol = #c04852;\n        speakerCol = #26080b;\n        ringCol = #cacdd2;\n        bezelCol = #29181c;\n        keyHi = #dadce0;\n        keyLo = #b2b6bc;\n        wellCol = #3c0e13;\n        keyInk = #181214;\n        keySub = #3d3135;\n        naviStripe = #289be0;\n        onActive = #ffffff;\n        badgeBg = #260c10;\n        badgeInk = #f4eaec;\n        focusCol = #38b2ff;\n    } else if (shell > 2.5) {\n        // 3: Xpress-On Yellow (#c8a020 + charcoal bezel)\n        shellHi = #d8b02e;\n        shellLo = #a88314;\n        rimCol = #7c600e;\n        speakerCol = #241c08;\n        ringCol = #2d2f34;\n        bezelCol = #1c1d20;\n        keyHi = #e2ded2;\n        keyLo = #beb8a8;\n        wellCol = #3c3210;\n        keyInk = #18150c;\n        keySub = #3f3822;\n        naviStripe = #1d76cc;\n        onActive = #ffffff;\n        badgeBg = #1c1d20;\n        badgeInk = #f4edd6;\n        focusCol = #1d76cc;\n    }\n\n    // Resolve LCD view: snakeMode setting promotes default stage to Snake II Sonic Mode.\n    if (lcdView == 1) {\n        activeMode = 1.0;\n    } else if (lcdView == 2 || (snakeMode > 0.5 && lcdView == 0)) {\n        activeMode = 2.0;\n    } else {\n        activeMode = 0.0;\n    }\n\n    if (lyricsOn) {\n        lcdTitle = \"LYRICS\";\n        modeTag = \"LYR\";\n    } else if (activeMode >= 1.5) {\n        lcdTitle = \"SNAKE II\";\n        modeTag = \"SNK\";\n    } else if (activeMode >= 0.5) {\n        lcdTitle = \"EQ-12\";\n        modeTag = \"EQ\";\n    } else {\n        lcdTitle = \"3310\";\n        modeTag = \"ART\";\n    }\n\n    if (hasBattery && !charging) {\n        if (battery < 0.2) { lowBat = true; }\n        else if (battery >= 0.25) { lowBat = false; }\n    } else {\n        lowBat = false;\n    }\n\n    bool lcdActive = playing && !lowBat && !lyricsOn;\n    bool vizOn = lcdActive && activeMode >= 0.5;\n    if (lcdActive && activeMode >= 1.5) {\n        animT = mod(animT + dt, 628.3185);\n    }\n\n    float rawL = lcdActive ? clamp(sqrt(max(levelL, 0.0)) * 1.15, 0.0, 1.0) : 0.0;\n    float rawR = lcdActive ? clamp(sqrt(max(levelR, 0.0)) * 1.15, 0.0, 1.0) : 0.0;\n    meterL = skin.decay(rawL, 0.86);\n    meterR = skin.decay(rawR, 0.86);\n\n    if (vizOn || vizHot) {\n        bool anyHot = false;\n        float tBeat = (vizOn && bass_beat) ? 1.0 : 0.0;\n        beatHold = vizOn ? max(tBeat, beatHold * 0.85) : beatHold * 0.76;\n        if (beatHold < 0.006) { beatHold = 0.0; }\n        if (beatHold > 0.0) { anyHot = true; }\n\n        for (int i = 0; i < 12; i++) {\n            float rawS = 0.0;\n            if (vizOn) {\n                int base = i * 5;\n                float s = (spectrum[base] + spectrum[base + 1] + spectrum[base + 2] + spectrum[base + 3] + spectrum[base + 4]) * 0.20;\n                rawS = clamp(sqrt(max(s, 0.0)) * 1.18, 0.0, 1.0);\n            }\n            float bVal = vizOn ? max(rawS, specB[i] * 0.84) : specB[i] * 0.78;\n            if (bVal < 0.006) { bVal = 0.0; }\n            specB[i] = bVal;\n            if (bVal > 0.0) { anyHot = true; }\n        }\n        vizHot = anyHot;\n    }\n    beatGlow = beatHold;\n}\n",
   "parts": {
     "nkUtilIcon": {
-      "with": { "glyph": "queue", "w": 28, "h": 24, "size": 13, "active": "0.0" },
+      "with": {
+        "glyph": "queue",
+        "w": 28,
+        "h": 24,
+        "size": 13,
+        "active": "0.0"
+      },
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "disabled": { "opacity": 0.78 },
-      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "style": {
+        "width": "$w",
+        "height": "$h",
+        "alignItems": "center",
+        "justifyContent": "center"
+      },
       "children": [
         {
           "type": "shader",
@@ -57,18 +79,44 @@
             "active": "$active",
             "focused": "=hovered ? 1.0 : 0.0"
           },
-          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+          "style": {
+            "position": "absolute",
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+          }
         },
-        { "type": "icon", "icon": "$glyph", "color": "=($active) > 0.5 ? onActive : keyInk", "style": { "width": "$size", "height": "$size" } }
+        {
+          "type": "icon",
+          "icon": "$glyph",
+          "color": "=($active) > 0.5 ? onActive : keyInk",
+          "style": {
+            "width": "$size",
+            "height": "$size"
+          }
+        }
       ]
     },
     "nkUtilDual": {
-      "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "false", "w": 28, "h": 24, "size": 13, "active": "0.0" },
+      "with": {
+        "glyph": "cast-off",
+        "glyphOn": "cast-on",
+        "cond": "false",
+        "w": 28,
+        "h": 24,
+        "size": 13,
+        "active": "0.0"
+      },
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "disabled": { "opacity": 0.78 },
-      "style": { "width": "$w", "height": "$h", "alignItems": "center", "justifyContent": "center" },
+      "style": {
+        "width": "$w",
+        "height": "$h",
+        "alignItems": "center",
+        "justifyContent": "center"
+      },
       "children": [
         {
           "type": "shader",
@@ -85,15 +133,44 @@
             "active": "$active",
             "focused": "=hovered ? 1.0 : 0.0"
           },
-          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+          "style": {
+            "position": "absolute",
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+          }
         },
-        { "type": "icon", "icon": "$glyph", "when": "=!($cond)", "color": "=($active) > 0.5 ? onActive : keyInk", "style": { "width": "$size", "height": "$size" } },
-        { "type": "icon", "icon": "$glyphOn", "when": "=$cond", "color": "=($active) > 0.5 ? onActive : keyInk", "style": { "width": "$size", "height": "$size" } }
+        {
+          "type": "icon",
+          "icon": "$glyph",
+          "when": "=!($cond)",
+          "color": "=($active) > 0.5 ? onActive : keyInk",
+          "style": {
+            "width": "$size",
+            "height": "$size"
+          }
+        },
+        {
+          "type": "icon",
+          "icon": "$glyphOn",
+          "when": "=$cond",
+          "color": "=($active) > 0.5 ? onActive : keyInk",
+          "style": {
+            "width": "$size",
+            "height": "$size"
+          }
+        }
       ]
     },
     "nkTopBar": {
       "type": "box",
-      "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 6 },
+      "style": {
+        "flexDirection": "row",
+        "alignItems": "center",
+        "justifyContent": "space-between",
+        "gap": 6
+      },
       "children": [
         {
           "type": "box",
@@ -101,39 +178,140 @@
           "stroke": "=rimCol",
           "strokeWidth": 1,
           "radius": 6,
-          "style": { "paddingHorizontal": 10, "height": 24, "alignItems": "center", "justifyContent": "center" },
+          "style": {
+            "paddingHorizontal": 10,
+            "height": 24,
+            "alignItems": "center",
+            "justifyContent": "center"
+          },
           "children": [
-            { "type": "text", "text": "NOKIA", "font": "fonts/silkscreen-bold.ttf", "size": 12, "lineHeight": 15, "tracking": 1.6, "color": "=badgeInk", "lines": 1 }
+            {
+              "type": "text",
+              "text": "NOKIA",
+              "font": "fonts/silkscreen-bold.ttf",
+              "size": 12,
+              "lineHeight": 15,
+              "tracking": 1.6,
+              "color": "=badgeInk",
+              "lines": 1
+            }
           ]
         },
         {
           "type": "box",
-          "style": { "flexDirection": "row", "alignItems": "center", "gap": 4, "flexShrink": 0 },
+          "style": {
+            "flexDirection": "row",
+            "alignItems": "center",
+            "gap": 4,
+            "flexShrink": 0
+          },
           "children": [
-            { "use": "nkUtilDual", "action": "cast", "when": "!tv", "with": { "glyph": "cast-off", "glyphOn": "cast-on", "cond": "casting", "label": "Cast", "w": 28, "h": 24, "size": 13, "active": "=casting ? 1.0 : 0.0" } },
-            { "use": "nkUtilIcon", "action": "speakers", "when": "=!tv && mesh", "with": { "glyph": "speaker", "label": "Speakers", "w": 28, "h": 24, "size": 13, "active": "=rooms > 1 ? 1.0 : 0.0" } },
-            { "use": "nkUtilIcon", "action": "queue", "when": "!tv", "with": { "glyph": "queue", "label": "Queue", "w": 28, "h": 24, "size": 13 } },
-            { "use": "nkUtilIcon", "action": "close", "when": "!tv", "with": { "glyph": "chevron-down", "label": "Close player", "w": 28, "h": 24, "size": 13 } }
+            {
+              "use": "nkUtilDual",
+              "action": "cast",
+              "when": "!tv",
+              "with": {
+                "glyph": "cast-off",
+                "glyphOn": "cast-on",
+                "cond": "casting",
+                "label": "Cast",
+                "w": 28,
+                "h": 24,
+                "size": 13,
+                "active": "=casting ? 1.0 : 0.0"
+              }
+            },
+            {
+              "use": "nkUtilIcon",
+              "action": "speakers",
+              "when": "=!tv && mesh",
+              "with": {
+                "glyph": "speaker",
+                "label": "Speakers",
+                "w": 28,
+                "h": 24,
+                "size": 13,
+                "active": "=rooms > 1 ? 1.0 : 0.0"
+              }
+            },
+            {
+              "use": "nkUtilIcon",
+              "action": "queue",
+              "when": "!tv",
+              "with": {
+                "glyph": "queue",
+                "label": "Queue",
+                "w": 28,
+                "h": 24,
+                "size": 13
+              }
+            },
+            {
+              "use": "nkUtilIcon",
+              "action": "close",
+              "when": "!tv",
+              "with": {
+                "glyph": "chevron-down",
+                "label": "Close player",
+                "w": 28,
+                "h": 24,
+                "size": 13
+              }
+            }
           ]
         }
       ]
     },
     "nkLcdHeader": {
-      "with": { "modeAs": "lcdModeP" },
+      "with": {
+        "modeAs": "lcdModeP"
+      },
       "type": "box",
-      "style": { "width": "100%" },
+      "style": {
+        "width": "100%"
+      },
       "children": [
         {
           "type": "box",
-          "style": { "height": 22, "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 6, "gap": 4 },
-          "styleTv": { "height": 26 },
+          "style": {
+            "height": 22,
+            "flexDirection": "row",
+            "alignItems": "center",
+            "justifyContent": "space-between",
+            "paddingHorizontal": 6,
+            "gap": 4
+          },
+          "styleTv": {
+            "height": 26
+          },
           "children": [
-            { "type": "text", "text": "{=lcdTitle}", "font": "fonts/silkscreen-bold.ttf", "size": 11, "lineHeight": 14, "color": "=lcdInk", "lines": 1 },
+            {
+              "type": "text",
+              "text": "{=lcdTitle}",
+              "font": "fonts/silkscreen-bold.ttf",
+              "size": 11,
+              "lineHeight": 14,
+              "color": "=lcdInk",
+              "lines": 1
+            },
             {
               "type": "box",
-              "style": { "flexDirection": "row", "alignItems": "center", "gap": 5 },
+              "style": {
+                "flexDirection": "row",
+                "alignItems": "center",
+                "gap": 5
+              },
               "children": [
-                { "type": "text", "text": "[{queuePosition}/{queueLength}]", "when": "=queueLength > 0", "font": "fonts/silkscreen-regular.ttf", "size": 11, "lineHeight": 14, "color": "=lcdInk", "lines": 1 },
+                {
+                  "type": "text",
+                  "text": "[{queuePosition}/{queueLength}]",
+                  "when": "=queueLength > 0",
+                  "font": "fonts/silkscreen-regular.ttf",
+                  "size": 11,
+                  "lineHeight": 14,
+                  "color": "=lcdInk",
+                  "lines": 1
+                },
                 {
                   "type": "box",
                   "as": "$modeAs",
@@ -142,27 +320,60 @@
                   "fill": "=lcdInk",
                   "stroke": "=lcdInk",
                   "strokeWidth": 1,
-                  "hovered": { "fill": "=lcdDim", "stroke": "=focusCol" },
-                  "style": { "minWidth": 34, "height": 18, "paddingHorizontal": 5, "alignItems": "center", "justifyContent": "center" },
-                  "styleTv": { "minWidth": 42, "height": 24 },
+                  "hovered": {
+                    "fill": "=lcdDim",
+                    "stroke": "=focusCol"
+                  },
+                  "style": {
+                    "minWidth": 34,
+                    "height": 18,
+                    "paddingHorizontal": 5,
+                    "alignItems": "center",
+                    "justifyContent": "center"
+                  },
+                  "styleTv": {
+                    "minWidth": 42,
+                    "height": 24
+                  },
                   "children": [
-                    { "type": "text", "text": "{=modeTag}", "font": "fonts/silkscreen-bold.ttf", "size": 11, "lineHeight": 14, "color": "=lcdBg", "lines": 1 }
+                    {
+                      "type": "text",
+                      "text": "{=modeTag}",
+                      "font": "fonts/silkscreen-bold.ttf",
+                      "size": 11,
+                      "lineHeight": 14,
+                      "color": "=lcdBg",
+                      "lines": 1
+                    }
                   ]
                 }
               ]
             }
           ]
         },
-        { "type": "box", "fill": "=lcdInk", "style": { "width": "100%", "height": 2 } }
+        {
+          "type": "box",
+          "fill": "=lcdInk",
+          "style": {
+            "width": "100%",
+            "height": 2
+          }
+        }
       ]
     },
     "nkLcdFooter": {
       "type": "box",
-      "style": { "gap": 2, "paddingHorizontal": 6, "paddingBottom": 3 },
+      "style": {
+        "gap": 2,
+        "paddingHorizontal": 6,
+        "paddingBottom": 3
+      },
       "children": [
         {
           "type": "box",
-          "style": { "height": 12 },
+          "style": {
+            "height": 12
+          },
           "children": [
             {
               "type": "shader",
@@ -173,30 +384,94 @@
                 "lcdInk": "=lcdInk",
                 "val": "=floor(progress * 400.0) / 400.0"
               },
-              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+              "style": {
+                "position": "absolute",
+                "left": 0,
+                "right": 0,
+                "top": 0,
+                "bottom": 0
+              }
             },
-            { "type": "seek", "focusRing": true, "color": "#00000000", "track": "#00000000", "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 } }
+            {
+              "type": "seek",
+              "focusRing": true,
+              "color": "#00000000",
+              "track": "#00000000",
+              "style": {
+                "position": "absolute",
+                "left": 0,
+                "right": 0,
+                "top": 0,
+                "bottom": 0
+              }
+            }
           ]
         },
         {
           "type": "box",
-          "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "gap": 6 },
+          "style": {
+            "flexDirection": "row",
+            "alignItems": "center",
+            "justifyContent": "space-between",
+            "gap": 6
+          },
           "children": [
-            { "type": "text", "text": "{time}", "font": "fonts/silkscreen-bold.ttf", "size": 11, "lineHeight": 14, "color": "=lcdInk", "lines": 1 },
-            { "type": "text", "text": "Menu", "font": "fonts/jersey15-regular.ttf", "size": 16, "lineHeight": 16, "color": "=lcdInk", "align": "center", "lines": 1 },
-            { "type": "text", "text": "{end}", "font": "fonts/silkscreen-bold.ttf", "size": 11, "lineHeight": 14, "color": "=lcdInk", "align": "right", "lines": 1 }
+            {
+              "type": "text",
+              "text": "{time}",
+              "font": "fonts/silkscreen-bold.ttf",
+              "size": 11,
+              "lineHeight": 14,
+              "color": "=lcdInk",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "text": "Menu",
+              "font": "fonts/jersey15-regular.ttf",
+              "size": 16,
+              "lineHeight": 16,
+              "color": "=lcdInk",
+              "align": "center",
+              "lines": 1
+            },
+            {
+              "type": "text",
+              "text": "{end}",
+              "font": "fonts/silkscreen-bold.ttf",
+              "size": 11,
+              "lineHeight": 14,
+              "color": "=lcdInk",
+              "align": "right",
+              "lines": 1
+            }
           ]
         }
       ]
     },
     "nkNumKey": {
-      "with": { "num": "1", "sub": "PREV", "tilt": 0, "active": "0.0" },
+      "with": {
+        "num": "1",
+        "sub": "PREV",
+        "tilt": 0,
+        "active": "0.0"
+      },
       "type": "button",
       "action": "$action",
       "label": "$label",
-      "disabled": { "opacity": 0.78 },
-      "style": { "flex": 1, "minWidth": 0, "height": 34, "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 4, "paddingHorizontal": 4 },
-      "styleTv": { "height": 28 },
+      "style": {
+        "flex": 1,
+        "minWidth": 0,
+        "height": 34,
+        "flexDirection": "row",
+        "alignItems": "center",
+        "justifyContent": "center",
+        "gap": 4,
+        "paddingHorizontal": 4
+      },
+      "styleTv": {
+        "height": 28
+      },
       "children": [
         {
           "type": "shader",
@@ -213,20 +488,59 @@
             "active": "$active",
             "focused": "=hovered ? 1.0 : 0.0"
           },
-          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+          "style": {
+            "position": "absolute",
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+          }
         },
-        { "type": "text", "text": "$num", "font": "fonts/silkscreen-bold.ttf", "size": 13, "lineHeight": 15, "color": "=($active) > 0.5 ? onActive : keyInk", "lines": 1 },
-        { "type": "text", "text": "$sub", "font": "fonts/silkscreen-regular.ttf", "size": 11, "lineHeight": 13, "color": "=($active) > 0.5 ? onActive : keySub", "lines": 1 }
+        {
+          "type": "text",
+          "text": "$num",
+          "font": "fonts/silkscreen-bold.ttf",
+          "size": 13,
+          "lineHeight": 15,
+          "color": "=($active) > 0.5 ? onActive : keyInk",
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "text": "$sub",
+          "font": "fonts/silkscreen-regular.ttf",
+          "size": 11,
+          "lineHeight": 13,
+          "color": "=($active) > 0.5 ? onActive : keySub",
+          "lines": 1
+        }
       ]
     },
     "nkCustomKey": {
-      "with": { "keyAs": "key6P", "num": "6", "sub": "SNAK", "tilt": 1, "active": "0.0" },
+      "with": {
+        "keyAs": "key6P",
+        "num": "6",
+        "sub": "SNAK",
+        "tilt": 1,
+        "active": "0.0"
+      },
       "type": "box",
       "as": "$keyAs",
       "role": "button",
       "label": "$label",
-      "style": { "flex": 1, "minWidth": 0, "height": 34, "flexDirection": "row", "alignItems": "center", "justifyContent": "center", "gap": 4, "paddingHorizontal": 4 },
-      "styleTv": { "height": 28 },
+      "style": {
+        "flex": 1,
+        "minWidth": 0,
+        "height": 34,
+        "flexDirection": "row",
+        "alignItems": "center",
+        "justifyContent": "center",
+        "gap": 4,
+        "paddingHorizontal": 4
+      },
+      "styleTv": {
+        "height": 28
+      },
       "children": [
         {
           "type": "shader",
@@ -243,30 +557,88 @@
             "active": "$active",
             "focused": "=hovered ? 1.0 : 0.0"
           },
-          "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+          "style": {
+            "position": "absolute",
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+          }
         },
-        { "type": "text", "text": "$num", "font": "fonts/silkscreen-bold.ttf", "size": 13, "lineHeight": 15, "color": "=($active) > 0.5 ? onActive : keyInk", "lines": 1 },
-        { "type": "text", "text": "$sub", "font": "fonts/silkscreen-regular.ttf", "size": 11, "lineHeight": 13, "color": "=($active) > 0.5 ? onActive : keySub", "lines": 1 }
+        {
+          "type": "text",
+          "text": "$num",
+          "font": "fonts/silkscreen-bold.ttf",
+          "size": 13,
+          "lineHeight": 15,
+          "color": "=($active) > 0.5 ? onActive : keyInk",
+          "lines": 1
+        },
+        {
+          "type": "text",
+          "text": "$sub",
+          "font": "fonts/silkscreen-regular.ttf",
+          "size": 11,
+          "lineHeight": 13,
+          "color": "=($active) > 0.5 ? onActive : keySub",
+          "lines": 1
+        }
       ]
     },
     "nkNaviRow": {
       "type": "box",
-      "style": { "flexDirection": "row", "alignItems": "center", "gap": 6 },
+      "style": {
+        "flexDirection": "row",
+        "alignItems": "center",
+        "gap": 6
+      },
       "children": [
         {
           "type": "button",
           "action": "menu",
           "label": "C / Menu",
-          "style": { "width": 44, "height": 32, "alignItems": "center", "justifyContent": "center" },
-          "styleTv": { "height": 26 },
+          "style": {
+            "width": 44,
+            "height": 32,
+            "alignItems": "center",
+            "justifyContent": "center"
+          },
+          "styleTv": {
+            "height": 26
+          },
           "children": [
             {
               "type": "shader",
               "shader": "nokiakey",
-              "uniforms": { "keyHi": "=keyHi", "keyLo": "=keyLo", "wellCol": "=wellCol", "naviStripe": "=naviStripe", "focusCol": "=focusCol", "kind": 2, "tilt": 0, "down": "=pressed ? 1.0 : 0.0", "active": "0.0", "focused": "=hovered ? 1.0 : 0.0" },
-              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+              "uniforms": {
+                "keyHi": "=keyHi",
+                "keyLo": "=keyLo",
+                "wellCol": "=wellCol",
+                "naviStripe": "=naviStripe",
+                "focusCol": "=focusCol",
+                "kind": 2,
+                "tilt": 0,
+                "down": "=pressed ? 1.0 : 0.0",
+                "active": "0.0",
+                "focused": "=hovered ? 1.0 : 0.0"
+              },
+              "style": {
+                "position": "absolute",
+                "left": 0,
+                "right": 0,
+                "top": 0,
+                "bottom": 0
+              }
             },
-            { "type": "text", "text": "C", "font": "fonts/silkscreen-bold.ttf", "size": 13, "lineHeight": 15, "color": "=keyInk", "lines": 1 }
+            {
+              "type": "text",
+              "text": "C",
+              "font": "fonts/silkscreen-bold.ttf",
+              "size": 13,
+              "lineHeight": 15,
+              "color": "=keyInk",
+              "lines": 1
+            }
           ]
         },
         {
@@ -274,95 +646,364 @@
           "action": "toggle",
           "buffering": "spinner",
           "label": "Navi key: Play or pause",
-          "style": { "flex": 1, "minWidth": 0, "height": 34, "paddingTop": 5, "alignItems": "center", "justifyContent": "center" },
-          "styleTv": { "height": 28 },
+          "style": {
+            "flex": 1,
+            "minWidth": 0,
+            "height": 34,
+            "paddingTop": 5,
+            "alignItems": "center",
+            "justifyContent": "center"
+          },
+          "styleTv": {
+            "height": 28
+          },
           "children": [
             {
               "type": "shader",
               "shader": "nokiakey",
-              "uniforms": { "keyHi": "=keyHi", "keyLo": "=keyLo", "wellCol": "=wellCol", "naviStripe": "=naviStripe", "focusCol": "=focusCol", "kind": 1, "tilt": 0, "down": "=pressed ? 1.0 : 0.0", "active": "=playing ? 1.0 : 0.0", "focused": "=hovered ? 1.0 : 0.0" },
-              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+              "uniforms": {
+                "keyHi": "=keyHi",
+                "keyLo": "=keyLo",
+                "wellCol": "=wellCol",
+                "naviStripe": "=naviStripe",
+                "focusCol": "=focusCol",
+                "kind": 1,
+                "tilt": 0,
+                "down": "=pressed ? 1.0 : 0.0",
+                "active": "=playing ? 1.0 : 0.0",
+                "focused": "=hovered ? 1.0 : 0.0"
+              },
+              "style": {
+                "position": "absolute",
+                "left": 0,
+                "right": 0,
+                "top": 0,
+                "bottom": 0
+              }
             },
-            { "type": "icon", "icon": "pause", "color": "=keyInk", "opacity": "=playing || buffering ? 1.0 : 0.0", "style": { "position": "absolute", "width": 15, "height": 15 } },
-            { "type": "icon", "icon": "play", "color": "=keyInk", "opacity": "=playing || buffering ? 0.0 : 1.0", "translateX": 1.2, "style": { "position": "absolute", "width": 15, "height": 15 } }
+            {
+              "type": "icon",
+              "icon": "pause",
+              "color": "=keyInk",
+              "opacity": "=playing || buffering ? 1.0 : 0.0",
+              "style": {
+                "position": "absolute",
+                "width": 15,
+                "height": 15
+              }
+            },
+            {
+              "type": "icon",
+              "icon": "play",
+              "color": "=keyInk",
+              "opacity": "=playing || buffering ? 0.0 : 1.0",
+              "translateX": 1.2,
+              "style": {
+                "position": "absolute",
+                "width": 15,
+                "height": 15
+              }
+            }
           ]
         },
         {
           "type": "button",
           "action": "prev",
           "label": "Previous track",
-          "style": { "width": 36, "height": 32, "alignItems": "center", "justifyContent": "center" },
-          "styleTv": { "height": 26 },
+          "style": {
+            "width": 36,
+            "height": 32,
+            "alignItems": "center",
+            "justifyContent": "center"
+          },
+          "styleTv": {
+            "height": 26
+          },
           "children": [
             {
               "type": "shader",
               "shader": "nokiakey",
-              "uniforms": { "keyHi": "=keyHi", "keyLo": "=keyLo", "wellCol": "=wellCol", "naviStripe": "=naviStripe", "focusCol": "=focusCol", "kind": 2, "tilt": 0, "down": "=pressed ? 1.0 : 0.0", "active": "0.0", "focused": "=hovered ? 1.0 : 0.0" },
-              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+              "uniforms": {
+                "keyHi": "=keyHi",
+                "keyLo": "=keyLo",
+                "wellCol": "=wellCol",
+                "naviStripe": "=naviStripe",
+                "focusCol": "=focusCol",
+                "kind": 2,
+                "tilt": 0,
+                "down": "=pressed ? 1.0 : 0.0",
+                "active": "0.0",
+                "focused": "=hovered ? 1.0 : 0.0"
+              },
+              "style": {
+                "position": "absolute",
+                "left": 0,
+                "right": 0,
+                "top": 0,
+                "bottom": 0
+              }
             },
-            { "type": "icon", "icon": "previous", "color": "=keyInk", "style": { "width": 14, "height": 14 } }
+            {
+              "type": "icon",
+              "icon": "previous",
+              "color": "=keyInk",
+              "style": {
+                "width": 14,
+                "height": 14
+              }
+            }
           ]
         },
         {
           "type": "button",
           "action": "next",
           "label": "Next track",
-          "style": { "width": 36, "height": 32, "alignItems": "center", "justifyContent": "center" },
-          "styleTv": { "height": 26 },
+          "style": {
+            "width": 36,
+            "height": 32,
+            "alignItems": "center",
+            "justifyContent": "center"
+          },
+          "styleTv": {
+            "height": 26
+          },
           "children": [
             {
               "type": "shader",
               "shader": "nokiakey",
-              "uniforms": { "keyHi": "=keyHi", "keyLo": "=keyLo", "wellCol": "=wellCol", "naviStripe": "=naviStripe", "focusCol": "=focusCol", "kind": 2, "tilt": 0, "down": "=pressed ? 1.0 : 0.0", "active": "0.0", "focused": "=hovered ? 1.0 : 0.0" },
-              "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+              "uniforms": {
+                "keyHi": "=keyHi",
+                "keyLo": "=keyLo",
+                "wellCol": "=wellCol",
+                "naviStripe": "=naviStripe",
+                "focusCol": "=focusCol",
+                "kind": 2,
+                "tilt": 0,
+                "down": "=pressed ? 1.0 : 0.0",
+                "active": "0.0",
+                "focused": "=hovered ? 1.0 : 0.0"
+              },
+              "style": {
+                "position": "absolute",
+                "left": 0,
+                "right": 0,
+                "top": 0,
+                "bottom": 0
+              }
             },
-            { "type": "icon", "icon": "next", "color": "=keyInk", "style": { "width": 14, "height": 14 } }
+            {
+              "type": "icon",
+              "icon": "next",
+              "color": "=keyInk",
+              "style": {
+                "width": 14,
+                "height": 14
+              }
+            }
           ]
         }
       ]
     },
     "nkKeypad": {
-      "with": { "k6As": "key6P", "vdAs": "volDnP", "vuAs": "volUpP" },
+      "with": {
+        "k6As": "key6P",
+        "vdAs": "volDnP",
+        "vuAs": "volUpP"
+      },
       "type": "box",
-      "style": { "gap": 5 },
-      "styleTv": { "gap": 3 },
+      "style": {
+        "gap": 5
+      },
+      "styleTv": {
+        "gap": 3
+      },
       "children": [
         {
           "type": "box",
-          "style": { "flexDirection": "row", "gap": 6 },
+          "style": {
+            "flexDirection": "row",
+            "gap": 6
+          },
           "children": [
-            { "use": "nkNumKey", "action": "prev", "with": { "num": "1", "sub": "PREV", "label": "1: Previous track", "tilt": -1 } },
-            { "use": "nkNumKey", "action": "toggle", "with": { "num": "2", "sub": "PLAY", "label": "2: Play or pause", "tilt": 0, "active": "=playing ? 1.0 : 0.0" } },
-            { "use": "nkNumKey", "action": "next", "with": { "num": "3", "sub": "NEXT", "label": "3: Next track", "tilt": 1 } }
+            {
+              "use": "nkNumKey",
+              "action": "prev",
+              "with": {
+                "num": "1",
+                "sub": "PREV",
+                "label": "1: Previous track",
+                "tilt": -1
+              }
+            },
+            {
+              "use": "nkNumKey",
+              "action": "toggle",
+              "with": {
+                "num": "2",
+                "sub": "PLAY",
+                "label": "2: Play or pause",
+                "tilt": 0,
+                "active": "=playing ? 1.0 : 0.0"
+              }
+            },
+            {
+              "use": "nkNumKey",
+              "action": "next",
+              "with": {
+                "num": "3",
+                "sub": "NEXT",
+                "label": "3: Next track",
+                "tilt": 1
+              }
+            }
           ]
         },
         {
           "type": "box",
-          "style": { "flexDirection": "row", "gap": 6 },
+          "style": {
+            "flexDirection": "row",
+            "gap": 6
+          },
           "children": [
-            { "use": "nkNumKey", "action": "shuffle", "with": { "num": "4", "sub": "SHUF", "label": "4: Shuffle", "tilt": -1, "active": "=shuffled ? 1.0 : 0.0" } },
-            { "use": "nkNumKey", "action": "repeat", "with": { "num": "5", "sub": "REPT", "label": "5: Repeat", "tilt": 0, "active": "=repeat > 0 ? 1.0 : 0.0" } },
-            { "use": "nkCustomKey", "with": { "keyAs": "$k6As", "num": "6", "sub": "SNAK", "label": "6: Cycle LCD EQ and Snake II", "tilt": 1, "active": "=activeMode >= 0.5 ? 1.0 : 0.0" } }
+            {
+              "use": "nkNumKey",
+              "action": "shuffle",
+              "with": {
+                "num": "4",
+                "sub": "SHUF",
+                "label": "4: Shuffle",
+                "tilt": -1,
+                "active": "=shuffled ? 1.0 : 0.0"
+              },
+              "opacity": "=disabled ? 0.8 : 1.0"
+            },
+            {
+              "use": "nkNumKey",
+              "action": "repeat",
+              "with": {
+                "num": "5",
+                "sub": "REPT",
+                "label": "5: Repeat",
+                "tilt": 0,
+                "active": "=repeat > 0 ? 1.0 : 0.0"
+              }
+            },
+            {
+              "use": "nkCustomKey",
+              "with": {
+                "keyAs": "$k6As",
+                "num": "6",
+                "sub": "SNAK",
+                "label": "6: Cycle LCD EQ and Snake II",
+                "tilt": 1,
+                "active": "=activeMode >= 0.5 ? 1.0 : 0.0"
+              }
+            }
           ]
         },
         {
           "type": "box",
-          "style": { "flexDirection": "row", "gap": 6 },
+          "style": {
+            "flexDirection": "row",
+            "gap": 6
+          },
           "children": [
-            { "use": "nkNumKey", "action": "eq", "with": { "num": "7", "sub": "EQ", "label": "7: Equalizer", "tilt": -1, "active": "=eq ? 1.0 : 0.0" } },
-            { "use": "nkNumKey", "action": "lyrics", "with": { "num": "8", "sub": "LYR", "label": "8: Lyrics", "tilt": 0, "active": "=lyricsOn ? 1.0 : 0.0" } },
-            { "use": "nkNumKey", "action": "dj", "with": { "num": "9", "sub": "DJ", "label": "9: Guest DJ", "tilt": 1, "active": "=dj > 0.5 ? 1.0 : 0.0" } }
+            {
+              "use": "nkNumKey",
+              "action": "eq",
+              "with": {
+                "num": "7",
+                "sub": "EQ",
+                "label": "7: Equalizer",
+                "tilt": -1,
+                "active": "=eq ? 1.0 : 0.0"
+              }
+            },
+            {
+              "use": "nkNumKey",
+              "action": "lyrics",
+              "with": {
+                "num": "8",
+                "sub": "LYR",
+                "label": "8: Lyrics",
+                "tilt": 0,
+                "active": "=lyricsOn ? 1.0 : 0.0"
+              }
+            },
+            {
+              "use": "nkNumKey",
+              "action": "dj",
+              "with": {
+                "num": "9",
+                "sub": "DJ",
+                "label": "9: Guest DJ",
+                "tilt": 1,
+                "active": "=dj > 0.5 ? 1.0 : 0.0"
+              }
+            }
           ]
         },
         {
           "type": "box",
-          "style": { "flexDirection": "row", "gap": 6 },
+          "style": {
+            "flexDirection": "row",
+            "gap": 6
+          },
           "children": [
-            { "use": "nkCustomKey", "when": "=!tv && volumeControl < 2", "with": { "keyAs": "$vdAs", "num": "*", "sub": "VOL-", "label": "Star: Volume down", "tilt": -1 } },
-            { "use": "nkNumKey", "action": "nextAlbum", "when": "=tv || volumeControl >= 2", "with": { "num": "*", "sub": "ALB+", "label": "Star: Next album", "tilt": -1 } },
-            { "use": "nkNumKey", "action": "menu", "with": { "num": "0", "sub": "MENU", "label": "0: Menu", "tilt": 0 } },
-            { "use": "nkCustomKey", "when": "=!tv && volumeControl < 2", "with": { "keyAs": "$vuAs", "num": "#", "sub": "VOL+", "label": "Hash: Volume up", "tilt": 1 } },
-            { "use": "nkNumKey", "action": "signalPath", "when": "=tv || volumeControl >= 2", "with": { "num": "#", "sub": "SIG", "label": "Hash: Signal path", "tilt": 1 } }
+            {
+              "use": "nkCustomKey",
+              "when": "=!tv && volumeControl < 2",
+              "with": {
+                "keyAs": "$vdAs",
+                "num": "*",
+                "sub": "VOL-",
+                "label": "Star: Volume down",
+                "tilt": -1
+              }
+            },
+            {
+              "use": "nkNumKey",
+              "action": "nextAlbum",
+              "when": "=tv || volumeControl >= 2",
+              "with": {
+                "num": "*",
+                "sub": "ALB+",
+                "label": "Star: Next album",
+                "tilt": -1
+              }
+            },
+            {
+              "use": "nkNumKey",
+              "action": "menu",
+              "with": {
+                "num": "0",
+                "sub": "MENU",
+                "label": "0: Menu",
+                "tilt": 0
+              }
+            },
+            {
+              "use": "nkCustomKey",
+              "when": "=!tv && volumeControl < 2",
+              "with": {
+                "keyAs": "$vuAs",
+                "num": "#",
+                "sub": "VOL+",
+                "label": "Hash: Volume up",
+                "tilt": 1
+              }
+            },
+            {
+              "use": "nkNumKey",
+              "action": "signalPath",
+              "when": "=tv || volumeControl >= 2",
+              "with": {
+                "num": "#",
+                "sub": "SIG",
+                "label": "Hash: Signal path",
+                "tilt": 1
+              }
+            }
           ]
         }
       ]
@@ -372,7 +1013,9 @@
     "type": "box",
     "bleed": true,
     "fill": "=shellLo",
-    "style": { "flex": 1 },
+    "style": {
+      "flex": 1
+    },
     "children": [
       {
         "type": "shader",
@@ -386,20 +1029,49 @@
           "speakerCol": "=speakerCol",
           "isTv": "=tv ? 1.0 : 0.0"
         },
-        "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+        "style": {
+          "position": "absolute",
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        }
       },
       {
         "when": "portrait",
         "type": "box",
         "safe": "both",
-        "style": { "flex": 1, "paddingHorizontal": 10, "paddingTop": 22, "paddingBottom": 8, "gap": 7 },
-        "styleTv": { "paddingTop": 10, "paddingBottom": 6, "gap": 5 },
+        "style": {
+          "flex": 1,
+          "paddingHorizontal": 10,
+          "paddingTop": 22,
+          "paddingBottom": 8,
+          "gap": 7
+        },
+        "styleTv": {
+          "paddingTop": 10,
+          "paddingBottom": 6,
+          "gap": 5
+        },
         "children": [
-          { "use": "nkTopBar" },
+          {
+            "use": "nkTopBar"
+          },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "width": "100%", "paddingHorizontal": 12, "paddingTop": 12, "paddingBottom": 10 },
-            "styleTv": { "paddingHorizontal": 12, "paddingTop": 10, "paddingBottom": 8 },
+            "style": {
+              "flex": 1,
+              "minHeight": 0,
+              "width": "100%",
+              "paddingHorizontal": 12,
+              "paddingTop": 12,
+              "paddingBottom": 10
+            },
+            "styleTv": {
+              "paddingHorizontal": 12,
+              "paddingTop": 10,
+              "paddingBottom": 8
+            },
             "children": [
               {
                 "type": "shader",
@@ -418,34 +1090,120 @@
                   "insetT": "=tv ? 10.0 : 12.0",
                   "insetB": "=tv ? 8.0 : 10.0"
                 },
-                "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                "style": {
+                  "position": "absolute",
+                  "left": 0,
+                  "right": 0,
+                  "top": 0,
+                  "bottom": 0
+                }
               },
               {
                 "type": "box",
-                "style": { "flex": 1, "minHeight": 0, "width": "100%", "gap": 3 },
+                "style": {
+                  "flex": 1,
+                  "minHeight": 0,
+                  "width": "100%",
+                  "gap": 3
+                },
                 "children": [
-                  { "use": "nkLcdHeader", "with": { "modeAs": "lcdModeP" } },
+                  {
+                    "use": "nkLcdHeader",
+                    "with": {
+                      "modeAs": "lcdModeP"
+                    }
+                  },
                   {
                     "type": "box",
                     "when": "=!lyricsOn && activeMode < 0.5",
-                    "style": { "flex": 1, "minHeight": 0, "width": "100%", "paddingHorizontal": 16, "paddingVertical": 2, "flexDirection": "row", "alignItems": "center", "gap": 8 },
+                    "style": {
+                      "flex": 1,
+                      "minHeight": 0,
+                      "width": "100%",
+                      "paddingHorizontal": 16,
+                      "paddingVertical": 2,
+                      "flexDirection": "row",
+                      "alignItems": "center",
+                      "gap": 8
+                    },
                     "children": [
                       {
                         "type": "box",
-                        "style": { "width": "46%", "height": "100%", "maxWidth": 190, "maxHeight": 190, "alignItems": "center", "justifyContent": "center" },
-                        "styleTv": { "width": 170, "height": 170 },
+                        "style": {
+                          "width": "46%",
+                          "height": "100%",
+                          "maxWidth": 190,
+                          "maxHeight": 190,
+                          "alignItems": "center",
+                          "justifyContent": "center"
+                        },
+                        "styleTv": {
+                          "width": 170,
+                          "height": 170
+                        },
                         "children": [
-                          { "type": "art", "contain": true, "containAlign": "center", "stroke": "=lcdInk", "strokeWidth": 2, "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1 } }
+                          {
+                            "type": "art",
+                            "contain": true,
+                            "containAlign": "center",
+                            "stroke": "=lcdInk",
+                            "strokeWidth": 2,
+                            "style": {
+                              "width": "100%",
+                              "maxWidth": "100%",
+                              "maxHeight": "100%",
+                              "aspectRatio": 1
+                            }
+                          }
                         ]
                       },
                       {
                         "type": "box",
-                        "style": { "flex": 1, "minWidth": 0, "gap": 3, "justifyContent": "center" },
+                        "style": {
+                          "flex": 1,
+                          "minWidth": 0,
+                          "gap": 3,
+                          "justifyContent": "center"
+                        },
                         "children": [
-                          { "type": "text", "text": "{title}", "font": "fonts/jersey15-regular.ttf", "size": 20, "lineHeight": 22, "color": "=lcdInk", "lines": 1, "scroll": "bounce" },
-                          { "type": "text", "text": "{artist}", "font": "fonts/silkscreen-bold.ttf", "size": 11, "lineHeight": 15, "color": "=lcdInk", "lines": 1 },
-                          { "type": "text", "text": "{albumYear}", "font": "fonts/silkscreen-regular.ttf", "size": 11, "lineHeight": 14, "color": "=lcdInk", "lines": 1 },
-                          { "type": "rating", "color": "=lcdInk", "track": "=lcdDim", "size": 9, "gap": 2, "style": { "marginTop": 2 } }
+                          {
+                            "type": "text",
+                            "text": "{title}",
+                            "font": "fonts/jersey15-regular.ttf",
+                            "size": 20,
+                            "lineHeight": 22,
+                            "color": "=lcdInk",
+                            "lines": 1,
+                            "scroll": "bounce"
+                          },
+                          {
+                            "type": "text",
+                            "text": "{artist}",
+                            "font": "fonts/silkscreen-bold.ttf",
+                            "size": 11,
+                            "lineHeight": 15,
+                            "color": "=lcdInk",
+                            "lines": 1
+                          },
+                          {
+                            "type": "text",
+                            "text": "{albumYear}",
+                            "font": "fonts/silkscreen-regular.ttf",
+                            "size": 11,
+                            "lineHeight": 14,
+                            "color": "=lcdInk",
+                            "lines": 1
+                          },
+                          {
+                            "type": "rating",
+                            "color": "=lcdInk",
+                            "track": "=lcdDim",
+                            "size": 9,
+                            "gap": 2,
+                            "style": {
+                              "marginTop": 2
+                            }
+                          }
                         ]
                       }
                     ]
@@ -453,20 +1211,58 @@
                   {
                     "type": "box",
                     "when": "=!lyricsOn && activeMode >= 0.5",
-                    "style": { "flex": 1, "minHeight": 0, "width": "100%", "paddingHorizontal": 14, "gap": 2 },
+                    "style": {
+                      "flex": 1,
+                      "minHeight": 0,
+                      "width": "100%",
+                      "paddingHorizontal": 14,
+                      "gap": 2
+                    },
                     "children": [
                       {
                         "type": "box",
-                        "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 2, "gap": 6 },
+                        "style": {
+                          "flexDirection": "row",
+                          "alignItems": "center",
+                          "justifyContent": "space-between",
+                          "paddingHorizontal": 2,
+                          "gap": 6
+                        },
                         "children": [
-                          { "type": "text", "text": "{title}", "font": "fonts/jersey15-regular.ttf", "size": 16, "lineHeight": 18, "color": "=lcdInk", "lines": 1, "scroll": "once", "style": { "flex": 1, "minWidth": 0 } },
-                          { "type": "text", "text": "{artist}", "font": "fonts/silkscreen-regular.ttf", "size": 11, "lineHeight": 14, "color": "=lcdInk", "lines": 1, "style": { "maxWidth": "42%" } }
+                          {
+                            "type": "text",
+                            "text": "{title}",
+                            "font": "fonts/jersey15-regular.ttf",
+                            "size": 16,
+                            "lineHeight": 18,
+                            "color": "=lcdInk",
+                            "lines": 1,
+                            "scroll": "once",
+                            "style": {
+                              "flex": 1,
+                              "minWidth": 0
+                            }
+                          },
+                          {
+                            "type": "text",
+                            "text": "{artist}",
+                            "font": "fonts/silkscreen-regular.ttf",
+                            "size": 11,
+                            "lineHeight": 14,
+                            "color": "=lcdInk",
+                            "lines": 1,
+                            "style": {
+                              "maxWidth": "42%"
+                            }
+                          }
                         ]
                       },
                       {
                         "type": "shader",
                         "shader": "nokiaviz",
-                        "data": { "bars": "specB" },
+                        "data": {
+                          "bars": "specB"
+                        },
                         "uniforms": {
                           "mode": "=activeMode",
                           "animT": "=animT",
@@ -477,41 +1273,94 @@
                           "lcdDim": "=lcdDim",
                           "lcdInk": "=lcdInk"
                         },
-                        "style": { "flex": 1, "minHeight": 0, "width": "100%" }
+                        "style": {
+                          "flex": 1,
+                          "minHeight": 0,
+                          "width": "100%"
+                        }
                       }
                     ]
                   },
                   {
                     "type": "box",
                     "when": "=lyricsOn",
-                    "style": { "flex": 1, "minHeight": 0, "width": "100%", "paddingHorizontal": 16, "paddingVertical": 4 },
+                    "style": {
+                      "flex": 1,
+                      "minHeight": 0,
+                      "width": "100%",
+                      "paddingHorizontal": 16,
+                      "paddingVertical": 4
+                    },
                     "children": [
-                      { "type": "lyrics", "font": "fonts/jersey15-regular.ttf", "size": 22, "color": "=lcdDim", "sung": "=lcdInk", "style": { "flex": 1, "width": "100%", "height": "100%" } }
+                      {
+                        "type": "lyrics",
+                        "font": "fonts/jersey15-regular.ttf",
+                        "size": 22,
+                        "color": "=lcdDim",
+                        "sung": "=lcdInk",
+                        "style": {
+                          "flex": 1,
+                          "width": "100%",
+                          "height": "100%"
+                        }
+                      }
                     ]
                   },
-                  { "use": "nkLcdFooter" }
+                  {
+                    "use": "nkLcdFooter"
+                  }
                 ]
               }
             ]
           },
-          { "use": "nkNaviRow" },
-          { "use": "nkKeypad", "with": { "k6As": "key6P", "vdAs": "volDnP", "vuAs": "volUpP" } }
+          {
+            "use": "nkNaviRow"
+          },
+          {
+            "use": "nkKeypad",
+            "with": {
+              "k6As": "key6P",
+              "vdAs": "volDnP",
+              "vuAs": "volUpP"
+            }
+          }
         ]
       },
       {
         "when": "landscape",
         "type": "box",
         "safe": "both",
-        "style": { "flex": 1, "paddingHorizontal": 12, "paddingTop": 20, "paddingBottom": 8, "gap": 8 },
+        "style": {
+          "flex": 1,
+          "paddingHorizontal": 12,
+          "paddingTop": 20,
+          "paddingBottom": 8,
+          "gap": 8
+        },
         "children": [
-          { "use": "nkTopBar" },
+          {
+            "use": "nkTopBar"
+          },
           {
             "type": "box",
-            "style": { "flex": 1, "minHeight": 0, "flexDirection": "row", "alignItems": "center", "gap": 14 },
+            "style": {
+              "flex": 1,
+              "minHeight": 0,
+              "flexDirection": "row",
+              "alignItems": "center",
+              "gap": 14
+            },
             "children": [
               {
                 "type": "box",
-                "style": { "flex": 1, "minWidth": 0, "height": "100%", "paddingHorizontal": 12, "paddingTop": 12, "paddingBottom": 10 },
+                "style": {
+                  "flex": 1,
+                  "minWidth": 0,
+                  "height": "100%",
+                  "paddingHorizontal": 12,
+                  "paddingTop": 12,
+                  "paddingBottom": 10
+                },
                 "children": [
                   {
                     "type": "shader",
@@ -530,33 +1379,115 @@
                       "insetT": 12.0,
                       "insetB": 10.0
                     },
-                    "style": { "position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0 }
+                    "style": {
+                      "position": "absolute",
+                      "left": 0,
+                      "right": 0,
+                      "top": 0,
+                      "bottom": 0
+                    }
                   },
                   {
                     "type": "box",
-                    "style": { "flex": 1, "minHeight": 0, "width": "100%", "gap": 4 },
+                    "style": {
+                      "flex": 1,
+                      "minHeight": 0,
+                      "width": "100%",
+                      "gap": 4
+                    },
                     "children": [
-                      { "use": "nkLcdHeader", "with": { "modeAs": "lcdModeL" } },
+                      {
+                        "use": "nkLcdHeader",
+                        "with": {
+                          "modeAs": "lcdModeL"
+                        }
+                      },
                       {
                         "type": "box",
                         "when": "=!lyricsOn && activeMode < 0.5",
-                        "style": { "flex": 1, "minHeight": 0, "width": "100%", "paddingHorizontal": 18, "paddingVertical": 4, "flexDirection": "row", "alignItems": "center", "gap": 12 },
+                        "style": {
+                          "flex": 1,
+                          "minHeight": 0,
+                          "width": "100%",
+                          "paddingHorizontal": 18,
+                          "paddingVertical": 4,
+                          "flexDirection": "row",
+                          "alignItems": "center",
+                          "gap": 12
+                        },
                         "children": [
                           {
                             "type": "box",
-                            "style": { "height": "100%", "maxWidth": "46%", "aspectRatio": 1, "alignItems": "center", "justifyContent": "center" },
+                            "style": {
+                              "height": "100%",
+                              "maxWidth": "46%",
+                              "aspectRatio": 1,
+                              "alignItems": "center",
+                              "justifyContent": "center"
+                            },
                             "children": [
-                              { "type": "art", "contain": true, "containAlign": "center", "stroke": "=lcdInk", "strokeWidth": 2, "style": { "width": "100%", "maxWidth": "100%", "maxHeight": "100%", "aspectRatio": 1 } }
+                              {
+                                "type": "art",
+                                "contain": true,
+                                "containAlign": "center",
+                                "stroke": "=lcdInk",
+                                "strokeWidth": 2,
+                                "style": {
+                                  "width": "100%",
+                                  "maxWidth": "100%",
+                                  "maxHeight": "100%",
+                                  "aspectRatio": 1
+                                }
+                              }
                             ]
                           },
                           {
                             "type": "box",
-                            "style": { "flex": 1, "minWidth": 0, "gap": 4, "justifyContent": "center" },
+                            "style": {
+                              "flex": 1,
+                              "minWidth": 0,
+                              "gap": 4,
+                              "justifyContent": "center"
+                            },
                             "children": [
-                              { "type": "text", "text": "{title}", "font": "fonts/jersey15-regular.ttf", "size": 24, "lineHeight": 26, "color": "=lcdInk", "lines": 1, "scroll": "bounce" },
-                              { "type": "text", "text": "{artist}", "font": "fonts/silkscreen-bold.ttf", "size": 12, "lineHeight": 16, "color": "=lcdInk", "lines": 1 },
-                              { "type": "text", "text": "{albumYear}", "font": "fonts/silkscreen-regular.ttf", "size": 11, "lineHeight": 15, "color": "=lcdInk", "lines": 1 },
-                              { "type": "rating", "color": "=lcdInk", "track": "=lcdDim", "size": 10, "gap": 2, "style": { "marginTop": 2 } }
+                              {
+                                "type": "text",
+                                "text": "{title}",
+                                "font": "fonts/jersey15-regular.ttf",
+                                "size": 24,
+                                "lineHeight": 26,
+                                "color": "=lcdInk",
+                                "lines": 1,
+                                "scroll": "bounce"
+                              },
+                              {
+                                "type": "text",
+                                "text": "{artist}",
+                                "font": "fonts/silkscreen-bold.ttf",
+                                "size": 12,
+                                "lineHeight": 16,
+                                "color": "=lcdInk",
+                                "lines": 1
+                              },
+                              {
+                                "type": "text",
+                                "text": "{albumYear}",
+                                "font": "fonts/silkscreen-regular.ttf",
+                                "size": 11,
+                                "lineHeight": 15,
+                                "color": "=lcdInk",
+                                "lines": 1
+                              },
+                              {
+                                "type": "rating",
+                                "color": "=lcdInk",
+                                "track": "=lcdDim",
+                                "size": 10,
+                                "gap": 2,
+                                "style": {
+                                  "marginTop": 2
+                                }
+                              }
                             ]
                           }
                         ]
@@ -564,20 +1495,58 @@
                       {
                         "type": "box",
                         "when": "=!lyricsOn && activeMode >= 0.5",
-                        "style": { "flex": 1, "minHeight": 0, "width": "100%", "paddingHorizontal": 16, "gap": 2 },
+                        "style": {
+                          "flex": 1,
+                          "minHeight": 0,
+                          "width": "100%",
+                          "paddingHorizontal": 16,
+                          "gap": 2
+                        },
                         "children": [
                           {
                             "type": "box",
-                            "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 2, "gap": 6 },
+                            "style": {
+                              "flexDirection": "row",
+                              "alignItems": "center",
+                              "justifyContent": "space-between",
+                              "paddingHorizontal": 2,
+                              "gap": 6
+                            },
                             "children": [
-                              { "type": "text", "text": "{title}", "font": "fonts/jersey15-regular.ttf", "size": 17, "lineHeight": 19, "color": "=lcdInk", "lines": 1, "scroll": "once", "style": { "flex": 1, "minWidth": 0 } },
-                              { "type": "text", "text": "{artist}", "font": "fonts/silkscreen-regular.ttf", "size": 11, "lineHeight": 14, "color": "=lcdInk", "lines": 1, "style": { "maxWidth": "42%" } }
+                              {
+                                "type": "text",
+                                "text": "{title}",
+                                "font": "fonts/jersey15-regular.ttf",
+                                "size": 17,
+                                "lineHeight": 19,
+                                "color": "=lcdInk",
+                                "lines": 1,
+                                "scroll": "once",
+                                "style": {
+                                  "flex": 1,
+                                  "minWidth": 0
+                                }
+                              },
+                              {
+                                "type": "text",
+                                "text": "{artist}",
+                                "font": "fonts/silkscreen-regular.ttf",
+                                "size": 11,
+                                "lineHeight": 14,
+                                "color": "=lcdInk",
+                                "lines": 1,
+                                "style": {
+                                  "maxWidth": "42%"
+                                }
+                              }
                             ]
                           },
                           {
                             "type": "shader",
                             "shader": "nokiaviz",
-                            "data": { "bars": "specB" },
+                            "data": {
+                              "bars": "specB"
+                            },
                             "uniforms": {
                               "mode": "=activeMode",
                               "animT": "=animT",
@@ -588,29 +1557,66 @@
                               "lcdDim": "=lcdDim",
                               "lcdInk": "=lcdInk"
                             },
-                            "style": { "flex": 1, "minHeight": 0, "width": "100%" }
+                            "style": {
+                              "flex": 1,
+                              "minHeight": 0,
+                              "width": "100%"
+                            }
                           }
                         ]
                       },
                       {
                         "type": "box",
                         "when": "=lyricsOn",
-                        "style": { "flex": 1, "minHeight": 0, "width": "100%", "paddingHorizontal": 18, "paddingVertical": 6 },
+                        "style": {
+                          "flex": 1,
+                          "minHeight": 0,
+                          "width": "100%",
+                          "paddingHorizontal": 18,
+                          "paddingVertical": 6
+                        },
                         "children": [
-                          { "type": "lyrics", "font": "fonts/jersey15-regular.ttf", "size": 24, "color": "=lcdDim", "sung": "=lcdInk", "style": { "flex": 1, "width": "100%", "height": "100%" } }
+                          {
+                            "type": "lyrics",
+                            "font": "fonts/jersey15-regular.ttf",
+                            "size": 24,
+                            "color": "=lcdDim",
+                            "sung": "=lcdInk",
+                            "style": {
+                              "flex": 1,
+                              "width": "100%",
+                              "height": "100%"
+                            }
+                          }
                         ]
                       },
-                      { "use": "nkLcdFooter" }
+                      {
+                        "use": "nkLcdFooter"
+                      }
                     ]
                   }
                 ]
               },
               {
                 "type": "box",
-                "style": { "width": 252, "justifyContent": "center", "gap": 8, "flexShrink": 0 },
+                "style": {
+                  "width": 252,
+                  "justifyContent": "center",
+                  "gap": 8,
+                  "flexShrink": 0
+                },
                 "children": [
-                  { "use": "nkNaviRow" },
-                  { "use": "nkKeypad", "with": { "k6As": "key6L", "vdAs": "volDnL", "vuAs": "volUpL" } }
+                  {
+                    "use": "nkNaviRow"
+                  },
+                  {
+                    "use": "nkKeypad",
+                    "with": {
+                      "k6As": "key6L",
+                      "vdAs": "volDnL",
+                      "vuAs": "volUpL"
+                    }
+                  }
                 ]
               }
             ]
@@ -621,9 +1627,23 @@
         "type": "box",
         "safe": "top",
         "when": "=!tv && hasGrabber",
-        "style": { "position": "absolute", "left": 0, "right": 0, "top": 2, "alignItems": "center" },
+        "style": {
+          "position": "absolute",
+          "left": 0,
+          "right": 0,
+          "top": 2,
+          "alignItems": "center"
+        },
         "children": [
-          { "type": "box", "fill": "=rimCol", "radius": 2, "style": { "width": 44, "height": 4 } }
+          {
+            "type": "box",
+            "fill": "=rimCol",
+            "radius": 2,
+            "style": {
+              "width": 44,
+              "height": 4
+            }
+          }
         ]
       }
     ]
@@ -631,8 +1651,18 @@
   "below": {
     "type": "box",
     "fill": "=beside ? #00000000 : shellLo",
-    "style": { "paddingHorizontal": 10, "paddingTop": 8, "paddingBottom": 16, "gap": 6 },
-    "styleBeside": { "flex": 1, "paddingHorizontal": 10, "paddingTop": 20, "paddingBottom": 16 },
+    "style": {
+      "paddingHorizontal": 10,
+      "paddingTop": 8,
+      "paddingBottom": 16,
+      "gap": 6
+    },
+    "styleBeside": {
+      "flex": 1,
+      "paddingHorizontal": 10,
+      "paddingTop": 20,
+      "paddingBottom": 16
+    },
     "children": [
       {
         "type": "box",
@@ -640,36 +1670,115 @@
         "fill": "=lcdInk",
         "stroke": "=lcdBg",
         "strokeWidth": 2,
-        "style": { "flexDirection": "row", "alignItems": "center", "padding": 8, "gap": 8 },
+        "style": {
+          "flexDirection": "row",
+          "alignItems": "center",
+          "padding": 8,
+          "gap": 8
+        },
         "children": [
           {
             "type": "box",
-            "style": { "flex": 1, "minWidth": 0, "gap": 2 },
+            "style": {
+              "flex": 1,
+              "minWidth": 0,
+              "gap": 2
+            },
             "children": [
-              { "type": "text", "text": "{party}", "font": "fonts/jersey15-regular.ttf", "size": 16, "lineHeight": 18, "color": "=lcdBg", "lines": 1 },
-              { "type": "text", "text": "{partyStatus}", "when": "=listenTogether == 1", "font": "fonts/silkscreen-regular.ttf", "size": 11, "lineHeight": 15, "color": "=lcdBg", "lines": 1 },
-              { "type": "text", "text": "{roomStatus}", "when": "=listenTogether == 2", "font": "fonts/silkscreen-regular.ttf", "size": 11, "lineHeight": 15, "color": "=lcdBg", "lines": 1 }
+              {
+                "type": "text",
+                "text": "{party}",
+                "font": "fonts/jersey15-regular.ttf",
+                "size": 16,
+                "lineHeight": 18,
+                "color": "=lcdBg",
+                "lines": 1
+              },
+              {
+                "type": "text",
+                "text": "{partyStatus}",
+                "when": "=listenTogether == 1",
+                "font": "fonts/silkscreen-regular.ttf",
+                "size": 11,
+                "lineHeight": 15,
+                "color": "=lcdBg",
+                "lines": 1
+              },
+              {
+                "type": "text",
+                "text": "{roomStatus}",
+                "when": "=listenTogether == 2",
+                "font": "fonts/silkscreen-regular.ttf",
+                "size": 11,
+                "lineHeight": 15,
+                "color": "=lcdBg",
+                "lines": 1
+              }
             ]
           },
-          { "use": "nkUtilIcon", "action": "room", "with": { "glyph": "watch-together", "label": "Room", "w": 32, "h": 28, "size": 14 } },
+          {
+            "use": "nkUtilIcon",
+            "action": "room",
+            "with": {
+              "glyph": "watch-together",
+              "label": "Room",
+              "w": 32,
+              "h": 28,
+              "size": 14
+            }
+          },
           {
             "type": "box",
             "when": "=partyQr",
             "fill": "#ffffff",
             "stroke": "=lcdInk",
             "strokeWidth": 2,
-            "style": { "padding": 3 },
-            "children": [ { "type": "art", "image": "partyQr", "style": { "width": 48, "height": 48 } } ]
+            "style": {
+              "padding": 3
+            },
+            "children": [
+              {
+                "type": "art",
+                "image": "partyQr",
+                "style": {
+                  "width": 48,
+                  "height": 48
+                }
+              }
+            ]
           }
         ]
       },
       {
         "type": "box",
         "fill": "=lcdInk",
-        "style": { "flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "paddingHorizontal": 8, "paddingVertical": 5 },
+        "style": {
+          "flexDirection": "row",
+          "alignItems": "center",
+          "justifyContent": "space-between",
+          "paddingHorizontal": 8,
+          "paddingVertical": 5
+        },
         "children": [
-          { "type": "text", "text": "PHONEBOOK", "font": "fonts/jersey15-regular.ttf", "size": 16, "lineHeight": 18, "color": "=lcdBg", "lines": 1 },
-          { "type": "text", "text": "[{queuePosition}/{queueLength}]", "when": "=queueLength > 0", "font": "fonts/silkscreen-regular.ttf", "size": 11, "lineHeight": 15, "color": "=lcdBg", "lines": 1 }
+          {
+            "type": "text",
+            "text": "PHONEBOOK",
+            "font": "fonts/jersey15-regular.ttf",
+            "size": 16,
+            "lineHeight": 18,
+            "color": "=lcdBg",
+            "lines": 1
+          },
+          {
+            "type": "text",
+            "text": "[{queuePosition}/{queueLength}]",
+            "when": "=queueLength > 0",
+            "font": "fonts/silkscreen-regular.ttf",
+            "size": 11,
+            "lineHeight": 15,
+            "color": "=lcdBg",
+            "lines": 1
+          }
         ]
       },
       {
@@ -677,14 +1786,24 @@
         "fill": "=lcdBg",
         "stroke": "=lcdInk",
         "strokeWidth": 2,
-        "style": { "flex": 1, "minHeight": 0, "padding": 4 },
+        "style": {
+          "flex": 1,
+          "minHeight": 0,
+          "padding": 4
+        },
         "children": [
           {
             "type": "box",
             "scrolls": true,
             "follow": "current",
-            "style": { "gap": 2, "paddingTop": 2 },
-            "styleBeside": { "flex": 1, "minHeight": 0 },
+            "style": {
+              "gap": 2,
+              "paddingTop": 2
+            },
+            "styleBeside": {
+              "flex": 1,
+              "minHeight": 0
+            },
             "children": [
               {
                 "type": "repeat",
@@ -697,22 +1816,125 @@
                   "fill": "#00000000",
                   "stroke": "#00000000",
                   "strokeWidth": 2,
-                  "current": { "fill": "=lcdInk", "stroke": "=lcdInk" },
-                  "hovered": { "fill": "=lcdInk", "stroke": "=focusCol" },
-                  "style": { "flexDirection": "row", "alignItems": "center", "height": 48, "paddingHorizontal": 8, "gap": 8 },
+                  "current": {
+                    "fill": "=lcdInk",
+                    "stroke": "=lcdInk"
+                  },
+                  "hovered": {
+                    "fill": "=lcdInk",
+                    "stroke": "=focusCol"
+                  },
+                  "style": {
+                    "flexDirection": "row",
+                    "alignItems": "center",
+                    "height": 48,
+                    "paddingHorizontal": 8,
+                    "gap": 8
+                  },
                   "children": [
-                    { "type": "text", "text": "{=queuePosition > 0 ? queuePosition + item.rel : item.index + 1}.", "font": "fonts/silkscreen-bold.ttf", "size": 11, "lineHeight": 15, "color": "=lcdInk", "current": { "color": "=lcdBg" }, "hovered": { "color": "=lcdBg" }, "align": "right", "lines": 1, "style": { "width": 26 } },
-                    { "type": "art", "image": "item", "stroke": "=lcdInk", "strokeWidth": 1, "style": { "width": 32, "height": 32 } },
+                    {
+                      "type": "text",
+                      "text": "{=queuePosition > 0 ? queuePosition + item.rel : item.index + 1}.",
+                      "font": "fonts/silkscreen-bold.ttf",
+                      "size": 11,
+                      "lineHeight": 15,
+                      "color": "=lcdInk",
+                      "current": {
+                        "color": "=lcdBg"
+                      },
+                      "hovered": {
+                        "color": "=lcdBg"
+                      },
+                      "align": "right",
+                      "lines": 1,
+                      "style": {
+                        "width": 26
+                      }
+                    },
+                    {
+                      "type": "art",
+                      "image": "item",
+                      "stroke": "=lcdInk",
+                      "strokeWidth": 1,
+                      "style": {
+                        "width": 32,
+                        "height": 32
+                      }
+                    },
                     {
                       "type": "box",
-                      "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                      "style": {
+                        "flex": 1,
+                        "minWidth": 0,
+                        "gap": 1
+                      },
                       "children": [
-                        { "type": "text", "text": "{item.title}", "font": "fonts/jersey15-regular.ttf", "size": 16, "lineHeight": 18, "color": "=lcdInk", "current": { "color": "=lcdBg" }, "hovered": { "color": "=lcdBg" }, "lines": 1 },
-                        { "type": "text", "text": "{item.artist}[ · {item.album}]", "font": "fonts/silkscreen-regular.ttf", "size": 11, "lineHeight": 14, "color": "=lcdInk", "current": { "color": "=lcdBg" }, "hovered": { "color": "=lcdBg" }, "lines": 1 }
+                        {
+                          "type": "text",
+                          "text": "{item.title}",
+                          "font": "fonts/jersey15-regular.ttf",
+                          "size": 16,
+                          "lineHeight": 18,
+                          "color": "=lcdInk",
+                          "current": {
+                            "color": "=lcdBg"
+                          },
+                          "hovered": {
+                            "color": "=lcdBg"
+                          },
+                          "lines": 1
+                        },
+                        {
+                          "type": "text",
+                          "text": "{item.artist}[ · {item.album}]",
+                          "font": "fonts/silkscreen-regular.ttf",
+                          "size": 11,
+                          "lineHeight": 14,
+                          "color": "=lcdInk",
+                          "current": {
+                            "color": "=lcdBg"
+                          },
+                          "hovered": {
+                            "color": "=lcdBg"
+                          },
+                          "lines": 1
+                        }
                       ]
                     },
-                    { "type": "rating", "color": "=lcdInk", "current": { "color": "=lcdBg" }, "hovered": { "color": "=lcdBg" }, "size": 8, "style": { "width": 44, "justifyContent": "flex-end" } },
-                    { "type": "text", "text": "{item.duration}", "font": "fonts/silkscreen-bold.ttf", "size": 11, "lineHeight": 15, "color": "=lcdInk", "current": { "color": "=lcdBg" }, "hovered": { "color": "=lcdBg" }, "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+                    {
+                      "type": "rating",
+                      "color": "=lcdInk",
+                      "current": {
+                        "color": "=lcdBg"
+                      },
+                      "hovered": {
+                        "color": "=lcdBg"
+                      },
+                      "size": 8,
+                      "style": {
+                        "width": 44,
+                        "justifyContent": "flex-end"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "text": "{item.duration}",
+                      "font": "fonts/silkscreen-bold.ttf",
+                      "size": 11,
+                      "lineHeight": 15,
+                      "color": "=lcdInk",
+                      "current": {
+                        "color": "=lcdBg"
+                      },
+                      "hovered": {
+                        "color": "=lcdBg"
+                      },
+                      "align": "right",
+                      "lines": 1,
+                      "style": {
+                        "minWidth": 42
+                      }
+                    }
                   ]
                 }
               },
@@ -728,42 +1950,151 @@
                   "fill": "#00000000",
                   "stroke": "#00000000",
                   "strokeWidth": 2,
-                  "hovered": { "fill": "=lcdInk", "stroke": "=focusCol" },
-                  "style": { "flexDirection": "row", "alignItems": "center", "height": 50, "paddingHorizontal": 8, "gap": 8 },
+                  "hovered": {
+                    "fill": "=lcdInk",
+                    "stroke": "=focusCol"
+                  },
+                  "style": {
+                    "flexDirection": "row",
+                    "alignItems": "center",
+                    "height": 50,
+                    "paddingHorizontal": 8,
+                    "gap": 8
+                  },
                   "children": [
                     {
                       "type": "box",
-                      "style": { "width": 32, "height": 32 },
+                      "style": {
+                        "width": 32,
+                        "height": 32
+                      },
                       "children": [
-                        { "type": "art", "image": "item", "stroke": "=lcdInk", "strokeWidth": 1, "style": { "width": 32, "height": 32 } },
-                        { "type": "art", "image": "itemAddedBy", "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 14, "height": 14 } }
+                        {
+                          "type": "art",
+                          "image": "item",
+                          "stroke": "=lcdInk",
+                          "strokeWidth": 1,
+                          "style": {
+                            "width": 32,
+                            "height": 32
+                          }
+                        },
+                        {
+                          "type": "art",
+                          "image": "itemAddedBy",
+                          "style": {
+                            "position": "absolute",
+                            "right": -4,
+                            "bottom": -4,
+                            "width": 14,
+                            "height": 14
+                          }
+                        }
                       ]
                     },
                     {
                       "type": "box",
-                      "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                      "style": {
+                        "flex": 1,
+                        "minWidth": 0,
+                        "gap": 1
+                      },
                       "children": [
-                        { "type": "text", "text": "{item.title}", "font": "fonts/jersey15-regular.ttf", "size": 16, "lineHeight": 18, "color": "=lcdInk", "hovered": { "color": "=lcdBg" }, "lines": 1 },
-                        { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/silkscreen-regular.ttf", "size": 11, "lineHeight": 14, "color": "=lcdInk", "hovered": { "color": "=lcdBg" }, "lines": 1 },
-                        { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "fonts/silkscreen-bold.ttf", "size": 11, "lineHeight": 14, "color": "=lcdInk", "hovered": { "color": "=lcdBg" }, "lines": 1 }
+                        {
+                          "type": "text",
+                          "text": "{item.title}",
+                          "font": "fonts/jersey15-regular.ttf",
+                          "size": 16,
+                          "lineHeight": 18,
+                          "color": "=lcdInk",
+                          "hovered": {
+                            "color": "=lcdBg"
+                          },
+                          "lines": 1
+                        },
+                        {
+                          "type": "text",
+                          "text": "{item.artist}[ · {item.addedBy}'s pick]",
+                          "when": "=!item.addedByMe",
+                          "font": "fonts/silkscreen-regular.ttf",
+                          "size": 11,
+                          "lineHeight": 14,
+                          "color": "=lcdInk",
+                          "hovered": {
+                            "color": "=lcdBg"
+                          },
+                          "lines": 1
+                        },
+                        {
+                          "type": "text",
+                          "text": "{item.artist} · Your pick",
+                          "when": "=item.addedByMe",
+                          "font": "fonts/silkscreen-bold.ttf",
+                          "size": 11,
+                          "lineHeight": 14,
+                          "color": "=lcdInk",
+                          "hovered": {
+                            "color": "=lcdBg"
+                          },
+                          "lines": 1
+                        }
                       ]
                     },
-                    { "type": "text", "text": "{item.duration}", "font": "fonts/silkscreen-bold.ttf", "size": 11, "lineHeight": 15, "color": "=lcdInk", "hovered": { "color": "=lcdBg" }, "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+                    {
+                      "type": "text",
+                      "text": "{item.duration}",
+                      "font": "fonts/silkscreen-bold.ttf",
+                      "size": 11,
+                      "lineHeight": 15,
+                      "color": "=lcdInk",
+                      "hovered": {
+                        "color": "=lcdBg"
+                      },
+                      "align": "right",
+                      "lines": 1,
+                      "style": {
+                        "minWidth": 42
+                      }
+                    }
                   ]
                 }
               },
               {
                 "type": "box",
                 "when": "=poolSongs > 0",
-                "style": { "marginTop": 6, "gap": 3 },
+                "style": {
+                  "marginTop": 6,
+                  "gap": 3
+                },
                 "children": [
                   {
                     "type": "box",
                     "fill": "=lcdInk",
-                    "style": { "flexDirection": "row", "justifyContent": "space-between", "paddingHorizontal": 8, "paddingVertical": 4 },
+                    "style": {
+                      "flexDirection": "row",
+                      "justifyContent": "space-between",
+                      "paddingHorizontal": 8,
+                      "paddingVertical": 4
+                    },
                     "children": [
-                      { "type": "text", "text": "POOL", "font": "fonts/silkscreen-bold.ttf", "size": 11, "lineHeight": 14, "color": "=lcdBg", "lines": 1 },
-                      { "type": "text", "text": "{=poolSongs} waiting", "font": "fonts/silkscreen-regular.ttf", "size": 11, "lineHeight": 14, "color": "=lcdBg", "lines": 1 }
+                      {
+                        "type": "text",
+                        "text": "POOL",
+                        "font": "fonts/silkscreen-bold.ttf",
+                        "size": 11,
+                        "lineHeight": 14,
+                        "color": "=lcdBg",
+                        "lines": 1
+                      },
+                      {
+                        "type": "text",
+                        "text": "{=poolSongs} waiting",
+                        "font": "fonts/silkscreen-regular.ttf",
+                        "size": 11,
+                        "lineHeight": 14,
+                        "color": "=lcdBg",
+                        "lines": 1
+                      }
                     ]
                   },
                   {
@@ -777,27 +2108,113 @@
                       "fill": "#00000000",
                       "stroke": "#00000000",
                       "strokeWidth": 2,
-                      "hovered": { "fill": "=lcdInk", "stroke": "=focusCol", "opacity": 1.0 },
-                      "style": { "flexDirection": "row", "alignItems": "center", "height": 48, "paddingHorizontal": 8, "gap": 8 },
+                      "hovered": {
+                        "fill": "=lcdInk",
+                        "stroke": "=focusCol",
+                        "opacity": 1.0
+                      },
+                      "style": {
+                        "flexDirection": "row",
+                        "alignItems": "center",
+                        "height": 48,
+                        "paddingHorizontal": 8,
+                        "gap": 8
+                      },
                       "children": [
                         {
                           "type": "box",
-                          "style": { "width": 30, "height": 30 },
+                          "style": {
+                            "width": 30,
+                            "height": 30
+                          },
                           "children": [
-                            { "type": "art", "image": "item", "stroke": "=lcdInk", "strokeWidth": 1, "style": { "width": 30, "height": 30 } },
-                            { "type": "art", "image": "itemAddedBy", "style": { "position": "absolute", "right": -4, "bottom": -4, "width": 14, "height": 14 } }
+                            {
+                              "type": "art",
+                              "image": "item",
+                              "stroke": "=lcdInk",
+                              "strokeWidth": 1,
+                              "style": {
+                                "width": 30,
+                                "height": 30
+                              }
+                            },
+                            {
+                              "type": "art",
+                              "image": "itemAddedBy",
+                              "style": {
+                                "position": "absolute",
+                                "right": -4,
+                                "bottom": -4,
+                                "width": 14,
+                                "height": 14
+                              }
+                            }
                           ]
                         },
                         {
                           "type": "box",
-                          "style": { "flex": 1, "minWidth": 0, "gap": 1 },
+                          "style": {
+                            "flex": 1,
+                            "minWidth": 0,
+                            "gap": 1
+                          },
                           "children": [
-                            { "type": "text", "text": "{item.title}", "font": "fonts/jersey15-regular.ttf", "size": 16, "lineHeight": 18, "color": "=lcdInk", "hovered": { "color": "=lcdBg" }, "lines": 1 },
-                            { "type": "text", "text": "{item.artist}[ · {item.addedBy}'s pick]", "when": "=!item.addedByMe", "font": "fonts/silkscreen-regular.ttf", "size": 11, "lineHeight": 14, "color": "=lcdInk", "hovered": { "color": "=lcdBg" }, "lines": 1 },
-                            { "type": "text", "text": "{item.artist} · Your pick", "when": "=item.addedByMe", "font": "fonts/silkscreen-bold.ttf", "size": 11, "lineHeight": 14, "color": "=lcdInk", "hovered": { "color": "=lcdBg" }, "lines": 1 }
+                            {
+                              "type": "text",
+                              "text": "{item.title}",
+                              "font": "fonts/jersey15-regular.ttf",
+                              "size": 16,
+                              "lineHeight": 18,
+                              "color": "=lcdInk",
+                              "hovered": {
+                                "color": "=lcdBg"
+                              },
+                              "lines": 1
+                            },
+                            {
+                              "type": "text",
+                              "text": "{item.artist}[ · {item.addedBy}'s pick]",
+                              "when": "=!item.addedByMe",
+                              "font": "fonts/silkscreen-regular.ttf",
+                              "size": 11,
+                              "lineHeight": 14,
+                              "color": "=lcdInk",
+                              "hovered": {
+                                "color": "=lcdBg"
+                              },
+                              "lines": 1
+                            },
+                            {
+                              "type": "text",
+                              "text": "{item.artist} · Your pick",
+                              "when": "=item.addedByMe",
+                              "font": "fonts/silkscreen-bold.ttf",
+                              "size": 11,
+                              "lineHeight": 14,
+                              "color": "=lcdInk",
+                              "hovered": {
+                                "color": "=lcdBg"
+                              },
+                              "lines": 1
+                            }
                           ]
                         },
-                        { "type": "text", "text": "{item.duration}", "font": "fonts/silkscreen-bold.ttf", "size": 11, "lineHeight": 15, "color": "=lcdInk", "hovered": { "color": "=lcdBg" }, "align": "right", "lines": 1, "style": { "minWidth": 42 } }
+                        {
+                          "type": "text",
+                          "text": "{item.duration}",
+                          "font": "fonts/silkscreen-bold.ttf",
+                          "size": 11,
+                          "lineHeight": 15,
+                          "color": "=lcdInk",
+                          "hovered": {
+                            "color": "=lcdBg"
+                          },
+                          "align": "right",
+                          "lines": 1,
+                          "style": {
+                            "minWidth": 42
+                          }
+                        }
                       ]
                     }
                   }
