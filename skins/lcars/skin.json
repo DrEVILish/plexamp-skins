@@ -5,6 +5,9 @@
     "name": "Ryan Freeman",
     "url": "https://github.com/DrEVILish/plexamp-skins"
   },
+  "preview": {
+    "cover": "night"
+  },
   "grabber": false,
   "focusRing": false,
   "landscape": "root",

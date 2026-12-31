@@ -5,6 +5,9 @@
     "name": "Ryan Freeman",
     "url": "https://github.com/DrEVILish/plexamp-skins"
   },
+  "preview": {
+    "cover": "night"
+  },
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
@@ -340,7 +343,7 @@
               "strokeWidth": 2,
               "style": { "flex": 1, "minWidth": 0, "height": 34, "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 4 },
               "children": [
-                { "type": "text", "text": "PREV", "font": "fonts/bedstead.otf", "case": "upper", "size": 13, "lineHeight": 16, "color": "=darkInk", "lines": 1 }
+                { "type": "text", "text": "101 PREV", "font": "fonts/bedstead.otf", "case": "upper", "size": 12, "lineHeight": 16, "color": "=darkInk", "lines": 1 }
               ]
             },
             {
@@ -353,8 +356,8 @@
               "strokeWidth": 2,
               "style": { "flex": 1, "minWidth": 0, "height": 34, "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 4 },
               "children": [
-                { "type": "text", "text": "PAUSE", "when": "=playing || buffering", "font": "fonts/bedstead.otf", "case": "upper", "size": 13, "lineHeight": 16, "color": "=darkInk", "lines": 1 },
-                { "type": "text", "text": "PLAY", "when": "=!playing && !buffering", "font": "fonts/bedstead.otf", "case": "upper", "size": 13, "lineHeight": 16, "color": "=darkInk", "lines": 1 }
+                { "type": "text", "text": "102 PAUSE", "when": "=playing || buffering", "font": "fonts/bedstead.otf", "case": "upper", "size": 12, "lineHeight": 16, "color": "=darkInk", "lines": 1 },
+                { "type": "text", "text": "102 PLAY", "when": "=!playing && !buffering", "font": "fonts/bedstead.otf", "case": "upper", "size": 12, "lineHeight": 16, "color": "=darkInk", "lines": 1 }
               ]
             },
             {
@@ -366,7 +369,7 @@
               "strokeWidth": 2,
               "style": { "flex": 1, "minWidth": 0, "height": 34, "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 4 },
               "children": [
-                { "type": "text", "text": "NEXT", "font": "fonts/bedstead.otf", "case": "upper", "size": 13, "lineHeight": 16, "color": "=darkInk", "lines": 1 }
+                { "type": "text", "text": "103 NEXT", "font": "fonts/bedstead.otf", "case": "upper", "size": 12, "lineHeight": 16, "color": "=darkInk", "lines": 1 }
               ]
             },
             {
@@ -374,13 +377,13 @@
               "as": "$blueId",
               "role": "button",
               "label": "Toggle Teletext mosaic visualizer",
-              "fill": "=vizFull ? cCyan : cBlue",
+              "fill": "=vizFull ? cBlue : cCyan",
               "stroke": "=hovered ? cWhite : #00000000",
               "strokeWidth": 2,
               "style": { "flex": 1, "minWidth": 0, "height": 34, "alignItems": "center", "justifyContent": "center", "paddingHorizontal": 4 },
               "children": [
-                { "type": "text", "text": "VIZ", "when": "=!vizFull", "font": "fonts/bedstead.otf", "case": "upper", "size": 13, "lineHeight": 16, "color": "=cWhite", "lines": 1 },
-                { "type": "text", "text": "ART", "when": "=vizFull", "font": "fonts/bedstead.otf", "case": "upper", "size": 13, "lineHeight": 16, "color": "=darkInk", "lines": 1 }
+                { "type": "text", "text": "104 VIZ", "when": "=!vizFull", "font": "fonts/bedstead.otf", "case": "upper", "size": 12, "lineHeight": 16, "color": "=darkInk", "lines": 1 },
+                { "type": "text", "text": "104 ART", "when": "=vizFull", "font": "fonts/bedstead.otf", "case": "upper", "size": 12, "lineHeight": 16, "color": "=cWhite", "lines": 1 }
               ]
             }
           ]

@@ -5,6 +5,9 @@
     "name": "Ryan Freeman",
     "url": "https://github.com/DrEVILish/plexamp-skins"
   },
+  "preview": {
+    "cover": "mono"
+  },
   "grabber": false,
   "focusRing": false,
   "landscape": "root",
@@ -377,7 +380,7 @@
             {
               "type": "text",
               "text": "[{queuePosition}/{queueLength}]",
-              "when": "=queueLength > 0",
+              "when": "=queuePosition > 0 && queueLength > 1",
               "font": "fonts/silkscreen-regular.ttf",
               "size": 11,
               "lineHeight": 14,
@@ -1202,6 +1205,7 @@
                   "gb2": "=gb2",
                   "gb3": "=gb3",
                   "playing": "=playing ? 1.0 : 0.0",
+                  "batLvl": "=hasBattery ? clamp(battery, 0.25, 1.0) : 1.0",
                   "beatGlow": "=beatGlow",
                   "insetL": 22.0,
                   "insetR": 10.0,
@@ -1295,7 +1299,7 @@
                               {
                                 "type": "text",
                                 "text": "{title}",
-                                "font": "fonts/pressstart2p-regular.ttf",
+                                "font": "fonts/silkscreen-bold.ttf",
                                 "size": 12,
                                 "lineHeight": 18,
                                 "color": "=gb3",
@@ -1564,6 +1568,7 @@
                       "gb2": "=gb2",
                       "gb3": "=gb3",
                       "playing": "=playing ? 1.0 : 0.0",
+                      "batLvl": "=hasBattery ? clamp(battery, 0.25, 1.0) : 1.0",
                       "beatGlow": "=beatGlow",
                       "insetL": 22.0,
                       "insetR": 10.0,
@@ -1652,7 +1657,7 @@
                                   {
                                     "type": "text",
                                     "text": "{title}",
-                                    "font": "fonts/pressstart2p-regular.ttf",
+                                    "font": "fonts/silkscreen-bold.ttf",
                                     "size": 13,
                                     "lineHeight": 20,
                                     "color": "=gb3",
@@ -2014,7 +2019,7 @@
           {
             "type": "text",
             "text": "CARTRIDGE QUEUE",
-            "font": "fonts/pressstart2p-regular.ttf",
+            "font": "fonts/silkscreen-bold.ttf",
             "size": 11,
             "lineHeight": 16,
             "color": "=gb0",
@@ -2023,7 +2028,7 @@
           {
             "type": "text",
             "text": "[{queuePosition}/{queueLength}]",
-            "when": "=queueLength > 0",
+            "when": "=queuePosition > 0 && queueLength > 1",
             "font": "fonts/silkscreen-regular.ttf",
             "size": 11,
             "lineHeight": 15,

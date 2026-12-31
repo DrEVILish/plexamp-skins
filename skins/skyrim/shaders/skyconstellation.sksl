@@ -66,10 +66,13 @@ half4 main(float2 p) {
   float2 pA = (uv - float2(0.5, 0.47)) * float2(aspect, 1.0);
   float fitScale = min(aspect, 1.0) * 1.56;
 
-  // Deep Sovngarde midnight-indigo sky with subtle bass breath.
-  float3 skyTop = float3(0.024, 0.036, 0.068) + magickaCol.rgb * (0.015 * bass);
+  // Deep Sovngarde midnight-indigo sky with subtle cosmic violet nebula & bass breath.
+  float3 skyTop = float3(0.024, 0.034, 0.070) + magickaCol.rgb * (0.015 * bass);
   float3 skyBot = float3(0.010, 0.014, 0.024);
   float3 col = mix(skyTop, skyBot, uv.y);
+  float2 nebPt = uv - float2(0.54 + 0.05 * sin(animT * 0.14), 0.38);
+  float nebDist2 = nebPt.x * nebPt.x * 2.2 + nebPt.y * nebPt.y * 4.5;
+  col += float3(0.14, 0.07, 0.26) * exp(-nebDist2 * 2.8) * (0.45 + 0.35 * mid);
 
   // 1. Two-layer parallax drifting starfield.
   float2 farGrid = (uv + float2(animT * 0.007, -animT * 0.0025)) * float2(30.0, 22.0);

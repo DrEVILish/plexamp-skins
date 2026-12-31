@@ -7,6 +7,7 @@ uniform float4 gb0;
 uniform float4 gb2;
 uniform float4 gb3;
 uniform float playing;
+uniform float batLvl;
 uniform float beatGlow;
 uniform float insetL;
 uniform float insetR;
@@ -53,16 +54,17 @@ half4 main(float2 p) {
     }
   }
 
-  // Glowing red BATTERY LED on left bezel margin!
+  // Glowing red BATTERY LED on left bezel margin (DMG-01 voltage-proportional brightness).
   float2 ledCtr = float2(insetL * 0.5, h * 0.40);
   float ledD = length(p - ledCtr);
   if (ledD < 9.0) {
+    float bPow = clamp(batLvl, 0.25, 1.0);
     if (playing > 0.5) {
-      float halo = smoothstep(9.0, 2.5, ledD) * (0.42 + beatGlow * 0.25);
+      float halo = smoothstep(9.0, 2.5, ledD) * (0.42 + beatGlow * 0.25) * bPow;
       col = mix(col, float3(1.0, 0.16, 0.14), halo);
       if (ledD < 3.4) {
-        float3 core = mix(float3(1.0, 0.65, 0.55), float3(0.96, 0.12, 0.12), smoothstep(0.5, 3.2, ledD));
-        col = core;
+        float3 brightCore = mix(float3(1.0, 0.65, 0.55), float3(0.96, 0.12, 0.12), smoothstep(0.5, 3.2, ledD));
+        col = mix(float3(0.32, 0.11, 0.11), brightCore, bPow);
       }
     } else {
       if (ledD < 3.4) {

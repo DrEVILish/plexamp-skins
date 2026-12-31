@@ -31,14 +31,18 @@ half4 main(float2 p) {
     float u = (p.x - padX) / innerW;
     float edgeFade = smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.88, u);
 
-    // Minor degree ticks + major cardinal ticks.
+    // Minor degree ticks + major cardinal ticks (N / E / S / W cadence).
     float worldX = (u + pr * 0.5) * 32.0;
     float minorF = abs(fract(worldX) - 0.5);
     float majorF = abs(fract(worldX * 0.25) - 0.5);
-    float minorTick = smoothstep(0.45, 0.5, minorF) * step(dy, halfH * 0.40) * 0.35;
-    float majorTick = smoothstep(0.47, 0.5, majorF) * step(dy, halfH * 0.72) * 0.65;
+    float minorTick = smoothstep(0.45, 0.5, minorF) * step(dy, halfH * 0.38) * 0.35;
+    float majorTick = smoothstep(0.47, 0.5, majorF) * step(dy, halfH * 0.78) * 0.75;
     float tick = max(minorTick, majorTick) * edgeFade;
-    col = mix(col, float3(0.68, 0.68, 0.66), tick);
+    col = mix(col, float3(0.74, 0.74, 0.71), tick);
+
+    // Subtle TES V center vertical reticle notch at u = 0.5.
+    float cNotch = smoothstep(1.1, 0.2, abs(p.x - w * 0.5)) * smoothstep(halfH * 0.55, halfH * 0.92, dy);
+    col = mix(col, float3(0.82, 0.82, 0.78), cNotch * 0.65);
 
     // Subtle played frost-silver horizon line.
     float played = smoothstep(pr + 0.004, pr - 0.004, u) * step(0.001, pr);

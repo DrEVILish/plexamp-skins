@@ -34,9 +34,9 @@ half4 main(float2 p) {
   }
 
   if (kind > 1.5) {
-    // Kind 2: Slanted rubber SELECT / START capsule tilted -20 degrees, guaranteed unclipped!
-    float ca = 0.940;
-    float sa = 0.342;
+    // Kind 2: Slanted rubber SELECT / START capsule tilted at authentic DMG-01 27-degree oblique angle!
+    float ca = 0.891;
+    float sa = 0.454;
     float2 rPt = float2(rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca);
     float slotPad = 2.0;
     float pillH = min(h * 0.18, 6.0);

@@ -39,9 +39,9 @@ half4 main(float2 p) {
     float portraitY = spY > 10.0 ? spY : (h - 86.0);
     float2 spOrigin = isLandscape > 0.5 ? float2(w - 46.0, h - 30.0) : float2(w - 40.0, portraitY);
     float2 spRel = p - spOrigin;
-    // Rotate -32 degrees for authentic angled DMG speaker louvers.
-    float ca = 0.848;
-    float sa = 0.530;
+    // Rotate at authentic DMG-01 27-degree angle matching Gunpei Yokoi's A/B & speaker alignment.
+    float ca = 0.891;
+    float sa = 0.454;
     float2 rot = float2(spRel.x * ca - spRel.y * sa, spRel.x * sa + spRel.y * ca);
     if (rot.x >= -23.0 && rot.x <= 23.0 && rot.y >= -14.0 && rot.y <= 14.0) {
       float slotIdx = floor((rot.x + 22.5) / 7.5);
